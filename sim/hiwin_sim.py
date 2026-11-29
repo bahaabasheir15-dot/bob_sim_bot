@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    wk_keep_pct=0.0, wk_keep_mult=0.5,
     sw_part_pct=0.0, sw_part_frac=0.5,
     sw_struct_n=0, sw_struct_min=0.3, sw_struct_max=0.7, sw_struct_buf=0.2,
     use_sw2=False, sw2_n=96, sw2_sl_pct=0.45, sw2_tp_pct=0.5, sw2_be_pct=0.15, sw2_risk_pct=0.25,
@@ -459,6 +460,10 @@ class Sim:
         if day != self.day:
             self.day = day
             self.day_start = self.balance
+            wk = (day + 3) // 7                     # Monday-based week
+            if wk != getattr(self, 'wk', None):
+                self.wk = wk
+                self.wk_start = self.balance
             self.locked = False
         elif P['daily_loss_pct'] > 0 and not self.locked and \
                 self.day_start - self.balance >= self.day_start * P['daily_loss_pct'] / 100.0:
@@ -1231,6 +1236,8 @@ class Sim:
         sl = round(px - sld if d == 1 else px + sld, 2)
         tp = round(px + tpd if d == 1 else px - tpd, 2)
         lot = self.calc_lot(px, sld, bid, ask)
+        if P['wk_keep_pct'] > 0 and lot > 0 and self.balance - self.wk_start >= self.wk_start * P['wk_keep_pct'] / 100.0:
+            lot = max(0.01, math.floor(lot * P['wk_keep_mult'] / 0.01 + 1e-9) * 0.01)   # week already up X%: smaller scalps
         if lot <= 0:
             return
         if P['max_open_risk_pct'] > 0:
