@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
     sw_part_pct=0.0, sw_part_frac=0.5,
     sw_struct_n=0, sw_struct_min=0.3, sw_struct_max=0.7, sw_struct_buf=0.2,
@@ -1092,7 +1093,8 @@ class Sim:
                 mult *= P['night_after_loss_mult']
         lot = self.calc_lot(ask, sld, bid, ask) * mult
         lot = max(0.01, math.floor(lot / 0.01 + 1e-9) * 0.01)
-        self.open_pos('N1', True, lot, ask, round(ask - sld, 2), 0.0, t, sld)
+        ntp = round(ask * (1 + P['night_tp_pct'] / 100.0), 2) if P['night_tp_pct'] > 0 else 0.0
+        self.open_pos('N1', True, lot, ask, round(ask - sld, 2), ntp, t, sld)
 
     def check_trend(self, bid, ask, t):
         P = self.p
