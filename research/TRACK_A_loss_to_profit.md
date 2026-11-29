@@ -7,7 +7,7 @@ rebound sizing after a loss (log 77).
 1. REJECTED (2026-11-27: 2024 1,050 vs 1,120; $5k DD 20.5%) — X1 re-arm: after an X1 trade is stopped, keep its level armed for a second break in the same H4 candle window (one retry).
 2. REJECTED (2026-11-27: 2023 worse in all 5 settings (242-285 vs 323); $5k 1.24M vs 1.48M, $2k DD 22.5%) — X1 structure stop: stop below the last H4 swing low / above swing high (capped 0.3-0.7%) instead of a fixed 0.45%.
 3. REJECTED (2026-11-28: only 2.0x passes (isolated); 1.25x/1.5x lower 2023, DD 17.5-18.5%; also raises leg risk) — Scalper recovery leg size 1.5x / 2x of the original (recover_lot_mult) with the 7 ATR group stop; group target at the average.
-4. IN PROGRESS (2026-11-29T23:18Z) — Scalper: recovery leg at 2.5 / 3 ATR instead of 2 ATR (later leg = better average) — check 4 years.
+4. REJECTED (2026-11-29: 2.5-3.5 lower 2024/2025; 2.2-2.3 pass fixed lot but 2024 lower in all account runs and 2.25 $5k DD 20.5%) — Scalper: recovery leg at 2.5 / 3 ATR instead of 2 ATR (later leg = better average) — check 4 years.
 5. TODO — London losing trade at 21:00: close half, keep half with stop at entry until 02:00 (not the full hold already rejected).
 6. TODO — Scalp basket stopped -> the NEXT scalp of the same day only in the direction of the move that stopped it.
 7. TODO — Night engine: when yesterday's bot day was negative, enter 30 min earlier (01:05 -> 00:35) with the same stop.
