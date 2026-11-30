@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
@@ -316,11 +317,11 @@ class Sim:
         self.pos.append(x)
         return x
 
-    def partial_close(self, x, price, t):
+    def partial_close(self, x, price, t, frac=None):
         """close sc_part_frac of a scalp original at price; the rest keeps its target (stats normalised to the full lot)"""
         x.pdone = True
         full = x.lots
-        lp = full * self.p['sc_part_frac']
+        lp = full * (self.p['sc_part_frac'] if frac is None else frac)
         if self.p['fixed_lot'] <= 0:
             lp = math.floor(lp / 0.01 + 1e-9) * 0.01
             if lp < 0.01 or full - lp < 0.01 - 1e-9:
@@ -578,6 +579,16 @@ class Sim:
             if P['use_ldn']:
                 for x in list(self.pos):
                     if x.tag == 'L1' and ((t % 86400) // 3600 >= P['ldn_close'] or x.t_open // 86400 < t // 86400):
+                        if P['ldn_half_h'] > 0:
+                            # losing at the close hour: close part now, the rest waits for entry (or the deadline)
+                            due = x.t_open - x.t_open % 86400 + P['ldn_close'] * 3600
+                            pnl = (bid - x.op) if x.buy else (x.op - ask)
+                            if pnl < 0 and t < due + P['ldn_half_h'] * 3600:
+                                if not getattr(x, 'pdone', False):
+                                    self.partial_close(x, bid if x.buy else ask, t, P['ldn_half_frac'])
+                                    x.pdone = True
+                                    x.tp = x.op
+                                continue
                         if P['ldn_hold_h'] > 0:
                             due = x.t_open - x.t_open % 86400 + P['ldn_close'] * 3600
                             pnl = (bid - x.op) if x.buy else (x.op - ask)
