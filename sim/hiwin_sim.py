@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    sc_day_max_sl=0,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
     sw_part_pct=0.0, sw_part_frac=0.5,
@@ -348,6 +349,9 @@ class Sim:
             lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
             self.open_pos('X1', d == 1, lot, price, round(price - d * sld, 2),
                           round(price + d * price * P['rev_tp_pct'] / 100.0, 2), t, sld)
+        if self.p['sc_day_max_sl'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6') and why in ('sl', 'time', 'emergency') and g < 0:
+            dk = t // 86400
+            self.sc_sl_day = (dk, (self.sc_sl_day[1] + 1) if getattr(self, 'sc_sl_day', (None, 0))[0] == dk else 1)
         if self.p['sc_pause_h'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6', 'R') and why in ('sl', 'time') \
                 and g < 0:
             self.sc_pause_until = max(self.sc_pause_until, t + self.p['sc_pause_h'] * 3600)
@@ -798,6 +802,8 @@ class Sim:
             return
         if not (P['scalp_from'] <= sh < P['scalp_to']) or sh in P['scalp_block']:
             return
+        if P['sc_day_max_sl'] > 0 and getattr(self, 'sc_sl_day', (None, 0))[0] == t // 86400 and self.sc_sl_day[1] >= P['sc_day_max_sl']:
+            return                        # enough stopped scalp baskets today: no new scalps until tomorrow
         if t < self.sc_pause_until:      # crisis layer: scalper paused after a group closed at a loss
             return
         if P['scalp_block_min']:      # (from_min, to_min) windows of the server day, e.g. US data at 15:30

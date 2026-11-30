@@ -5,7 +5,7 @@ volatility-regime model, ML trade filter, profit-lock floor (cut 2025/26), alloc
 1. REJECTED (2026-11-27: every year lower, $5k 1.48M -> 1.10M; $2k DD 23.2%) — Volatility-target lot: scale every engine's lot by (median daily ATR% of last 60 days / today's daily ATR%), clipped 0.7-1.3.
 2. REJECTED (2026-11-28: ~no effect; 2024/2025 lower in all 5 settings; $2k 813k -> 750k) — News blackout: no new scalps 15:00-17:00 server on the first Friday of each month (NFP) and on US CPI days (2nd week Wed/Thu heuristic); check every year.
 3. REJECTED (2026-11-29: 6%/8% lower every year; 4% DD 16.6->13.0% but 2025/2026 -2.5..-2.8%) — Weekly profit keep: after the week is >= +X% (X = 4/6/8), next scalps that week at 0.5x lot.
-4. IN PROGRESS (2026-11-30T00:44Z) — Scalper daily loss stop per engine: after 2 stopped scalp baskets in one day, no more scalps that day.
+4. REJECTED (2026-11-30: after 1-2 stops lower in 2023/2025/2026, after 3 never fires; $5k DD 16.8%) — Scalper daily loss stop per engine: after 2 stopped scalp baskets in one day, no more scalps that day.
 5. TODO — X1 only when the 120-H4 channel width is between 3% and 12% (calm 2023 channels too narrow?) — re-check with account runs.
 6. TODO — Friday: close all scalp baskets at 20:00 server Friday (no weekend gap risk) — check every year.
 7. TODO — Equity-curve filter per engine: trade an engine at 0.5x when its own 20-trade equity curve is below its 50-trade average.
