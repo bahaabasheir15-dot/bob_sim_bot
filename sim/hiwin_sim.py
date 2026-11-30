@@ -54,7 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
-    sc_day_max_sl=0,
+    sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
     sw_part_pct=0.0, sw_part_frac=0.5,
@@ -316,6 +316,24 @@ class Sim:
         self.pos.append(x)
         return x
 
+    def partial_close(self, x, price, t):
+        """close sc_part_frac of a scalp original at price; the rest keeps its target (stats normalised to the full lot)"""
+        x.pdone = True
+        full = x.lots
+        lp = full * self.p['sc_part_frac']
+        if self.p['fixed_lot'] <= 0:
+            lp = math.floor(lp / 0.01 + 1e-9) * 0.01
+            if lp < 0.01 or full - lp < 0.01 - 1e-9:
+                return
+        cs = self.p['contract']
+        g = ((price - x.op) if x.buy else (x.op - price)) * lp * cs
+        self.balance += g - self._comm(lp)
+        x.lots0 = full
+        x.lots = full - lp
+        x.nlots = full
+        self.trades.append(Trade(x.id, x.tag, x.buy, full, x.op, price, x.t_open, t,
+                                 g - 2 * self._comm(lp), 'part', x.atr_e, x.parent, x.mae, x.mfe))
+
     def close_pos(self, x, price, t, why):
         cs = self.p['contract']
         g = ((price - x.op) if x.buy else (x.op - price)) * x.lots * cs
@@ -434,6 +452,9 @@ class Sim:
             fav = -adv
             x.mae = max(x.mae, adv)
             x.mfe = max(x.mfe, fav)
+            if self.p['sc_part_atr'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6') and not getattr(x, 'pdone', False) \
+                    and x.atr_e > 0 and fav >= self.p['sc_part_atr'] * x.atr_e:
+                self.partial_close(x, x.op + (1 if x.buy else -1) * self.p['sc_part_atr'] * x.atr_e, t)
             if x.buy:
                 if x.sl > 0 and bid <= x.sl:
                     self.close_pos(x, bid if gap else x.sl, t, 'sl')
@@ -629,7 +650,7 @@ class Sim:
                 continue
             if P['rec_sr'] and not self.at_level(x.buy, bid, ask, t, a, ref):
                 continue
-            lot = max(0.01, min(math.floor(x.lots * P['recover_lot_mult'] / 0.01 + 1e-9) * 0.01, P['max_lot']))
+            lot = max(0.01, min(math.floor(getattr(x, 'lots0', x.lots) * P['recover_lot_mult'] / 0.01 + 1e-9) * 0.01, P['max_lot']))
             px = ask if x.buy else bid
             eq = self.equity(bid, ask)
             m = lot * P['contract'] * px / P['leverage']

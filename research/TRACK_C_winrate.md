@@ -6,7 +6,7 @@ Current: trade 74.6%, basket 80.9%; L1 59%, X1 69%, N1 81%, scalper 82%.
 1. REJECTED (2026-11-27: win 77.5% but net 11,469 < 12,063) — London partial target: close half at 0.5 range, move stop to entry, rest to 1 range.
 2. REJECTED (2026-11-28: win 74.6% -> 73.9%, net 12,063 -> 10,423-11,066 in all 4 settings; $5k 1.23M) — X1 partial: close half at +1.0% (and +0.7%), rest to 3% with break-even.
 3. REJECTED (2026-11-29: total win flat 74.6%, net 12,063 -> 11,345-11,653; night net 1,151 -> 433-741; $5k 0.97M) — Night engine fixed target +0.3% / +0.4% (exit early when reached, else normal exit).
-4. IN PROGRESS (2026-11-30T02:12Z) — Scalper split: half at 0.3 ATR, half at 0.5 ATR.
+4. REJECTED (2026-11-30: win 74.6->81.9%, basket 81.1->85.2% but net 12,063 -> 11,205-11,681 in all 4 settings; $5k 1.24M) — Scalper split: half at 0.3 ATR, half at 0.5 ATR.
 5. TODO — London: skip breakouts whose 5-min breakout candle closed in the lower/upper third (weak close) — win % and net.
 6. TODO — X1: skip breakouts when price already ran > 1.5 daily ATR today (late breakouts fail more).
 7. TODO — Scalper S6: require the fade candle body > 50% of its range.
