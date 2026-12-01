@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
@@ -1214,6 +1215,14 @@ class Sim:
             d = 1 if c1 > hi + buf else -1 if c1 < lo - buf else 0
         if d == 0:
             return
+        if P['ldn_min_close_pos'] > 0 and not tick:
+            h5, l5, c5 = self.b5['h'][k - 1], self.b5['l'][k - 1], self.b5['c'][k - 1]
+            if h5 > l5:
+                pos = (c5 - l5) / (h5 - l5) if d == 1 else (h5 - c5) / (h5 - l5)
+                if pos < P['ldn_min_close_pos']:      # breakout candle closed weak (far from its extreme)
+                    if P['ldn_weak_skip_day']:
+                        self.ldn_day = day0
+                    return
         if second:
             if d != -self.ldn_stop[1]:
                 return
