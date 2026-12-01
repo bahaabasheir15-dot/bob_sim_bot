@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
@@ -369,6 +370,8 @@ class Sim:
             lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
             self.open_pos('X1', d == 1, lot, price, round(price - d * sld, 2),
                           round(price + d * price * P['rev_tp_pct'] / 100.0, 2), t, sld)
+        if self.p['sc_dir_after_sl'] and x.tag in ('S1', 'S4', 'S5', 'S6') and why in ('sl', 'time', 'emergency') and g < 0:
+            self.sc_stop_dir = (t // 86400, -1 if x.buy else 1)
         if self.p['sc_day_max_sl'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6') and why in ('sl', 'time', 'emergency') and g < 0:
             dk = t // 86400
             self.sc_sl_day = (dk, (self.sc_sl_day[1] + 1) if getattr(self, 'sc_sl_day', (None, 0))[0] == dk else 1)
@@ -498,6 +501,10 @@ class Sim:
             self.locked = True
         if P['use_night']:
             self.manage_night(bid, ask, t)
+        if P['sc_fri_close_h'] > 0 and (t // 86400 + 3) % 7 == 4 and (t % 86400) // 3600 >= P['sc_fri_close_h']:
+            for x in list(self.pos):
+                if x.tag in ('S1', 'S4', 'S5', 'S6', 'R'):
+                    self.close_pos(x, bid if x.buy else ask, t, 'fri')
         if P['lock_trigger_pct'] > 0:
             # profit-lock floor: once today's result reaches the trigger, never let it fall below
             # lock_keep x its best level - close the scalp baskets (or everything) and stop scalping today
@@ -969,6 +976,9 @@ class Sim:
                 d, tag = -1, 'S6'
             elif vel <= -P['s6_vel'] and (c5[k - 1] > mid or not P['s6_mid']):
                 d, tag = 1, 'S6'
+            if d != 0 and tag == 'S6' and P['s6_body'] > 0 and h5[k - 1] > l5[k - 1] and \
+                    abs(c5[k - 1] - self.b5['o'][k - 1]) < P['s6_body'] * (h5[k - 1] - l5[k - 1]):
+                d = 0
             if d != 0 and P['s6_with_trend'] and tr != d:
                 d = 0
             if d != 0 and P['s6_nonew'] and ((d == -1 and h5[k - 1] > h5[k - 2]) or (d == 1 and l5[k - 1] < l5[k - 2])):
@@ -1057,6 +1067,12 @@ class Sim:
                 pend.remove(o)
                 if self.locked:
                     continue
+                if P['sw_max_run_d1'] > 0 and not second:
+                    jt = int(np.searchsorted(self.d1t, t, side='right') - 1)
+                    if jt >= 1 and self.d1atr[jt - 1] > 0:
+                        run = (bid - self.d1o[jt]) * d
+                        if run > P['sw_max_run_d1'] * self.d1atr[jt - 1]:
+                            continue           # today already ran far that way: late breakout, skip
                 sp = ask - bid
                 op = (max(ask, lv + sp) if d == 1 else min(bid, lv)) if self.gap_tick else (lv + sp if d == 1 else lv)
                 sld = op * P['sw_sl_pct'] / 100.0
@@ -1109,7 +1125,15 @@ class Sim:
                         continue
                 self.close_pos(x, bid, t, 'night_exit')
         day = t // 86400
-        if self.night_day == day or not (P['night_entry_min'] <= mod < P['night_entry_min'] + 10):
+        ent = P['night_entry_min']
+        if P['night_entry_neg_min'] > 0 and self.night_day != day and P['night_entry_neg_min'] <= mod < P['night_entry_min'] + 10:
+            if getattr(self, 'nneg_day', None) != day:
+                yday = day - 1
+                self.nneg_day = day
+                self.nneg = sum(x.net for x in self.trades[-300:] if x.t_close // 86400 == yday) < 0
+            if self.nneg:
+                ent = P['night_entry_neg_min']   # yesterday the bot lost: enter the night trade earlier
+        if self.night_day == day or not (ent <= mod < ent + 10):
             return
         self.night_day = day
         if self.locked or (P['night_skip_monday'] and dt.datetime.utcfromtimestamp(t).weekday() == 0):
@@ -1260,6 +1284,10 @@ class Sim:
 
     def open_trade(self, d, tag, bid, ask, t, a):
         P = self.p
+        if P['sc_dir_after_sl']:
+            st = getattr(self, 'sc_stop_dir', None)      # (day, direction of the move that stopped a basket)
+            if st and st[0] == t // 86400 and d != st[1]:
+                return
         if P['max_same_dir'] > 0:
             same = sum(1 for x in self.pos if x.tag in ('S1', 'S4', 'S5', 'S6') and x.buy == (d == 1))
             same += sum(1 for o in self.pend if o.buy == (d == 1))
