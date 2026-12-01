@@ -17,9 +17,10 @@ from .data import load_npz, resample
 from .fast_scalp import run, stats
 
 
-def signals(m, tf=15, piv=3, mode='choch', rr=2.0, life=40):
+def signals(m, tf=15, piv=3, mode='choch', rr=2.0, life=40, confirm=False, trend=0):
     b = resample(m, tf); o, h, l, c = b['o'], b['h'], b['l'], b['c']
     a = ind.atr(h, l, c, 14); n = len(c)
+    e50 = ind.ema(c, 50)
     sig = np.zeros(len(m['t']), np.int8); tp = np.zeros(len(m['t'])); sl = np.zeros(len(m['t']))
     sh, slw = [], []            # confirmed swings: (bar, price)
     used_h = used_l = -1        # swing already broken
@@ -42,7 +43,7 @@ def signals(m, tf=15, piv=3, mode='choch', rr=2.0, life=40):
                 ext = max(ext, h[k])
                 if c[k] < bot:
                     continue
-                if l[k] <= top and k > born:
+                if l[k] <= top and k > born and (not confirm or c[k] > o[k]) and (not trend or (c[k] > e50[k] and e50[k] > e50[k - trend])):
                     risk = c[k] - (bot - 0.2 * a[k])
                     tgt = rr * risk if rr > 0 else ext - c[k]
                     if 0.3 * a[k] <= risk <= 5 * a[k] and tgt >= risk:
@@ -52,7 +53,7 @@ def signals(m, tf=15, piv=3, mode='choch', rr=2.0, life=40):
                 ext = min(ext, l[k])
                 if c[k] > top:
                     continue
-                if h[k] >= bot and k > born:
+                if h[k] >= bot and k > born and (not confirm or c[k] < o[k]) and (not trend or (c[k] < e50[k] and e50[k] < e50[k - trend])):
                     risk = (top + 0.2 * a[k]) - c[k]
                     tgt = rr * risk if rr > 0 else c[k] - ext
                     if 0.3 * a[k] <= risk <= 5 * a[k] and tgt >= risk:
