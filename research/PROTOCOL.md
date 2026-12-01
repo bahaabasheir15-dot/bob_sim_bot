@@ -18,7 +18,14 @@ FOR THE USER must be in Egyptian Arabic (file names / settings / code stay in En
    without a clearly new mechanism.
 3. Data: `data/xauusd_plus_m1_2023_2026.npz` (load with `sim.data.load_npz`). Simulator: `sim/hiwin_sim.py`.
 
-## Baseline = v45.7 (the best version; every idea is compared to it)
+## Baseline update (2026-12-01): v45.75 is now the best version (confirmed in MT5 tester from $2,000)
+Compare new ideas to V4575 = V457 + `ldn_half_h=10` (London half-hold, `ldn_half_frac=0.5` default).
+- Fixed 0.01: 2023 +343 / 2024 +1,156 / 2025 +3,707 / 2026 +7,229 = 12,435, max DD 390 (year DD 390/84/296/315).
+- $5,000 -> 1,614,048, max DD 16.4%, worst month -7.5%, years +802 / +5,792 / +55,577 / +1,546,878.
+- $2,000 -> 910,948, max DD 18.4%, worst month -10.3%.
+- Deep sweep 2026-12-01 (`research/sweeps/`): 58 single-parameter changes around V4575 -> none improves every year; new gains must come from NEW engines.
+
+## Old baseline = v45.7 (the best version; every idea is compared to it)
 ```
 V457 = dict(use_b1=False, atr_hard_min_pct=0.14, recover_tp_atr=0.0, use_ldn=True, use_s4=True, use_trend=False,
  tr_risk_pct=0.25, ldn_sl_mult=1.75, sl_atr=7.0, tr_max_minlot_risk=1.0, use_night=True, night_sl_pct=0.5,

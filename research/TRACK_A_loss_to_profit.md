@@ -11,5 +11,5 @@ rebound sizing after a loss (log 77).
 5. ACCEPTED (2026-11-30: hold 10 h; 8/10/12 h pass; fixed 12,063 -> 12,435; $5k 1.61M DD 16.4%; candidate ea/XAU_HiWin_EA_v45_75.mq5, NOT tested in MT5) — London losing trade at 21:00: close half, keep half with stop at entry until 02:00 (not the full hold already rejected).
 6. REJECTED (2026-12-01 deep round: 12,435 -> 12,285, 0/4 years better) — Scalp basket stopped -> the NEXT scalp of the same day only in the direction of the move that stopped it.
 7. REJECTED (2026-12-01: impossible - gold opens 01:00 server, earlier entry just skips the night; 12,110) — Night engine: when yesterday's bot day was negative, enter 30 min earlier (01:05 -> 00:35) with the same stop.
-8. IN PROGRESS (2026-12-01T23:18Z) — Monday gap-fill engine: if gold opens Monday >= 0.3% away from Friday's close, trade back toward the close (target = Friday close, stop = gap size), small lot.
+8. REJECTED (2026-12-01: full fill loses (-293); half fill +98 but 2023 lower in all 7 settings; $5k 1.62M ~ same) — Monday gap-fill engine: if gold opens Monday >= 0.3% away from Friday's close, trade back toward the close (target = Friday close, stop = gap size), small lot.
 9. TODO — X1 stopped-out trade: if price re-breaks the same level within 2 H4 candles, re-enter with HALF risk (re-arm at full risk was rejected).

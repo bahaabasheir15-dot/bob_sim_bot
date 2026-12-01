@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    use_gap=False, gap_min_pct=0.3, gap_sl_mult=1.0, gap_tp_frac=1.0, gap_max_h=12.0, gap_risk_pct=0.25,
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
@@ -473,6 +474,8 @@ class Sim:
 
     def on_tick(self, bid, ask, t, k, newbar):
         P = self.p
+        if P['use_gap']:
+            self.manage_gap(bid, ask, t)
         # ---- UpdateDay
         mo = dt.datetime.utcfromtimestamp(t).month
         if mo != self.month:
@@ -561,7 +564,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -655,7 +658,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -837,7 +840,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if not (P['scalp_from'] <= sh < P['scalp_to']) or sh in P['scalp_block']:
@@ -1111,6 +1114,32 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_gap(self, bid, ask, t):
+        """ENGINE G: Monday open gap -> trade back toward Friday's last price."""
+        P = self.p
+        for x in list(self.pos):
+            if x.tag == 'G1' and t - x.t_open >= P['gap_max_h'] * 3600:
+                self.close_pos(x, bid if x.buy else ask, t, 'gap_time')
+        lt = getattr(self, 'gap_last', None)
+        self.gap_last = (t, bid)
+        if lt is None or t - lt[0] < 36 * 3600 or (t // 86400 + 3) % 7 != 0 or self.locked:
+            return
+        prev = lt[1]
+        gap = bid - prev
+        if abs(gap) / prev * 100.0 < P['gap_min_pct'] or any(x.tag == 'G1' for x in self.pos):
+            return
+        d = -1 if gap > 0 else 1
+        entry = ask if d == 1 else bid
+        sld = abs(gap) * P['gap_sl_mult']
+        eq = self.equity(bid, ask)
+        lot = eq * P['gap_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * 2 * P['gap_risk_pct'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('G1', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * abs(gap) * P['gap_tp_frac'], 2), t, sld)
 
     def manage_night(self, bid, ask, t):
         """ENGINE N: long gold from night_entry_min to night_exit_min (server minutes of day)."""
