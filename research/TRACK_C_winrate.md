@@ -10,5 +10,5 @@ Current: trade 74.6%, basket 80.9%; L1 59%, X1 69%, N1 81%, scalper 82%.
 5. REJECTED (2026-12-01: win flat 74.6%, L1 win 59.4->59.3%; 2024 lower in all 4 settings) — London: skip breakouts whose 5-min breakout candle closed in the lower/upper third (weak close) — win % and net.
 6. REJECTED (2026-12-01: run 1.0/1.5/2.0 daily ATR -> 11,407/12,254/12,390, win flat) — X1: skip breakouts when price already ran > 1.5 daily ATR today (late breakouts fail more).
 7. REJECTED (2026-12-01: body 0.3/0.5/0.7 -> win 70.0 -> 66.9-68.3%, net lower) — Scalper S6: require the fade candle body > 50% of its range.
-8. TODO — Scalper: skip entries in the 15 min before the daily rollover spread spike (23:45-00:15 server) - win % and net.
+8. IN PROGRESS (2026-12-02T02:12Z) — Scalper: skip entries in the 15 min before the daily rollover spread spike (23:45-00:15 server) - win % and net.
 9. TODO — Recovery-leg target slightly above average (group target avg + 0.1 ATR) - basket win % and net.
