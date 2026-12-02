@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    sw_rearm_k=0, sw_rearm_mult=0.5,
     ec_fast=0, ec_slow=50, ec_low=0.5,
     use_gap=False, gap_min_pct=0.3, gap_sl_mult=1.0, gap_tp_frac=1.0, gap_max_h=12.0, gap_risk_pct=0.25,
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
@@ -363,6 +364,8 @@ class Sim:
                 self.rb_last[fam] = g + sum(t_.net for t_ in self.trades[-3:] if t_.parent == x.id)
             else:
                 self.rb_last[fam] = g
+        if x.tag == 'X1' and why == 'sl' and self.p['sw_rearm_k'] > 0 and hasattr(x, 'swlv') and not getattr(x, 'rearmed', False):
+            self.sw_rearm = (1 if x.buy else -1, x.swlv, self.sw_k + self.p['sw_rearm_k'])
         if x.tag == 'L1' and why == 'sl':
             self.ldn_stop = (x.t_open // 86400, 1 if x.buy else -1)
         if self.p['ec_fast'] > 0 and x.tag not in ('H',):
@@ -1119,7 +1122,27 @@ class Sim:
                         if xx is not None:
                             xx.nlots = xx.lots * lot / ll
                 else:
-                    self.open_pos(tag, d == 1, lot, op, round(op - d * sld, 2), round(op + d * op * P['sw_tp_pct'] / 100.0, 2), t, sld)
+                    xo = self.open_pos(tag, d == 1, lot, op, round(op - d * sld, 2), round(op + d * op * P['sw_tp_pct'] / 100.0, 2), t, sld)
+                    if xo is not None:
+                        xo.swlv = lv
+        rr = getattr(self, 'sw_rearm', None)
+        if rr and not second and P['sw_rearm_k'] > 0:
+            d, lv, kmax = rr
+            if self.sw_k > kmax:
+                self.sw_rearm = None
+            elif ((d == 1 and ask >= lv) or (d == -1 and bid <= lv)) and not self.locked:
+                # the stopped breakout breaks its level again: one more try at reduced risk
+                self.sw_rearm = None
+                op = ask if d == 1 else bid
+                sld = op * P['sw_sl_pct'] / 100.0
+                eq = self.equity(bid, ask)
+                lot = eq * P['sw_risk_pct'] * P['sw_rearm_mult'] / 100.0 / (sld * P['contract'])
+                if lot >= 0.01 or sld * P['contract'] * 0.01 <= eq * P['sw_max_minlot_risk'] / 100.0:
+                    lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+                    xo = self.open_pos(tag, d == 1, lot, op, round(op - d * sld, 2), round(op + d * op * P['sw_tp_pct'] / 100.0, 2), t, sld)
+                    if xo is not None:
+                        xo.rearmed = True
+                        xo.nlots = xo.lots / P['sw_rearm_mult']
         if P['sw_be_pct'] > 0:
             for x in self.pos:
                 if x.tag != tag:
