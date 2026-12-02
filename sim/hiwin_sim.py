@@ -54,6 +54,7 @@ DEFAULTS = dict(
     brain_n=0, brain_low=0.5, brain_high=1.0, brain_min_fill=0.5, sc_pause_h=0.0,
     night_hold_h=0.0, night_hold_lock_pct=0.0, ldn_hold_h=0.0, ldn_hold_lock=0.0,
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
+    ec_fast=0, ec_slow=50, ec_low=0.5,
     use_gap=False, gap_min_pct=0.3, gap_sl_mult=1.0, gap_tp_frac=1.0, gap_max_h=12.0, gap_risk_pct=0.25,
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
@@ -309,6 +310,14 @@ class Sim:
                 return None              # brain_low = 0: this engine is in a losing run -> skip the trade
             if m != 1.0:
                 lots = max(0.01, math.floor(lots * m / 0.01 + 1e-9) * 0.01)
+        if self.p['ec_fast'] > 0 and tag not in ('R', 'RL', 'H'):
+            # equity-curve filter: the engine's own curve (per 0.01) below its slow average -> smaller size
+            cv = getattr(self, 'ec_curve', {}).get(self._family(tag))
+            if cv and len(cv) >= self.p['ec_slow']:
+                fast = sum(list(cv)[-self.p['ec_fast']:]) / self.p['ec_fast']
+                slow = sum(cv) / len(cv)
+                if fast < slow:
+                    lots = max(0.01, math.floor(lots * self.p['ec_low'] / 0.01 + 1e-9) * 0.01)
         if self.p['rb_mult'] != 1.0 and tag not in ('R', 'RL', 'H'):
             # rebound sizing: the engine's last closed trade lost -> its next trade is rb_mult x size
             fam = self._family(tag)
@@ -356,6 +365,13 @@ class Sim:
                 self.rb_last[fam] = g
         if x.tag == 'L1' and why == 'sl':
             self.ldn_stop = (x.t_open // 86400, 1 if x.buy else -1)
+        if self.p['ec_fast'] > 0 and x.tag not in ('H',):
+            import collections as _c
+            if not hasattr(self, 'ec_curve'):
+                self.ec_curve, self.ec_eq = {}, {}
+            fam = self._family(x.tag)
+            self.ec_eq[fam] = self.ec_eq.get(fam, 0.0) + (g - 2 * self._comm(x.lots)) / x.lots * 0.01
+            self.ec_curve.setdefault(fam, _c.deque(maxlen=self.p['ec_slow'])).append(self.ec_eq[fam])
         if self.p['brain_n'] > 0:
             import collections as _c
             fam = self._family(x.tag)
