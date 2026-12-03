@@ -38,6 +38,7 @@ DEFAULTS = dict(
     max_positions=2, friday_filter=True, friday_stop_hour=20,
     max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
+    rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
     commission_per_lot_side=3.0, leverage=100.0, contract=100.0,
     use_ldn=False, ldn_start=3, ldn_end=9, ldn_close=21, ldn_tp=1.0, ldn_lot_mult=0.5, ldn_against_mult=1.0, ldn_risk_pct=0.0, ldn_be_at=0.0, ldn_sl_mult=1.0, ldn_last_entry=19, ldn_min_rng_atr=0.0, ldn_max_rng_atr=99.0, ldn_min_rng_d1=0.0, ldn_max_rng_d1=99.0, ldn_buffer_atr=0.0, ldn_stop_entry=False, ldn_stop_on_ask=False, ldn_fill_at_level=False, ldn_be_lock=0.05, ldn_sar=False, ldn_max_minlot_risk=0.0,
@@ -715,6 +716,16 @@ class Sim:
         ids = {x.id for x in self.pos}
         for x in list(self.pos):
             if x.tag == 'R' and x.parent not in ids:
+                if getattr(x, 'rr_avg', None) is not None and not getattr(x, 'runner', False):
+                    d = 1 if x.buy else -1
+                    px_ = bid if x.buy else ask
+                    if (px_ - x.rr_avg) * d >= -0.05 * x.atr_e:
+                        x.runner = True
+                        x.sl = round(x.rr_avg - d * P['rr_sl_atr'] * x.atr_e, 2)
+                        x.tp = round(x.rr_target, 2)
+                        continue
+                if getattr(x, 'runner', False):
+                    continue
                 self.close_pos(x, bid if x.buy else ask, t, 'orphan')
         if self.locked:
             return
@@ -758,7 +769,11 @@ class Sim:
                 add = ((px - gsl) if x.buy else (gsl - px)) * lot * P['contract']
                 if add > 0 and eq > 0 and self.open_risk_pct(bid, ask) + add / eq * 100 > P['max_open_risk_pct']:
                     continue
-            self.open_pos('R', x.buy, lot, px, gsl, tp, t, a, parent=x.id)
+            self.open_pos('R', x.buy, lot, px, gsl, 0.0 if P['rec_runner'] else tp, t, a, parent=x.id)
+            if P['rec_runner'] and self.pos and self.pos[-1].tag == 'R' and self.pos[-1].parent == x.id:
+                lg = self.pos[-1]
+                lg.rr_avg = tp
+                lg.rr_target = x.op + (1 if x.buy else -1) * P['rr_tp_atr'] * a
             x.tp = tp
             x.sl = gsl
             for y in legs:
