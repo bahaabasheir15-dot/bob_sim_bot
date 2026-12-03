@@ -74,6 +74,7 @@ DEFAULTS = dict(
     rh_keep=False, rh_keep_lock=0.1, rh_trend=False, rh_adx=0.0,
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
+    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
 )
 
@@ -524,6 +525,8 @@ class Sim:
             self.locked = True
         if P['use_afade']:
             self.manage_afade(bid, ask, t)
+        if P['use_mturn']:
+            self.manage_mturn(bid, ask, t)
         if P['use_night']:
             self.manage_night(bid, ask, t)
         if P['sc_fri_close_h'] > 0 and (t // 86400 + 3) % 7 == 4 and (t % 86400) // 3600 >= P['sc_fri_close_h']:
@@ -586,7 +589,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -680,7 +683,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -862,7 +865,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if not (P['scalp_from'] <= sh < P['scalp_to']) or sh in P['scalp_block']:
@@ -1226,6 +1229,29 @@ class Sim:
             return
         lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
         self.open_pos('G1', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * abs(gap) * P['gap_tp_frac'], 2), t, sld)
+
+    def manage_mturn(self, bid, ask, t):
+        """ENGINE MT (month turn, research 2026-12-03): long at mt_entry_min (server) on the last trading day of the
+        month (next weekday is in a new month), held mt_hold_h hours, stop mt_sl_pct % below entry, no target."""
+        P = self.p
+        for x in list(self.pos):
+            if x.tag == 'MT' and t - x.t_open >= P['mt_hold_h'] * 3600:
+                self.close_pos(x, bid, t, 'mt_exit')
+        mod = (t % 86400) // 60
+        day = t // 86400
+        if getattr(self, 'mt_day', None) == day or not (P['mt_entry_min'] <= mod < P['mt_entry_min'] + 10):
+            return
+        self.mt_day = day
+        d0 = dt.datetime.utcfromtimestamp(t).date()
+        nxt = d0 + dt.timedelta(days=1)
+        while nxt.weekday() >= 5:
+            nxt += dt.timedelta(days=1)
+        if nxt.month == d0.month or self.locked or any(x.tag == 'MT' for x in self.pos):
+            return
+        sld = ask * P['mt_sl_pct'] / 100.0
+        lot = self.calc_lot(ask, sld, bid, ask) * P['mt_lot_mult']
+        lot = max(0.01, math.floor(lot / 0.01 + 1e-9) * 0.01)
+        self.open_pos('MT', True, lot, ask, round(ask - sld, 2), 0.0, t, sld)
 
     def manage_night(self, bid, ask, t):
         """ENGINE N: long gold from night_entry_min to night_exit_min (server minutes of day)."""
