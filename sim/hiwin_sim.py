@@ -74,6 +74,7 @@ DEFAULTS = dict(
     rh_keep=False, rh_keep_lock=0.1, rh_trend=False, rh_adx=0.0,
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
+    hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
 )
@@ -296,6 +297,23 @@ class Sim:
         return 'SC' if tag in ('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S0', 'R') else \
                'L1' if tag in ('L1', 'RL') else 'X1' if tag in ('X1', 'X2') else tag
 
+    def hm_state(self, fam):
+        """Engine health monitor (z-score of the last hm_n results vs the engine's own earlier results, walk-forward).
+        Degraded below hm_z_off, healthy again above hm_z_on (hysteresis). Returns True while degraded."""
+        P = self.p
+        h = self.hm_hist.get(fam, [])
+        n = P['hm_n']
+        st = self.hm_flag.get(fam, False)
+        if len(h) >= P['hm_min'] + n:
+            base = np.array(h[:-n]); mu = base.mean(); sd = base.std() + 1e-9
+            z = (sum(h[-n:]) - n * mu) / (sd * n ** 0.5)
+            if not st and z < P['hm_z_off']:
+                st = True
+            elif st and z > P['hm_z_on']:
+                st = False
+            self.hm_flag[fam] = st
+        return st
+
     def brain_mult(self, tag):
         """Learning layer: each engine family keeps its last brain_n results (per 0.01 lot).
         Losing streak -> trade it at brain_low x size; winning -> brain_high x."""
@@ -307,6 +325,10 @@ class Sim:
         return P['brain_low'] if sm < 0 else P['brain_high']
 
     def open_pos(self, tag, buy, lots, price, sl, tp, t, atr_e, parent=0):
+        if self.p['hm_on'] and tag not in ('R', 'RL', 'H'):
+            # health monitor: the engine's last hm_n results (per 0.01) far below its own history -> smaller size
+            if self.hm_state(self._family(tag)):
+                lots = max(0.01, math.floor(lots * self.p['hm_mult'] / 0.01 + 1e-9) * 0.01)
         if self.p['brain_n'] > 0 and tag not in ('R', 'RL'):
             m = self.brain_mult(tag)
             if m <= 0:
@@ -381,6 +403,8 @@ class Sim:
             fam = self._family(x.tag)
             self.ec_eq[fam] = self.ec_eq.get(fam, 0.0) + (g - 2 * self._comm(x.lots)) / x.lots * 0.01
             self.ec_curve.setdefault(fam, _c.deque(maxlen=self.p['ec_slow'])).append(self.ec_eq[fam])
+        if self.p['hm_on']:
+            self.hm_hist.setdefault(self._family(x.tag), []).append((g - 2 * self._comm(x.lots)) / x.lots * 0.01)
         if self.p['brain_n'] > 0:
             import collections as _c
             fam = self._family(x.tag)
@@ -426,6 +450,8 @@ class Sim:
         self.brain = {}
         self.rh_done = set()
         self.rb_last = {}
+        self.hm_hist = {}
+        self.hm_flag = {}
         self.rh_on = any(P['rh_%s_at' % f] > 0 for f in ('sc', 'l1', 'x1', 'n1'))
         self.sc_pause_until = 0
         self.lock_day = None
