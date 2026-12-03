@@ -38,6 +38,22 @@ How to judge an engine (on top of the PROTOCOL rules):
 10. TODO — If none of 1-9 pass: write 5 new engine ideas from gold-specific behaviour seen in the trade logs
     (times of day where v45.75 does NOT trade, regimes where it loses) and test them.
 
+Added 2026-12-03 from an internet review (papers on gold intraday timing; Quantpedia; strategy catalogues):
+11. TODO — Intraday momentum (Gao-Han-Li-Zhou 2018; Chinese gold futures study): the return from the previous day's
+    close to the first 30 min after 15:30 server (NY open) predicts the last 30-60 min before 23:00; trade the last
+    hour in that direction. Also test the London open (10:00) version.
+12. TODO — London fix timing (Baur; "Fixing the fix"): gold tended to fall between the London AM fix (12:30 server)
+    and PM fix (17:00 server) and rise from PM fix to next AM fix. Test a short 12:30->17:00 and a long 17:00->next
+    12:30 (night engine N1 already covers 01:05-04:00; make sure it does not double it).
+13. TODO — Weekday effect per engine and as a stand-alone (Tokyo/London/NY weekday paper): accept only if the same
+    weekday is weak/strong in all 4 years.
+14. TODO — Holiday drift (Quantpedia Thanksgiving/Christmas): long gold the day before US holidays, exit next day.
+15. TODO — FOMC-day drift: long/short gold from 2 h before to 2 h after FOMC statements (heuristic dates or a list).
+16. TODO — Daily pivot points (classic P/R1/S1): fade the first touch of R1/S1 in the London/NY session with a stop
+    beyond R2/S2; compare with the scalper (no overlap).
+17. TODO — Keltner/volatility-channel pullback on M5 (public "pullback window" XAUUSD strategy, PF ~1.6 self-reported).
+18. TODO — TD Sequential 9/13 exhaustion as an EXIT for X1 / London (not entry).
+
 Record exactly as PROTOCOL.md says (track letter D, heading `## [د] <date> — <idea>`), one line in results.jsonl
 with the flat schema (date, track, idea, decision, y2023..y2026, total, dd, win_pct, acc5k_final, acc5k_dd,
 acc2k_final, acc2k_dd, note).
