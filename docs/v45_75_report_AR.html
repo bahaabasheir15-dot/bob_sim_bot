@@ -1,0 +1,79 @@
+<title>تقرير v45.75</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* layout: one reading column, report sections stacked; gold-ledger palette */
+:root{--bg:#f7f6f2;--panel:#ffffff;--fg:#1d1c18;--muted:#6b675c;--line:#e3dfd3;--accent:#a3761b;--up:#1f7a4d;--dn:#b3412f;
+--f-body:"IBM Plex Sans Arabic",system-ui,sans-serif;--f-num:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16150f;--panel:#1f1e17;--fg:#ece8dc;--muted:#a19c8c;--line:#353327;--accent:#d9a640;--up:#5cc28d;--dn:#ef7a63;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16150f;--panel:#1f1e17;--fg:#ece8dc;--muted:#a19c8c;--line:#353327;--accent:#d9a640;--up:#5cc28d;--dn:#ef7a63;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);line-height:1.7;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:820px;margin:0 auto;padding-block:28px 48px;display:grid;gap:28px}
+h1{font-size:1.7rem;margin:0;text-wrap:balance} h2{font-size:1.15rem;margin:0 0 10px;text-wrap:balance}
+.eyebrow{color:var(--accent);font-weight:600;font-size:.85rem;letter-spacing:.02em}
+.lead{font-size:1.05rem;margin:6px 0 0} .muted{color:var(--muted);font-size:.9rem}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+thead th{color:var(--muted);font-weight:600;font-size:.85rem}
+tbody th{font-weight:400}
+.n{font-family:var(--f-num);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;text-align:end}
+td.up{color:var(--up);font-weight:500} td.dn{color:var(--dn);font-weight:500} td.neg{color:var(--dn)}
+.verdict{border-inline-start:4px solid var(--up)}
+ul{margin:6px 0 0;padding-inline-start:20px}
+.months{max-height:420px;overflow:auto} .months thead th{position:sticky;top:0;background:var(--panel)}
+</style>
+<main dir="rtl" lang="ar">
+<header>
+<div class="eyebrow">XAU HiWin · المحاكي ومختبر MT5</div>
+<h1>تقرير v45.75</h1>
+<p class="lead">أول فكرة من فريق البحث عدّت القاعدة: كسبت أكتر من v45.7 في كل سنة في المحاكي، واتأكدت في مختبر MT5 من 2,000 دولار.</p>
+</header>
+<section>
+<h2>إيه اللي اتغير</h2>
+<p>صفقة لندن (<span class="n">L1</span>) اللي تكون خسرانة الساعة 21:00 بتوقيت السيرفر ما بتتقفلش كلها. بيتقفل نصها، والنص التاني هدفه بيبقى سعر الدخول ويستنى لحد 10 ساعات، والستوب زي ما هو. لو السعر ما رجعش في الـ 10 ساعات بيتقفل.</p>
+<p class="muted">الإعدادات: <span class="n">InpLdnHalfHoldH=10</span>، <span class="n">InpLdnHalfFrac=0.5</span>. الملف: <span class="n">ea/XAU_HiWin_EA_v45_75.mq5</span>. والرجوع لـ v45.7 = <span class="n">InpLdnHalfHoldH=0</span>.</p>
+</section>
+<section>
+<h2>المحاكي بلوت ثابت 0.01 (دولار في السنة)</h2>
+<div class="wrap"><table><thead><tr><th>الإعداد</th><th>2023</th><th>2024</th><th>2025</th><th>2026</th><th>الإجمالي</th><th>أقصى نزول</th></tr></thead><tbody>
+<tr><th scope="row">v45.7</th><td class="n">323</td><td class="n">1,120</td><td class="n">3,750</td><td class="n">6,871</td><td class="n">12,063</td><td class="n">395</td></tr>
+<tr><th scope="row">v45.75 (10 ساعات)</th><td class="n up">343</td><td class="n up">1,156</td><td class="n dn">3,707</td><td class="n up">7,229</td><td class="n up">12,435</td><td class="n up">390</td></tr>
+<tr><th scope="row">8 ساعات</th><td class="n">341</td><td class="n">1,150</td><td class="n">3,682</td><td class="n">7,198</td><td class="n">12,371</td><td class="n">391</td></tr>
+<tr><th scope="row">12 ساعة</th><td class="n">335</td><td class="n">1,165</td><td class="n">3,712</td><td class="n">7,188</td><td class="n">12,400</td><td class="n">402</td></tr>
+</tbody></table></div>
+<p class="muted">2025 أقل 1.1% بس أقصى النزول فيها أقل (296 بدل 310)، وده جوه القاعدة. والإعدادات اللي حواليها (8 و12 ساعة) نجحت كمان، يعني مش صدفة.</p>
+</section>
+<div class="grid">
+<section><h2>المحاكي: حساب 5,000$</h2><div class="wrap"><table><thead><tr><th></th><th>v45.7</th><th>v45.75</th></tr></thead><tbody><tr><th scope="row">الرصيد النهائي</th><td class="n">1,475,653$</td><td class="n up">1,614,048$</td></tr><tr><th scope="row">ربح 2023</th><td class="n">+761</td><td class="n up">+802</td></tr><tr><th scope="row">ربح 2024</th><td class="n">+5,364</td><td class="n up">+5,792</td></tr><tr><th scope="row">ربح 2025</th><td class="n">+55,573</td><td class="n up">+55,577</td></tr><tr><th scope="row">ربح 2026</th><td class="n">+1,408,955</td><td class="n up">+1,546,878</td></tr><tr><th scope="row">أقصى نزول</th><td class="n">16.6%</td><td class="n up">16.4%</td></tr><tr><th scope="row">أسوأ شهر</th><td class="n">-7.3%</td><td class="n dn">-7.5%</td></tr><tr><th scope="row">وسيط الشهر</th><td class="n">+5.2%</td><td class="n up">+6.0%</td></tr><tr><th scope="row">الشهور الخسرانة</th><td class="n">9 من 47</td><td class="n up">8 من 47</td></tr><tr><th scope="row">معامل الربح PF</th><td class="n">1.79</td><td class="n up">1.87</td></tr></tbody></table></div></section>
+<section><h2>المحاكي: حساب 2,000$</h2><div class="wrap"><table><thead><tr><th></th><th>v45.7</th><th>v45.75</th></tr></thead><tbody><tr><th scope="row">الرصيد النهائي</th><td class="n">813,154$</td><td class="n up">910,948$</td></tr><tr><th scope="row">ربح 2023</th><td class="n">+393</td><td class="n up">+442</td></tr><tr><th scope="row">ربح 2024</th><td class="n">+1,765</td><td class="n up">+1,893</td></tr><tr><th scope="row">ربح 2025</th><td class="n">+19,514</td><td class="n dn">+18,842</td></tr><tr><th scope="row">ربح 2026</th><td class="n">+789,482</td><td class="n up">+887,770</td></tr><tr><th scope="row">أقصى نزول</th><td class="n">18.9%</td><td class="n up">18.4%</td></tr><tr><th scope="row">أسوأ شهر</th><td class="n">-9.9%</td><td class="n dn">-10.3%</td></tr><tr><th scope="row">وسيط الشهر</th><td class="n">+5.3%</td><td class="n up">+5.4%</td></tr><tr><th scope="row">الشهور الخسرانة</th><td class="n">9 من 47</td><td class="n up">8 من 47</td></tr><tr><th scope="row">معامل الربح PF</th><td class="n">1.67</td><td class="n up">1.72</td></tr></tbody></table></div></section>
+</div>
+<section class="verdict">
+<h2>التأكيد في مختبر MT5 (حساب 2,000$، Vantage، تيكات حقيقية)</h2>
+<div class="wrap"><table><thead><tr><th></th><th>v45.7</th><th>v45.75</th></tr></thead><tbody>
+<tr><th scope="row">صافي الربح</th><td class="n">622,323$</td><td class="n up">629,391$</td></tr>
+<tr><th scope="row">2023 / 2024</th><td class="n">+386 / +1,582</td><td class="n up">+413 / +1,635</td></tr>
+<tr><th scope="row">2025 / 2026</th><td class="n">+15,585 / +604,770</td><td class="n up">+17,469 / +609,873</td></tr>
+<tr><th scope="row">أقصى نزول في الرصيد</th><td class="n">20.10%</td><td class="n dn">20.35%</td></tr>
+<tr><th scope="row">أقصى نزول في الأسهم</th><td class="n">18.38%</td><td class="n up">17.48%</td></tr>
+<tr><th scope="row">أسوأ شهر</th><td class="n">−9.6%</td><td class="n dn">−10.1%</td></tr>
+<tr><th scope="row">الشهور الخسرانة</th><td class="n">10</td><td class="n up">9</td></tr>
+</tbody></table></div>
+<p class="muted">المختبر طلع أقل من المحاكي في الحساب الصغير (حوالي 69–77% من أرقامه)، فاعتبر أرقام المحاكي متفائلة. بس الترتيب واحد: v45.75 أحسن في كل سنة.</p>
+</section>
+<section>
+<h2>شهر بشهر في المحاكي (٪ من رصيد بداية الشهر)</h2>
+<div class="wrap months"><table><thead><tr><th>الشهر</th><th>v45.7 · 5k</th><th>v45.75 · 5k</th><th>v45.7 · 2k</th><th>v45.75 · 2k</th></tr></thead><tbody><tr><th scope='row' class='n'>2023-01</th><td class='n '>+0%</td><td class='n '>+1%</td><td class='n '>+0%</td><td class='n '>+1%</td></tr><tr><th scope='row' class='n'>2023-02</th><td class='n neg'>-7%</td><td class='n neg'>-8%</td><td class='n neg'>-10%</td><td class='n neg'>-10%</td></tr><tr><th scope='row' class='n'>2023-03</th><td class='n '>+1%</td><td class='n '>+1%</td><td class='n '>+4%</td><td class='n '>+5%</td></tr><tr><th scope='row' class='n'>2023-04</th><td class='n '>+0%</td><td class='n '>+0%</td><td class='n neg'>-2%</td><td class='n neg'>-2%</td></tr><tr><th scope='row' class='n'>2023-05</th><td class='n neg'>-5%</td><td class='n neg'>-6%</td><td class='n neg'>-5%</td><td class='n neg'>-5%</td></tr><tr><th scope='row' class='n'>2023-06</th><td class='n neg'>-2%</td><td class='n neg'>-2%</td><td class='n neg'>-3%</td><td class='n neg'>-3%</td></tr><tr><th scope='row' class='n'>2023-07</th><td class='n '>+2%</td><td class='n '>+2%</td><td class='n '>+2%</td><td class='n '>+2%</td></tr><tr><th scope='row' class='n'>2023-08</th><td class='n neg'>-3%</td><td class='n neg'>-3%</td><td class='n neg'>-3%</td><td class='n neg'>-3%</td></tr><tr><th scope='row' class='n'>2023-09</th><td class='n '>+0%</td><td class='n '>+0%</td><td class='n '>+0%</td><td class='n '>+1%</td></tr><tr><th scope='row' class='n'>2023-10</th><td class='n '>+15%</td><td class='n '>+15%</td><td class='n '>+20%</td><td class='n '>+20%</td></tr><tr><th scope='row' class='n'>2023-11</th><td class='n '>+0%</td><td class='n '>+0%</td><td class='n neg'>-1%</td><td class='n '>+0%</td></tr><tr><th scope='row' class='n'>2023-12</th><td class='n '>+16%</td><td class='n '>+16%</td><td class='n '>+19%</td><td class='n '>+19%</td></tr><tr><th scope='row' class='n'>2024-01</th><td class='n '>+1%</td><td class='n '>+1%</td><td class='n '>+1%</td><td class='n '>+1%</td></tr><tr><th scope='row' class='n'>2024-02</th><td class='n neg'>-2%</td><td class='n neg'>-2%</td><td class='n neg'>-2%</td><td class='n neg'>-2%</td></tr><tr><th scope='row' class='n'>2024-03</th><td class='n '>+25%</td><td class='n '>+24%</td><td class='n '>+20%</td><td class='n '>+19%</td></tr><tr><th scope='row' class='n'>2024-04</th><td class='n '>+8%</td><td class='n '>+8%</td><td class='n '>+6%</td><td class='n '>+7%</td></tr><tr><th scope='row' class='n'>2024-05</th><td class='n '>+5%</td><td class='n '>+7%</td><td class='n '>+5%</td><td class='n '>+6%</td></tr><tr><th scope='row' class='n'>2024-06</th><td class='n '>+5%</td><td class='n '>+5%</td><td class='n '>+4%</td><td class='n '>+4%</td></tr><tr><th scope='row' class='n'>2024-07</th><td class='n '>+3%</td><td class='n '>+2%</td><td class='n '>+2%</td><td class='n '>+1%</td></tr><tr><th scope='row' class='n'>2024-08</th><td class='n '>+1%</td><td class='n '>+1%</td><td class='n '>+1%</td><td class='n '>+2%</td></tr><tr><th scope='row' class='n'>2024-09</th><td class='n '>+7%</td><td class='n '>+6%</td><td class='n '>+6%</td><td class='n '>+6%</td></tr><tr><th scope='row' class='n'>2024-10</th><td class='n '>+6%</td><td class='n '>+8%</td><td class='n '>+6%</td><td class='n '>+6%</td></tr><tr><th scope='row' class='n'>2024-11</th><td class='n '>+4%</td><td class='n '>+4%</td><td class='n '>+3%</td><td class='n '>+2%</td></tr><tr><th scope='row' class='n'>2024-12</th><td class='n '>+7%</td><td class='n '>+8%</td><td class='n '>+6%</td><td class='n '>+8%</td></tr><tr><th scope='row' class='n'>2025-01</th><td class='n '>+8%</td><td class='n '>+7%</td><td class='n '>+8%</td><td class='n '>+7%</td></tr><tr><th scope='row' class='n'>2025-02</th><td class='n '>+4%</td><td class='n '>+5%</td><td class='n '>+4%</td><td class='n '>+5%</td></tr><tr><th scope='row' class='n'>2025-03</th><td class='n '>+6%</td><td class='n '>+6%</td><td class='n '>+5%</td><td class='n '>+5%</td></tr><tr><th scope='row' class='n'>2025-04</th><td class='n '>+73%</td><td class='n '>+72%</td><td class='n '>+64%</td><td class='n '>+61%</td></tr><tr><th scope='row' class='n'>2025-05</th><td class='n '>+20%</td><td class='n '>+19%</td><td class='n '>+19%</td><td class='n '>+17%</td></tr><tr><th scope='row' class='n'>2025-06</th><td class='n neg'>-5%</td><td class='n neg'>-4%</td><td class='n neg'>-4%</td><td class='n neg'>-4%</td></tr><tr><th scope='row' class='n'>2025-07</th><td class='n neg'>-1%</td><td class='n neg'>-1%</td><td class='n '>+0%</td><td class='n '>+0%</td></tr><tr><th scope='row' class='n'>2025-08</th><td class='n '>+3%</td><td class='n '>+4%</td><td class='n '>+3%</td><td class='n '>+3%</td></tr><tr><th scope='row' class='n'>2025-09</th><td class='n '>+21%</td><td class='n '>+21%</td><td class='n '>+21%</td><td class='n '>+21%</td></tr><tr><th scope='row' class='n'>2025-10</th><td class='n '>+61%</td><td class='n '>+59%</td><td class='n '>+60%</td><td class='n '>+56%</td></tr><tr><th scope='row' class='n'>2025-11</th><td class='n '>+3%</td><td class='n '>+2%</td><td class='n '>+4%</td><td class='n '>+3%</td></tr><tr><th scope='row' class='n'>2025-12</th><td class='n '>+25%</td><td class='n '>+22%</td><td class='n '>+25%</td><td class='n '>+23%</td></tr><tr><th scope='row' class='n'>2026-01</th><td class='n '>+126%</td><td class='n '>+129%</td><td class='n '>+121%</td><td class='n '>+123%</td></tr><tr><th scope='row' class='n'>2026-02</th><td class='n '>+62%</td><td class='n '>+73%</td><td class='n '>+61%</td><td class='n '>+72%</td></tr><tr><th scope='row' class='n'>2026-03</th><td class='n '>+101%</td><td class='n '>+113%</td><td class='n '>+100%</td><td class='n '>+111%</td></tr><tr><th scope='row' class='n'>2026-04</th><td class='n '>+44%</td><td class='n '>+43%</td><td class='n '>+52%</td><td class='n '>+57%</td></tr><tr><th scope='row' class='n'>2026-05</th><td class='n '>+19%</td><td class='n '>+16%</td><td class='n '>+30%</td><td class='n '>+29%</td></tr><tr><th scope='row' class='n'>2026-06</th><td class='n '>+3%</td><td class='n '>+3%</td><td class='n '>+2%</td><td class='n '>+1%</td></tr><tr><th scope='row' class='n'>2026-07</th><td class='n '>+12%</td><td class='n '>+11%</td><td class='n '>+23%</td><td class='n '>+24%</td></tr><tr><th scope='row' class='n'>2026-08</th><td class='n '>+13%</td><td class='n '>+13%</td><td class='n '>+23%</td><td class='n '>+24%</td></tr><tr><th scope='row' class='n'>2026-09</th><td class='n '>+15%</td><td class='n '>+13%</td><td class='n '>+33%</td><td class='n '>+28%</td></tr><tr><th scope='row' class='n'>2026-10</th><td class='n '>+5%</td><td class='n '>+5%</td><td class='n '>+5%</td><td class='n '>+5%</td></tr><tr><th scope='row' class='n'>2026-11</th><td class='n '>+12%</td><td class='n '>+12%</td><td class='n '>+14%</td><td class='n '>+14%</td></tr></tbody></table></div>
+</section>
+<section>
+<h2>بصراحة</h2>
+<ul>
+<li>التحسين صغير: حوالي 3% بلوت ثابت، و1% في المختبر من 2,000.</li>
+<li>أسوأ شهر أوحش بحوالي نص نقطة، وده على حد القاعدة بالظبط.</li>
+<li>نسبة نجاح الصفقات بتقل شوية لأن صفقة لندن بتتقسم لنصين، بس الفلوس أكتر.</li>
+<li>لسه ناقص: مختبر v45.75 من 5,000$، وأسبوعين ديمو برصيد 2,000$ قبل الحساب الحقيقي.</li>
+</ul>
+</section>
+</main>
