@@ -9,6 +9,7 @@ FOR THE USER must be in Egyptian Arabic (file names / settings / code stay in En
 | A | `research/TRACK_A_loss_to_profit.md` | turn losing trades / baskets / days into profit (rescue, exits, re-entries) |
 | B | `research/TRACK_B_keep_profit.md`    | keep what was won: lower max DD and worst month, fix calm years (2023) |
 | C | `research/TRACK_C_winrate.md`        | raise the win rate (trade level AND basket level) WITHOUT lowering net profit |
+| D | `research/TRACK_D_new_engines.md`    | NEW independent engines to make the bot much stronger (3 runs a day) |
 
 ## Setup (every run)
 1. Repository `bahaabasheir15-dot/bob_sim_bot`. `git fetch origin claude/bot-analysis-optimization-82i7f1` and merge
@@ -63,7 +64,7 @@ V457 = dict(use_b1=False, atr_hard_min_pct=0.14, recover_tp_atr=0.0, use_ldn=Tru
 - Track file: status `ACCEPTED` / `REJECTED (<one-line reason>)`.
 - `research/RESULTS_AR.md`: append `## [<track letter>] <date> — <idea>` in Egyptian Arabic: the idea in simple words,
   numbers per year (fixed lot) + account runs, the decision and why. Short.
-- `research/results.jsonl`: append ONE json line:
+- `research/results.jsonl`: append ONE json line (ALWAYS this flat schema):
   `{"date":"YYYY-MM-DD","track":"A","idea":"<short Arabic title>","decision":"ACCEPTED|REJECTED",
     "y2023":..,"y2024":..,"y2025":..,"y2026":..,"total":..,"dd":..,"win_pct":..,
     "acc5k_final":..,"acc5k_dd":..,"acc2k_final":..,"acc2k_dd":..,"note":"<one Arabic line>"}`

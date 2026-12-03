@@ -1,0 +1,43 @@
+# Track D — NEW INDEPENDENT ENGINES (goal: make the bot much stronger, ideally double the profit per unit of risk)
+Runs 3 times a day (10:23, 14:37, 21:49 Cairo). Tuning the current engines is exhausted (deep round 2026-12-01:
+58 settings, nothing). Big gains came only from new engines that earn at OTHER times / in OTHER regimes
+(X1 = +60%, night N1). So this track builds and tests one NEW engine (or a new version of one) per run.
+Baseline = v45.75 (`ldn_half_h=10, ldn_half_frac=0.5` on top of V457 in research/PROTOCOL.md).
+Status: TODO / IN PROGRESS (time) / ACCEPTED / REJECTED (reason).
+
+How to judge an engine (on top of the PROTOCOL rules):
+- First test the engine ALONE (fixed 0.01): it must be positive in at least 3 of 4 years, PF >= 1.15, >= 60 trades.
+- Then ADD it to v45.75: every year better at fixed lot; account runs $5,000 and $2,000: max DD not higher by more
+  than 0.5 pt and worst month not worse by more than 0.5 pt. Also report monthly correlation with v45.75 and the
+  return / max DD ratio (the real "stronger" measure).
+- 3 of 5 nearby settings must pass. Never accept a risk increase as an improvement.
+- Write the engine as a NEW sim parameter, default OFF (sim/hiwin_sim.py) so v45.75 is reproduced exactly when off.
+- Already rejected, do not repeat: silver (log 41), Monday gap fill, NY breakout, previous-day breakout, fading London,
+  liquidity sweep, FVG / order block / CHoCH / MA21 retest / RSI / Ichimoku / S&R rejection (log 79-85), fast M1 scalping
+  (log 78), counter-trade rescue H (log 77), trend T1 H1 (off since v45.5), X2 second Beaver set.
+
+1. TODO — Asian-range fade AF (sim param `use_afade`, track B 2026-12-03: every year better, $2k better, but $5k DD
+   16.4 -> 19.4% in March 2026) ONLY when no scalp basket is open and no scalp basket was stopped today; also try AF
+   with its own daily loss cap (stop AF for the day after one loss). Goal: keep its 2023 gain (+60%) without the DD.
+2. TODO — Pre-New-York continuation: if gold moved >= 0.5 daily ATR from the 10:00 open by 15:00 server, trade in that
+   direction at 15:30 (stop 0.6 x that move, target 1R, close 19:00). Check every year.
+3. TODO — Daily NR7 / inside-day compression breakout: after the narrowest range of 7 days, stop orders at that day's
+   high/low for the next day, stop = the range, target 2 x range, close at day end. Small risk (0.25%).
+4. TODO — Month-turn flow: long at the close of the last trading day of the month, exit after 1 / 2 / 3 days, stop 1%.
+   Accept only if positive in every year and adds without raising DD.
+5. TODO — US data-release drift: on NFP / CPI days (heuristic dates), after the first 15 minutes from 15:30 server,
+   trade in the direction of that 15-minute candle, stop = its range, target 2R, close 19:00.
+6. TODO — Big-day reversal: after a day that moved >= 2 daily ATRs, fade at the next day's 10:00 with stop 1 ATR,
+   target 1 ATR, close 21:00 (the opposite of the night engine's continuation; check that it does not cancel N1).
+7. TODO — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
+   side, stop = half the range, target = range, close Friday 20:00.
+8. TODO — Second X1 channel as a separate engine on a FASTER channel (48 H4 bars) with half risk and NO overlap with
+   X1 in the same direction (X2 = second Beaver set with a 0.5% TP was rejected; this one keeps the 3% TP).
+9. TODO — Daily Donchian 20/55 trend engine (enter on a D1 close beyond the 20-day channel, chandelier exit 3 ATR,
+   0.25% risk); compare with X1 so it is not the same trades.
+10. TODO — If none of 1-9 pass: write 5 new engine ideas from gold-specific behaviour seen in the trade logs
+    (times of day where v45.75 does NOT trade, regimes where it loses) and test them.
+
+Record exactly as PROTOCOL.md says (track letter D, heading `## [د] <date> — <idea>`), one line in results.jsonl
+with the flat schema (date, track, idea, decision, y2023..y2026, total, dd, win_pct, acc5k_final, acc5k_dd,
+acc2k_final, acc2k_dd, note).
