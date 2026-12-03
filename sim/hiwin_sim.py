@@ -60,7 +60,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
-    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0,
+    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
@@ -356,6 +356,10 @@ class Sim:
         self.balance += g - self._comm(x.lots)
         self.pos.remove(x)
         self.peak = max(self.peak, self.balance)
+        if why == 'sl' and x.tag in ('S1', 'S4', 'S5', 'S6', 'R'):
+            self.sc_sl_day = int(t) // 86400
+        if x.tag == 'AF' and g < 0:
+            self.af_loss_day = int(t) // 86400
         if why == 'sl' and x.tag != 'H':
             for h in self.pos:
                 if h.tag == 'H' and h.parent == x.id:
@@ -1189,6 +1193,12 @@ class Sim:
         buf = P['af_buf'] * rng
         d = -1 if bid >= st[1] + buf else 1 if bid <= st[2] - buf else 0
         if d == 0 or d in st[3] or any(x.tag == 'AF' for x in self.pos):
+            return
+        if P['af_need_flat'] and any(x.tag in ('S1', 'S4', 'S5', 'S6', 'R') for x in self.pos):
+            return
+        if P['af_skip_sc_sl'] and getattr(self, 'sc_sl_day', -1) == day:
+            return
+        if P['af_loss_stop'] and getattr(self, 'af_loss_day', -1) == day:
             return
         st[3].add(d)
         entry = ask if d == 1 else bid
