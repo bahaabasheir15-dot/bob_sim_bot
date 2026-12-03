@@ -9,5 +9,5 @@ volatility-regime model, ML trade filter, profit-lock floor (cut 2025/26), alloc
 5. REJECTED (2026-12-01: every width window lower (9,516-11,016 vs 12,063); narrow channels made 2023 money; $5k 1.12M) — X1 only when the 120-H4 channel width is between 3% and 12% (calm 2023 channels too narrow?) — re-check with account runs.
 6. REJECTED (2026-12-01: close 19/20/21 -> 12,297/12,400/12,431, 1-2/4 years) — Friday: close all scalp baskets at 20:00 server Friday (no weekend gap risk) — check every year.
 7. REJECTED (2026-12-02: every year lower; 20/50 $5k 1.27M DD 14.6% vs 1.61M 16.4% - weaker trade-off than the v45.8 brain) — Equity-curve filter per engine: trade an engine at 0.5x when its own 20-trade equity curve is below its 50-trade average.
-8. TODO — Companion engine for calm years: Asian-range fade (sell top / buy bottom of 00-07 range when daily ATR is low) at 0.25x lot - check 2023 and correlation.
+8. IN PROGRESS (2026-12-03 00:50 UTC) — Companion engine for calm years: Asian-range fade (sell top / buy bottom of 00-07 range when daily ATR is low) at 0.25x lot - check 2023 and correlation.
 9. TODO — X1 channel H1 version (sw_n on H1 bars) as a separate small engine X3 at 0.25% risk - more trades in calm years?
