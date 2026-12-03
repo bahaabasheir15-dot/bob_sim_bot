@@ -16,7 +16,7 @@ How to judge an engine (on top of the PROTOCOL rules):
   liquidity sweep, FVG / order block / CHoCH / MA21 retest / RSI / Ichimoku / S&R rejection (log 79-85), fast M1 scalping
   (log 78), counter-trade rescue H (log 77), trend T1 H1 (off since v45.5), X2 second Beaver set.
 
-1. TODO — Asian-range fade AF (sim param `use_afade`, track B 2026-12-03: every year better, $2k better, but $5k DD
+1. IN PROGRESS (2026-12-03 21:00 UTC) — Asian-range fade AF (sim param `use_afade`, track B 2026-12-03: every year better, $2k better, but $5k DD
    16.4 -> 19.4% in March 2026) ONLY when no scalp basket is open and no scalp basket was stopped today; also try AF
    with its own daily loss cap (stop AF for the day after one loss). Goal: keep its 2023 gain (+60%) without the DD.
 2. TODO — Pre-New-York continuation: if gold moved >= 0.5 daily ATR from the 10:00 open by 15:00 server, trade in that
