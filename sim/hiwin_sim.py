@@ -60,6 +60,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
+    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
@@ -521,6 +522,8 @@ class Sim:
         elif P['daily_loss_pct'] > 0 and not self.locked and \
                 self.day_start - self.balance >= self.day_start * P['daily_loss_pct'] / 100.0:
             self.locked = True
+        if P['use_afade']:
+            self.manage_afade(bid, ask, t)
         if P['use_night']:
             self.manage_night(bid, ask, t)
         if P['sc_fri_close_h'] > 0 and (t // 86400 + 3) % 7 == 4 and (t % 86400) // 3600 >= P['sc_fri_close_h']:
@@ -583,7 +586,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -677,7 +680,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -859,7 +862,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if not (P['scalp_from'] <= sh < P['scalp_to']) or sh in P['scalp_block']:
@@ -1153,6 +1156,50 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_afade(self, bid, ask, t):
+        """ENGINE AF: fade the Asian range (af_start..af_end server h) on quiet days:
+        sell first touch of the top, buy first touch of the bottom, TP toward the middle."""
+        P = self.p
+        h = (t % 86400) // 3600
+        day = t // 86400
+        for x in list(self.pos):
+            if x.tag == 'AF' and (h >= P['af_close'] or x.t_open // 86400 != day):
+                self.close_pos(x, bid if x.buy else ask, t, 'af_time')
+        st = getattr(self, 'af_st', None)
+        if st is None or st[0] != day:
+            st = self.af_st = [day, -1e18, 1e18, set()]
+        if P['af_start'] <= h < P['af_end']:
+            st[1] = max(st[1], bid); st[2] = min(st[2], bid)
+            return
+        if h < P['af_end'] or h >= P['af_last'] or self.locked or not st[1] > st[2]:
+            return
+        if (day + 3) % 7 >= 5:
+            return
+        rng = st[1] - st[2]
+        j = int(np.searchsorted(self.d1t, t, side='right') - 1)
+        if j < 1 or self.d1atr[j - 1] <= 0:
+            return
+        r = rng / self.d1atr[j - 1]
+        if r > P['af_max_d1'] or r < P['af_min_d1']:
+            return
+        buf = P['af_buf'] * rng
+        d = -1 if bid >= st[1] + buf else 1 if bid <= st[2] - buf else 0
+        if d == 0 or d in st[3] or any(x.tag == 'AF' for x in self.pos):
+            return
+        st[3].add(d)
+        entry = ask if d == 1 else bid
+        sld = rng * P['af_sl']
+        mid = (st[1] + st[2]) / 2.0
+        tp = entry + d * max(rng * P['af_tp'], 0.1)
+        eq = self.equity(bid, ask)
+        lot = eq * P['af_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * 2 * P['af_risk_pct'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('AF', d == 1, lot, entry, round(entry - d * sld, 2), round(tp, 2), t, sld)
 
     def manage_gap(self, bid, ask, t):
         """ENGINE G: Monday open gap -> trade back toward Friday's last price."""
