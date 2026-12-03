@@ -74,6 +74,7 @@ DEFAULTS = dict(
     rh_keep=False, rh_keep_lock=0.1, rh_trend=False, rh_adx=0.0,
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
+    pr_cap_pct=0.0,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
@@ -325,6 +326,12 @@ class Sim:
         return P['brain_low'] if sm < 0 else P['brain_high']
 
     def open_pos(self, tag, buy, lots, price, sl, tp, t, atr_e, parent=0):
+        if self.p['pr_cap_pct'] > 0 and tag not in ('R', 'RL', 'H') and sl > 0:
+            # portfolio risk manager: total stop-loss risk of ALL open positions + this one <= pr_cap_pct of equity
+            eq = self.equity(price, price)
+            new = abs(price - sl) * lots * self.p['contract']
+            if eq <= 0 or self.open_risk_pct(price, price) + new / eq * 100.0 > self.p['pr_cap_pct']:
+                return None
         if self.p['hm_on'] and tag not in ('R', 'RL', 'H'):
             # health monitor: the engine's last hm_n results (per 0.01) far below its own history -> smaller size
             if self.hm_state(self._family(tag)):
