@@ -75,6 +75,7 @@ DEFAULTS = dict(
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
     pr_cap_pct=0.0,
+    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
@@ -188,6 +189,7 @@ class Sim:
         self.d1h, self.d1l = d1['h'], d1['l']
         h4 = resample(m1, 240)
         self.h4t, self.h4h, self.h4l = h4['t'], h4['h'], h4['l']
+        self.h4e50 = ind.ema(h4['c'], 50); self.h4e200 = ind.ema(h4['c'], 200); self.h4c = h4['c']
         h1 = resample(m1, 60)
         self.h1 = h1
         self.h1t = h1['t']
@@ -456,6 +458,7 @@ class Sim:
         self.sw2_pend = []
         self.brain = {}
         self.rh_done = set()
+        self.tp_e = None
         self.rb_last = {}
         self.hm_hist = {}
         self.hm_flag = {}
@@ -626,7 +629,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT', 'TP') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -720,7 +723,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT', 'TP'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -862,6 +865,8 @@ class Sim:
         a = self.atr[k - 1]
         if not a > 0:
             return
+        if P['use_tpull'] and int(self.b5['t'][k]) % 3600 == 0:
+            self.check_tpull(bid, ask, t)
         if P['use_trend'] and int(self.b5['t'][k]) % 3600 == 0:
             self.check_trend(bid, ask, t)
         sig_t = int(self.b5['t'][k - 1])
@@ -902,7 +907,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT', 'TP'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if not (P['scalp_from'] <= sh < P['scalp_to']) or sh in P['scalp_block']:
@@ -1342,6 +1347,42 @@ class Sim:
         lot = max(0.01, math.floor(lot / 0.01 + 1e-9) * 0.01)
         ntp = round(ask * (1 + P['night_tp_pct'] / 100.0), 2) if P['night_tp_pct'] > 0 else 0.0
         self.open_pos('N1', True, lot, ask, round(ask - sld, 2), ntp, t, sld)
+
+    def check_tpull(self, bid, ask, t):
+        """ENGINE TP (TIOmarkets article, research 2026-12-04): H4 EMA50 > EMA200 and close > EMA50 (sell = mirror);
+        the H1 candle that just closed touched the H1 EMA(tp_ema) and closed back above it as a bullish candle ->
+        buy; stop under the lowest low of the last tp_sw H1 candles; target tp_rr x risk; risk tp_risk_pct of equity;
+        closed after tp_hold_h hours. One TP trade at a time."""
+        P = self.p
+        for x in list(self.pos):
+            if x.tag == 'TP' and t - x.t_open >= P['tp_hold_h'] * 3600:
+                self.close_pos(x, bid if x.buy else ask, t, 'tp_time')
+        if self.locked or any(x.tag == 'TP' for x in self.pos):
+            return
+        j = np.searchsorted(self.h1t, t, side='right') - 2
+        j4 = np.searchsorted(self.h4t, t, side='right') - 2
+        if j < 30 or j4 < 210:
+            return
+        H = self.h1
+        a = self.h1atr[j]
+        if not a > 0:
+            return
+        if not hasattr(self, 'tp_e') or self.tp_e is None:
+            self.tp_e = self.h1e20 if P['tp_ema'] == 20 else ind.ema(H['c'], P['tp_ema'])
+        e = self.tp_e[j]
+        c, o, h, l = H['c'][j], H['o'][j], H['h'][j], H['l'][j]
+        c4, e50, e200 = self.h4c[j4], self.h4e50[j4], self.h4e200[j4]
+        d = 0
+        if c4 > e50 > e200 and l <= e < c and c > o:
+            d = 1; r = ask - H['l'][j - P['tp_sw'] + 1:j + 1].min()
+        elif c4 < e50 < e200 and h >= e > c and c < o:
+            d = -1; r = H['h'][j - P['tp_sw'] + 1:j + 1].max() - bid
+        if d == 0 or not (0.5 * a < r < 4 * a):
+            return
+        entry = ask if d == 1 else bid
+        lot = self.equity(bid, ask) * P['tp_risk_pct'] / 100.0 / (r * P['contract'])
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('TP', d == 1, lot, entry, round(entry - d * r, 2), round(entry + d * P['tp_rr'] * r, 2), t, a)
 
     def check_trend(self, bid, ask, t):
         P = self.p
