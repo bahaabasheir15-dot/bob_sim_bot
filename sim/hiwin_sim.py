@@ -75,7 +75,7 @@ DEFAULTS = dict(
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
     pr_cap_pct=0.0,
-    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0,
+    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
@@ -1381,6 +1381,8 @@ class Sim:
             return
         entry = ask if d == 1 else bid
         lot = self.equity(bid, ask) * P['tp_risk_pct'] / 100.0 / (r * P['contract'])
+        if lot < 0.01 and P['tp_max_minlot_risk'] > 0 and r * P['contract'] * 0.01 > self.equity(bid, ask) * P['tp_max_minlot_risk'] / 100.0:
+            return                                   # the smallest lot would risk too much on a small account
         lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
         self.open_pos('TP', d == 1, lot, entry, round(entry - d * r, 2), round(entry + d * P['tp_rr'] * r, 2), t, a)
 
