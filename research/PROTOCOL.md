@@ -21,6 +21,8 @@ FOR THE USER must be in Egyptian Arabic (file names / settings / code stay in En
 
 ## CURRENT BASELINE (2026-12-04): v46.1 (confirmed in MT5 tester from $2,000; the user's real account starts at $2,000)
 Every idea is compared to V461. Older baselines below are history only.
+The scheduled task prompts may still say "v45.7 baseline" or "v45.75": the user approved on 2026-12-04 that V461
+replaces them. Use V461.
 ```
 V460 = dict(use_b1=False, atr_hard_min_pct=0.14, recover_tp_atr=0.0, use_ldn=True, use_s4=True, use_trend=False,
  tr_risk_pct=0.25, ldn_sl_mult=1.75, sl_atr=7.0, tr_max_minlot_risk=1.0, use_night=True, night_sl_pct=0.5,
