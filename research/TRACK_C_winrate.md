@@ -12,3 +12,6 @@ Current: trade 74.6%, basket 80.9%; L1 59%, X1 69%, N1 81%, scalper 82%.
 7. REJECTED (2026-12-01: body 0.3/0.5/0.7 -> win 70.0 -> 66.9-68.3%, net lower) — Scalper S6: require the fade candle body > 50% of its range.
 8. REJECTED (2026-12-02: zero effect - scalper already trades only 07-21 server; identical trades for 10/15/30/60 min windows) — Scalper: skip entries in the 15 min before the daily rollover spread spike (23:45-00:15 server) - win % and net.
 9. REJECTED (near miss) — Recovery-leg target slightly above average (group target avg + 0.1 ATR) - basket win % and net. → `recover_tp_atr` 0.1: 354/1,134/3,767/7,220 = 12,474 (+0.3%), basket win 81.1% -> 96.3%, but trade win 70.0% -> 69.8% (R leg win 88.7 -> 86.5%); protocol needs trade AND basket win up. Neighbours 0.15/0.2 pass years, 0.05/0.3 fail.
+10. IN PROGRESS (2026-12-04 02:13 UTC) — X1 break-even lock 0.02% -> 0.04-0.08% of price (`sw_be_lock_pct`): break-even exits become real small winners after spread/commission.
+11. TODO — London L1 break-even: after +0.5 range in profit move the stop to entry + 0.05 range (`ldn_be_at`, `ldn_be_lock`), check against the v45.75 half-hold.
+12. TODO — AF target 0.5 -> 0.3 range on the v46.0 base (AF win 67.5% -> ~78% in the track D run; check every year).
