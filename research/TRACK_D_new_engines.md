@@ -19,7 +19,7 @@ How to judge an engine (on top of the PROTOCOL rules):
 1. ACCEPTED (candidate v45.76, NOT tested in MT5; guards tested and useless, plain AF kept; $5k DD +3pt explained by the 5.0 max-lot cap on 24 Mar 2026, with max lot 50 DD 19.8 -> 19.2%) — Asian-range fade AF (sim param `use_afade`, track B 2026-12-03: every year better, $2k better, but $5k DD
    16.4 -> 19.4% in March 2026) ONLY when no scalp basket is open and no scalp basket was stopped today; also try AF
    with its own daily loss cap (stop AF for the day after one loss). Goal: keep its 2023 gain (+60%) without the DD.
-2. TODO — Pre-New-York continuation: if gold moved >= 0.5 daily ATR from the 10:00 open by 15:00 server, trade in that
+2. IN PROGRESS (2026-12-04 08:25 UTC) — Pre-New-York continuation: if gold moved >= 0.5 daily ATR from the 10:00 open by 15:00 server, trade in that
    direction at 15:30 (stop 0.6 x that move, target 1R, close 19:00). Check every year.
 3. TODO — Daily NR7 / inside-day compression breakout: after the narrowest range of 7 days, stop orders at that day's
    high/low for the next day, stop = the range, target 2 x range, close at day end. Small risk (0.25%).
