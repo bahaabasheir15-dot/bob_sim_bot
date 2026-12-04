@@ -7,6 +7,9 @@ on:
       - '.github/workflows/game-android.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -42,3 +45,12 @@ jobs:
         with:
           name: NileHeist-apk
           path: game/NileHeist.apk
+      - name: Publish APK as a release (direct phone download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nile-heist-latest --yes --cleanup-tag || true
+          gh release create nile-heist-latest NileHeist.apk \
+            --target "${{ github.sha }}" --prerelease \
+            --title "Nile Heist - latest APK" \
+            --notes "Debug build of the game from branch ${{ github.ref_name }}."
