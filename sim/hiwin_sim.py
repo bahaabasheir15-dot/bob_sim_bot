@@ -61,6 +61,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
+    use_x3=False, x3_n=120, x3_buf=0.2, x3_sl_pct=0.45, x3_tp_pct=3.0, x3_be_pct=0.3, x3_be_lock_pct=0.02, x3_risk_pct=0.25, x3_max_minlot_risk=2.0,
     use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
@@ -299,7 +300,7 @@ class Sim:
     @staticmethod
     def _family(tag):
         return 'SC' if tag in ('S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S0', 'R') else \
-               'L1' if tag in ('L1', 'RL') else 'X1' if tag in ('X1', 'X2') else tag
+               'L1' if tag in ('L1', 'RL') else 'X1' if tag in ('X1', 'X2', 'X3') else tag
 
     def hm_state(self, fam):
         """Engine health monitor (z-score of the last hm_n results vs the engine's own earlier results, walk-forward).
@@ -607,6 +608,8 @@ class Sim:
             self.manage_swing(bid, ask, t)
         if P['use_sw2']:
             self.manage_swing(bid, ask, t, second=True)
+        if P['use_x3']:
+            self.manage_x3(bid, ask, t)
         if self.pos:
             # ---- emergency
             if P['emergency_float_pct'] > 0:
@@ -630,7 +633,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT', 'TP') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -734,7 +737,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT', 'TP'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -922,7 +925,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'RL', 'H', 'G1', 'AF', 'MT', 'TP'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if not (P['scalp_from'] <= sh < P['scalp_to']) or sh in P['scalp_block']:
@@ -1214,6 +1217,44 @@ class Sim:
                 fav = (bid - x.op) if x.buy else (x.op - ask)
                 if fav >= x.op * P['sw_be_pct'] / 100.0:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
+                    if (ns - x.sl) * d > 0:
+                        x.sl = ns
+
+    def manage_x3(self, bid, ask, t):
+        """ENGINE X3: the X1 channel breakout on H1 candles (x3_n H1 bars), its own small risk."""
+        P = self.p
+        h1t = self.h1['t']
+        k = int(np.searchsorted(h1t, t, side='right') - 1)
+        if k != getattr(self, 'x3_k', -1):
+            self.x3_k = k
+            n = P['x3_n']
+            self.x3_pend = []
+            if k > n:
+                self.x3_pend = [(1, self.h1['h'][k - n:k].max() + P['x3_buf']), (-1, self.h1['l'][k - n:k].min() - P['x3_buf'])]
+        for o in list(getattr(self, 'x3_pend', [])):
+            d, lv = o
+            if (d == 1 and ask >= lv) or (d == -1 and bid <= lv):
+                self.x3_pend.remove(o)
+                if self.locked:
+                    continue
+                sp = ask - bid
+                op = (max(ask, lv + sp) if d == 1 else min(bid, lv)) if self.gap_tick else (lv + sp if d == 1 else lv)
+                sld = op * P['x3_sl_pct'] / 100.0
+                lpl = sld * P['contract']
+                eq = self.equity(bid, ask)
+                lot = eq * P['x3_risk_pct'] / 100.0 / lpl
+                if lot < 0.01 and lpl * 0.01 > eq * P['x3_max_minlot_risk'] / 100.0:
+                    continue
+                lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+                self.open_pos('X3', d == 1, lot, op, round(op - d * sld, 2), round(op + d * op * P['x3_tp_pct'] / 100.0, 2), t, sld)
+        if P['x3_be_pct'] > 0:
+            for x in self.pos:
+                if x.tag != 'X3':
+                    continue
+                d = 1 if x.buy else -1
+                fav = (bid - x.op) if x.buy else (x.op - ask)
+                if fav >= x.op * P['x3_be_pct'] / 100.0:
+                    ns = round(x.op + d * x.op * P['x3_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
 
