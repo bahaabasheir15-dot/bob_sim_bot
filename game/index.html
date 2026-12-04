@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14122a">
+<title>سطو النيل</title>
+<style>
+@font-face{font-family:Cairo;font-weight:800;font-display:swap;src:url(fonts/cairo-arabic-800.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Cairo;font-weight:900;font-display:swap;src:url(fonts/cairo-arabic-900.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Cairo;font-weight:800;font-display:swap;src:url(fonts/cairo-latin-800.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+2605}
+@font-face{font-family:Cairo;font-weight:900;font-display:swap;src:url(fonts/cairo-latin-900.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+2605}
+/*
+VOICE: night-time heist thriller, playful but tense.
+IDEA: a Cairo-like city at sunset seen over the thief's shoulder; the HUD is a street sign set in gold.
+PICTURE: the 3D city itself fills the screen; panels float like brass plaques.
+COLOUR and TYPE: deep indigo night #14122a, sand gold #ffc83d, siren red #ff4d5e and blue #4da3ff; Cairo 800/900.
+LAYOUT: thumb zones: joystick bottom-left, actions bottom-right, money top-left, wanted top-centre, map top-right.
+*/
+:root{--night:#14122a;--night2:#221d45;--gold:#ffc83d;--sand:#f6e2bb;--red:#ff4d5e;--blue:#4da3ff;--green:#3dff8a;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:#fff;font-weight:800;font-family:Cairo,"Segoe UI",Tahoma,sans-serif;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#touch{position:fixed;inset:0;z-index:1}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit}
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none}
+#hud>*{pointer-events:none}
+#tl{position:absolute;top:calc(10px + var(--st));left:calc(12px + var(--sl));direction:ltr;display:grid;gap:6px;width:min(220px,42vw)}
+.plate{background:rgba(20,18,42,.72);border:1px solid rgba(255,200,61,.35);border-radius:12px;padding:4px 12px;backdrop-filter:blur(4px)}
+#cash{font-size:26px;font-weight:900;color:var(--gold);line-height:1.25;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#lootRow{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;direction:rtl}
+#lootRow b{color:#fff;font-size:17px;direction:ltr}#lootRow i{font-style:normal;opacity:.6;direction:ltr;font-size:13px}
+#bagBar,#stam{height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+#bagBar>i,#stam>i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#stam>i{background:#7ee0ff;transition:none}
+#stars{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:3px;direction:ltr;font-size:26px;line-height:1}
+#stars span{color:rgba(255,255,255,.22);text-shadow:0 2px 2px rgba(0,0,0,.5)}
+#stars span.on{color:var(--gold);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.18)}}
+#obj{position:absolute;top:calc(44px + var(--st));left:50%;transform:translateX(-50%);max-width:min(520px,56vw);text-align:center;font-size:15px;font-weight:800;padding:5px 14px;border-radius:20px;background:rgba(20,18,42,.7);border:1px solid rgba(255,255,255,.15);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#obj b{color:var(--gold)}
+#mapWrap{position:absolute;top:calc(10px + var(--st));right:calc(12px + var(--sr));width:min(150px,26vw);aspect-ratio:1;border-radius:14px;overflow:hidden;border:2px solid rgba(255,200,61,.5);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#map{width:100%;height:100%;display:block}
+#pauseBtn{position:absolute;top:calc(10px + var(--st));right:calc(min(150px,26vw) + 22px + var(--sr));width:44px;height:44px;border-radius:12px;background:rgba(20,18,42,.72);border:1px solid rgba(255,255,255,.2);font-size:16px;font-weight:900;pointer-events:auto;direction:ltr}
+#toast{position:absolute;top:32%;left:50%;transform:translate(-50%,-50%);font-size:clamp(20px,4vw,30px);font-weight:900;text-align:center;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;white-space:nowrap}
+#toast.show{opacity:1}
+#toast.money{color:var(--gold)}#toast.bad{color:var(--red)}#toast.good{color:var(--green)}
+#btns{position:absolute;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb));width:210px;height:200px;direction:ltr}
+.rb{position:absolute;border-radius:50%;pointer-events:auto;font-weight:900;display:grid;place-items:center;text-shadow:0 2px 0 rgba(0,0,0,.4);box-shadow:0 6px 14px rgba(0,0,0,.45),inset 0 -4px 0 rgba(0,0,0,.25);touch-action:none}
+#bAct{right:0;bottom:0;width:104px;height:104px;font-size:19px;color:#1b1400;background:conic-gradient(#fff var(--p,0%),transparent 0) ,var(--gold);padding:6px;background-origin:border-box}
+#bAct span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--gold);line-height:1.1;text-align:center;font-size:17px}
+#bAct.off{filter:grayscale(1) brightness(.6)}
+#bMask{right:110px;bottom:4px;width:70px;height:70px;font-size:15px;background:#2b2550;border:2px solid rgba(255,255,255,.3)}
+#bMask.on{background:#111;border-color:var(--red);color:var(--red)}
+#bSprint{right:16px;bottom:116px;width:70px;height:70px;font-size:15px;background:#1d4a6e;border:2px solid rgba(255,255,255,.3)}
+#bSprint.on{background:#2d79b5}
+#joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,18,42,.35);opacity:0;transition:opacity .15s}
+#joy.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+#joyHint{position:absolute;left:calc(40px + var(--sl));bottom:calc(40px + var(--sb));width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.3);display:grid;place-items:center;font-size:13px;font-weight:800;opacity:.75}
+#flash{position:absolute;inset:0;box-shadow:inset 0 0 0 0 transparent}
+#flash.on{animation:siren 1s infinite}
+@keyframes siren{0%,100%{box-shadow:inset 0 0 70px 6px rgba(255,40,60,.55)}50%{box-shadow:inset 0 0 70px 6px rgba(40,110,255,.55)}}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(180deg,rgba(20,18,42,.35),rgba(20,18,42,.88));overflow:auto}
+.card{width:min(560px,100%);background:rgba(28,24,60,.92);border:1px solid rgba(255,200,61,.35);border-radius:22px;padding:22px clamp(16px,4vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h2{margin:0 0 6px;font-size:32px;line-height:1.1;color:var(--gold);font-weight:900}
+.card p{margin:4px 0 12px;font-size:16px;line-height:1.6;color:var(--sand)}
+.bigbtn{display:block;width:100%;min-height:52px;margin-top:10px;border-radius:14px;font-size:20px;font-weight:900;background:var(--gold);color:#1b1400;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.bigbtn.alt{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.bigbtn.danger{background:rgba(255,77,94,.15);color:var(--red);border:1px solid rgba(255,77,94,.5);box-shadow:none}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row2 .bigbtn{margin-top:10px}
+#menu{background:linear-gradient(180deg,rgba(20,18,42,0) 20%,rgba(20,18,42,.92) 85%)}
+#menu .wrap{width:min(560px,100%);align-self:end;text-align:center}
+#menu h1{margin:0;font-size:clamp(54px,12vw,92px);line-height:1;font-weight:900;color:var(--gold);text-shadow:0 5px 0 #7a3b12,0 10px 30px rgba(0,0,0,.6)}
+#menu .sub{font-size:15px;letter-spacing:.3em;font-weight:800;color:var(--sand);direction:ltr;margin:6px 0 14px}
+#menu .stats{display:flex;justify-content:center;gap:18px;font-size:14px;color:var(--sand);margin-bottom:6px;flex-wrap:wrap}
+#menu .stats b{color:#fff}
+.rot{font-size:13px;opacity:.7;margin-top:10px}
+@media (orientation:landscape){.rot{display:none}}
+.help li{margin:6px 0;font-size:16px;line-height:1.55;color:var(--sand)}.help b{color:var(--gold)}
+.help ul{padding-inline-start:20px;margin:8px 0}
+.up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.up h3{margin:0;font-size:18px;font-weight:900}.up p{margin:0;font-size:14px;color:var(--sand);line-height:1.4}
+.pips{display:flex;gap:4px;margin-top:4px}.pips i{width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.pips i.on{background:var(--gold)}
+.up button{min-width:104px;min-height:46px;border-radius:12px;background:var(--gold);color:#1b1400;font-weight:900;font-size:16px;grid-row:span 2;direction:ltr}
+.up button:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.45)}
+.shopCash{font-size:22px;font-weight:900;color:var(--gold);direction:ltr;text-align:right}
+#loading{z-index:9;background:var(--night)}
+#loading .bar{width:min(320px,70vw);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:14px auto 0}
+#loading .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#confirm .card{width:min(420px,100%)}
+@media (max-height:430px){#btns{transform:scale(.85);transform-origin:bottom right}#cash{font-size:22px}.card h2{font-size:26px}}
+@media (max-width:600px) and (orientation:portrait){#obj{top:calc(96px + var(--st));max-width:92vw;font-size:14px}#stars{top:calc(60px + var(--st));font-size:22px}#tl{width:46vw}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+
+<div id="hud" class="hidden">
+  <div id="tl">
+    <div class="plate"><div id="cash">$0</div>
+      <div id="lootRow"><span>الشنطة</span><b id="loot">$0</b><i id="cap">/ $600</i></div>
+      <div id="bagBar"><i></i></div>
+    </div>
+    <div id="stam"><i></i></div>
+  </div>
+  <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+  <div id="obj"></div>
+  <div id="mapWrap"><canvas id="map"></canvas></div>
+  <button id="pauseBtn" aria-label="إيقاف مؤقت">II</button>
+  <div id="toast"></div>
+  <div id="joyHint">حرّك هنا</div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button class="rb" id="bSprint">جري</button>
+    <button class="rb" id="bMask">قناع</button>
+    <button class="rb" id="bAct"><span id="actLbl">اسرق</span></button>
+  </div>
+  <div id="flash"></div>
+</div>
+
+<div id="loading" class="ov"><div style="text-align:center"><div style="font-size:40px;font-weight:900;color:var(--gold)">سطو النيل</div><div id="loadTxt" style="color:var(--sand)">بنبني المدينة…</div><div class="bar"><i id="loadBar"></i></div></div></div>
+
+<div id="menu" class="ov hidden"><div class="wrap">
+  <h1>سطو النيل</h1>
+  <div class="sub">NILE HEIST</div>
+  <div class="stats" id="menuStats"></div>
+  <button class="bigbtn" id="mPlay">العب</button>
+  <div class="row2"><button class="bigbtn alt" id="mHelp">إزاي تلعب</button><button class="bigbtn alt" id="mSound">الصوت: شغال</button></div>
+  <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
+</div></div>
+
+<div id="help" class="ov hidden"><div class="card help">
+  <h2>إزاي تلعب</h2>
+  <ul>
+    <li><b>حرّك</b> بصباعك في الشمال من الشاشة، و<b>لف الكاميرا</b> بصباعك في اليمين.</li>
+    <li>اتمشى عادي واستكشف. لما تلبس <b>القناع</b> بتبقى حرامي، وأي حد يشوفك ممكن يبلّغ.</li>
+    <li>قف قدام المحل و<b>دوس مع الاستمرار</b> على زرار السرقة لحد ما الدايرة تكمل.</li>
+    <li>السرقة بتضرب جرس الإنذار والبوليس بيجري وراك. النجوم فوق = قد إيه انت مطلوب.</li>
+    <li><b>اهرب</b>: ابعد عن عينهم واستخبى، واقلع القناع عشان ينسوك أسرع.</li>
+    <li>الغنيمة في الشنطة مش فلوسك لسه. <b>بيعها عند التاجر</b> (العلامة الخضراء). لو اتقبض عليك هتخسرها.</li>
+    <li>في <b>المخبأ</b> (العلامة الزرقا) اشتري تطويرات: سرعة، شنطة أكبر، عدّة فتح للمجوهرات والبنوك.</li>
+    <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> سرقة/تفاعل، <b>Esc</b> إيقاف.</li>
+  </ul>
+  <button class="bigbtn" id="hBack">تمام</button>
+</div></div>
+
+<div id="pause" class="ov hidden"><div class="card">
+  <h2>واقف شوية</h2>
+  <p id="pStats"></p>
+  <button class="bigbtn" id="pResume">كمّل</button>
+  <div class="row2"><button class="bigbtn alt" id="pSound">الصوت: شغال</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pHelp">إزاي تلعب</button><button class="bigbtn alt" id="pMenu">القائمة</button></div>
+  <button class="bigbtn danger" id="pReset">ابدأ من الأول</button>
+</div></div>
+
+<div id="shop" class="ov hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المخبأ</h2><div class="shopCash" id="shopCash">$0</div></div>
+  <p>هنا محدش يقدر يوصلك. طوّر عدّتك قبل العملية الجاية.</p>
+  <div id="upList"></div>
+  <button class="bigbtn" id="sBack">اطلع للشارع</button>
+</div></div>
+
+<div id="busted" class="ov hidden"><div class="card" style="text-align:center">
+  <h2 style="color:var(--red);font-size:44px">اتقبض عليك!</h2>
+  <p id="bustTxt"></p>
+  <button class="bigbtn" id="bOk">اخرج من القسم</button>
+</div></div>
+
+<div id="confirm" class="ov hidden"><div class="card">
+  <h2>متأكد؟</h2>
+  <p>هتخسر كل الفلوس والتطويرات وتبدأ من الأول.</p>
+  <div class="row2"><button class="bigbtn danger" id="cYes">أيوه امسح</button><button class="bigbtn alt" id="cNo">لأ</button></div>
+</div></div>
+
+<script src="game.js"></script>
+</body>
+</html>
