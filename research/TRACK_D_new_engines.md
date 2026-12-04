@@ -2,16 +2,16 @@
 Runs 3 times a day (10:23, 14:37, 21:49 Cairo). Tuning the current engines is exhausted (deep round 2026-12-01:
 58 settings, nothing). Big gains came only from new engines that earn at OTHER times / in OTHER regimes
 (X1 = +60%, night N1). So this track builds and tests one NEW engine (or a new version of one) per run.
-Baseline = v45.75 (`ldn_half_h=10, ldn_half_frac=0.5` on top of V457 in research/PROTOCOL.md).
+Baseline = v46.1 (V461 in research/PROTOCOL.md, "CURRENT BASELINE"). Older entries below were judged against v45.75.
 Status: TODO / IN PROGRESS (time) / ACCEPTED / REJECTED (reason).
 
 How to judge an engine (on top of the PROTOCOL rules):
 - First test the engine ALONE (fixed 0.01): it must be positive in at least 3 of 4 years, PF >= 1.15, >= 60 trades.
-- Then ADD it to v45.75: every year better at fixed lot; account runs $5,000 and $2,000: max DD not higher by more
-  than 0.5 pt and worst month not worse by more than 0.5 pt. Also report monthly correlation with v45.75 and the
+- Then ADD it to v46.1: every year better at fixed lot; account runs $5,000 and $2,000: max DD not higher by more
+  than 0.5 pt and worst month not worse by more than 0.5 pt. Also report monthly correlation with v46.1 and the
   return / max DD ratio (the real "stronger" measure).
 - 3 of 5 nearby settings must pass. Never accept a risk increase as an improvement.
-- Write the engine as a NEW sim parameter, default OFF (sim/hiwin_sim.py) so v45.75 is reproduced exactly when off.
+- Write the engine as a NEW sim parameter, default OFF (sim/hiwin_sim.py) so v46.1 is reproduced exactly when off.
 - Already rejected, do not repeat: silver (log 41), Monday gap fill, NY breakout, previous-day breakout, fading London,
   liquidity sweep, FVG / order block / CHoCH / MA21 retest / RSI / Ichimoku / S&R rejection (log 79-85), fast M1 scalping
   (log 78), counter-trade rescue H (log 77), trend T1 H1 (off since v45.5), X2 second Beaver set.
@@ -36,7 +36,7 @@ How to judge an engine (on top of the PROTOCOL rules):
 9. TODO — Daily Donchian 20/55 trend engine (enter on a D1 close beyond the 20-day channel, chandelier exit 3 ATR,
    0.25% risk); compare with X1 so it is not the same trades.
 10. TODO — If none of 1-9 pass: write 5 new engine ideas from gold-specific behaviour seen in the trade logs
-    (times of day where v45.75 does NOT trade, regimes where it loses) and test them.
+    (times of day where v46.1 does NOT trade, regimes where it loses) and test them.
 
 Added 2026-12-03 from an internet review (papers on gold intraday timing; Quantpedia; strategy catalogues):
 11. TODO — Intraday momentum (Gao-Han-Li-Zhou 2018; Chinese gold futures study): the return from the previous day's

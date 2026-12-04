@@ -19,6 +19,26 @@ FOR THE USER must be in Egyptian Arabic (file names / settings / code stay in En
    without a clearly new mechanism.
 3. Data: `data/xauusd_plus_m1_2023_2026.npz` (load with `sim.data.load_npz`). Simulator: `sim/hiwin_sim.py`.
 
+## CURRENT BASELINE (2026-12-04): v46.1 (confirmed in MT5 tester from $2,000; the user's real account starts at $2,000)
+Every idea is compared to V461. Older baselines below are history only.
+```
+V460 = dict(use_b1=False, atr_hard_min_pct=0.14, recover_tp_atr=0.0, use_ldn=True, use_s4=True, use_trend=False,
+ tr_risk_pct=0.25, ldn_sl_mult=1.75, sl_atr=7.0, tr_max_minlot_risk=1.0, use_night=True, night_sl_pct=0.5,
+ night_min_prev_pct=1.0, s6_bars=4, s6_vel=2.5, use_s6=True, use_swing=True, sw_risk_pct=0.5, night_hold_h=12,
+ sw_be_pct=0.3, night_lot_mult=1.5, ldn_half_h=10, ldn_half_frac=0.5, use_afade=True, af_close=16, af_buf=0.1,
+ use_mturn=True)
+V461 = dict(V460, use_tpull=True, tp_risk_pct=0.15, tp_max_minlot_risk=0.5)
+```
+- Fixed 0.01 (`sim.research`): V461 2023 +682 / 2024 +1,562 / 2025 +4,633 / 2026 +8,172 = 15,049, max DD 391
+  (V460: 593 / 1,328 / 4,153 / 7,335 = 13,408, DD 256).
+- $2,000 (main target): V461 -> 1,287,891, max DD 14.4%, worst month -4.5%, years +751 / +3,014 / +32,252 / +1,249,874.
+- $5,000: V461 -> 1,960,997, max DD 13.6% (V460 1,849,882, DD 12.2%).
+- MT5 tester $2,000: v46.1 774,669 (rel DD 19.56%), v46.0 737,008. Tester ~= 0.6-0.66 x simulator at $2,000.
+- $5,000 DD note: the 24-26 Mar 2026 lot-cap day (max lot 5.0) dominates $5k max DD for any idea that grows the
+  account earlier. Report $5k at max lot 5 AND at max lot 50; judge the DD rule on the $2,000 run first.
+- New EA candidates: copy `ea/XAU_HiWin_EA_v46_1.mq5` (next numbers v46.2, v46.3, ...).
+- Candidates built on older baselines (v45.76 AF = already in v46.0; v45.77 recovery runner) must be re-tested on V461.
+
 ## Baseline update (2026-12-01): v45.75 is now the best version (confirmed in MT5 tester from $2,000)
 Compare new ideas to V4575 = V457 + `ldn_half_h=10` (London half-hold, `ldn_half_frac=0.5` default).
 - Fixed 0.01: 2023 +343 / 2024 +1,156 / 2025 +3,707 / 2026 +7,229 = 12,435, max DD 390 (year DD 390/84/296/315).
@@ -69,7 +89,7 @@ V457 = dict(use_b1=False, atr_hard_min_pct=0.14, recover_tp_atr=0.0, use_ldn=Tru
     "y2023":..,"y2024":..,"y2025":..,"y2026":..,"total":..,"dd":..,"win_pct":..,
     "acc5k_final":..,"acc5k_dd":..,"acc2k_final":..,"acc2k_dd":..,"note":"<one Arabic line>"}`
   (fixed-lot numbers per 0.01; use null for anything not measured).
-- If ACCEPTED: create the next EA candidate in `ea/` (copy `ea/XAU_HiWin_EA_v45_7.mq5`, or the newest accepted
+- If ACCEPTED: create the next EA candidate in `ea/` (copy `ea/XAU_HiWin_EA_v46_1.mq5`, or the newest accepted
   candidate, implement the change exactly as in the simulator, new version number, SAME magic 20263255, header
   comment with the evidence). Add one line to `CLAUDE.md` "Current state": NEW CANDIDATE, NOT tested in MT5,
   NOT deployed.
