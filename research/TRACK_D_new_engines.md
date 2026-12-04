@@ -23,9 +23,9 @@ How to judge an engine (on top of the PROTOCOL rules):
    direction at 15:30 (stop 0.6 x that move, target 1R, close 19:00). Check every year.
 3. REJECTED (2026-12-04: engine ~0 (NR7 +23 per 0.01 in 4 years, 150 trades, win 46%; NR4 -297; NR10 +170); 2023 lower in ALL 7 settings (180-281 vs 343), DD 390 -> 444-523) — Daily NR7 / inside-day compression breakout: after the narrowest range of 7 days, stop orders at that day's
    high/low for the next day, stop = the range, target 2 x range, close at day end. Small risk (0.25%).
-4. TODO — Month-turn flow: long at the close of the last trading day of the month, exit after 1 / 2 / 3 days, stop 1%.
+4. ACCEPTED earlier (engine MT, now in v46.0, log 91; marked 2026-12-04) — Month-turn flow: long at the close of the last trading day of the month, exit after 1 / 2 / 3 days, stop 1%.
    Accept only if positive in every year and adds without raising DD.
-5. TODO — US data-release drift: on NFP / CPI days (heuristic dates), after the first 15 minutes from 15:30 server,
+5. IN PROGRESS (2026-12-04 19:25 UTC, baseline V461) — US data-release drift: on NFP / CPI days (heuristic dates), after the first 15 minutes from 15:30 server,
    trade in the direction of that 15-minute candle, stop = its range, target 2R, close 19:00.
 6. TODO — Big-day reversal: after a day that moved >= 2 daily ATRs, fade at the next day's 10:00 with stop 1 ATR,
    target 1 ATR, close 21:00 (the opposite of the night engine's continuation; check that it does not cancel N1).
