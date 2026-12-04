@@ -47,15 +47,29 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #toast{position:absolute;top:32%;left:50%;transform:translate(-50%,-50%);font-size:clamp(20px,4vw,30px);font-weight:900;text-align:center;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 18px rgba(0,0,0,.5);opacity:0;transition:opacity .25s;white-space:nowrap}
 #toast.show{opacity:1}
 #toast.money{color:var(--gold)}#toast.bad{color:var(--red)}#toast.good{color:var(--green)}
-#btns{position:absolute;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb));width:210px;height:200px;direction:ltr}
+#btns{position:absolute;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb));width:250px;height:190px;direction:ltr}
 .rb{position:absolute;border-radius:50%;pointer-events:auto;font-weight:900;display:grid;place-items:center;text-shadow:0 2px 0 rgba(0,0,0,.4);box-shadow:0 6px 14px rgba(0,0,0,.45),inset 0 -4px 0 rgba(0,0,0,.25);touch-action:none}
 #bAct{right:0;bottom:0;width:104px;height:104px;font-size:19px;color:#1b1400;background:conic-gradient(#fff var(--p,0%),transparent 0) ,var(--gold);padding:6px;background-origin:border-box}
 #bAct span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--gold);line-height:1.1;text-align:center;font-size:17px}
 #bAct.off{filter:grayscale(1) brightness(.6)}
-#bMask{right:110px;bottom:4px;width:70px;height:70px;font-size:15px;background:#2b2550;border:2px solid rgba(255,255,255,.3)}
+#bMask{right:104px;bottom:104px;width:66px;height:66px;font-size:15px;background:#2b2550;border:2px solid rgba(255,255,255,.3)}
 #bMask.on{background:#111;border-color:var(--red);color:var(--red)}
-#bSprint{right:16px;bottom:116px;width:70px;height:70px;font-size:15px;background:#1d4a6e;border:2px solid rgba(255,255,255,.3)}
+#bSprint{right:14px;bottom:114px;width:72px;height:72px;font-size:15px;background:#1d4a6e;border:2px solid rgba(255,255,255,.3)}
 #bSprint.on{background:#2d79b5}
+.bars{display:grid;grid-template-columns:2fr 1fr;gap:4px;margin:5px 0 3px;direction:ltr}
+#hpBar,#arBar{height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+#hpBar>i,#arBar>i{display:block;height:100%;width:100%;background:#4fd67a;transition:width .15s}
+#arBar>i{background:#6fb6ff}
+#hpBar.low>i{background:var(--red)}
+#clock{position:absolute;left:6px;bottom:4px;font-size:12px;font-weight:900;background:rgba(20,18,42,.75);padding:0 6px;border-radius:6px;direction:ltr}
+#speed{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);text-align:center;direction:ltr;line-height:1;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+#speed b{display:block;font-size:42px;font-weight:900;color:#fff}#speed span{font-size:13px;color:var(--sand)}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(220,20,40,.0);transition:box-shadow .3s}
+#hurt.on{box-shadow:inset 0 0 120px 30px rgba(220,20,40,.65);transition:none}
+#bFire{right:116px;bottom:0;width:92px;height:92px;font-size:20px;background:#b8283a;border:3px solid rgba(255,255,255,.35)}
+#bFire.on{background:#ff3d52}
+#bWeapon{right:184px;bottom:104px;width:64px;height:64px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#bWeapon b{font-size:13px}#bWeapon i{font-style:normal;font-size:12px;color:var(--gold);direction:ltr}
 #joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,18,42,.35);opacity:0;transition:opacity .15s}
 #joy.on{opacity:1}
 #knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.4)}
@@ -105,12 +119,15 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
     <div class="plate"><div id="cash">$0</div>
       <div id="lootRow"><span>الشنطة</span><b id="loot">$0</b><i id="cap">/ $600</i></div>
       <div id="bagBar"><i></i></div>
+      <div class="bars"><div id="hpBar"><i></i></div><div id="arBar"><i></i></div></div>
     </div>
     <div id="stam"><i></i></div>
   </div>
   <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
   <div id="obj"></div>
-  <div id="mapWrap"><canvas id="map"></canvas></div>
+  <div id="mapWrap"><canvas id="map"></canvas><div id="clock">18:00</div></div>
+  <div id="speed" class="hidden"><b>0</b><span>كم/س</span></div>
+  <div id="hurt"></div>
   <button id="pauseBtn" aria-label="إيقاف مؤقت">II</button>
   <div id="toast"></div>
   <div id="joyHint">حرّك هنا</div>
@@ -118,6 +135,8 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
   <div id="btns">
     <button class="rb" id="bSprint">جري</button>
     <button class="rb" id="bMask">قناع</button>
+    <button class="rb hidden" id="bFire">نار</button>
+    <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
     <button class="rb" id="bAct"><span id="actLbl">اسرق</span></button>
   </div>
   <div id="flash"></div>
@@ -144,7 +163,9 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
     <li><b>اهرب</b>: ابعد عن عينهم واستخبى، واقلع القناع عشان ينسوك أسرع.</li>
     <li>الغنيمة في الشنطة مش فلوسك لسه. <b>بيعها عند التاجر</b> (العلامة الخضراء). لو اتقبض عليك هتخسرها.</li>
     <li>في <b>المخبأ</b> (العلامة الزرقا) اشتري تطويرات: سرعة، شنطة أكبر، عدّة فتح للمجوهرات والبنوك.</li>
-    <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> سرقة/تفاعل، <b>Esc</b> إيقاف.</li>
+    <li><b>العربيات</b>: قرّب من أي عربية ودوس <b>اركب</b>. المركونة ممكن تبقى مقفولة فهتحتاج تكسرها، وعربيات الشارع بتخطفها من صاحبها. في العربية: الجويستيك سواقة، وزرار <b>فرامل</b> للتفحيط.</li>
+    <li><b>السلاح</b>: من <b>السوق السودة</b> (العلامة البرتقالي). زرار السلاح يبدّل، وزرار <b>نار</b> يضرب على أقرب هدف قدام الكاميرا. الضرب في الشارع بيجيب البوليس، ومن 3 نجوم البوليس بيضرب عليك.</li>
+    <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تبديل السلاح، <b>Esc</b> إيقاف.</li>
   </ul>
   <button class="bigbtn" id="hBack">تمام</button>
 </div></div>
@@ -163,6 +184,19 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
   <p>هنا محدش يقدر يوصلك. طوّر عدّتك قبل العملية الجاية.</p>
   <div id="upList"></div>
   <button class="bigbtn" id="sBack">اطلع للشارع</button>
+</div></div>
+
+<div id="market" class="ov hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:#ff9a4a">السوق السودة</h2><div class="shopCash" id="mkCash">$0</div></div>
+  <p>"عايز إيه؟ بس بسرعة، المكان ده مش آمن."</p>
+  <div id="mkList"></div>
+  <button class="bigbtn" id="mkBack">امشي</button>
+</div></div>
+
+<div id="wasted" class="ov hidden"><div class="card" style="text-align:center">
+  <h2 style="color:var(--red);font-size:44px">اتصبت!</h2>
+  <p id="wastedTxt"></p>
+  <button class="bigbtn" id="wOk">اخرج من المستشفى</button>
 </div></div>
 
 <div id="busted" class="ov hidden"><div class="card" style="text-align:center">

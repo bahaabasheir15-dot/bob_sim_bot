@@ -1,0 +1,161 @@
+// Shooting, effects (muzzle flash, tracers, sparks, smoke) and player damage.
+import * as THREE from 'three';
+import { G, R, rr, clamp, WEAPONS, segEntry, los, persist } from './core.js';
+import { glowTex, canvasTex } from './world.js';
+import { Snd } from './audio.js';
+import { hurtCop, knock, scare } from './actors.js';
+
+// ---------------------------------------------------------------- particles
+const smokeTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+const parts = [];
+let scene = null;
+export const muzzleLight = new THREE.PointLight(0xffc070, 0, 12, 2);
+const tracers = [];
+export function setupFX(sc) {
+  scene = sc;
+  scene.add(muzzleLight);
+  for (let i = 0; i < 90; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false }));
+    s.visible = false; scene.add(s); parts.push({ s, life: 0, max: 1, vx: 0, vy: 0, vz: 0, grow: 0 });
+  }
+  for (let i = 0; i < 12; i++) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 1], 3));
+    const l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffe2a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    l.visible = false; l.frustumCulled = false; scene.add(l); tracers.push({ l, life: 0 });
+  }
+}
+function emit(x, y, z, { color = 0xffffff, size = 1, life = 1, vx = 0, vy = 0, vz = 0, grow = 1, additive = false, opacity = 0.7, map = smokeTex }) {
+  const p = parts.find((q) => q.life <= 0) || parts[Math.floor(R() * parts.length)];
+  const m = p.s.material;
+  m.color.set(color); m.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending; m.map = map; m.opacity = opacity; m.needsUpdate = true;
+  p.s.position.set(x, y, z); p.s.scale.setScalar(size); p.s.visible = true;
+  Object.assign(p, { life, max: life, vx, vy, vz, grow, o0: opacity });
+}
+export function smoke(x, y, z, dark) { emit(x + rr(-0.3, 0.3), y, z + rr(-0.3, 0.3), { color: dark ? 0x222222 : 0x9a9a9a, size: 0.8, life: 1.6, vy: 1.6, vx: rr(-0.4, 0.4), vz: rr(-0.4, 0.4), grow: 1.4, opacity: 0.55 }); }
+function flash(x, y, z) {
+  emit(x, y, z, { color: 0xffc070, size: 0.9, life: 0.06, additive: true, opacity: 1, map: glowTex, grow: 0 });
+  muzzleLight.position.set(x, y, z); muzzleLight.intensity = 25;
+}
+function sparks(x, y, z) {
+  for (let i = 0; i < 4; i++) emit(x, y, z, { color: 0xffd080, size: 0.18, life: 0.25, vx: rr(-3, 3), vy: rr(1, 4), vz: rr(-3, 3), additive: true, opacity: 1, map: glowTex, grow: 0 });
+  emit(x, y, z, { color: 0xb8a88f, size: 0.4, life: 0.7, vy: 0.4, grow: 1.5, opacity: 0.5 });
+}
+function tracer(ax, ay, az, bx, by, bz) {
+  const t = tracers.find((q) => q.life <= 0) || tracers[0];
+  const a = t.l.geometry.attributes.position; a.setXYZ(0, ax, ay, az); a.setXYZ(1, bx, by, bz); a.needsUpdate = true;
+  t.l.visible = true; t.life = 0.06;
+}
+export function updateFX(dt) {
+  for (const p of parts) {
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) { p.s.visible = false; continue; }
+    p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt;
+    p.vy -= p.grow === 0 ? 9 * dt : 0;
+    p.s.scale.multiplyScalar(1 + p.grow * dt);
+    p.s.material.opacity = p.o0 * (p.life / p.max);
+  }
+  for (const t of tracers) { if (t.life > 0) { t.life -= dt; if (t.life <= 0) t.l.visible = false; } }
+  muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 400);
+}
+
+// ---------------------------------------------------------------- aiming
+const tmp = new THREE.Vector3();
+function findTarget(range) {
+  const p = G.player, cam = G.camera;
+  cam.getWorldDirection(tmp); const ax = tmp.x, az = tmp.z, al = Math.hypot(ax, az) || 1;
+  let best = null, bs = 1e9;
+  const consider = (obj, x, z, isCop) => {
+    const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
+    if (d > range || d < 0.3) return;
+    const cos = (dx * ax + dz * az) / (d * al);
+    if (cos < 0.55) return;
+    if (!los(p.pos.x, p.pos.z, x, z)) return;
+    const score = (1 - cos) * 3 + d / range - (isCop ? 0.6 : 0);
+    if (score < bs) { bs = score; best = { obj, x, z, d, isCop }; }
+  };
+  for (const c of G.cops) if (!c.dead) consider(c, c.h.g.position.x, c.h.g.position.z, true);
+  for (const c of G.civs) if (c.h.down <= 0) consider(c, c.h.g.position.x, c.h.g.position.z, false);
+  return best;
+}
+function rayWall(ax, az, bx, bz) {
+  let t = 1;
+  for (const b of G.colliders) { const e = segEntry(ax, az, bx, bz, b, 1.2); if (e >= 0 && e < t) t = e; }
+  return t;
+}
+
+// ---------------------------------------------------------------- player shooting
+let copHitCd = 0;
+export function updatePlayerGun(dt) {
+  const p = G.player, I = G.input;
+  p.fireCd -= dt; p.aimT = Math.max(0, p.aimT - dt); copHitCd -= dt;
+  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && p.weapon === k;
+  if (!p.weapon || p.car || p.h.down > 0) { p.firedOnce = false; return; }
+  const W = WEAPONS[p.weapon];
+  if (!I.fire) { p.firedOnce = false; return; }
+  p.aimT = Math.max(p.aimT, 2.5);
+  if ((!W.auto && p.firedOnce) || p.fireCd > 0) return;
+  if (G.save.ammo[p.weapon] <= 0) {
+    if (!p.firedOnce) { Snd.empty(); G.hooks.toast('خلصت الذخيرة! اشتري من السوق السودة', 'bad'); }
+    p.firedOnce = true; return;
+  }
+  p.firedOnce = true; p.fireCd = W.rate; G.save.ammo[p.weapon]--;
+  const tg = findTarget(W.range);
+  let dx, dz;
+  if (tg) { dx = tg.x - p.pos.x; dz = tg.z - p.pos.z; }
+  else { G.camera.getWorldDirection(tmp); dx = tmp.x; dz = tmp.z; }
+  const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+  p.yaw = Math.atan2(dx, dz);
+  const rx = dz, rz = -dx; // right of the aim direction
+  const mx = p.pos.x + dx * 0.95 - rx * 0.31, my = p.pos.y + 1.5, mz = p.pos.z + dz * 0.95 - rz * 0.31;
+  flash(mx, my, mz);
+  Snd.gun(p.weapon, p.pos.x, p.pos.z);
+  scare(p.pos.x, p.pos.z, 40);
+  for (let k = 0; k < W.pellets; k++) {
+    const hitP = tg ? W.acc * (1 - (tg.d / W.range) * 0.45) : 0;
+    if (tg && R() < hitP) {
+      tracer(mx, my, mz, tg.x, 1.3, tg.z);
+      if (tg.isCop) { hurtCop(tg.obj, W.dmg * (W.pellets > 1 ? 1 - tg.d / (W.range * 1.4) : 1)); if (copHitCd <= 0) { copHitCd = 4; G.hooks.crime(Math.min(5, Math.max(3, G.wanted + 1)), 'ضربت نار على البوليس!', true); } }
+      else { knock(tg.obj.h, 5); tg.obj.flee = 9; G.hooks.crime(Math.max(2, G.wanted), 'ضربت نار على مواطن!'); }
+      Snd.hit(tg.x, tg.z);
+      emit(tg.x, 1.3, tg.z, { color: 0xc8b8a0, size: 0.35, life: 0.4, grow: 2, opacity: 0.6 });
+    } else {
+      const sp = 0.12 + (1 - W.acc) * 0.3;
+      const a = Math.atan2(dz, dx) + rr(-sp, sp), ex = p.pos.x + Math.cos(a) * W.range, ez = p.pos.z + Math.sin(a) * W.range;
+      const t = rayWall(mx, mz, ex, ez), hx = lerpN(mx, ex, t), hz = lerpN(mz, ez, t);
+      tracer(mx, my, mz, hx, my + rr(-0.3, 0.2), hz);
+      if (t < 1) { sparks(hx, my, hz); if (R() < 0.4) Snd.ricochet(hx, hz); }
+    }
+  }
+  if (G.wanted === 0) G.hooks.crime(2, 'ضرب نار في الشارع!');
+  persist();
+}
+const lerpN = (a, b, t) => a + (b - a) * t;
+
+// ---------------------------------------------------------------- police shooting at the player
+export function copShot(c, hit) {
+  const p = G.player, g = c.h.g;
+  const dx = p.pos.x - g.position.x, dz = p.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
+  const mx = g.position.x + (dx / d) * 0.9 + (dz / d) * 0.31, mz = g.position.z + (dz / d) * 0.9 - (dx / d) * 0.31, my = g.position.y + 1.5;
+  flash(mx, my, mz);
+  Snd.gun('pistol', g.position.x, g.position.z);
+  if (hit) {
+    tracer(mx, my, mz, p.pos.x, p.pos.y + 1.2, p.pos.z);
+    if (p.car) { p.car.hp -= 6; Snd.hit(p.pos.x, p.pos.z); if (p.car.hp < 25) damagePlayer(5, 'gun'); }
+    else damagePlayer(rr(8, 13), 'gun');
+  } else {
+    const ox = rr(-2, 2), oz = rr(-2, 2);
+    tracer(mx, my, mz, p.pos.x + ox, p.pos.y + rr(0.2, 2), p.pos.z + oz);
+    if (R() < 0.4) Snd.ricochet(p.pos.x + ox, p.pos.z + oz);
+  }
+}
+export function damagePlayer(dmg, src) {
+  const p = G.player;
+  if (G.state !== 'play') return;
+  if (src === 'car' && p.hurtT > 0) return;
+  const s = G.save;
+  const a = Math.min(s.armor, dmg * 0.7);
+  s.armor -= a; p.hp -= dmg - a; p.hurtT = 0.6; p.regenT = 6;
+  Snd.hurt(); G.hooks.hurtFlash();
+  if (p.hp <= 0) { p.hp = 0; G.hooks.wasted(); }
+}
