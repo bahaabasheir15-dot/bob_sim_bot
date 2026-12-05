@@ -8,6 +8,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 const dir = process.argv[2];
 const meta = JSON.parse(fs.readFileSync(path.join(dir, 'kit.json')));
 const bin = fs.readFileSync(path.join(dir, 'kit.bin'));
+
 const buf = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
 const P = meta.parts;
 const pos = new Float32Array(buf, P.pos[0], P.pos[1]), idx = new Uint16Array(buf, P.idx[0], P.idx[1]);
@@ -38,7 +39,9 @@ for (const [k, a] of arrays) {
   parts[k] = [off, a.length]; chunks.push(b, Buffer.alloc(pad)); off += b.length + pad;
 }
 meta.parts = parts; meta.tris = after; meta.simplified = true;
-fs.writeFileSync(path.join(dir, 'kit.bin'), Buffer.concat(chunks));
+// the geometry goes into kit.json as base64 (the web host serves .json, not .bin)
+meta.bin = Buffer.concat(chunks).toString('base64');
+fs.rmSync(path.join(dir, 'kit.bin'));
 fs.writeFileSync(path.join(dir, 'kit.json'), JSON.stringify(meta));
 console.log('tris', before, '->', after);
 for (const n of ['Trim_Window', 'Brick_Window_Trim_Single', 'Metal_FullWindow', 'Brick_Window_Square_Single', 'Metal_Window_Half', 'Metal_FirstFloor_Window', 'Cornice_Trim_Center']) console.log(n, meta.pieces[n].i[1] / 3);

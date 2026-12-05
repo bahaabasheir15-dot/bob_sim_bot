@@ -3,7 +3,7 @@
 
 usage: python3 -I scripts/build_city_kit.py "<extracted pack dir>" assets/city
 reads   <pack>/Exports/glTF (Godot)/*.gltf and <pack>/Textures/*.png
-writes  kit.json (piece index), kit.bin (geometry), kit.jpg (4x4 texture atlas, 512 px tiles)
+writes  kit.json (piece index), kit.bin (geometry; simplify_city_kit.mjs folds it into kit.json), kit.jpg (4x4 texture atlas, 512 px tiles)
 Glass is dropped (the fake interior quad behind it shows instead), normal/ORM maps are not used.
 """
 import json, os, sys

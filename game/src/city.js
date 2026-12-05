@@ -1,5 +1,5 @@
 // City buildings made of the modular "Downtown City MegaKit" by Quaternius (CC0).
-// The kit is packed by scripts/build_city_kit.py into assets/city (kit.json, kit.bin, kit.jpg).
+// The kit is packed by scripts/build_city_kit.py into assets/city (kit.json with the geometry in base64, kit.jpg).
 // Every block gets one merged mesh drawn with a single toon material that reads a texture array.
 // Far blocks hide their kit mesh: a plain textured box (built in world.js) stands in for them.
 import * as THREE from 'three';
@@ -11,11 +11,13 @@ export const hasKit = () => !!KIT;
 
 export async function loadKit(base = 'city/') {
   try {
-    const [meta, bin, img] = await Promise.all([
+    const [meta, img] = await Promise.all([
       fetch(base + 'kit.json').then((r) => { if (!r.ok) throw new Error('kit.json ' + r.status); return r.json(); }),
-      fetch(base + 'kit.bin').then((r) => { if (!r.ok) throw new Error('kit.bin ' + r.status); return r.arrayBuffer(); }),
       new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => bad(new Error('kit.jpg')); im.src = base + 'kit.jpg'; }),
     ]);
+    // the geometry travels inside kit.json as base64
+    const raw = atob(meta.bin), bin = new Uint8Array(raw.length).buffer, bv = new Uint8Array(bin);
+    for (let i = 0; i < raw.length; i++) bv[i] = raw.charCodeAt(i);
     const p = meta.parts;
     const A = (T, k) => new T(bin, p[k][0], p[k][1]);
     KIT = { meta, pos: A(Float32Array, 'pos'), uv: A(Float32Array, 'uv'), idx: A(Uint16Array, 'idx'), nrm: A(Int8Array, 'nrm'), kind: A(Uint8Array, 'kind') };
