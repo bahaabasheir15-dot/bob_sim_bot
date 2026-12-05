@@ -6,6 +6,7 @@ import { mat, canvasTex } from './world.js';
 import { Snd } from './audio.js';
 import { buildHuman } from './humans.js';
 import { outfitOpts } from './progress.js';
+import { hasProps, propModel } from './props.js';
 import { hasChars, makeCharacter, play, socket, handSocket, armPose, layArms } from './chars.js';
 
 // ---------------------------------------------------------------- people: one skinned mesh per person
@@ -107,7 +108,7 @@ function makeCharHuman(o) {
 export function pose(h, kind, t = G.time) {
   if (h.char) {
     const clip = { handsUp: null, guard: 'Pistol_Idle_Loop', dealer: 'Pistol_Idle_Loop', talk: 'Idle_Talking_Loop', work: 'PickUp_Table', grab: 'Interact' }[kind];
-    if (clip) { h.poseClip = clip; play(h.char, clip, 0.3); }
+    if (clip) h.poseClip = clip;
     return;
   }
   if (kind === 'handsUp') { h.armL.rotation.x = -2.6; h.armR.rotation.x = -2.6; }
@@ -123,32 +124,72 @@ export function holdInHand(h, obj, left = false) {
   if (h.char) { h.handR.add(obj); obj.position.y += 0.66; return; } // the new people hold everything in the right hand
   (left ? h.elbowL : h.elbowR).add(obj); obj.position.y += 0.4;
 }
-function animChar(h, speed, dt, aim) {
+// Locomotion: idle, walk, jog and sprint all run together on one shared step phase; their weights follow the speed
+// and the phase moves by the distance covered, so the feet stay planted at any speed (no ice-skating).
+// Other clips (aim, fall, talk, work...) fade in over it.
+// metres one full step cycle covers in each clip (natural speed x clip length)
+const LOCO = [['Idle_Loop', 0], ['Walk_Loop', 1.15], ['Jog_Fwd_Loop', 4.0], ['Sprint_Loop', 6.8]];
+function locoWeights(s) {
+  const w = [0, 0, 0, 0], ramp = (x, a, b) => clamp((x - a) / (b - a), 0, 1);
+  const iw = ramp(s, 0.15, 0.9), wj = ramp(s, 2.0, 3.2), js = ramp(s, 5.6, 7.0);
+  w[0] = 1 - iw; w[1] = iw * (1 - wj); w[2] = iw * wj * (1 - js); w[3] = iw * wj * js;
+  return w;
+}
+function charState(h) {
   const c = h.char;
-  // far people move their joints less often
+  if (!h.loco) {
+    h.loco = LOCO.map(([n, v]) => { const a = c.mixer.clipAction(c.clips[n]); a.play(); a.timeScale = n === 'Idle_Loop' ? 1 : 0; a.setEffectiveWeight(0); return { a, d: c.clips[n].duration, dist: v * c.clips[n].duration, idle: n === 'Idle_Loop' }; });
+    h.loco[0].a.time = R() * h.loco[0].d;
+    h.sp = {}; h.lw = [1, 0, 0, 0]; h.ph = R(); h.lastYaw = h.g.rotation.y; h.bank = 0;
+  }
+  return h.loco;
+}
+function animChar(h, speed, dt, aim) {
+  const c = h.char, loco = charState(h);
   const d = G.player ? Math.hypot(h.g.position.x - G.player.pos.x, h.g.position.z - G.player.pos.z) : 0;
+  // the clip that should play over the legs, if any
+  const armed = h.handR.children.some((x) => x.visible);
+  let want = null;
+  if (h.down > 0) { h.down -= dt; want = 'Death01'; }
+  else if (h.poseClip) want = h.poseClip;
+  else if (speed < 0.3) want = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null;
+  h.poseClip = null;
+  if (want && !h.sp[want]) {
+    const a = c.mixer.clipAction(c.clips[want]); if (a) {
+      const once = want === 'Death01';
+      a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = 1; a.play();
+      h.sp[want] = { a, w: 0 };
+    }
+  }
+  let ws = 0;
+  for (const [n, e] of Object.entries(h.sp)) {
+    e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : 0.25), 0, 1);
+    if (e.w <= 0 && n !== want) { e.a.stop(); delete h.sp[n]; continue; }
+    ws += e.w;
+  }
+  const k = Math.max(0, 1 - ws);
+  for (const e of Object.values(h.sp)) e.a.setEffectiveWeight(ws > 1 ? e.w / ws : e.w);
+  // legs: weights follow the speed (smoothed), the step phase follows the distance
+  const tw = locoWeights(h.down > 0 ? 0 : speed);
+  for (let i = 0; i < 4; i++) h.lw[i] += (tw[i] - h.lw[i]) * damp(8, dt);
+  let dist = 0, wm = 0;
+  for (let i = 1; i < 4; i++) { dist += loco[i].dist * h.lw[i]; wm += h.lw[i]; }
+  dist = wm > 0.01 ? dist / wm : loco[1].dist;
+  const ph0 = h.ph;
+  h.ph = (h.ph + (Math.max(speed, wm > 0.05 ? 0.4 : 0) * dt) / dist) % 1;
+  for (let i = 0; i < 4; i++) { const L = loco[i]; L.a.setEffectiveWeight(h.lw[i] * k); if (!L.idle) L.a.time = h.ph * L.d; }
+  // lean into turns
+  let dy = h.g.rotation.y - h.lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); h.lastYaw = h.g.rotation.y;
+  h.bank += (clamp((-dy / Math.max(dt, 1e-3)) * speed * 0.018, -0.2, 0.2) - h.bank) * damp(6, dt);
+  h.body.rotation.z = h.down > 0 ? 0 : h.bank;
+  // far people move their joints less often
   h.far += dt;
   const every = d > 70 ? 0.2 : d > 35 ? 0.066 : 0;
-  if (h.down > 0) {
-    h.down -= dt;
-    if (c.curName !== 'Death01') play(c, 'Death01', 0.15, true);
-  } else {
-    const armed = h.handR.children.some((x) => x.visible);
-    let name, ts = 1;
-    if (h.poseClip) { name = h.poseClip; h.poseClip = null; }
-    else if (speed < 0.3) name = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : 'Idle_Loop';
-    else if (speed < 2.4) { name = 'Walk_Loop'; ts = speed / 1.45; }
-    else if (speed < 4.8) { name = 'Jog_Fwd_Loop'; ts = speed / 3.6; }
-    else { name = 'Sprint_Loop'; ts = speed / 6.2; }
-    play(c, name, 0.22, false, clamp(ts, 0.6, 1.5));
-  }
   h.aimW = clamp(h.aimW + (aim && h.down <= 0 && speed >= 0.3 ? dt : -dt) * 8, 0, 1);
   if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); }
+  // a footstep at each half of the cycle
   if (h.down > 0 || speed <= 0.6) return false;
-  h.phase += dt * (2.2 + speed * 1.55);
-  const ph = Math.floor(h.phase / Math.PI);
-  if (ph !== h.stepT) { h.stepT = ph; return true; }
-  return false;
+  return Math.floor(ph0 * 2) !== Math.floor(h.ph * 2) || h.ph < ph0;
 }
 export function animHuman(h, speed, dt, aim = false) {
   if (h.char) return animChar(h, speed, dt, aim);
@@ -187,7 +228,19 @@ const lerpA = (a, b, t) => a + (b - a) * t;
 export function knock(h, secs = 3) { h.down = secs; }
 
 // guns held in the right hand (barrel along -y of the arm group)
+// packed gun models: muzzle at +x, top +y, centred; turned to the old layout and moved so the grip sits where the old grip was
+const GRIP = { pistol: [-0.066, -0.045], smg: [0.0, -0.045], shotgun: [-0.37, -0.07], rifle: [-0.15, -0.05] };
+const GUN_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
 export function makeGun(kind) {
+  if (hasProps(kind)) {
+    const g = new THREE.Group(), m = propModel(kind);
+    m.quaternion.copy(GUN_Q);
+    const [gx, gy] = GRIP[kind];
+    m.position.copy(new THREE.Vector3(gx, gy, 0).applyQuaternion(GUN_Q).negate()).add(new THREE.Vector3(0, -0.7, 0));
+    m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    g.add(m); g.visible = false;
+    return g;
+  }
   const g = new THREE.Group();
   const dark = '#1b1c20', metal = { metalness: 0.8, roughness: 0.35 };
   const add = (sx, sy, sz, x, y, z, c = dark) => { const m = new THREE.Mesh(GEO.box, mat(c, metal)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; };
@@ -248,7 +301,7 @@ export function spawnCivs(n) {
     h.g.add(c.ex); G.scene.add(h.g); G.civs.push(c);
   }
 }
-function perimPos(b, t) {
+export function perimPos(b, t) {
   const x0 = b.x0 + 1.1, z0 = b.z0 + 1.1, x1 = b.x1 - 1.1, z1 = b.z1 - 1.1, w = x1 - x0, d = z1 - z0, L = 2 * (w + d);
   t = ((t % L) + L) % L;
   if (t < w) return [x0 + t, z0, 1, 0];
@@ -258,6 +311,7 @@ function perimPos(b, t) {
 }
 // called when a gunshot or crash happens: nearby people panic
 export function scare(x, z, r = 30) {
+  if (G.hooks.scareDogs) G.hooks.scareDogs(x, z, r);
   for (const c of G.civs) { const d = Math.hypot(c.h.g.position.x - x, c.h.g.position.z - z); if (d < r) { c.panic = 7; c.flee = 7; } }
 }
 export function updateCivs(dt, playing) {
@@ -274,12 +328,20 @@ export function updateCivs(dt, playing) {
       if ((pp[2] * dx + pp[3] * dz) * c.dir > 0) c.dir = -c.dir;
     }
     c.panic = Math.max(0, c.panic - dt);
-    c.t += c.dir * sp * dt;
+    // now and then people stop for a moment (look around, or talk on the way)
+    if (c.pauseT === undefined) { c.pauseT = 0; c.nextPause = rr(8, 40); c.talk = false; }
+    if (c.flee > 0) c.pauseT = 0;
+    else if (c.pauseT > 0) { c.pauseT -= dt; sp = 0; }
+    else if ((c.nextPause -= dt) <= 0) { c.pauseT = rr(2, 7); c.nextPause = rr(15, 45); c.talk = R() < 0.4; }
+    // speed changes smoothly (starting, stopping, breaking into a run)
+    c.v = c.v === undefined ? sp : c.v + (sp - c.v) * damp(3, dt);
+    c.t += c.dir * c.v * dt;
     const [x, z, ddx, ddz] = perimPos(c.b, c.t);
     g.position.set(x, 0.22, z);
-    g.rotation.y = Math.atan2(ddx * c.dir, ddz * c.dir);
-    animHuman(c.h, sp, dt);
+    g.rotation.y = angLerp(g.rotation.y, Math.atan2(ddx * c.dir, ddz * c.dir), damp(c.v > 2 ? 9 : 6, dt));
+    animHuman(c.h, c.v, dt);
     if (c.panic > 0) pose(c.h, 'handsUp');
+    else if (c.pauseT > 0 && c.talk) pose(c.h, 'talk');
     // witnesses
     c.cool -= dt;
     let seeing = false;

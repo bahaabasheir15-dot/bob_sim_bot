@@ -8,6 +8,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
 import { loadChars } from './chars.js';
+import { loadProps } from './props.js';
+import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -1103,7 +1105,7 @@ G.hooks = {
   toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
-  carSees: policeCarSees, memberShot, unhide, guardDown, flame,
+  carSees: policeCarSees, scareDogs, memberShot, unhide, guardDown, flame,
   recoil: (k) => { camPitch = clamp(camPitch + k, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2); },
   hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; if (kind === 'kill') toast('وقّعته!', 'good'); else if (kind === 'crit') toast('في الراس!', 'good'); },
 };
@@ -1517,7 +1519,7 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     p.hurtT -= dt;
@@ -1609,7 +1611,7 @@ async function boot() {
   const bar = $('loadBar'), step = (v) => { bar.style.width = v + '%'; return new Promise((r) => setTimeout(r, 20)); };
   try { await Promise.race([Promise.all([document.fonts.load('900 54px Cairo', 'كشك'), document.fonts.load('900 54px Cairo', 'ATM')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* ignore */ }
   await step(10);
-  await Promise.all([loadKit(), loadChars()]); await step(20);
+  await Promise.all([loadKit(), loadChars(), loadProps()]); await step(20);
   buildWorld(scene, renderer); await step(55);
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) Object.assign(q, marker(scene, q.x, q.z, q.color));
   Object.assign(G.stash, marker(scene, G.stash.x, G.stash.z, G.stash.color, 0.6)); G.stash.beam.visible = false;
@@ -1619,7 +1621,7 @@ async function boot() {
   G.garageQ = { x: G.garage.px, z: G.garage.pz };
   buildCheckpoints(scene, () => makeCarModel('police', '#f3f3f3'));
   buildNav(); await step(70);
-  makePlayer(); spawnCivs(32); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
+  makePlayer(); spawnCivs(32); spawnDogs(7); spawnPickups(7, 7); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
   respawn();
   applyQuality(); applyLayout();

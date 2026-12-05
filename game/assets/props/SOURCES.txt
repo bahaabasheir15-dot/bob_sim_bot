@@ -1,0 +1,8 @@
+Models packed into props.json by scripts/props (pack_page.js + pack_run.cjs), from files the game owner supplied:
+- car1..car5: "Cars" pack (textured cars, Car_01..Car_05)
+- cop, taxi: "Realistic Car Pack - Nov 2018" by Quaternius, CC0 1.0
+- pistol, smg, shotgun, rifle: "LP_WeaponsPack"
+- dog: "Dog 1.1" (with animations)
+- ammo: "PSX Ammo Boxes" (large ammo box)
+- medkit: "Healing Items" demo by 3Dexter
+Check each pack's own licence before a commercial release (only the Quaternius ones carried a licence file: CC0).

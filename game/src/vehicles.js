@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { G, R, rr, ri, pick, clamp, lerp, TAU, angDiff, damp, NB, HALF, ROAD, P, BLOCK, roadC, collide, los, NAV, fieldDir, FZ0 } from './core.js';
 import { mat, canvasTex, glowTex, lightState, hasLight } from './world.js';
 import { Snd } from './audio.js';
+import { hasProps, carProp } from './props.js';
 import { knock, hurtCop, spawnCop, makeHuman, animHuman, pose } from './actors.js';
 
 // ---------------------------------------------------------------- models
@@ -75,6 +76,7 @@ const policeTex = canvasTex(256, 64, (g) => { g.fillStyle = '#1d3f8f'; g.fillRec
 
 const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.5 });
 export function makeCarModel(kind, color, body) {
+  if (hasProps('car1')) return makeKitCar(kind, color, body);
   const g = new THREE.Group();
   const CG = CGS[kind === 'police' || kind === 'taxi' ? 'sedan' : body || pick(['sedan', 'sedan', 'suv', 'van'])];
   const add = (geo, m, sh = false) => { const x = new THREE.Mesh(geo, m); x.castShadow = sh; g.add(x); return x; };
@@ -89,6 +91,27 @@ export function makeCarModel(kind, color, body) {
     for (const s of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ map: policeTex, toneMapped: false, color: 0xcccccc })); pl.position.set(-0.3, CG.side, s * 0.99); pl.rotation.y = s > 0 ? 0 : Math.PI; g.add(pl); }
   }
   // headlight glow on the road (night)
+  const cone = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  cone.rotation.x = -Math.PI / 2; cone.position.set(6.2, 0.06, 0); g.add(cone); parts.cone = cone;
+  g.userData.parts = parts;
+  return g;
+}
+
+// the packed car models (assets/props): front at +x, wheels that roll and steer
+const KIT_FOR = { suv: ['car5'], van: ['car2'], sport: ['car3'], sedan: ['car3', 'car4'] };
+function makeKitCar(kind, color, body) {
+  const k = kind === 'police' ? 'cop' : kind === 'taxi' ? 'taxi' : pick(KIT_FOR[body] || ['car1', 'car2', 'car3', 'car3', 'car4', 'car4', 'car5', 'car5']);
+  const cp = carProp(k, kind === 'car' ? color : null);
+  const g = new THREE.Group(); g.add(cp.g);
+  const add = (geo, m) => { const x = new THREE.Mesh(geo, m); g.add(x); return x; };
+  const L = cp.L / 2, hy = Math.min(0.9, cp.H * 0.5), wz = cp.W / 2 - 0.32;
+  const parts = { wheels: cp.wheels, front: cp.front, wr: cp.r };
+  parts.tail = add(merge([box(0.04, 0.12, 0.3, -L + 0.03, hy, wz), box(0.04, 0.12, 0.3, -L + 0.03, hy, -wz)]), MAT.tail);
+  if (kind === 'police') {
+    const ry = cp.H - 0.05;
+    parts.lL = add(box(0.22, 0.09, 0.36, -0.05, ry, 0.26), MAT.red); parts.lR = add(box(0.22, 0.09, 0.36, -0.05, ry, -0.26), MAT.blue);
+    for (const s of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: policeTex, toneMapped: false, color: 0xcccccc })); pl.position.set(-0.35, 0.72, s * (cp.W / 2 + 0.01)); pl.rotation.y = s > 0 ? 0 : Math.PI; g.add(pl); }
+  }
   const cone = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   cone.rotation.x = -Math.PI / 2; cone.position.set(6.2, 0.06, 0); g.add(cone); parts.cone = cone;
   g.userData.parts = parts;
@@ -117,6 +140,12 @@ export function spawnOwnedCar(def, x, z, h) {
 }
 export function removeOwnedCar(c) { removeCar(c); }
 function place(c) {
+  const pp = c.g.userData.parts;
+  if (pp && pp.wheels) { // roll the wheels by the distance moved, steer the front ones
+    const d = (c.x - c.g.position.x) * Math.cos(c.h) + (c.z - c.g.position.z) * Math.sin(c.h);
+    if (Math.abs(d) < 5) for (const w of pp.wheels) w.rotation.z -= d / pp.wr;
+    const st = -(c.steer || 0) * 0.5; for (const w of pp.front) w.rotation.y = st;
+  }
   c.g.position.set(c.x, 0, c.z);
   if (c.kind === 'player') { c.g.rotation.order = 'YXZ'; c.g.rotation.set(c.roll || 0, -c.h, c.pitch || 0); }
   else c.g.rotation.set(0, -c.h, 0);

@@ -114,6 +114,7 @@ export const Snd = {
   bust() { this.tone(330, 0.9, 'sawtooth', 0.12, 80); this.burst(undefined, undefined, { dur: 0.4, vol: 0.3, freq: 600 }); },
   hurt() { this.thump(this.listener.x, this.listener.z, 100, 0.12, 0.5, 5); this.tone(300, 0.15, 'sawtooth', 0.05, 150); },
   honk(x, z) { this.tone(415, 0.35, 'square', 0.08, null, 0, [x, z]); this.tone(349, 0.35, 'square', 0.07, null, 0, [x, z]); },
+  bark(x, z) { for (const d of [0, 0.22]) { this.burst(x, z, { dur: 0.09, vol: 0.45, type: 'bandpass', freq: 520, q: 2.5, f2: 380, delay: d, ref: 16 }); this.tone(330, 0.08, 'sawtooth', 0.04, 220, d, [x, z]); } },
   empty() { this.tone(2200, 0.03, 'square', 0.06); },
   reload() { this.tone(1200, 0.04, 'square', 0.05); this.tone(700, 0.05, 'square', 0.05, null, 0.12); },
 
