@@ -29,7 +29,7 @@ How to judge an engine (on top of the PROTOCOL rules):
    trade in the direction of that 15-minute candle, stop = its range, target 2R, close 19:00.
 6. REJECTED (2026-12-05, vs V461: 2 ATR = only 24 trades in 4 years (+343) and 2025 4,512 vs 4,633; 1.5 ATR 60 trades but 2024/2025 lower; 1.2 ATR +117; entry 14:00 -77; trading WITH the move -261) — Big-day reversal: after a day that moved >= 2 daily ATRs, fade at the next day's 10:00 with stop 1 ATR,
    target 1 ATR, close 21:00 (the opposite of the night engine's continuation; check that it does not cancel N1).
-7. TODO — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
+7. IN PROGRESS (2026-12-05 12:25 UTC, baseline V461) — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
    side, stop = half the range, target = range, close Friday 20:00.
 8. TODO — Second X1 channel as a separate engine on a FASTER channel (48 H4 bars) with half risk and NO overlap with
    X1 in the same direction (X2 = second Beaver set with a 0.5% TP was rejected; this one keeps the 3% TP).
