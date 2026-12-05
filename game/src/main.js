@@ -9,6 +9,7 @@ import { icon } from './icons.js';
 import { toonify } from './toon.js';
 import { loadChars } from './chars.js';
 import { loadProps } from './props.js';
+import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear, fuseTick, fuseReset } from './heist.js';
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
@@ -88,6 +89,13 @@ const XP = (n) => { gainXP(n); persist(); };
 G.ev = EV; G.xp = XP;
 const XP_ROB = { kiosk: 20, atm: 40, jewel: 70, bank: 140 };
 
+// traffic offences add up (crashes, smashing things, hitting people); at 10 the police come for you
+function violation(n, why) {
+  if (G.wanted > 0 || G.state !== 'play') return;
+  G.viol = (G.viol || 0) + n;
+  if (G.viol >= 10) { G.viol = 0; G.violWarn = false; const p = G.player; G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'مخالفات كتير (' + why + ')! البوليس عايزك', 8); }
+  else if (G.viol >= 6 && !G.violWarn) { G.violWarn = true; toast('خلي بالك: مخالفاتك ' + Math.round(G.viol) + ' من 10', 'bad'); }
+}
 function setWanted(n, why, eta = 20) {
   n = clamp(n, 0, 5);
   if (n > G.wanted && why) { toast(why, 'bad'); Snd.alert(); }
@@ -553,7 +561,7 @@ function updatePlayer(dt) {
 // ---------------------------------------------------------------- interaction
 let interact = null;
 const gangNear = () => G.gang.filter((m) => !G.player.car && Math.hypot(m.h.g.position.x - G.player.pos.x, m.h.g.position.z - G.player.pos.z) < 8).length;
-const robTime = (t) => t.tt.time * (1 - 0.15 * S().up.tools) * (G.player.weapon ? 0.65 : 1) * (1 - 0.08 * Math.min(4, gangNear()));
+const robTime = (t) => robK(t) * t.tt.time * (1 - 0.15 * S().up.tools) * (G.player.weapon ? 0.65 : 1) * (1 - 0.08 * Math.min(4, gangNear()));
 function updateInteract(dt) {
   const p = G.player, px = p.pos.x, pz = p.pos.z;
   interact = null;
@@ -567,7 +575,8 @@ function updateInteract(dt) {
     interact = { kind: 'exit' }; label = 'انزل'; off = false;
     if (I.actionEdge) { if (Math.abs(p.car.fwd) < 7) exitCar(); else toast('هدّي السرعة الأول'); }
   } else {
-    for (const t of G.targets) if (Math.hypot(t.x - px, t.z - pz) < 2.4) { interact = { kind: 'target', t }; break; }
+    { const ft = fuseNear(px, pz); if (ft) interact = { kind: 'fuse', t: ft }; }
+    if (!interact) for (const t of G.targets) if (Math.hypot(t.x - px, t.z - pz) < 2.4) { interact = { kind: 'target', t }; break; }
     if (!interact && Math.hypot(G.fence.x - px, G.fence.z - pz) < 3) interact = { kind: 'fence' };
     if (!interact && Math.hypot(G.safehouse.x - px, G.safehouse.z - pz) < 3) interact = { kind: 'safe' };
     if (!interact && Math.hypot(G.market.x - px, G.market.z - pz) < 3) interact = { kind: 'market' };
@@ -596,6 +605,10 @@ function updateInteract(dt) {
           if (p.crack && p.crack.t === t) { label = 'دوس!'; off = false; prog = p.crack.hits / p.crack.need; if (I.actionEdge) crackTap(); }
           else if (I.actionEdge && !off) startCrack(t);
         } else if (I.action && !off) { robTick(t, dt); prog = p.robTarget ? p.robT / robTime(t) : 0; } else stopRob();
+      } else if (k === 'fuse') {
+        const t = interact.t; const cut = t.fuse.cut > 0;
+        label = cut ? 'مفصولة' : 'افصل الكهربا'; off = cut;
+        if (I.action && !cut) prog = fuseTick(t, dt); else { fuseReset(t); prog = cut ? 1 : 0; }
       } else if (k === 'fence') { label = 'بيع'; off = p.loot <= 0; if (I.actionEdge) sell(); }
       else if (k === 'safe') { label = 'ادخل'; off = false; if (I.actionEdge) enterSafe(); }
       else if (k === 'market') { label = 'اشتري'; off = false; if (I.actionEdge) openMarket(); }
@@ -615,6 +628,7 @@ function updateInteract(dt) {
       }
     }
     if (!interact || interact.kind !== 'target') stopRob();
+    if (!interact || interact.kind !== 'fuse') for (const t of G.targets) fuseReset(t);
     if (p.crack && (!interact || interact.t !== p.crack.t)) stopCrack();
     if (!interact || interact.kind !== 'car') p.pickCar = null;
   }
@@ -628,8 +642,12 @@ function startAlarm(t) {
   const p = G.player;
   if (t.alarmed) return;
   t.alarmed = true; G.lastKnown.set(p.pos.x, p.pos.z);
-  Snd.glass(t.x, t.z); Snd.bellOn(t.x, t.z);
-  setWanted(Math.max(G.wanted + (G.wanted > 0 ? 1 : 0), t.tt.stars), p.weapon ? 'إيدك فوق! جرس الإنذار ضرب' : 'جرس الإنذار ضرب! البوليس جاي', 32 - 5 * t.tt.stars);
+  Snd.glass(t.x, t.z);
+  const rec = camWatching(t), silent = isSilent(t);
+  const stars = Math.max(G.wanted + (G.wanted > 0 ? 1 : 0), t.tt.stars) + (rec ? 1 : 0);
+  // power cut: no bell, and the police only hear about it later
+  if (silent) setWanted(stars, 'الكهربا مفصولة.. الإنذار ساكت، خلّص بسرعة', 32 - 5 * t.tt.stars + 15);
+  else { Snd.bellOn(t.x, t.z); setWanted(stars, rec ? 'الكاميرا صورتك! جرس الإنذار ضرب' : p.weapon ? 'إيدك فوق! جرس الإنذار ضرب' : 'جرس الإنذار ضرب! البوليس جاي', 32 - 5 * t.tt.stars); }
 }
 function finishRob(t, bonus = 1, note = '') {
   const p = G.player;
@@ -762,7 +780,8 @@ let camRoll = 0, camDist = 7.5, bobT = 0, colD = 7.5, shoulder = 0;
 // dynamic camera: lags behind, looks ahead in the direction of motion, leans into turns, widens with speed
 function updateCamera(dt) {
   const p = G.player, car = p.car;
-  if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + 1.7, p.pos.z);
+  const tps = S().camStyle !== 'top' && !G.indoors; // close behind the shoulder (default) or the higher classic view
+  if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + (tps ? 1.55 : 1.7), p.pos.z);
   lookIdle -= dt;
   const free = lookId === null && lookIdle <= 0, shk = S().shake !== false;
   const spd = car ? Math.abs(car.fwd) : Math.hypot(p.vel.x, p.vel.z);
@@ -780,14 +799,14 @@ function updateCamera(dt) {
   head.add(lookAhead);
   const hx = head.x, hz = head.z; // the player's own head, for the wall test
   // over-the-shoulder on foot (more when aiming), centred in a car
-  shoulder = lerp(shoulder, car || G.indoors ? 0 : p.weapon && (p.aimT > 0 || I.fire) ? 0.8 : 0.45, damp(5, dt));
+  shoulder = lerp(shoulder, car || G.indoors ? 0 : p.weapon && (p.aimT > 0 || I.fire) ? (tps ? 0.75 : 0.8) : tps ? 0.55 : 0.45, damp(5, dt));
   head.x += Math.cos(camYaw) * shoulder; head.z -= Math.sin(camYaw) * shoulder;
   // distance and height react to speed (pull back and drop lower when going fast)
   const port = innerHeight > innerWidth ? 1.2 : 1;
-  const wantD = (car ? 8.8 + spd * 0.11 : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port * (S().camFar || 1);
+  const wantD = (car ? 8.8 + spd * 0.11 : tps ? 3.9 + (p.sprinting ? 0.7 : 0) + (p.weapon && p.aimT > 0 ? -1.0 : 0) : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port * (S().camFar || 1);
   camDist = lerp(camDist, wantD, damp(car ? 2.5 : 4, dt));
   if (G.indoors) camDist = lerp(camDist, 7, damp(4, dt));
-  const pitch = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : camPitch;
+  const pitch = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : tps ? clamp(camPitch * 0.8, 0.02, 0.62) : camPitch;
   const dx = Math.sin(camYaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = Math.cos(camYaw) * Math.cos(pitch);
   let dist = camDist;
   const ex = head.x + dx * camDist, ez = head.z + dz * camDist;
@@ -800,7 +819,7 @@ function updateCamera(dt) {
   if (shk && !car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.025 * Math.min(1.5, spd / 4); }
   if (shk && car && spd > 18) { camera.position.x += rr(-1, 1) * 0.012 * (spd - 18) / 10; camera.position.y += rr(-1, 1) * 0.012 * (spd - 18) / 10; }
   if (shakeT > 0) { shakeT -= dt; if (shk) camera.position.x += rr(-1, 1) * shakeT * 0.6; camera.position.y += rr(-1, 1) * shakeT * 0.6; }
-  camera.lookAt(head.x, head.y + (car ? 0.1 : 0.3), head.z);
+  camera.lookAt(head.x, head.y + (car ? 0.1 : tps ? 0.12 : 0.3), head.z);
   // lean into turns
   const wantRoll = car ? clamp(-car.steer * spd * 0.006 - car.slip * 0.02, -0.09, 0.09) : clamp(-I.jx * spd * 0.006, -0.03, 0.03);
   camRoll = lerp(camRoll, wantRoll, damp(4, dt));
@@ -996,6 +1015,7 @@ function syncToggles() {
   const f = S().camFar || 1;
   $('sFar').textContent = 'بعد الكاميرا: ' + (f < 0.95 ? 'قريبة' : f > 1.1 ? 'بعيدة' : 'عادي');
   $('sInv').textContent = 'فوق/تحت: ' + (S().invY ? 'معكوس' : 'عادي');
+  $('sStyle').textContent = 'زاوية الكاميرا: ' + (S().camStyle === 'top' ? 'من فوق' : 'ورا الكتف');
   $('sAuto').textContent = 'الكاميرا تلف ورايا: ' + (S().camAuto === false ? 'لأ' : 'أيوه');
   $('sShake').textContent = 'اهتزاز الكاميرا: ' + (S().shake === false ? 'مقفول' : 'شغال');
 }
@@ -1069,6 +1089,7 @@ click('mProf', () => openProfiles());
 click('setBack', () => { persist(); setBackTo === 'pause' ? openPause() : openMenu(); });
 click('sFar', () => { const v = S().camFar || 1; S().camFar = v < 0.95 ? 1 : v < 1.1 ? 1.25 : 0.82; persist(); syncToggles(); });
 click('sInv', () => { S().invY = !S().invY; persist(); syncToggles(); });
+click('sStyle', () => { S().camStyle = S().camStyle === 'top' ? 'tps' : 'top'; persist(); syncToggles(); });
 click('sAuto', () => { S().camAuto = S().camAuto === false; persist(); syncToggles(); });
 click('sShake', () => { S().shake = S().shake === false; persist(); syncToggles(); });
 click('sLayout', () => openLayout());
@@ -1089,7 +1110,7 @@ click('pReset', () => show('confirm'));
 // test money (temporary, for trying everything)
 click('pMoney', () => { S().cash += 1000000; persist(); Snd.cash(); toast('+$1,000,000 للتجربة', 'money'); openPause(); });
 click('cNo', () => show('pause'));
-click('cYes', () => { const o = S(); G.save = defSave(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) G.save[k] = o[k]; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
+click('cYes', () => { const o = S(); G.save = defSave(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camStyle', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) G.save[k] = o[k]; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
 click('sBack', () => startPlay());
 click('mkBack', () => startPlay());
 click('bsBack', () => startPlay());
@@ -1105,7 +1126,7 @@ G.hooks = {
   toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
-  carSees: policeCarSees, scareDogs, memberShot, unhide, guardDown, flame,
+  carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
   recoil: (k) => { camPitch = clamp(camPitch + k, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2); },
   hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; if (kind === 'kill') toast('وقّعته!', 'good'); else if (kind === 'crit') toast('في الراس!', 'good'); },
 };
@@ -1262,7 +1283,7 @@ async function flushCloud(force) {
 }
 setInterval(() => flushCloud(false), 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushCloud(false); });
-const keepSettings = (d) => { const o = S(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) d[k] = o[k]; return d; };
+const keepSettings = (d) => { const o = S(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camStyle', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) d[k] = o[k]; return d; };
 const writeSave = (id, sv) => { try { localStorage.setItem(profKey(id), JSON.stringify(sv)); } catch (e) { /* ignore */ } };
 function onUser(u) {
   renderAccountBits(); if (G.state === 'account') renderAccount();
@@ -1519,9 +1540,13 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
+    G.viol = Math.max(0, (G.viol || 0) - dt * 0.08); if (G.viol < 4) G.violWarn = false;
+    // 4 stars and up: every police unit knows where you are
+    if (G.wanted >= 4 && !p.hidden) { G.lastKnown.set(p.pos.x, p.pos.z); G.seenT = 0; if (!G.revealed) { G.revealed = true; toast('مكانك مكشوف لكل البوليس!', 'bad'); } }
+    else if (G.wanted < 4) G.revealed = false;
     p.hurtT -= dt;
     if (p.downed) { updateDowned(dt); if (G.state !== 'play') return; }
     else if (p.hidden) { p.vel.set(0, 0, 0); }
@@ -1578,7 +1603,9 @@ function frame() {
     t.beam.visible = avail && !locked; t.beam.material.opacity = pulse * near(t);
     t.ring.material.opacity = avail ? (locked ? 0.25 : 0.85) : 0.15;
     if (t.sign) { const v = 0.85 + G.night * 1.4 + (t.alarmed && avail ? (Math.floor(G.time * 8) % 2) * 0.8 : 0); t.sign.material.color.setScalar(v); }
-    t.front.material.emissiveIntensity = t.alarmed && avail ? (Math.floor(G.time * 8) % 2 ? 2 : 0.1) : 0.25 + G.night * 0.45;
+    const dark = isSilent(t);
+    if (t.sign && dark) t.sign.material.color.setScalar(0.12);
+    t.front.material.emissiveIntensity = dark ? 0.02 : t.alarmed && avail ? (Math.floor(G.time * 8) % 2 ? 2 : 0.1) : 0.25 + G.night * 0.45;
   }
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) q.beam.material.opacity = (pulse + 0.05) * near(q);
   // floating pictograms over places
@@ -1621,7 +1648,7 @@ async function boot() {
   G.garageQ = { x: G.garage.px, z: G.garage.pz };
   buildCheckpoints(scene, () => makeCarModel('police', '#f3f3f3'));
   buildNav(); await step(70);
-  makePlayer(); spawnCivs(32); spawnDogs(7); spawnPickups(7, 7); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
+  makePlayer(); spawnCivs(32); setupHeist(); spawnDogs(7); spawnPickups(7, 7); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
   respawn();
   applyQuality(); applyLayout();

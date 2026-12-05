@@ -171,6 +171,7 @@ export function updatePlayerGun(dt) {
       if (t < 1) { sparks(hx, my, hz); if (R() < 0.4) Snd.ricochet(hx, hz); }
     }
   }
+  if (!hitAny && G.hooks.shotCam) G.hooks.shotCam(p.pos.x, p.pos.z, dx, dz, W.range);
   if (hitAny) G.hooks.hitMark(tg.obj.dead ? 'kill' : crit ? 'crit' : 'hit');
   if (G.wanted === 0) G.hooks.crime(2, 'ضرب نار في الشارع!');
   persist();

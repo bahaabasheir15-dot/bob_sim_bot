@@ -429,7 +429,8 @@ function placeTargets(scene) {
       const f = pick(b.faces), [nx, nz] = faceN[f];
       const cx = nx ? (nx > 0 ? b.x1 : b.x0) : (b.x0 + b.x1) / 2;
       const cz = nz ? (nz > 0 ? b.z1 : b.z0) : (b.z0 + b.z1) / 2;
-      const door = { x: cx + nx * 1.3, z: cz + nz * 1.3 };
+      const dOff = type === 'kiosk' ? 2.0 : 1.3; // the kiosk's counter stands out on the pavement
+      const door = { x: cx + nx * dOff, z: cz + nz * dOff };
       if (G.targets.some((t) => Math.hypot(t.x - door.x, t.z - door.z) < 22)) continue;
       if (avoid.some((a) => Math.hypot(door.x - a.x, door.z - a.z) < 30)) continue;
       b.used = true; got++;
@@ -472,9 +473,9 @@ function makeTarget(scene, type, cx, cz, nx, nz, door) {
   box.position.set(0, type === 'atm' ? 2.95 : 4.2, 0.08); sg.position.set(0, box.position.y, 0.2); grp.add(box, sg);
   if (type === 'bank') for (const x of [-1.9, 1.9]) { const col_ = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 12), mat('#ece6d8')); col_.position.set(x, 1.6, 0.55); col_.castShadow = true; grp.add(col_); }
   if (type === 'jewel') for (const x of [-1.2, 0, 1.2]) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: pick([0xff7ac0, 0x7ae8ff, 0xffe07a]) })); gem.position.set(x, 1.3, 0.32); grp.add(gem); }
-  if (type === 'kiosk') { const ctr = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 0.6), mat('#c9a45a')); ctr.position.set(0, 0.5, 0.55); ctr.castShadow = true; grp.add(ctr); }
+  if (type === 'kiosk') { const ctr = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 0.5), mat('#c9a45a')); ctr.position.set(0, 0.5, 1.05); ctr.castShadow = true; grp.add(ctr); }
   const { beam, ring } = marker(scene, door.x, door.z, tt.color, 0.7);
-  return { type, tt, name, x: door.x, z: door.z, cd: 0, beam, ring, front, sign: sg, alarmed: false, nx, nz };
+  return { type, tt, name, x: door.x, z: door.z, cd: 0, beam, ring, front, sign: sg, alarmed: false, nx, nz, grp };
 }
 export function marker(scene, x, z, color, r = 0.9) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 70, 16, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));

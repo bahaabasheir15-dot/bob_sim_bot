@@ -107,11 +107,11 @@ function makeCharHuman(o) {
 // named poses for people standing still or busy (old procedural people bend their arms instead)
 export function pose(h, kind, t = G.time) {
   if (h.char) {
-    const clip = { handsUp: null, guard: 'Pistol_Idle_Loop', dealer: 'Pistol_Idle_Loop', talk: 'Idle_Talking_Loop', work: 'PickUp_Table', grab: 'Interact' }[kind];
+    const clip = { handsUp: null, guard: 'Pistol_Idle_Loop', dealer: 'Pistol_Idle_Loop', talk: 'Idle_Talking_Loop', work: 'PickUp_Table', grab: 'Interact', cower: 'Crouch_Idle_Loop' }[kind];
     if (clip) h.poseClip = clip;
     return;
   }
-  if (kind === 'handsUp') { h.armL.rotation.x = -2.6; h.armR.rotation.x = -2.6; }
+  if (kind === 'handsUp' || kind === 'cower') { h.armL.rotation.x = -2.6; h.armR.rotation.x = -2.6; }
   else if (kind === 'dealer') { h.armL.rotation.x = -0.5; h.elbowL.rotation.x = -0.9; h.armR.rotation.x = -0.3; h.elbowR.rotation.x = -1.6; h.armR.rotation.z = -0.5; h.head.rotation.y = Math.sin(h.phase * 0.4) * 0.5; }
   else if (kind === 'guard') { h.armR.rotation.x = -0.7; h.elbowR.rotation.x = -0.9; h.armL.rotation.x = -0.6; h.elbowL.rotation.x = -1.2; }
   else if (kind === 'talk') { h.armL.rotation.x = -0.3; h.elbowL.rotation.x = -1.4; h.armR.rotation.x = -0.3; h.elbowR.rotation.x = -1.4; h.head.rotation.y = Math.sin(t) * 0.7; }

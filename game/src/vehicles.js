@@ -340,7 +340,7 @@ function updatePlayerCar(c, dt) {
   c.roll = lerp(c.roll || 0, clamp(-c.steer * c.fwd * 0.0045 - (hb ? Math.sign(c.steer) * c.slip * 0.004 : 0), -0.09, 0.09), damp(6, dt));
   c.pitch = lerp(c.pitch || 0, clamp(-acc * 0.0035, -0.06, 0.06), damp(6, dt));
   const imp = wallHit(c);
-  if (imp > 3) { Snd.crash(c.x, c.z, imp / 14); c.hp -= Math.max(0, imp - 5) * 0.9; G.hooks.shake(Math.min(1, imp / 15)); }
+  if (imp > 3) { Snd.crash(c.x, c.z, imp / 14); c.hp -= Math.max(0, imp - 5) * 0.9; G.hooks.shake(Math.min(1, imp / 15)); if (imp > 7) G.hooks.violation(1, 'تخريب'); }
   // the engine and the tyres
   const sp = Math.abs(c.fwd), gear = sp < 8 ? sp / 8 : sp < 16 ? (sp - 8) / 8 : sp < 24 ? (sp - 16) / 8 : (sp - 24) / 8;
   Snd.engineSet(c.hp > 0, 0.25 + gear * 0.75 + Math.min(1, sp / 30) * 0.4, Math.abs(thr));
@@ -365,7 +365,7 @@ function hitPeople(c) {
     const gp = v.h.g.position;
     if (near(gp.x, gp.z)) {
       knock(v.h, 4); Snd.hit(gp.x, gp.z); v.flee = 8;
-      if (c.kind === 'player') G.hooks.crime(1, 'خبطت حد بالعربية!');
+      if (c.kind === 'player') { G.hooks.violation(4, 'خبط مواطنين'); G.hooks.crime(1, 'خبطت حد بالعربية!'); }
     }
   }
   for (const k of G.cops) {
@@ -483,7 +483,7 @@ export function updateCars(dt) {
     for (const b of G.cars) {
       if (a === b) continue;
       const imp = carCar(a, b);
-      if (imp > 3) { Snd.crash((a.x + b.x) / 2, (a.z + b.z) / 2, imp / 14); a.hp -= imp * (a.kind === 'player' ? 0.6 : 1.6); b.hp -= imp * (b.kind === 'player' ? 0.6 : 1.6); if (a.kind === 'player') G.hooks.shake(Math.min(1, imp / 14)); if (a.kind === 'player' && b.kind === 'police') G.hooks.crime(Math.max(2, G.wanted), 'خبطت عربية البوليس!', true); }
+      if (imp > 3) { Snd.crash((a.x + b.x) / 2, (a.z + b.z) / 2, imp / 14); a.hp -= imp * (a.kind === 'player' ? 0.6 : 1.6); b.hp -= imp * (b.kind === 'player' ? 0.6 : 1.6); if (a.kind === 'player') G.hooks.shake(Math.min(1, imp / 14)); if ((a.kind === 'player' || b.kind === 'player') && imp > 5) G.hooks.violation(2, 'حوادث'); if (a.kind === 'player' && b.kind === 'police') G.hooks.crime(Math.max(2, G.wanted), 'خبطت عربية البوليس!', true); }
     }
   }
   // the player on foot is pushed by cars
