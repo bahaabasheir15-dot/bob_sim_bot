@@ -107,7 +107,7 @@ function makeCharHuman(o) {
 // named poses for people standing still or busy (old procedural people bend their arms instead)
 export function pose(h, kind, t = G.time) {
   if (h.char) {
-    const clip = { handsUp: null, guard: 'Pistol_Idle_Loop', dealer: 'Pistol_Idle_Loop', talk: 'Idle_Talking_Loop', work: 'PickUp_Table', grab: 'Interact', cower: 'Crouch_Idle_Loop' }[kind];
+    const clip = { guard: 'Pistol_Idle_Loop', dealer: 'Pistol_Idle_Loop', talk: 'Idle_Talking_Loop', work: 'PickUp_Table', grab: 'Interact', cower: 'Crouch_Idle_Loop', sit: 'Sitting_Idle_Loop', handsUp: 'Crouch_Idle_Loop' }[kind];
     if (clip) h.poseClip = clip;
     return;
   }
@@ -286,16 +286,19 @@ export function dressPlayer(id) {
 
 // ---------------------------------------------------------------- civilians
 const SKIN = ['#8d5a3b', '#b07a52', '#c99673', '#6e4630', '#d4a582'];
+export function civLook() {
+  const type = R();
+  const o = { skin: pick(SKIN), shoes: pick(['#3a2e26', '#1c1c1c', '#6b4a2e', '#f2f2f2']), shadow: false, collar: R() < 0.4, pattern: R() < 0.2 ? pick(['stripes', 'plaid']) : null, stubble: R() < 0.4 ? '#1b130d' : null, heavy: R() < 0.2 };
+  const grey = R() < 0.3;
+  if (type < 0.28) Object.assign(o, { shirt: pick(['#f2ece0', '#7fa6c8', '#3d5a40', '#5a3a5a']), robe: pick(['#f2ece0', '#7fa6c8', '#3d5a40', '#4a5a72', '#b8c4c8']), trim: R() < 0.4 ? '#c9a24a' : null, pants: '#5a5146', kufi: R() < 0.5 ? '#f7f4ea' : null, hair: grey ? '#9a958c' : '#2a2018', mustache: grey ? '#b5afa5' : '#2a2018', beard: R() < 0.3 ? (grey ? '#c8c2b8' : '#2a2018') : null });
+  else if (type < 0.52) Object.assign(o, { female: true, shirt: pick(['#9a4a72', '#2f6f93', '#b8783c', '#5a5a8a', '#3f8a6a']), robe: pick(['#2a2840', '#5a466e', '#2f5a52', '#7a2f45', '#1f3a5a']), pants: '#262434', scarf: pick(['#e0607d', '#f2c04a', '#4a8fd0', '#f7f0e2', '#7a4d8e', '#2fa38a']) });
+  else if (type < 0.66) Object.assign(o, { female: true, shirt: pick(['#ffffff', '#f08080', '#7fd0ff', '#ffd166']), skirt: pick(['#2b3f66', '#7a2f45', '#3a3a3a']), pants: '#d9b8a0', socks: '#c9a088', hair: pick(['#1b130d', '#4a2a18']), longHair: true, shortSleeve: true });
+  else Object.assign(o, { shirt: pick(['#e85a48', '#3d8ae8', '#f2d050', '#ffffff', '#4fc07f', '#f08a3f', '#8a5ae0']), jacket: R() < 0.3 ? pick(['#2a2a30', '#5a4632', '#2f4a6a']) : null, pants: pick(['#2b4a7a', '#3a3a3a', '#7a6650', '#d8cfb8', '#34507f']), hair: pick(['#1b130d', '#2a1d14', '#120c08']), logo: R() < 0.3 ? '#fff' : null, shortSleeve: R() < 0.5, mustache: R() < 0.3 ? '#1b130d' : null });
+  return o;
+}
 export function spawnCivs(n) {
   for (let k = 0; k < n; k++) {
-    const type = R();
-    const o = { skin: pick(SKIN), shoes: pick(['#3a2e26', '#1c1c1c', '#6b4a2e', '#f2f2f2']), shadow: false, collar: R() < 0.4, pattern: R() < 0.2 ? pick(['stripes', 'plaid']) : null, stubble: R() < 0.4 ? '#1b130d' : null, heavy: R() < 0.2 };
-    const grey = R() < 0.3;
-    if (type < 0.28) Object.assign(o, { shirt: pick(['#f2ece0', '#7fa6c8', '#9a7a55', '#d8d2c4']), robe: pick(['#f2ece0', '#7fa6c8', '#9a7a55', '#4a5a72', '#b8c4c8']), trim: R() < 0.4 ? '#c9a24a' : null, pants: '#5a5146', kufi: R() < 0.5 ? '#f7f4ea' : null, hair: grey ? '#9a958c' : '#2a2018', mustache: grey ? '#b5afa5' : '#2a2018', beard: R() < 0.3 ? (grey ? '#c8c2b8' : '#2a2018') : null });
-    else if (type < 0.52) Object.assign(o, { female: true, shirt: pick(['#9a4a72', '#2f6f93', '#b8783c', '#5a5a8a', '#3f8a6a']), robe: pick(['#2a2840', '#5a466e', '#2f5a52', '#7a2f45', '#1f3a5a']), pants: '#262434', scarf: pick(['#e0607d', '#f2c04a', '#4a8fd0', '#f7f0e2', '#7a4d8e', '#2fa38a']) });
-    else if (type < 0.66) Object.assign(o, { female: true, shirt: pick(['#ffffff', '#f08080', '#7fd0ff', '#ffd166']), skirt: pick(['#2b3f66', '#7a2f45', '#3a3a3a']), pants: '#d9b8a0', socks: '#c9a088', hair: pick(['#1b130d', '#4a2a18']), longHair: true, shortSleeve: true });
-    else Object.assign(o, { shirt: pick(['#e85a48', '#3d8ae8', '#f2d050', '#ffffff', '#4fc07f', '#f08a3f', '#8a5ae0']), jacket: R() < 0.3 ? pick(['#2a2a30', '#5a4632', '#2f4a6a']) : null, pants: pick(['#2b4a7a', '#3a3a3a', '#7a6650', '#d8cfb8', '#34507f']), hair: pick(['#1b130d', '#2a1d14', '#120c08']), logo: R() < 0.3 ? '#fff' : null, shortSleeve: R() < 0.5, mustache: R() < 0.3 ? '#1b130d' : null });
-    const h = makeHuman(o);
+    const h = makeHuman(civLook());
     const b = pick(G.blocks);
     const c = { h, b, t: R() * 100, dir: R() < 0.5 ? 1 : -1, speed: rr(1.1, 1.6), see: 0, cool: 0, ex: exclaim(), flee: 0, panic: 0 };
     h.g.add(c.ex); G.scene.add(h.g); G.civs.push(c);

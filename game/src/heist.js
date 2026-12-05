@@ -54,7 +54,7 @@ export function setupHeist() {
       t.fuse = { ...f, w: wpos(grp, fx, 0, 0.9), cut: 0, prog: 0 };
       // the cashier
       const h = makeHuman({ female: R() < 0.4, skin: SKINS[Math.floor(R() * SKINS.length)], shirt: t.type === 'bank' ? '#2a3550' : t.type === 'jewel' ? '#1d1d22' : '#b8462e', pants: '#24242a', shoes: '#111', hair: '#1b130d', shadow: false });
-      const lp = r ? [t.type === 'kiosk' ? -0.4 : t.type === 'bank' ? -r.H + 3.2 : 0, 0, -r.D + 0.72] : [0.3, 0, 0.55]; // behind the counter
+      const lp = r ? [t.type === 'kiosk' ? -0.4 : t.type === 'bank' ? 0.05 : 0, 0, -r.D + 0.72] : [0.3, 0, 0.55]; // behind the counter
       const w = wpos(grp, ...lp); h.g.position.set(w.x, 0.22, w.z); h.g.rotation.y = Math.atan2(t.nx, t.nz);
       G.scene.add(h.g);
       t.clerk = { h, scared: 0, silent: 0, done: false };

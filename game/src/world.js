@@ -302,6 +302,7 @@ export function buildWorld(scene, renderer) {
   }
   for (let s = 0; s < 2; s++) { const m = walls[s].mesh(facades[s]); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   placeHides(scene, plain);
+  placeStreetLife(scene, plain);
   addTrafficLights();
   buildKitCity(scene);
   buildInstances(scene);
@@ -494,64 +495,163 @@ function shopSignTex(type, name, css) {
 }
 const inMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 const goods = ['#d23b3b', '#f2c230', '#3a8fd2', '#3fae5a', '#f07a2a', '#e8e2d0', '#8a3fbf', '#2a2a30'];
+const shopGlass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false });
+const gold = new THREE.MeshStandardMaterial({ color: 0xe2b84a, roughness: 0.25, metalness: 0.9 });
+const glowW = new THREE.MeshBasicMaterial({ color: 0xfff1d0 }), glowB = new THREE.MeshBasicMaterial({ color: 0x6fd0ff }), leafM = new THREE.MeshStandardMaterial({ color: 0x3f8a3a, roughness: 0.8, flatShading: true });
+const posterCache = {};
+// a printed poster / sign with Arabic text (cached per text)
+function posterTex(key, w, h, draw) { return posterCache[key] || (posterCache[key] = canvasTex(w, h, draw)); }
+function poster(grp, key, x, y, z, ry, pw, ph, draw, basic = false) {
+  const tex = posterTex(key, Math.round(pw * 160), Math.round(ph * 160), draw);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), basic ? new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }) : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }));
+  m.position.set(x, y, z); m.rotation.y = ry; grp.add(m); return m;
+}
+const txt = (bg, lines) => (g) => {
+  const W = g.canvas.width, H = g.canvas.height; g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  lines.forEach(([t, c, sz, y]) => { g.fillStyle = c; g.font = `900 ${Math.round(H * sz)}px Cairo, Tahoma`; g.fillText(t, W / 2, H * y); });
+};
+function plant(grp, x, z, s = 1) {
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * s, 0.15 * s, 0.4 * s, 8), mat('#8a4a2a')); pot.position.set(x, 0.2 * s, z); grp.add(pot);
+  for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(new THREE.ConeGeometry(0.28 * s, 0.9 * s, 6), leafM); l.position.set(x + rr(-0.06, 0.06), (0.75 + k * 0.25) * s, z + rr(-0.06, 0.06)); l.rotation.set(rr(-0.2, 0.2), R() * 3, rr(-0.2, 0.2)); grp.add(l); }
+}
 // the inside of a walk-in shop, in the shop's own frame (x along the front, z out of it, floor at 0)
-function shopInterior(type, H, D, tt) {
-  const g = new Geo(), C = [], gems = [];
+// returns merged geometry, colliders [x0,z0,x1,z1,h], customer spots [x,z,faceX,faceZ,kind] and moving bits
+function shopInterior(grp, type, H, D) {
+  const g = new Geo(), C = [], gems = [], spots = [], fans = [], screens = [], lampM = glowW.clone();
   const floorC = col(type === 'bank' ? '#d8d2c6' : type === 'jewel' ? '#2b2530' : '#bfb4a2'), wallC = col(type === 'bank' ? '#e9e2d2' : type === 'jewel' ? '#efe2c8' : '#e6dcc4');
   const wood = col(type === 'kiosk' ? '#b08850' : '#6a4a32'), dark = col('#2a2a30'), T = 0.12;
   g.box(-H, 0, -D, H, 0.02, 0, floorC, { tu: 0.5 });
-  // walls: back, left, right
+  // floor tiles: a checker of slightly different squares
+  for (let x = -H; x < H - 0.01; x += 0.6) for (let z = -D; z < -0.01; z += 0.6) if ((Math.round((x + H) / 0.6) + Math.round((z + D) / 0.6)) % 2) g.box(x, 0.02, z, Math.min(H, x + 0.6), 0.022, Math.min(0, z + 0.6), floorC.clone().multiplyScalar(0.9), { sides: false });
+  // walls: back, left, right; skirting and a painted dado
   g.box(-H, 0, -D, H, 3.0, -D + T, wallC); g.box(-H, 0, -D, -H + T, 3.0, 0, wallC); g.box(H - T, 0, -D, H, 3.0, 0, wallC);
-  g.box(-H, 0, -D + T, H, 0.14, -D + T + 0.02, dark); // skirting
-  // ceiling (seen from below) and the front header over the glass
+  const dado = wallC.clone().multiplyScalar(0.82);
+  g.box(-H, 0, -D + T, H, 1.0, -D + T + 0.01, dado); g.box(-H + T, 0, -D, -H + T + 0.01, 1.0, 0, dado); g.box(H - T - 0.01, 0, -D, H - T, 1.0, 0, dado);
+  g.box(-H, 0, -D + T, H, 0.14, -D + T + 0.02, dark); g.box(-H + T, 0, -D, -H + T + 0.02, 0.14, 0, dark); g.box(H - T - 0.02, 0, -D, H - T, 0.14, 0, dark);
+  // ceiling (seen from below), cornice, the front header over the glass, door frame, door mat
   const cl = col('#f4f0e6'), y = 3.0;
   g.quad([-H, y, -D], [H, y, -D], [H, y, 0], [-H, y, 0], [0, -1, 0], [0, 0], [1, 0], [1, 1], [0, 1], cl);
+  g.box(-H, 2.88, -D + T, H, 3.0, -D + T + 0.06, cl); g.box(-H + T, 2.88, -D, -H + T + 0.06, 3.0, 0, cl); g.box(H - T - 0.06, 2.88, -D, H - T, 3.0, 0, cl);
   g.box(-H, 2.55, -0.18, H, 3.0, 0.04, col('#2b2b33'));
   g.box(-H, 0, -0.18, -0.8, 0.12, 0.04, dark); g.box(0.8, 0, -0.18, H, 0.12, 0.04, dark);
-  g.box(-0.9, 0, -0.16, -0.8, 2.55, 0.02, dark); g.box(0.8, 0, -0.16, 0.9, 2.55, 0.02, dark); // door frame
+  g.box(-0.9, 0, -0.16, -0.8, 2.55, 0.02, dark); g.box(0.8, 0, -0.16, 0.9, 2.55, 0.02, dark);
+  g.box(-0.7, 0.02, -1.1, 0.7, 0.035, -0.25, col(type === 'bank' ? '#6a2a2a' : '#3a3a40'));
+  // ceiling lamps: lit panels in a grid
+  for (let x = -H + 1; x < H - 0.5; x += 2) for (let z = -D + 1; z < -0.6; z += 2) { g.box(x - 0.35, 2.94, z - 0.35, x + 0.35, 3.0, z + 0.35, col('#d8d4ca')); const p = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6), lampM); p.rotation.x = Math.PI / 2; p.position.set(x, 2.935, z); grp.add(p); }
   const box = (x0, y0, z0, x1, y1, z1, c, solid = true) => { g.box(x0, y0, z0, x1, y1, z1, c); if (solid) C.push([x0, z0, x1, z1, y1]); };
+  const items = (x0, z0, x1, z1, yy, along, mn = 0.14, mx = 0.3) => {
+    const len = along ? x1 - x0 : z1 - z0;
+    for (let u = 0.06; u < len - 0.12; u += rr(0.14, 0.26)) {
+      const w = rr(0.08, 0.15), hh = rr(mn, mx), c = col(pick(goods)), lbl = c.clone().lerp(col('#ffffff'), 0.6);
+      if (along) { g.box(x0 + u, yy, z0 + 0.04, x0 + u + w, yy + hh, z1 + 0.06, c); g.box(x0 + u + 0.01, yy + hh * 0.4, z1 + 0.06, x0 + u + w - 0.01, yy + hh * 0.65, z1 + 0.065, lbl); }
+      else { g.box(x0 - 0.06, yy, z0 + u, x1 + 0.06, yy + hh, z0 + u + w, c); g.box(x1 + 0.06, yy + hh * 0.4, z0 + u + 0.01, x1 + 0.065, yy + hh * 0.65, z0 + u + w - 0.01, lbl); }
+    }
+  };
   const shelf = (x0, z0, x1, z1, h, rows) => {
     box(x0, 0, z0, x1, h, z1, wood);
     const along = x1 - x0 > z1 - z0;
-    for (let r = 0; r < rows; r++) {
-      const yy = 0.35 + r * ((h - 0.4) / rows);
-      g.box(x0, yy - 0.03, z0, x1, yy, z1, col('#d8d0c0'));
-      const len = along ? x1 - x0 : z1 - z0;
-      for (let u = 0.08; u < len - 0.15; u += rr(0.16, 0.3)) {
-        const w = rr(0.09, 0.16), hh = rr(0.14, 0.3), c = col(pick(goods));
-        if (along) g.box(x0 + u, yy, z0 + 0.04, x0 + u + w, yy + hh, z1 + 0.06, c);
-        else g.box(x0 - 0.06, yy, z0 + u, x1 + 0.06, yy + hh, z0 + u + w, c);
-      }
-    }
+    for (let r = 0; r < rows; r++) { const yy = 0.35 + r * ((h - 0.4) / rows); g.box(x0, yy - 0.03, z0, x1, yy, z1 + (along ? 0.05 : 0), col('#d8d0c0')); items(x0, z0, x1, z1, yy, along); }
   };
   const cz0 = -D + 1.15, cz1 = -D + 1.65; // the counter; the cashier stands between it and the back wall
   if (type === 'kiosk') {
     shelf(-H + 0.15, -D + T, H - 0.15, -D + 0.45, 2.3, 4);
+    // cigarettes above the shelves
+    for (let x = -H + 0.25; x < H - 0.3; x += 0.13) for (let r = 0; r < 2; r++) g.box(x, 2.34 + r * 0.17, -D + T, x + 0.1, 2.48 + r * 0.17, -D + T + 0.08, col(pick(['#e8e2d0', '#d23b3b', '#2a5aa0', '#f2c230', '#2a2a30'])));
     box(-H + 0.2, 0, cz0, H - 0.9, 1.0, cz1, wood); g.box(-H + 0.15, 1.0, cz0 - 0.05, H - 0.85, 1.05, cz1 + 0.05, col('#e8d9b0'));
-    g.box(-H + 0.5, 1.05, cz0 + 0.1, -H + 0.85, 1.3, cz0 + 0.4, dark); // till
+    g.box(-H + 0.45, 1.05, cz0 + 0.1, -H + 0.85, 1.3, cz0 + 0.45, dark); g.box(-H + 0.5, 1.3, cz0 + 0.12, -H + 0.8, 1.5, cz0 + 0.16, col('#7fdcff')); // till
+    for (let k = 0; k < 4; k++) { const x = -0.6 + k * 0.32; g.box(x, 1.05, cz1 - 0.3, x + 0.2, 1.32, cz1 - 0.1, col(pick(['#ff9fb8', '#ffe07a', '#9fe8a0', '#9fd8ff']))); g.box(x + 0.02, 1.32, cz1 - 0.28, x + 0.18, 1.36, cz1 - 0.12, col('#e8e8e8')); } // sweet jars
+    g.box(0.65, 1.05, cz0 + 0.1, 0.95, 1.12, cz0 + 0.4, col('#c8c8cc')); // scale
+    // ice cream freezer next to the counter
+    box(H - 0.85, 0, cz0, H - 0.15, 0.85, cz1 + 0.1, col('#f2f4f6')); g.box(H - 0.83, 0.85, cz0 + 0.02, H - 0.17, 0.88, cz1 + 0.08, col('#3a7fd8'));
     shelf(-H + T, cz1 + 0.35, -H + 0.5, -0.3, 1.6, 3); // snack rack along the side wall
-    box(H - 0.75, 0, cz1 + 0.25, H - T, 1.9, cz1 + 0.95, col('#d9dee4')); g.box(H - 0.78, 0.15, cz1 + 0.3, H - 0.74, 1.8, cz1 + 0.9, col('#7fc8e8')); // fridge
+    // drinks fridge with a glass door full of bottles
+    const fx0 = H - 0.75, fz0 = cz1 + 0.35, fz1 = cz1 + 1.05;
+    box(fx0 + 0.25, 0, fz0, H - T, 1.95, fz1, col('#d9dee4'));
+    g.box(fx0, 0, fz0, fx0 + 0.25, 0.2, fz1, col('#c62828')); g.box(fx0, 1.75, fz0, fx0 + 0.25, 1.95, fz1, col('#c62828'));
+    for (let r = 0; r < 4; r++) for (let z = fz0 + 0.05; z < fz1 - 0.08; z += 0.12) g.box(fx0 + 0.08, 0.24 + r * 0.38, z, fx0 + 0.2, 0.24 + r * 0.38 + rr(0.22, 0.3), z + 0.08, col(pick(['#c62828', '#2e7d32', '#f9a825', '#1565c0', '#4e342e'])));
+    const fg = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.55, fz1 - fz0), shopGlass); fg.position.set(fx0 - 0.01, 0.98, (fz0 + fz1) / 2); grp.add(fg);
+    C.push([fx0, fz0, fx0 + 0.25, fz1, 1.95]);
+    // chips bags hanging by the window
+    for (const sx of [-1, 1]) { g.box(sx * 0.95, 2.38, -0.45, sx * (H - 0.2), 2.4, -0.43, dark); for (let x = 1.0; x < H - 0.25; x += 0.18) g.box(sx * x - 0.07, 2.0, -0.47, sx * x + 0.07, 2.36, -0.41, col(pick(['#f2c230', '#d23b3b', '#3a8fd2', '#3fae5a', '#f07a2a']))); }
+    poster(grp, 'kiosk_offer', -H + T + 0.02, 1.95, -1.9, Math.PI / 2, 0.8, 0.55, txt('#d23b3b', [['عرض!', '#fff', 0.42, 0.36], ['2 بـ 15', '#ffe07a', 0.3, 0.76]]));
+    poster(grp, 'kiosk_cola', 0, 2.72, -D + T + 0.01, 0, 1.6, 0.3, txt('#1a1a1a', [['مشروبات ساقعة • سجاير • شيبسي', '#ffe07a', 0.55, 0.52]]), true);
+    // ceiling fan
+    const fan = new THREE.Group(); fan.position.set(0.3, 2.75, -1.25);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8), mat('#d8d4ca')); fan.add(hub);
+    for (let k = 0; k < 3; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.02, 0.12), mat('#8a6a4a')); bl.position.x = 0.36; const arm = new THREE.Group(); arm.rotation.y = k * TAU / 3; arm.add(bl); fan.add(arm); }
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 4), mat('#d8d4ca')); rod.position.y = 0.13; fan.add(rod);
+    grp.add(fan); fans.push(fan);
+    // outside: a crate of water bottles and a newspaper rack on the pavement
+    box(H + 0.15, 0, 0.1, H + 0.85, 0.45, 0.6, col('#2f6fd0'));
+    for (let x = H + 0.2; x < H + 0.8; x += 0.11) for (let z = 0.15; z < 0.55; z += 0.11) g.box(x, 0.45, z, x + 0.08, 0.72, z + 0.08, col('#a8dcf0'));
+    box(H + 1.0, 0, 0.05, H + 1.7, 1.2, 0.35, col('#5a5a60'));
+    for (let r = 0; r < 3; r++) g.box(H + 1.05, 0.35 + r * 0.3, 0.35, H + 1.65, 0.6 + r * 0.3, 0.38, col(pick(['#f2efe6', '#e8e2d0', '#f6f0d8'])));
+    spots.push([-1.15, -0.85, -1, 0, 'look'], [0.85, -1.0, 1, 0, 'grab'], [0.45, cz1 + 0.35, 0, -1, 'talk']);
   } else if (type === 'jewel') {
     g.box(-H + T, 1.0, -D + T, H - T, 2.4, -D + T + 0.03, col('#c9a14a'));
+    // watches on the gold panel
+    for (let x = -1.0; x <= 1.0; x += 0.4) for (let r = 0; r < 2; r++) { g.box(x - 0.08, 1.5 + r * 0.4, -D + T + 0.03, x + 0.08, 1.7 + r * 0.4, -D + T + 0.07, col('#2a2a30')); g.box(x - 0.05, 1.55 + r * 0.4, -D + T + 0.07, x + 0.05, 1.65 + r * 0.4, -D + T + 0.08, col('#f2efe6')); }
     shelf(-H + 0.3, -D + T, -H + 1.4, -D + 0.45, 2.1, 3); shelf(H - 1.4, -D + T, H - 0.3, -D + 0.45, 2.1, 3);
     box(-H + 0.3, 0, cz0, H - 0.3, 0.9, cz1, wood);
-    for (const x of [-1.6, -0.6, 0.6, 1.6]) if (Math.abs(x) < H - 0.4) gems.push([x, 1.0, (cz0 + cz1) / 2]);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2 * H - 0.6, 0.28, 0.5), shopGlass); top.position.set(0, 1.04, (cz0 + cz1) / 2); grp.add(top);
+    for (const x of [-1.6, -0.6, 0.6, 1.6]) if (Math.abs(x) < H - 0.4) gems.push([x, 0.92, (cz0 + cz1) / 2]);
+    // necklace busts on the counter
+    for (const x of [-2.1, 2.1]) { g.box(x - 0.09, 1.18, cz0 + 0.15, x + 0.09, 1.5, cz0 + 0.3, col('#1d1d22')); g.box(x - 0.18, 1.18, cz0 + 0.1, x + 0.18, 1.3, cz0 + 0.35, col('#1d1d22')); const n = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 6, 16), gold); n.position.set(x, 1.36, cz0 + 0.31); n.rotation.x = 0.3; grp.add(n); }
     for (const sx of [-1, 1]) {
       const x0 = sx < 0 ? -H + T : H - 0.75, x1 = sx < 0 ? -H + 0.75 : H - T;
       box(x0, 0, cz1 + 0.6, x1, 0.9, -0.5, wood);
-      for (let zz = cz1 + 0.9; zz < -0.7; zz += 0.7) gems.push([(x0 + x1) / 2, 1.0, zz]);
+      const vg = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.3, -0.5 - cz1 - 0.6), shopGlass); vg.position.set((x0 + x1) / 2, 1.05, (cz1 + 0.6 - 0.5) / 2); grp.add(vg);
+      for (let zz = cz1 + 0.9; zz < -0.7; zz += 0.5) gems.push([(x0 + x1) / 2, 0.92, zz]);
+      // mirror above the case
+      g.box(sx < 0 ? -H + T : H - T - 0.02, 1.3, cz1 + 0.7, sx < 0 ? -H + T + 0.02 : H - T, 2.4, -0.6, col('#b8d0dc'));
     }
+    // stools for the customers at the counter
+    for (const x of [-1.1, 1.1]) { g.box(x - 0.04, 0, cz1 + 0.4, x + 0.04, 0.65, cz1 + 0.48, dark); g.box(x - 0.2, 0.65, cz1 + 0.24, x + 0.2, 0.72, cz1 + 0.64, col('#7a1f2f')); }
+    g.box(-0.6, 0.022, cz1 + 0.1, 0.6, 0.03, -0.3, col('#7a1f2f')); // red carpet to the counter
+    // chandelier
+    const ch = new THREE.Group(); ch.position.set(0, 2.55, -D / 2);
+    for (let k = 0; k < 8; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), lampM); b.position.set(Math.cos(k * TAU / 8) * 0.35, -0.05 * (k % 2), Math.sin(k * TAU / 8) * 0.35); ch.add(b); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.02, 6, 24), gold); ring.rotation.x = Math.PI / 2; ch.add(ring);
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.45, 4), gold); chain.position.y = 0.22; ch.add(chain);
+    grp.add(ch); fans.push(ch);
+    poster(grp, 'jewel_gold', -H + T + 0.02, 2.65, -D / 2, Math.PI / 2, 1.2, 0.35, txt('#1a1420', [['ذهب عيار 21', '#e2b84a', 0.6, 0.52]]), true);
+    poster(grp, 'jewel_sale', H - T - 0.02, 2.65, -D / 2, -Math.PI / 2, 1.2, 0.35, txt('#1a1420', [['خصم على المصنعية', '#ff9fd0', 0.5, 0.52]]), true);
+    spots.push([-1.6, -1.3, -1, 0, 'look'], [1.6, -1.0, 1, 0, 'look'], [-1.1, cz1 + 0.75, 0, -1, 'talk'], [1.1, cz1 + 0.75, 0, -1, 'talk']);
   } else {
     // bank: marble lobby, teller counter with a glass screen, the vault door behind
     g.box(-H + T, 0.02, -D + T, H - T, 0.03, cz0, col('#b8b0a2'));
     box(-H + T, 0, cz0, H - T - 1.1, 1.1, cz1, col('#8a7a66')); g.box(-H + T, 1.1, cz0 - 0.05, H - T - 1.05, 1.16, cz1 + 0.05, col('#e8e2d6'));
     box(H - T - 0.1, 0, cz0, H - T, 1.1, cz1, col('#8a7a66'));
-    for (let x = -H + 1.2; x < H - 1.4; x += 1.9) g.box(x, 1.16, (cz0 + cz1) / 2 - 0.02, x + 0.06, 2.4, (cz0 + cz1) / 2 + 0.02, dark);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(2 * H - T - 1.15, 1.2, 0.03), shopGlass); pane.position.set((-H + T + H - T - 1.05) / 2, 1.78, (cz0 + cz1) / 2); grp.add(pane);
+    const wins = [];
+    for (let x = -H + 1.2; x < H - 1.4; x += 1.9) { g.box(x, 1.16, (cz0 + cz1) / 2 - 0.02, x + 0.06, 2.4, (cz0 + cz1) / 2 + 0.02, dark); wins.push(x + 0.95); }
+    g.box(-H + T, 2.4, cz0, H - T - 1.05, 2.55, cz1, col('#2a3550'));
+    wins.forEach((x, i) => {
+      // monitor, keyboard and the window number
+      g.box(x - 0.25, 1.16, cz0 + 0.05, x + 0.25, 1.2, cz0 + 0.3, dark); g.box(x - 0.03, 1.2, cz0 + 0.1, x + 0.03, 1.32, cz0 + 0.14, dark); g.box(x - 0.28, 1.32, cz0 + 0.08, x + 0.28, 1.66, cz0 + 0.12, dark);
+      const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.28), glowB); sc.position.set(x, 1.49, cz0 + 0.07); sc.rotation.y = Math.PI; grp.add(sc); screens.push(sc);
+      poster(grp, 'bank_w' + (i + 1), x, 2.47, cz1 + 0.01, 0, 0.3, 0.12, txt('#2a3550', [[String(i + 1), '#ffe07a', 0.8, 0.55]]), true);
+    });
     g.box(-H + 0.8, 0.4, -D + T, -H + 2.6, 2.6, -D + T + 0.12, col('#6d7480')); // vault door
-    for (let k = 0; k < 4; k++) g.box(H - 2.6 + k * 0.5, 0, -0.9, H - 2.5 + k * 0.5, 1.0, -0.8, col('#c9a14a')); // queue posts
-    box(-H + T, 0, -1.6, -H + 0.6, 0.48, -0.5, col('#3b4a6a')); // bench
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.04, 6, 16), mat('#c8ccd2', { metalness: 0.8, roughness: 0.3 })); wheel.position.set(-H + 1.7, 1.5, -D + T + 0.17); grp.add(wheel);
+    for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.04), wheel.material); sp.position.copy(wheel.position); sp.rotation.z = k * Math.PI / 3; grp.add(sp); }
+    // queue lane with posts and a red rope
+    for (let z = -3.1; z <= -1.2; z += 0.95) { g.box(1.98, 0, z - 0.03, 2.04, 0.95, z + 0.03, col('#c9a14a')); if (z < -1.3) g.box(1.995, 0.8, z, 2.025, 0.85, z + 0.95, col('#a01a2a')); }
+    // ATM on the left wall, waiting sofa, plants, clock and posters
+    box(-H + T, 0, -3.0, -H + 0.6, 1.7, -2.2, col('#3a4048')); g.box(-H + 0.6, 1.1, -2.85, -H + 0.62, 1.5, -2.35, col('#7fdcff')); g.box(-H + 0.6, 0.85, -2.8, -H + 0.7, 0.95, -2.4, col('#20242c'));
+    box(-H + T, 0, -1.6, -H + 0.6, 0.48, -0.5, col('#3b4a6a')); g.box(-H + T, 0.48, -1.6, -H + 0.25, 1.0, -0.5, col('#3b4a6a'));
+    g.box(-H + 0.9, 0, -1.3, -H + 1.4, 0.4, -0.8, col('#6a4a32'));
+    plant(grp, H - 0.45, -0.45); plant(grp, -H + 0.45, -1.95, 0.9);
+    C.push([H - 0.65, -0.65, H - 0.25, -0.25, 1.2]);
+    const clock = poster(grp, 'bank_clock', 1.5, 2.65, -D + T + 0.01, 0, 0.42, 0.42, (gc) => { const W = gc.canvas.width; gc.fillStyle = '#f6f2e8'; gc.beginPath(); gc.arc(W / 2, W / 2, W / 2 - 2, 0, TAU); gc.fill(); gc.strokeStyle = '#222'; gc.lineWidth = 5; gc.stroke(); for (let k = 0; k < 12; k++) { const a = k * TAU / 12; gc.fillStyle = '#222'; gc.fillRect(W / 2 + Math.cos(a) * W * 0.38 - 2, W / 2 + Math.sin(a) * W * 0.38 - 2, 5, 5); } });
+    clock.material.transparent = true;
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.16, 0.01), mat('#111')); hand.geometry.translate(0, 0.07, 0); hand.position.set(1.5, 2.65, -D + T + 0.02); grp.add(hand); fans.push({ clock: hand });
+    poster(grp, 'bank_queue', -0.4, 2.75, -D + T + 0.01, 0, 1.1, 0.3, txt('#120808', [['رقم 047 ← شباك 2', '#ff4a3a', 0.6, 0.52]]), true);
+    poster(grp, 'bank_loan', H - T - 0.02, 1.8, -2.2, -Math.PI / 2, 0.9, 1.2, txt('#2a3550', [['قرض', '#ffe07a', 0.2, 0.3], ['بفايدة', '#fff', 0.12, 0.52], ['مناسبة', '#fff', 0.12, 0.68]]));
+    spots.push([-H + 0.95, -2.6, -1, 0, 'grab'], [wins[0], cz1 + 0.4, 0, -1, 'talk'], [wins[wins.length - 1], cz1 + 0.4, 0, -1, 'talk'], [2.6, -3.0, 0, -1, 'look'], [2.6, -2.2, 0, -1, 'look'], [-H + 0.45, -1.05, 1, 0, 'sit']);
   }
-  return { g, C, gems, glassZ: -0.08 };
+  return { g, C, gems, spots, fans, screens, lamp: lampM };
 }
 function makeTarget(scene, type, cx, cz, nx, nz, door, room) {
   const tt = TT[type];
@@ -560,22 +660,19 @@ function makeTarget(scene, type, cx, cz, nx, nz, door, room) {
   let front, inside = null, x = door.x, z = door.z, lamp = null;
   const toW = (lx, lz) => [cx + nz * lx + nx * lz, cz - nx * lx + nz * lz];
   if (room) {
-    const { H, D } = room, I = shopInterior(type, H, D, tt);
+    const { H, D } = room, I = shopInterior(grp, type, H, D);
     const m = I.g.mesh(inMat); m.castShadow = true; grp.add(m);
     // glass front either side of the door
     const pw = H - 0.9;
-    for (const sx of [-1, 1]) { const pane = new THREE.Mesh(new THREE.BoxGeometry(pw, 2.43, 0.05), glass); pane.position.set(sx * (0.9 + pw / 2), 1.335, I.glassZ); grp.add(pane); front = front || pane; }
-    // a lit ceiling panel
-    lamp = new THREE.MeshBasicMaterial({ color: 0xfff4dc });
-    for (const lx of H > 3 ? [-H / 2, H / 2] : [0]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.6), lamp); p.position.set(lx, 2.98, -D / 2); grp.add(p); }
-    for (const [gx, gy, gz] of I.gems) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: pick([0xff7ac0, 0x7ae8ff, 0xffe07a, 0xffffff]) })); gem.position.set(gx, gy + 0.1, gz); grp.add(gem); }
-    if (type === 'jewel') { const top = new THREE.Mesh(new THREE.BoxGeometry(2 * H - 0.6, 0.28, 0.5), glass); top.position.set(0, 1.04, -D + 1.4); grp.add(top); }
+    for (const sx of [-1, 1]) { const pane = new THREE.Mesh(new THREE.BoxGeometry(pw, 2.43, 0.05), glass); pane.position.set(sx * (0.9 + pw / 2), 1.335, -0.08); grp.add(pane); front = front || pane; }
+    lamp = I.lamp;
+    for (const [gx, gy, gz] of I.gems) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.08), new THREE.MeshBasicMaterial({ color: pick([0xff7ac0, 0x7ae8ff, 0xffe07a, 0xffffff]) })); gem.position.set(gx, gy + 0.08, gz); gem.rotation.y = R() * 3; grp.add(gem); }
     // colliders in world space: furniture and the two glass panes
     for (const [x0, z0, x1, z1, h] of I.C) { const a = toW(x0, z0), b = toW(x1, z1); G.colliders.push({ x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]), h: h + 0.22 }); }
     for (const [x0, x1] of [[-H, -0.8], [0.8, H]]) { const a = toW(x0, -0.16), b = toW(x1, 0.02); G.colliders.push({ x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]), h: 3.2 }); }
     // the job is done in front of the counter, inside
     [x, z] = toW(0, -D + 2.35);
-    inside = { ...room, lamp };
+    inside = { ...room, lamp, spots: I.spots, fans: I.fans, screens: I.screens };
   } else {
     front = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.3), glass);
     front.position.set(0, 1.1, 0.12); grp.add(front);
@@ -727,6 +824,61 @@ export function setFarmGrowth(type, k) {
 }
 
 // ---------------------------------------------------------------- hiding spots (dumpsters against walls)
+// street life: pavement cafés (tables, plastic chairs, a shisha) and food carts; the people come from life.js
+function placeStreetLife(scene, plain) {
+  const g = new Geo(), dark = col('#2a2a2a');
+  const avoid = G.targets.map((t) => ({ x: t.ox, z: t.oz })).concat(G.hides, [G.safehouse, G.fence, G.market, G.hq]);
+  G.cafes = []; G.carts = [];
+  for (const B of shuffle(G.buildings.slice())) {
+    if (G.cafes.length >= 10) break;
+    if (B.room) continue;
+    const f = pick(B.faces), s = faceStart(B, f);
+    if (s.len < 8) continue;
+    const along = s.len * rr(0.35, 0.65), wx = s.ox + s.ax * along, wz = s.oz + s.az * along;
+    const cx = wx + s.nx * 1.0, cz = wz + s.nz * 1.0;
+    if (avoid.some((a) => Math.hypot(a.x - cx, a.z - cz) < 9)) continue;
+    if (G.cafes.some((c) => Math.hypot(c.x - cx, c.z - cz) < 35)) continue;
+    const seats = [], chairC = col(pick(['#c62828', '#1e5fb0', '#e8e4da', '#2e7d32']));
+    for (const o of [-1.3, 1.3]) {
+      const tx = cx + s.ax * o, tz = cz + s.az * o;
+      g.box(tx - 0.3, 0.92, tz - 0.3, tx + 0.3, 0.96, tz + 0.3, col('#d8d2c6')); g.box(tx - 0.04, 0.22, tz - 0.04, tx + 0.04, 0.92, tz + 0.04, dark);
+      g.box(tx - 0.08, 0.96, tz - 0.08, tx + 0.08, 0.99, tz + 0.08, col('#f2efe6')); // tea tray
+      for (const sd of [-1, 1]) {
+        const sx = tx + s.ax * sd * 0.6, sz = tz + s.az * sd * 0.6, yaw = Math.atan2(-s.ax * sd, -s.az * sd);
+        g.box(sx - 0.21, 0.62, sz - 0.21, sx + 0.21, 0.67, sz + 0.21, chairC);
+        for (const [lx, lz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) g.box(sx + lx - 0.02, 0.22, sz + lz - 0.02, sx + lx + 0.02, 0.62, sz + lz + 0.02, chairC);
+        const bx = sx + s.ax * sd * 0.2, bz = sz + s.az * sd * 0.2; // backrest away from the table
+        g.box(bx - (s.az ? 0.2 : 0.02), 0.67, bz - (s.ax ? 0.2 : 0.02), bx + (s.az ? 0.2 : 0.02), 1.12, bz + (s.ax ? 0.2 : 0.02), chairC);
+        seats.push([sx, sz, yaw]);
+      }
+    }
+    // shisha by the wall
+    const hx = cx - s.nx * 0.45, hz = cz - s.nz * 0.45;
+    g.box(hx - 0.12, 0.22, hz - 0.12, hx + 0.12, 0.5, hz + 0.12, col('#2e7d8a')); g.box(hx - 0.025, 0.5, hz - 0.025, hx + 0.025, 1.05, hz + 0.025, col('#c9a14a')); g.box(hx - 0.07, 1.05, hz - 0.07, hx + 0.07, 1.12, hz + 0.07, col('#b84a2a'));
+    G.cafes.push({ x: cx, z: cz, seats, nx: s.nx, nz: s.nz, quiet: 0 });
+    addSign(scene, 'قهوة', '#5a3a22', '#ffe07a', wx + s.nx * 0.25, 2.7, wz + s.nz * 0.25, Math.atan2(s.nx, s.nz), 1.6);
+  }
+  // food carts on the kerb, with an umbrella
+  const umb = [], tries = 400;
+  for (let k = 0; k < tries && G.carts.length < 8; k++) {
+    const b = pick(G.blocks); if (b.type !== 'city') continue;
+    const side = ri(0, 3), fr = rr(0.35, 0.65), o = 0.55;
+    const [x, z, ax, az, nx, nz] = side === 0 ? [lerp(b.x0, b.x1, fr), b.z0 + o, 1, 0, 0, -1] : side === 1 ? [lerp(b.x0, b.x1, fr), b.z1 - o, 1, 0, 0, 1] : side === 2 ? [b.x0 + o, lerp(b.z0, b.z1, fr), 0, 1, -1, 0] : [b.x1 - o, lerp(b.z0, b.z1, fr), 0, 1, 1, 0];
+    if (avoid.concat(G.carts, G.cafes).some((a) => Math.hypot(a.x - x, a.z - z) < 14)) continue;
+    const kind = pick(['fruit', 'foul', 'fruit']);
+    const hx = ax ? 0.7 : 0.35, hz = az ? 0.7 : 0.35;
+    g.box(x - hx, 0.55, z - hz, x + hx, 0.95, z + hz, col(kind === 'foul' ? '#2f6fa0' : '#3f8a4a'));
+    for (const e of [-0.45, 0.45]) g.box(x + ax * e - 0.05, 0.22, z + az * e - 0.05, x + ax * e + 0.05, 0.55, z + az * e + 0.05, dark);
+    if (kind === 'fruit') for (let i = 0; i < 26; i++) { const u = rr(-0.6, 0.6), v = rr(-0.25, 0.25), fx = x + ax * u + nx * v, fz = z + az * u + nz * v, c = col(pick(['#f28c1e', '#f2c230', '#d23b3b', '#7fbf3f'])); g.box(fx - 0.06, 0.95, fz - 0.06, fx + 0.06, 1.07 + R() * 0.05, fz + 0.06, c); }
+    else { g.box(x - 0.22, 0.95, z - 0.22, x + 0.22, 1.45, z + 0.22, col('#b8bcc4')); g.box(x - 0.05, 1.45, z - 0.05, x + 0.05, 1.55, z + 0.05, dark); g.box(x + ax * 0.45 - 0.15, 0.95, z + az * 0.45 - 0.15, x + ax * 0.45 + 0.15, 1.05, z + az * 0.45 + 0.15, col('#e8d9b0')); }
+    g.box(x - 0.02, 0.95, z - 0.02, x + 0.02, 2.1, z + 0.02, dark);
+    umb.push([x, z, pick(['#d23b3b', '#f2c230', '#2f6fd0', '#e8e4da'])]);
+    // the seller stands at the end of the cart, facing the pavement
+    G.carts.push({ x, z, kind, vx: x + ax * 1.05, vz: z + az * 1.05, yaw: Math.atan2(-nx, -nz) });
+  }
+  const m = g.mesh(plain); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  for (const [x, z, c] of umb) { const u = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.45, 8, 1, true), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.8 })); u.position.set(x, 2.25, z); u.castShadow = true; scene.add(u); }
+}
 function placeHides(scene, plain) {
   const g = new Geo(), body = col('#2f7a46'), lid = col('#1f5a32'), dark = col('#2a2a2a');
   const avoid = G.targets.concat([G.safehouse, G.fence, G.market, G.hq, G.farms.hash.a, G.farms.coke.a, G.farms.shabu.a]);
