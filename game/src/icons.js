@@ -3,7 +3,7 @@ const cache = {};
 const COL = {
   kiosk: '#ffc83d', atm: '#39c6ff', jewel: '#ff5fa2', bank: '#b98cff', fence: '#3dff8a', safe: '#4da3ff',
   market: '#ff7a1a', hq: '#ff3d3d', buyer: '#c77dff', hide: '#9aa3ad',
-  way: '#ffe14a', post: '#4da3ff', office: '#6ad1ff', farmH: '#7be05a', farmC: '#e8f0f0', farmS: '#5ad8ff', stash: '#e8c14a', garage: '#d0d4dc',
+  way: '#ffe14a', post: '#4da3ff', office: '#6ad1ff', farmH: '#7be05a', farmC: '#e8f0f0', farmS: '#5ad8ff', stash: '#e8c14a', garage: '#d0d4dc', mate: '#7fe0ff',
 };
 export const iconColor = (t) => COL[t] || '#fff';
 
@@ -21,7 +21,11 @@ function draw(g, t, s) {
   g.fillStyle = COL[t]; g.strokeStyle = COL[t]; g.lineWidth = 3.5 * k; g.lineJoin = 'round'; g.lineCap = 'round';
   const P = (pts, fill = true) => { g.beginPath(); g.moveTo(pts[0][0] * k, pts[0][1] * k); for (const p of pts.slice(1)) g.lineTo(p[0] * k, p[1] * k); g.closePath(); fill ? g.fill() : g.stroke(); };
   const R = (x, y, w, h) => g.fillRect(x * k, y * k, w * k, h * k);
-  if (t === 'kiosk') { // stall with striped awning
+  if (t === 'mate') { // a teammate: head and shoulders with a star
+    g.beginPath(); g.arc(32 * k, 24 * k, 8 * k, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(32 * k, 46 * k, 15 * k, 10 * k, 0, Math.PI, 0); g.fill();
+    g.fillStyle = '#ffc83d'; P([[46, 12], [48, 17], [53, 17], [49, 20], [51, 25], [46, 22], [41, 25], [43, 20], [39, 17], [44, 17]]);
+  } else if (t === 'kiosk') { // stall with striped awning
     P([[14, 28], [50, 28], [46, 18], [18, 18]]);
     g.fillStyle = '#1b1830'; for (let i = 0; i < 4; i++) R(20 + i * 8, 19, 3.5, 8);
     g.fillStyle = COL[t]; R(18, 30, 4, 18); R(42, 30, 4, 18); R(16, 40, 32, 5);

@@ -16,7 +16,7 @@ import { Snd } from './audio.js';
 
 const PFX = 'dashgrab-room-';
 const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0 }; // tests point this at a local broker
-export const MP = { peer: null, conn: null, host: false, code: '', status: '', remote: null, onStatus: null, onChat: null, name: '', mic: false, spk: true };
+export const MP = { peer: null, conn: null, host: false, code: '', status: '', remote: null, onStatus: null, onChat: null, name: '', mic: false, spk: true, team: false, invIn: false, invOut: 0, onInvite: null };
 const say = (s) => { MP.status = s; if (MP.onStatus) MP.onStatus(s); };
 const toast = (t, c) => G.hooks.toast && G.hooks.toast(t, c);
 
@@ -25,13 +25,13 @@ export function mpLeave() {
   try { if (MP.conn) MP.conn.close(); } catch (e) { /* closed */ }
   try { if (MP.peer) MP.peer.destroy(); } catch (e) { /* gone */ }
   stopVoice();
-  MP.peer = null; MP.conn = null; dropRemote(); say('');
+  MP.peer = null; MP.conn = null; MP.team = false; MP.invIn = false; dropRemote(); say('');
 }
 function wire(conn) {
   MP.conn = conn;
   conn.on('open', () => { say('متوصل! دوس "ابدأ"'); send({ t: 'hi', name: MP.name, outfit: G.save.pg.outfit }); });
   conn.on('data', onData);
-  conn.on('close', () => { say('صاحبك خرج'); MP.conn = null; mpUnride(true); dropRemote(); stopVoice(); toast('صاحبك خرج من اللعبة', 'bad'); });
+  conn.on('close', () => { say('صاحبك خرج'); MP.conn = null; MP.team = false; MP.invIn = false; if (MP.onInvite) MP.onInvite(null); mpUnride(true); dropRemote(); stopVoice(); toast('صاحبك خرج من اللعبة', 'bad'); });
   conn.on('error', () => say('الاتصال وقع، جرّب تاني'));
 }
 function listenCalls(peer) {
@@ -88,7 +88,7 @@ export async function mpMic(on) {
 export function mpSpeaker(on) { MP.spk = on; for (const a of voices) a.muted = !on; }
 
 // ---------------------------------------------------------------- the other player
-const tagTex = (name) => canvasTex(256, 64, (g) => { g.fillStyle = 'rgba(10,10,20,.7)'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#7fe0ff'; g.font = '900 36px Cairo, Tahoma'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(name, 128, 34); });
+const tagTex = (name, team) => canvasTex(256, 64, (g) => { g.fillStyle = 'rgba(10,10,20,.7)'; g.fillRect(0, 0, 256, 64); g.fillStyle = team ? '#7fe0ff' : '#e8e8e8'; g.font = '900 36px Cairo, Tahoma'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(name, 128, 34); });
 const bubbleTex = (text) => canvasTex(512, 96, (g) => {
   g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.roundRect(4, 4, 504, 72, 24); g.fill();
   g.beginPath(); g.moveTo(240, 76); g.lineTo(256, 94); g.lineTo(272, 76); g.fill();
@@ -103,6 +103,17 @@ function makeRemote(name, outfit) {
   const bub = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, fog: false })); bub.scale.set(2.6, 0.49, 1); bub.position.y = 2.85; bub.renderOrder = 13; bub.visible = false; h.g.add(bub);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 60, 10, 1, true), beamMat.clone()); G.scene.add(beam);
   MP.remote = { h, tag, bub, bubT: 0, beam, guns: {}, name: name || 'صاحبك', x: 0, z: 0, y: 0.22, yaw: 0, spd: 0, tx: 0, tz: 0, ty: 0.22, tyaw: 0, car: null, carKey: '', seen: false, aim: false, w: null, hp: 100, down: false, rd: false, stars: 0 };
+}
+function retag() { const r = MP.remote; if (!r) return; if (r.tag.material.map) r.tag.material.map.dispose(); r.tag.material.map = tagTex(r.name + (MP.team ? ' ★' : ''), MP.team); r.tag.material.needsUpdate = true; }
+function joinTeam() {
+  MP.team = true; MP.invIn = false; MP.invOut = 0; retag(); if (MP.onInvite) MP.onInvite(null);
+  toast('بقيتوا فريق واحد! علامته ظهرت على الخريطة', 'good'); Snd.cash();
+}
+export function mpLeaveTeam() { if (!MP.team) return; send({ t: 'lv' }); MP.team = false; mpUnride(true); retag(); toast('سبت الفريق'); }
+export function mpInvite() { if (MP.team || MP.invOut > 0) return; MP.invOut = 20; send({ t: 'inv' }); toast('بعتّله طلب ينضم لفريقك..'); Snd.click(); }
+export function mpAnswer(yes) {
+  if (!MP.invIn) return; MP.invIn = false; if (MP.onInvite) MP.onInvite(null);
+  send({ t: yes ? 'acc' : 'ref' }); if (yes) joinTeam();
 }
 function dropRemote() {
   const r = MP.remote; if (!r) return;
@@ -121,7 +132,7 @@ function onData(d) {
   const r = MP.remote; if (!r) return;
   if (d.t === 's') {
     r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0.22; r.tyaw = +d.a || 0; r.spd = +d.v || 0; r.aim = !!d.aim; r.w = d.w || null; r.stars = d.st | 0; r.hp = clamp(+d.hp || 0, 0, 100); r.rd = !!d.rd;
-    if (!!d.dn && !r.down) toast(r.name + ' وقع! روح قوّمه بسرعة', 'bad');
+    if (!!d.dn && !r.down && MP.team) toast(r.name + ' وقع! روح قوّمه بسرعة', 'bad');
     r.down = !!d.dn;
     if (!r.seen) { r.x = r.tx; r.z = r.tz; r.yaw = r.tyaw; r.seen = true; }
     const ck = d.c ? d.c.m + d.c.k + d.c.b : '';
@@ -133,6 +144,11 @@ function onData(d) {
     if (r.car && d.c) { r.car.tx = d.c.x; r.car.tz = d.c.z; r.car.th = d.c.h; r.car.steer = d.c.s || 0; r.car.tf = d.c.f || 0; }
   } else if (d.t === 'sh') remoteShot(d.k, d.mx, d.my, d.mz, d.dx, d.dz, d.r);
   else if (d.t === 'ch') { const text = String(d.m || '').slice(0, 80); if (!text) return; showBubble(text); Snd.click(); if (MP.onChat) MP.onChat(r.name, text); }
+  else if (d.t === 'inv') { if (MP.team) { send({ t: 'acc' }); return; } MP.invIn = true; if (MP.onInvite) MP.onInvite(r.name); Snd.click(); }
+  else if (d.t === 'acc') { if (!MP.team) joinTeam(); }
+  else if (d.t === 'ref') { MP.invOut = 0; toast(r.name + ' رفض ينضم لفريقك', 'bad'); }
+  else if (d.t === 'lv') { MP.team = false; mpUnride(true); retag(); toast(r.name + ' ساب الفريق', 'bad'); }
+  else if (!MP.team) return; // the rest is for teammates only
   else if (d.t === 'rv') {
     if (!p.downed) return;
     p.downed = false; p.downT = 0; p.h.down = 0; p.hp = Math.max(p.hp, 50); p.regenT = 3;
@@ -146,21 +162,28 @@ export function mpChat(text) {
   text = String(text || '').trim().slice(0, 80); if (!text || !mpOn()) return false;
   send({ t: 'ch', m: text }); return true;
 }
-export function mpPing() { const p = G.player; send({ t: 'pg', x: +p.pos.x.toFixed(1), z: +p.pos.z.toFixed(1) }); toast('بعتّ مكانك لصاحبك'); }
+export function mpPing() { if (!MP.team) { toast('ضمه لفريقك الأول'); return; } const p = G.player; send({ t: 'pg', x: +p.pos.x.toFixed(1), z: +p.pos.z.toFixed(1) }); toast('بعتّ مكانك لصاحبك'); }
 export function mpGoTo() {
   const p = G.player, f = mpWhere(); if (!f) return;
+  if (!MP.team) { toast('ضمه لفريقك الأول'); return; }
   if (G.wanted > 0) { toast('مينفعش وانت مطلوب.. اهرب الأول', 'bad'); return; }
   if (p.car || p.ride) { toast('انزل الأول'); return; }
   const off = MP.remote.car ? 2.6 : 1.4;
   p.pos.set(f.x + off, 0.22, f.z + off * 0.5); p.vel.set(0, 0, 0); toast('وصلت عند صاحبك', 'good');
 }
 // can the friend still come and pick us up? (they are connected, standing and not far)
-export const mpCanRevive = () => { const r = MP.remote, p = G.player; return !!(mpOn() && r && r.seen && !r.down && Math.hypot(r.x - p.pos.x, r.z - p.pos.z) < 120); };
+export const mpCanRevive = () => { const r = MP.remote, p = G.player; return !!(mpOn() && MP.team && r && r.seen && !r.down && Math.hypot(r.x - p.pos.x, r.z - p.pos.z) < 120); };
 
 // ---------------------------------------------------------------- what the action button does near the friend
 let reviveT = 0, healCd = 0;
 export function mpMate(px, pz) {
   const r = MP.remote; if (!mpOn() || !r || !r.seen || G.player.ride) return null;
+  if (!MP.team) {
+    // first stand in front of them and ask them into your team
+    const x = r.car ? r.car.x : r.x, z = r.car ? r.car.z : r.z;
+    if (Math.hypot(x - px, z - pz) > (r.car ? 3.6 : 2.5)) return null;
+    return MP.invOut > 0 ? { label: 'مستني رده…', off: true } : { label: 'ضمه لفريقك', act: mpInvite };
+  }
   if (r.car) {
     if (Math.hypot(r.car.x - px, r.car.z - pz) < 3.6 && !r.rd) return { label: 'اركب مع صاحبك', act: mpRide };
     return null;
@@ -202,7 +225,7 @@ export function rideTick() {
 
 let sendT = 0;
 export function updateMP(dt) {
-  healCd = Math.max(0, healCd - dt);
+  healCd = Math.max(0, healCd - dt); if (MP.invOut > 0) MP.invOut = Math.max(0, MP.invOut - dt);
   if (!mpOn() || G.state !== 'play' && G.state !== 'pause') return;
   const p = G.player;
   sendT -= dt;
@@ -237,7 +260,7 @@ export function updateMP(dt) {
     animHuman(r.h, r.spd, dt, r.aim);
     r.beam.position.set(r.x, 30, r.z);
   }
-  r.beam.visible = r.down || Math.hypot(r.beam.position.x - p.pos.x, r.beam.position.z - p.pos.z) > 14; // a guide from afar, not a glare up close
+  r.beam.visible = MP.team && (r.down || Math.hypot(r.beam.position.x - p.pos.x, r.beam.position.z - p.pos.z) > 14); // teammates only: a guide from afar, not a glare up close
 }
 // where the other player is (for the minimap and the team panel), or null
-export const mpWhere = () => (MP.remote && MP.remote.seen ? { x: MP.remote.car ? MP.remote.car.x : MP.remote.x, z: MP.remote.car ? MP.remote.car.z : MP.remote.z, name: MP.remote.name, hp: MP.remote.hp, down: MP.remote.down, stars: MP.remote.stars } : null);
+export const mpWhere = () => (MP.remote && MP.remote.seen ? { x: MP.remote.car ? MP.remote.car.x : MP.remote.x, z: MP.remote.car ? MP.remote.car.z : MP.remote.z, name: MP.remote.name, hp: MP.remote.hp, down: MP.remote.down, stars: MP.remote.stars, team: MP.team } : null);

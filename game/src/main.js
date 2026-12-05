@@ -12,7 +12,7 @@ import { loadProps } from './props.js';
 import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear, fuseTick, fuseReset } from './heist.js';
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
-import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker } from './mp.js';
+import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -245,7 +245,7 @@ function drawMap(dt) {
     g.drawImage(icon(it.t, 64), X - sz / 2, Y - sz / 2, sz, sz);
   }
   g.globalAlpha = 1;
-  { const f = mpWhere(); if (f) { const [X, Y] = M(f.x, f.z), dx = X - c, dy = Y - c, r = Math.hypot(dx, dy), rim = c - 9 * d, s = r > rim ? rim / r : 1; dot(c + dx * s, c + dy * s, 5 * d, '#7fe0ff'); } }
+  { const f = mpWhere(); if (f && f.team) { const [X, Y] = M(f.x, f.z), dx = X - c, dy = Y - c, r = Math.hypot(dx, dy), rim = c - 11 * d, s = r > rim ? rim / r : 1, sz = 20 * d; if (!f.down || blink) g.drawImage(icon('mate', 64), c + dx * s - sz / 2, c + dy * s - sz / 2, sz, sz); } }
   for (const m of G.gang) if (!G.player.car) dot(m.h.g.position.x, m.h.g.position.z, 2.4 * d, '#ff6b6b');
   for (const cp of G.cops) if (!cp.dead) dot(cp.h.g.position.x, cp.h.g.position.z, 3 * d, cp.state === 'chase' ? (blink ? '#ff4d5e' : '#4da3ff') : '#9fc3ff');
   for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = blink ? '#ff4d5e' : '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
@@ -1135,6 +1135,11 @@ click('tmMic', async () => { const on = await mpMic(!MP.mic); $('tmMic').classLi
 click('tmSpk', () => { mpSpeaker(!MP.spk); $('tmSpk').textContent = MP.spk ? 'صوته: شغال' : 'صوته: مقفول'; });
 click('tmPing', () => mpPing());
 click('tmGo', () => mpGoTo());
+click('tmLeave', () => mpLeaveTeam());
+MP.onInvite = (name) => { $('invBox').classList.toggle('hidden', !name); if (name) $('invTxt').textContent = name + ' عايز يضمك لفريقه'; };
+click('invYes', () => mpAnswer(true));
+click('invNo', () => mpAnswer(false));
+$('invBox').addEventListener('pointerdown', (e) => e.stopPropagation());
 let teamT = 0;
 function updateTeamHud(dt) {
   teamT -= dt; if (teamT > 0) return; teamT = 0.25;
@@ -1144,6 +1149,8 @@ function updateTeamHud(dt) {
   if (!f) { $('tmName').textContent = 'مستني صاحبك…'; $('tmDist').textContent = ''; return; }
   const p = G.player, d = Math.round(Math.hypot(f.x - p.pos.x, f.z - p.pos.z));
   $('tmName').textContent = f.name + (f.stars ? ' ' + '★'.repeat(f.stars) : '');
+  $('team').classList.toggle('solo', !f.team);
+  if (!f.team) { $('tmDist').textContent = 'مش في فريقك'; $('tmHp').firstElementChild.style.width = '0%'; return; }
   $('tmDist').textContent = f.down ? 'واقع!' : d + ' م';
   $('tmHp').classList.toggle('down', !!f.down); $('tmHp').firstElementChild.style.width = (f.down ? 100 : f.hp) + '%';
   $('tmMic').classList.toggle('on', MP.mic); $('tmMic').textContent = MP.mic ? 'مايك: شغال' : 'مايك: مقفول';
