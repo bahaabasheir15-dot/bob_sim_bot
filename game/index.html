@@ -82,6 +82,23 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #bFire{right:116px;bottom:0;width:92px;height:92px;font-size:20px;background:#b8283a;border:3px solid rgba(255,255,255,.35)}
 #bFire.on{background:#ff3d52}
 #bWeapon{right:184px;bottom:104px;width:64px;height:64px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#crack{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(210px,44vh);aspect-ratio:1}
+#hitm{position:absolute;left:50%;top:44%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0}
+#hitm:before,#hitm:after{content:'';position:absolute;left:50%;top:0;width:4px;height:100%;margin-left:-2px;background:#fff;border-radius:2px;transform:rotate(45deg);box-shadow:0 0 4px #000}
+#hitm:after{transform:rotate(-45deg)}
+#hitm.on{animation:hm .28s ease-out}#hitm.crit:before,#hitm.crit:after{background:#ffc83d}#hitm.kill:before,#hitm.kill:after{background:#ff3d52}
+#hitm.kill{animation:hm .5s ease-out}
+@keyframes hm{0%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(.9)}}
+#bReload{right:214px;bottom:6px;width:58px;height:58px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:24px}
+#bReload.on{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#bNitro{right:104px;bottom:104px;width:66px;height:66px;font-size:13px;background:#1d5e8e;border:2px solid rgba(120,200,255,.6);overflow:hidden}
+#bNitro i{position:absolute;left:0;bottom:0;height:5px;width:100%;background:rgba(0,0,0,.4)}#nitroBar{display:block;height:100%;width:100%;background:#5ad8ff}
+#bGas{right:112px;bottom:0;width:84px;height:116px;border-radius:20px!important;background:#2f8a3e;border:3px solid rgba(255,255,255,.35);font-size:17px}
+#bBrake{right:206px;bottom:0;width:78px;height:84px;border-radius:20px!important;background:#8a2f3a;border:3px solid rgba(255,255,255,.35);font-size:15px}
+#steer{position:absolute;left:calc(18px + var(--sl));bottom:calc(18px + var(--sb));width:200px;height:96px;direction:ltr}
+#bLeft{left:0;bottom:0;width:92px;height:92px;background:#2b2550;border:2px solid rgba(255,255,255,.3);font-size:34px}
+#bRight{left:104px;bottom:0;width:92px;height:92px;background:#2b2550;border:2px solid rgba(255,255,255,.3);font-size:34px}
+#bGas:active,#bBrake:active,#bLeft:active,#bRight:active{filter:brightness(1.35)}
 #bWeapon b{font-size:13px}#bWeapon i{font-style:normal;font-size:12px;color:var(--gold);direction:ltr}
 #joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,18,42,.35);opacity:0;transition:opacity .15s}
 #joy.on{opacity:1}
@@ -153,8 +170,15 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
     <button class="rb" id="bMask">قناع</button>
     <button class="rb hidden" id="bFire">نار</button>
     <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
+    <button class="rb hidden" id="bReload">⟳</button>
+    <button class="rb hidden" id="bNitro">نيترو<i><b id="nitroBar"></b></i></button>
+    <button class="rb hidden" id="bGas">بنزين</button>
+    <button class="rb hidden" id="bBrake">فرامل<br>/ ورا</button>
     <button class="rb" id="bAct"><span id="actLbl">اسرق</span></button>
   </div>
+  <div id="steer"><button class="rb hidden" id="bLeft">◀</button><button class="rb hidden" id="bRight">▶</button></div>
+  <canvas id="crack" class="hidden" width="420" height="420"></canvas>
+  <div id="hitm"></div>
   <div id="flash"></div>
 </div>
 
@@ -188,10 +212,13 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
     <li><b>عربيتك الخاصة</b>: اشتريها من المقر. بتستناك في الجراج كل مرة تطلع من المقر، ولو باظت بترجع جديدة.</li>
     <li><b>المزارع</b> (حشيش، كوكايين، ومعمل شابو) في أطراف الخريطة: اشتري المزرعة ← ازرع ← احصد ← جهّز ← خد البضاعة ← بيعها <b>جملة للمعلمة</b> (أرخص بس مضمون) أو <b>قطاعي للزباين</b> (أغلى بس البوليس ممكن يشوفك). الوقت بيعدّي حتى واللعبة مقفولة.</li>
     <li><b>المكتب</b> جوه بيت المقر: شغّل راجل أو اتنين في كل مزرعة وحطلهم <b>ميزانية</b>، وهما يزرعوا ويحصدوا ويجهّزوا لوحدهم لحد ما الفلوس تخلص (اتنين أسرع). روح المزرعة خد البضاعة الجاهزة، وبعدين بيعها بنفسك أو ديها <b>للموزّع</b> في المكتب: بيبيعها قطاعي وياخد 15% وتيجي تاخد ربحك.</li>
+    <li><b>السرقة</b>: الكشك = دوس مع الاستمرار. الصراف والمجوهرات والبنك = قفل: المؤشر بيلف ودوس <b>دوس!</b> لما يبقى في الأخضر. كل غلطة بتقرّب البوليس، ولو خلصت من غير غلط تاخد +25%. عدّة الفتح ورجالتك بيسهّلوا القفل.</li>
+    <li><b>السلاح</b>: الدايرة على الهدف بتوريك هتضرب مين (حمرا = بوليس). كل سلاح ليه خزنة (الرقم الأول) وباقي الذخيرة (التاني)، وزرار ⟳ للتعمير. ساعات الطلقة بتيجي في الراس وتعمل ضرب مضاعف.</li>
+    <li><b>العربية</b>: زرار <b>نيترو</b> للسرعة (بيتشحن لوحده)، و<b>فرامل</b> اليد للتفحيط. من الإيقاف تقدر تغيّر السواقة لـ <b>زراير</b> (يمين/شمال وبنزين/فرامل) بدل الجويستيك.</li>
     <li><b>البوليس مش بيوصل على طول</b>: بعد جرس الإنذار عندك ثواني (فوق الشاشة) تخلّص وتهرب. لو شافك عسكري قريب هيجري وراك على طول.</li>
     <li><b>البوليس</b> لما يوصلك بيوجّه السلاح ويطلب منك تسلّم (زرار <b>سلّم</b> = غرامة أخف). مش بيضرب نار غير لو انت أو رجالتك ضربتوا الأول. لو اتصبت وانت لوحدك هيقبضوا عليك، ولو رجالتك معاك هتفضل واقع لحد ما يخلّصوا على البوليس ويقوّموك، ولو وقعوا كلهم هيتقبض عليك.</li>
     <li><b>صناديق الزبالة الخضرا</b> (العين المقفولة على الخريطة): ادخل استخبى فيها لما محدش من البوليس شايفك، والنجوم هتنزل أسرع.</li>
-    <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تبديل السلاح، <b>Esc</b> إيقاف.</li>
+    <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تعمير، <b>C</b> تبديل السلاح، <b>N</b> نيترو، <b>M</b> الخريطة، <b>Esc</b> إيقاف.</li>
   </ul>
   <button class="bigbtn" id="hBack">تمام</button>
 </div></div>
@@ -201,6 +228,7 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
   <p id="pStats"></p>
   <button class="bigbtn" id="pResume">كمّل</button>
   <div class="row2"><button class="bigbtn alt" id="pSound">الصوت: شغال</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
+  <button class="bigbtn alt" id="pDrive">سواقة العربية: جويستيك</button>
   <div class="row2"><button class="bigbtn alt" id="pHelp">إزاي تلعب</button><button class="bigbtn alt" id="pMenu">القائمة</button></div>
   <button class="bigbtn alt" id="pMoney" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
   <button class="bigbtn danger" id="pReset">ابدأ من الأول</button>

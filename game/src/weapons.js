@@ -11,8 +11,17 @@ const parts = [];
 let scene = null;
 export const muzzleLight = new THREE.PointLight(0xffc070, 0, 12, 2);
 const tracers = [];
+// lock-on reticle that sits on whoever you would hit
+const lockTex = canvasTex(128, 128, (g) => {
+  g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round';
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; g.beginPath(); g.arc(64, 64, 44, a - 0.42, a + 0.42); g.stroke(); }
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 6, 0, Math.PI * 2); g.fill();
+});
+let lockS = null, lockT = 0;
 export function setupFX(sc) {
   scene = sc;
+  lockS = new THREE.Sprite(new THREE.SpriteMaterial({ map: lockTex, depthTest: false, transparent: true, fog: false, toneMapped: false }));
+  lockS.renderOrder = 12; lockS.visible = false; scene.add(lockS);
   scene.add(muzzleLight);
   for (let i = 0; i < 90; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false }));
@@ -86,22 +95,53 @@ function rayWall(ax, az, bx, bz) {
 
 // ---------------------------------------------------------------- player shooting
 let copHitCd = 0;
+// bullets loaded in the gun (the rest of G.save.ammo is spare)
+export const magOf = (k) => { const p = G.player; p.mag = p.mag || {}; if (p.mag[k] === undefined) p.mag[k] = Math.min(WEAPONS[k].mag, G.save.ammo[k]); p.mag[k] = Math.min(p.mag[k], G.save.ammo[k]); return p.mag[k]; };
+export function startReload() {
+  const p = G.player, k = p.weapon; if (!k || p.reloadT > 0 || p.car) return;
+  const W = WEAPONS[k];
+  if (magOf(k) >= W.mag || G.save.ammo[k] <= magOf(k)) return;
+  p.reloadT = W.reload; p.reloadK = k; Snd.reload();
+}
 export function updatePlayerGun(dt) {
   const p = G.player, I = G.input;
   p.fireCd -= dt; p.aimT = Math.max(0, p.aimT - dt); copHitCd -= dt;
   for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && p.weapon === k;
+  if (p.reloadT > 0) {
+    p.reloadT -= dt;
+    if (p.reloadK !== p.weapon) p.reloadT = 0;
+    else if (p.reloadT <= 0) { p.mag[p.reloadK] = Math.min(WEAPONS[p.reloadK].mag, G.save.ammo[p.reloadK]); Snd.reload(); }
+  }
+  // lock-on: show who the next shot goes to
+  lockT -= dt;
+  const armed = p.weapon && !p.car && !p.hidden && !p.downed;
+  if (armed && lockT <= 0) { lockT = 0.08; p.lock = findTarget(WEAPONS[p.weapon].range); }
+  if (!armed) p.lock = null;
+  if (lockS) {
+    const L = p.lock;
+    lockS.visible = !!L && (p.aimT > 0 || G.wanted > 0 || I.fire);
+    if (lockS.visible) {
+      const pos = L.obj.h.g.position, s = 0.9 + Math.sin(G.time * 10) * 0.06;
+      lockS.position.set(pos.x, pos.y + 1.15, pos.z); lockS.scale.set(s, s, 1);
+      lockS.material.color.set(L.isCop ? 0xff3d52 : 0xffffff); lockS.material.rotation = G.time * 1.5;
+    }
+  }
   if (!p.weapon || p.car || p.hidden || p.downed || p.h.down > 0) { p.firedOnce = false; return; }
   const W = WEAPONS[p.weapon];
   if (!I.fire) { p.firedOnce = false; return; }
   p.aimT = Math.max(p.aimT, 2.5);
-  if ((!W.auto && p.firedOnce) || p.fireCd > 0) return;
+  if ((!W.auto && p.firedOnce) || p.fireCd > 0 || p.reloadT > 0) return;
   if (G.save.ammo[p.weapon] <= 0) {
     if (!p.firedOnce) { Snd.empty(); G.hooks.toast('خلصت الذخيرة! اشتري من السوق السودة', 'bad'); }
     p.firedOnce = true; return;
   }
-  p.firedOnce = true; p.fireCd = W.rate; G.save.ammo[p.weapon]--;
+  if (magOf(p.weapon) <= 0) { if (!p.firedOnce) Snd.empty(); p.firedOnce = true; startReload(); return; }
+  p.firedOnce = true; p.fireCd = W.rate; G.save.ammo[p.weapon]--; p.mag[p.weapon]--;
+  G.hooks.recoil(W.kick);
+  if (p.mag[p.weapon] <= 0 && G.save.ammo[p.weapon] > 0) startReload();
   if (!G.hostile && G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 60)) { G.hostile = true; G.hooks.toast('ضربت نار.. البوليس هيرد بالنار!', 'bad'); }
-  const tg = findTarget(W.range);
+  const tg = p.lock && !p.lock.obj.dead ? p.lock : findTarget(W.range);
+  let hitAny = false, crit = false;
   let dx, dz;
   if (tg) { dx = tg.x - p.pos.x; dz = tg.z - p.pos.z; }
   else { G.camera.getWorldDirection(tmp); dx = tmp.x; dz = tmp.z; }
@@ -116,7 +156,10 @@ export function updatePlayerGun(dt) {
     const hitP = tg ? W.acc * (1 - (tg.d / W.range) * 0.45) : 0;
     if (tg && R() < hitP) {
       tracer(mx, my, mz, tg.x, 1.3, tg.z);
-      if (tg.isCop) { hurtCop(tg.obj, W.dmg * (W.pellets > 1 ? 1 - tg.d / (W.range * 1.4) : 1)); if (copHitCd <= 0) { copHitCd = 4; G.hooks.crime(Math.min(5, Math.max(3, G.wanted + 1)), 'ضربت نار على البوليس!', true); } }
+      hitAny = true;
+      // a clean head hit now and then does double damage
+      const head = W.pellets === 1 && R() < 0.15; if (head) crit = true;
+      if (tg.isCop) { hurtCop(tg.obj, W.dmg * (head ? 2 : 1) * (W.pellets > 1 ? 1 - tg.d / (W.range * 1.4) : 1)); if (copHitCd <= 0) { copHitCd = 4; G.hooks.crime(Math.min(5, Math.max(3, G.wanted + 1)), 'ضربت نار على البوليس!', true); } }
       else { knock(tg.obj.h, 5); tg.obj.flee = 9; G.hooks.crime(Math.max(2, G.wanted), 'ضربت نار على مواطن!'); }
       Snd.hit(tg.x, tg.z);
       emit(tg.x, 1.3, tg.z, { color: 0xc8b8a0, size: 0.35, life: 0.4, grow: 2, opacity: 0.6 });
@@ -128,6 +171,7 @@ export function updatePlayerGun(dt) {
       if (t < 1) { sparks(hx, my, hz); if (R() < 0.4) Snd.ricochet(hx, hz); }
     }
   }
+  if (hitAny) G.hooks.hitMark(tg.obj.dead ? 'kill' : crit ? 'crit' : 'hit');
   if (G.wanted === 0) G.hooks.crime(2, 'ضرب نار في الشارع!');
   persist();
 }
@@ -179,4 +223,9 @@ export function damagePlayer(dmg, src) {
   s.armor -= a; p.hp -= dmg - a; p.hurtT = 0.6; p.regenT = 6;
   Snd.hurt(); G.hooks.hurtFlash();
   if (p.hp <= 0) { p.hp = 0; G.hooks.playerDown(); }
+}
+// nitro flames from the exhaust
+export function flame(c) {
+  const bx = c.x - Math.cos(c.h) * 2.4, bz = c.z - Math.sin(c.h) * 2.4;
+  emit(bx, 0.45, bz, { color: R() < 0.5 ? 0x4aa8ff : 0xffa040, size: 0.45, life: 0.22, vx: -Math.cos(c.h) * 4 + c.vx * 0.8, vz: -Math.sin(c.h) * 4 + c.vz * 0.8, grow: 0.4, additive: true, opacity: 0.9, map: glowTex });
 }

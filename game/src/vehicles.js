@@ -116,7 +116,11 @@ export function spawnOwnedCar(def, x, z, h) {
   return c;
 }
 export function removeOwnedCar(c) { removeCar(c); }
-function place(c) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = -c.h; }
+function place(c) {
+  c.g.position.set(c.x, 0, c.z);
+  if (c.kind === 'player') { c.g.rotation.order = 'YXZ'; c.g.rotation.set(c.roll || 0, -c.h, c.pitch || 0); }
+  else c.g.rotation.set(0, -c.h, 0);
+}
 const LANE = 2.8, PARK = ROAD / 2 - 1.25;
 function spawnTraffic(far = false) {
   for (let tries = 0; tries < 20; tries++) {
@@ -158,14 +162,18 @@ function drive(c, thr, st, hb, dt) {
   let latx = c.vx - fx * fwd, latz = c.vz - fz * fwd;
   c.braking = false;
   if (c.hp <= 0) thr = 0;
-  if (thr > 0) { if (fwd < -0.5) { fwd = Math.min(0, fwd + 22 * thr * dt); c.braking = true; } else fwd += c.acc * thr * Math.max(0, 1 - fwd / c.max) * dt; }
+  const bo = c.boost ? 1 : 0, mx = c.max * (1 + 0.38 * bo), ac = c.acc * (1 + 1.1 * bo);
+  if (thr > 0) { if (fwd < -0.5) { fwd = Math.min(0, fwd + 22 * thr * dt); c.braking = true; } else fwd += ac * thr * Math.max(0, 1 - fwd / mx) * dt; }
   else if (thr < 0) { if (fwd > 0.5) { fwd = Math.max(0, fwd + 26 * thr * dt); c.braking = true; } else fwd = Math.max(-9, fwd + 9 * thr * dt); }
   else fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 2.5 * dt);
   if (hb) { fwd -= Math.sign(fwd) * Math.min(Math.abs(fwd), 9 * dt); c.braking = true; }
-  c.steer = lerp(c.steer, st, damp(7, dt));
-  const steerMax = 0.62 * (1 - Math.min(0.6, Math.abs(fwd) / 40));
+  // steering: quick at low speed, calmer at high speed, returns to centre faster than it turns in
+  c.steer = lerp(c.steer, st, damp(Math.abs(st) > Math.abs(c.steer) ? 6 : 10, dt));
+  const steerMax = 0.62 * (1 - Math.min(0.62, Math.abs(fwd) / 38)) * (hb ? 1.25 : 1);
   c.h += ((fwd * Math.tan(c.steer * steerMax)) / 2.7) * dt;
-  const k = Math.exp(-(hb ? 1.3 : 8) * dt);
+  // grip: the handbrake lets the back slide (drift); off the handbrake the grip comes back progressively
+  c.grip = lerp(c.grip === undefined ? 8 : c.grip, hb ? 1.3 : 8, damp(hb ? 10 : 2.5, dt));
+  const k = Math.exp(-c.grip * dt);
   latx *= k; latz *= k;
   c.vx = Math.cos(c.h) * fwd + latx; c.vz = Math.sin(c.h) * fwd + latz;
   c.x += c.vx * dt; c.z += c.vz * dt;
@@ -286,10 +294,21 @@ export function pickTick(c, dt) {
 function updatePlayerCar(c, dt) {
   const I = G.input, K = I.keys;
   let thr = -I.jy, st = I.jx;
+  if (G.save.drive === 'btn') { thr = I.gas ? 1 : I.brake ? -1 : 0; st = (I.right ? 1 : 0) - (I.left ? 1 : 0); }
   if (K.w || K.arrowup) thr = 1; if (K.s || K.arrowdown) thr = -1; if (K.a || K.arrowleft) st = -1; if (K.d || K.arrowright) st = 1;
   if (Math.abs(thr) < 0.15) thr = 0;
   const hb = I.sprint || K[' '] || K.shift;
+  // nitro: hold for a burst, refills slowly
+  const p = G.player; p.nitro = p.nitro === undefined ? 1 : p.nitro;
+  c.boost = (I.nitro || K.n) && p.nitro > 0.02 && c.hp > 0 && c.fwd > 2;
+  if (c.boost) { thr = 1; p.nitro = Math.max(0, p.nitro - dt / 3.2); c.nitroT = (c.nitroT || 0) - dt; if (c.nitroT <= 0) { c.nitroT = 0.04; G.hooks.flame(c); } }
+  else p.nitro = Math.min(1, p.nitro + dt / 14);
+  const f0 = c.fwd;
   drive(c, thr, st, hb, dt);
+  // body lean: rolls in turns, dives under braking, squats under acceleration
+  const acc = (c.fwd - f0) / Math.max(dt, 1e-3);
+  c.roll = lerp(c.roll || 0, clamp(-c.steer * c.fwd * 0.0045 - (hb ? Math.sign(c.steer) * c.slip * 0.004 : 0), -0.09, 0.09), damp(6, dt));
+  c.pitch = lerp(c.pitch || 0, clamp(-acc * 0.0035, -0.06, 0.06), damp(6, dt));
   const imp = wallHit(c);
   if (imp > 3) { Snd.crash(c.x, c.z, imp / 14); c.hp -= Math.max(0, imp - 5) * 0.9; G.hooks.shake(Math.min(1, imp / 15)); }
   // the engine and the tyres

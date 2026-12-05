@@ -1,6 +1,7 @@
 // City, materials, day/night cycle, reflections.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { icon } from './icons.js';
 import { G, R, rr, ri, pick, lerp, clamp, TAU, shuffle, NB, BLOCK, ROAD, P, WORLD, HALF, SW, roadC, groundY, TT, DRUGS } from './core.js';
 
 // ---------------------------------------------------------------- material helpers
@@ -412,6 +413,23 @@ function placeTargets(scene) {
     }
   }
 }
+const SHOP_NAMES = {
+  kiosk: ['كشك أبو علي', 'كشك الحاج سيد', 'كشك النيل', 'كشك الأمانة', 'كشك عم صابر'],
+  atm: ['صراف آلي', 'ATM 24', 'صراف سريع'],
+  jewel: ['مجوهرات الفيروز', 'مجوهرات اللؤلؤة', 'ذهب كليوباترا', 'مجوهرات الصفا'],
+  bank: ['بنك النيل', 'بنك القاهرة الوطني', 'بنك الأهرام'],
+};
+function shopSignTex(type, name, css) {
+  return canvasTex(512, type === 'atm' ? 224 : 152, (g) => {
+    const W = 512, H = type === 'atm' ? 224 : 152;
+    g.fillStyle = '#1a1730'; g.fillRect(0, 0, W, H);
+    g.shadowColor = css; g.shadowBlur = 18; g.strokeStyle = css; g.lineWidth = 8; g.strokeRect(10, 10, W - 20, H - 20); g.shadowBlur = 0;
+    const ic = icon(type, 128), isz = H - 40; g.drawImage(ic, W - isz - 24, 20, isz, isz);
+    g.fillStyle = '#fff'; g.shadowColor = css; g.shadowBlur = 14; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = 64; g.font = `900 ${fs}px Cairo, Tahoma`; while (g.measureText(name).width > W - isz - 70 && fs > 28) { fs -= 4; g.font = `900 ${fs}px Cairo, Tahoma`; }
+    g.fillText(name, (W - isz - 30) / 2 + 6, H / 2 + 4);
+  });
+}
 function makeTarget(scene, type, cx, cz, nx, nz, door) {
   const tt = TT[type];
   const grp = new THREE.Group(); grp.position.set(cx, 0.22, cz); grp.rotation.y = Math.atan2(nx, nz); scene.add(grp);
@@ -423,11 +441,16 @@ function makeTarget(scene, type, cx, cz, nx, nz, door) {
   } else {
     const scr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.05), new THREE.MeshBasicMaterial({ color: 0x9fe8ff })); scr.position.set(0, 1.5, 0.3); grp.add(scr);
   }
-  TEX_SIGN[type] = TEX_SIGN[type] || signTex(tt.sign, '#1d1a33', tt.css);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.5), new THREE.MeshBasicMaterial({ map: TEX_SIGN[type], toneMapped: false, color: 0xbbbbbb }));
-  sg.position.set(0, type === 'atm' ? 3 : 4.25, 0.18); grp.add(sg);
+  // lit sign box: neon frame, pictogram and the shop's own name
+  const name = pick(SHOP_NAMES[type]);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(type === 'atm' ? 2.4 : 4.4, type === 'atm' ? 1.05 : 1.3), new THREE.MeshBasicMaterial({ map: shopSignTex(type, name, tt.css), toneMapped: false }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(type === 'atm' ? 2.55 : 4.6, type === 'atm' ? 1.2 : 1.45, 0.22), mat('#15131f'));
+  box.position.set(0, type === 'atm' ? 2.95 : 4.2, 0.08); sg.position.set(0, box.position.y, 0.2); grp.add(box, sg);
+  if (type === 'bank') for (const x of [-1.9, 1.9]) { const col_ = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 12), mat('#ece6d8')); col_.position.set(x, 1.6, 0.55); col_.castShadow = true; grp.add(col_); }
+  if (type === 'jewel') for (const x of [-1.2, 0, 1.2]) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: pick([0xff7ac0, 0x7ae8ff, 0xffe07a]) })); gem.position.set(x, 1.3, 0.32); grp.add(gem); }
+  if (type === 'kiosk') { const ctr = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 0.6), mat('#c9a45a')); ctr.position.set(0, 0.5, 0.55); ctr.castShadow = true; grp.add(ctr); }
   const { beam, ring } = marker(scene, door.x, door.z, tt.color, 0.7);
-  return { type, tt, x: door.x, z: door.z, cd: 0, beam, ring, front, alarmed: false, nx, nz };
+  return { type, tt, name, x: door.x, z: door.z, cd: 0, beam, ring, front, sign: sg, alarmed: false, nx, nz };
 }
 export function marker(scene, x, z, color, r = 0.9) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 70, 16, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));

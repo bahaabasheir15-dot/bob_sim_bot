@@ -13,7 +13,8 @@ import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker } from './world.js';
 import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember } from './actors.js';
 import { spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
-import { setupFX, updateFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot } from './weapons.js';
+import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
+import { updateFX } from './weapons.js';
 
 // ---------------------------------------------------------------- renderer
 const canvas = $('c');
@@ -100,7 +101,8 @@ const ui = {
   hp: $('hpBar'), ar: $('arBar'), stars: [...$('stars').children], obj: $('obj'), toast: $('toast'), act: $('bAct'), actLbl: $('actLbl'),
   mask: $('bMask'), sprint: $('bSprint'), fire: $('bFire'), weapon: $('bWeapon'), wName: $('wName'), wAmmo: $('wAmmo'), flash: $('flash'),
   joy: $('joy'), knob: $('knob'), joyHint: $('joyHint'), speed: $('speed'), clock: $('clock'), hurt: $('hurt'),
-  eta: $('eta'), hid: $('hidHint'), goods: $('goodsRow'),
+  eta: $('eta'), hid: $('hidHint'), goods: $('goodsRow'), reload: $('bReload'), nitro: $('bNitro'), nitroBar: $('nitroBar'), hitm: $('hitm'),
+  pedals: [$('bGas'), $('bBrake'), $('bLeft'), $('bRight')],
 };
 let toastT = 0;
 function toast(text, cls = '') { ui.toast.textContent = text; ui.toast.className = 'show ' + cls; toastT = 2.4; }
@@ -118,7 +120,14 @@ function updateHUD(dt) {
   const owned = Object.keys(WEAPONS).filter((k) => s.guns[k]);
   ui.weapon.classList.toggle('hidden', owned.length === 0 || !!p.car);
   setText(ui.wName, 'wn', p.weapon ? WEAPONS[p.weapon].name : 'إيدك');
-  setText(ui.wAmmo, 'wa', p.weapon ? String(s.ammo[p.weapon]) : '—');
+  setText(ui.wAmmo, 'wa', p.weapon ? (p.reloadT > 0 ? 'تعمير..' : magOf(p.weapon) + ' / ' + (s.ammo[p.weapon] - magOf(p.weapon))) : '—');
+  ui.reload.classList.toggle('hidden', !p.weapon || !!p.car);
+  ui.reload.classList.toggle('on', p.reloadT > 0);
+  const drv = !!p.car && S().drive === 'btn';
+  for (const e of ui.pedals) e.classList.toggle('hidden', !drv);
+  ui.nitro.classList.toggle('hidden', !p.car);
+  if (p.car) setW(ui.nitroBar, 'nb', (p.nitro === undefined ? 1 : p.nitro) * 100);
+  ui.mask.classList.toggle('hidden', !!p.car);
   ui.fire.classList.toggle('hidden', !p.weapon || !!p.car);
   ui.fire.classList.toggle('on', G.input.fire);
   ui.speed.classList.toggle('hidden', !p.car);
@@ -335,7 +344,7 @@ function objective() {
   const types = s.up.tools >= 2 ? ['bank', 'jewel'] : s.up.tools >= 1 ? ['jewel', 'atm'] : ['atm', 'kiosk'];
   const t = nearestTarget(types) || nearestTarget(['bank', 'jewel', 'atm', 'kiosk']);
   if (!t) return { text: 'كل المحلات اتسرقت. استنى شوية أو بيع اللي معاك', at: p.loot > 0 ? G.fence : null };
-  return { text: 'اسرق <b>' + t.tt.name + '</b>', at: t };
+  return { text: 'اسرق <b>' + t.tt.name + '</b> (' + t.name + ')', at: t };
 }
 const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0xffc83d, fog: false, depthTest: false, transparent: true }));
 arrow.geometry.rotateX(Math.PI / 2); arrow.renderOrder = 10; scene.add(arrow);
@@ -381,6 +390,12 @@ holdBtn(ui.sprint, () => { I.sprint = true; }, () => { I.sprint = false; });
 holdBtn(ui.fire, () => { I.fire = true; }, () => { I.fire = false; });
 holdBtn(ui.mask, () => toggleMask(), () => {});
 holdBtn(ui.weapon, () => cycleWeapon(), () => {});
+holdBtn(ui.reload, () => startReload(), () => {});
+holdBtn(ui.nitro, () => { I.nitro = true; }, () => { I.nitro = false; });
+holdBtn($('bGas'), () => { I.gas = true; }, () => { I.gas = false; });
+holdBtn($('bBrake'), () => { I.brake = true; }, () => { I.brake = false; });
+holdBtn($('bLeft'), () => { I.left = true; }, () => { I.left = false; });
+holdBtn($('bRight'), () => { I.right = true; }, () => { I.right = false; });
 $('pauseBtn').addEventListener('click', () => { if (G.state === 'play') openPause(); });
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(); Snd.init();
@@ -389,7 +404,8 @@ addEventListener('keydown', (e) => {
   if (k === 'e') { I.action = true; I.actionEdge = true; }
   if (k === 'q') toggleMask();
   if (k === 'f') I.fire = true;
-  if (k === 'r') cycleWeapon();
+  if (k === 'r') startReload();
+  if (k === 'c') cycleWeapon();
   if (k === 'escape' || k === 'p') openPause();
   if (k === 'm') openBigMap();
 });
@@ -482,7 +498,10 @@ function updateInteract(dt) {
           else if (t.tt.tools > S().up.tools) toast('محتاج عدّة فتح مستوى ' + t.tt.tools + ' من المخبأ', 'bad');
           else if (p.loot >= capNow()) toast('الشنطة مليانة! روح بيع', 'bad');
         }
-        if (I.action && !off) { robTick(t, dt); prog = p.robTarget ? p.robT / robTime(t) : 0; } else stopRob();
+        if (t.type !== 'kiosk') {
+          if (p.crack && p.crack.t === t) { label = 'دوس!'; off = false; prog = p.crack.hits / p.crack.need; if (I.actionEdge) crackTap(); }
+          else if (I.actionEdge && !off) startCrack(t);
+        } else if (I.action && !off) { robTick(t, dt); prog = p.robTarget ? p.robT / robTime(t) : 0; } else stopRob();
       } else if (k === 'fence') { label = 'بيع'; off = p.loot <= 0; if (I.actionEdge) sell(); }
       else if (k === 'safe') { label = 'ادخل'; off = false; if (I.actionEdge) enterSafe(); }
       else if (k === 'market') { label = 'اشتري'; off = false; if (I.actionEdge) openMarket(); }
@@ -502,6 +521,7 @@ function updateInteract(dt) {
       }
     }
     if (!interact || interact.kind !== 'target') stopRob();
+    if (p.crack && (!interact || interact.t !== p.crack.t)) stopCrack();
     if (!interact || interact.kind !== 'car') p.pickCar = null;
   }
   I.actionEdge = false;
@@ -510,26 +530,66 @@ function updateInteract(dt) {
   const pv = (clamp(prog, 0, 1) * 100).toFixed(1) + '%';
   if (last.prog !== pv) { last.prog = pv; ui.act.style.setProperty('--p', pv); }
 }
+function startAlarm(t) {
+  const p = G.player;
+  if (t.alarmed) return;
+  t.alarmed = true; G.lastKnown.set(p.pos.x, p.pos.z);
+  Snd.glass(t.x, t.z); Snd.bellOn(t.x, t.z);
+  setWanted(Math.max(G.wanted + (G.wanted > 0 ? 1 : 0), t.tt.stars), p.weapon ? 'إيدك فوق! جرس الإنذار ضرب' : 'جرس الإنذار ضرب! البوليس جاي', 32 - 5 * t.tt.stars);
+}
+function finishRob(t, bonus = 1, note = '') {
+  const p = G.player;
+  const amt = Math.round(rr(t.tt.loot[0], t.tt.loot[1]) * bonus / 10) * 10, take = Math.min(amt, capNow() - p.loot);
+  p.loot += take; t.cd = t.tt.cd;
+  S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); persist();
+  Snd.register(); Snd.coin(); toast('+' + fmt(take) + (take < amt ? ' (الشنطة اتملت)' : '') + note, 'money');
+  if (S().tut === 0) setTut(1);
+  p.robTarget = null; p.robT = 0;
+}
+// the kiosk: hold the button while the cashier fills your bag
 function robTick(t, dt) {
   const p = G.player;
-  if (p.robTarget !== t) {
-    p.robTarget = t; p.robT = 0;
-    if (!t.alarmed) {
-      t.alarmed = true; G.lastKnown.set(p.pos.x, p.pos.z);
-      Snd.glass(t.x, t.z); Snd.bellOn(t.x, t.z);
-      setWanted(Math.max(G.wanted + (G.wanted > 0 ? 1 : 0), t.tt.stars), p.weapon ? 'إيدك فوق! جرس الإنذار ضرب' : 'جرس الإنذار ضرب! البوليس جاي', 32 - 5 * t.tt.stars);
-    }
-  }
+  if (p.robTarget !== t) { p.robTarget = t; p.robT = 0; startAlarm(t); }
   p.robT += dt;
   p.yaw = Math.atan2(t.x - p.pos.x, t.z - p.pos.z);
-  if (p.robT >= robTime(t)) {
-    const amt = Math.round(rr(t.tt.loot[0], t.tt.loot[1]) / 10) * 10, take = Math.min(amt, capNow() - p.loot);
-    p.loot += take; t.cd = t.tt.cd;
-    S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); persist();
-    Snd.register(); Snd.coin(); toast('+' + fmt(take) + (take < amt ? ' (الشنطة اتملت)' : ''), 'money');
-    if (S().tut === 0) setTut(1);
-    p.robTarget = null; p.robT = 0;
+  if (p.robT >= robTime(t)) finishRob(t);
+}
+// ATM / jewellery / bank: a timing lock. A needle sweeps round the dial; tap while it is in the green
+const CRACK = { atm: { need: 2, sp: 2.6, w: 0.75, title: 'اخترق الصراف' }, jewel: { need: 3, sp: 3.0, w: 0.65, title: 'اكسر الفاترينات' }, bank: { need: 4, sp: 3.3, w: 0.55, title: 'افتح الخزنة' } };
+const crackC = $('crack'), crackG = crackC.getContext('2d');
+function startCrack(t) {
+  const C = CRACK[t.type], tools = S().up.tools, gang = Math.min(3, gangNear());
+  G.player.crack = { t, hits: 0, miss: 0, need: C.need, ang: 0, sp: C.sp * (1 - 0.08 * tools), w: C.w * (1 + 0.1 * tools + 0.08 * gang), zone: rr(1.5, 5) };
+  startAlarm(t); Snd.lockpick(t.x, t.z);
+  crackC.classList.remove('hidden');
+}
+function stopCrack() { G.player.crack = null; crackC.classList.add('hidden'); }
+function crackTap() {
+  const k = G.player.crack, t = k.t;
+  const d = Math.abs(Math.atan2(Math.sin(k.ang - k.zone), Math.cos(k.ang - k.zone)));
+  if (d < k.w / 2) {
+    k.hits++; Snd.lockpick(t.x, t.z); Snd.coin(); k.flash = 0.25; k.good = true;
+    if (k.hits >= k.need) { const clean = k.miss === 0; stopCrack(); finishRob(t, clean ? 1.25 : 1, clean ? ' · شغل نضيف +25%' : ''); return; }
+    k.zone = k.ang + rr(1.6, 4.6); k.sp *= -1.12; // next lock turns the other way, a bit faster
+  } else {
+    k.miss++; k.flash = 0.3; k.good = false; shakeT = Math.max(shakeT, 0.2); Snd.empty();
+    G.policeETA = Math.max(0, G.policeETA - 4);
+    toast('غلطت! البوليس هيوصل أسرع', 'bad');
   }
+}
+function drawCrack(dt) {
+  const k = G.player.crack; if (!k) return;
+  k.ang += k.sp * dt; k.flash = Math.max(0, (k.flash || 0) - dt);
+  const s = crackC.width, c = s / 2, R0 = s * 0.36, g = crackG;
+  g.clearRect(0, 0, s, s);
+  g.fillStyle = 'rgba(15,14,30,.82)'; g.beginPath(); g.arc(c, c, s * 0.47, 0, TAU); g.fill();
+  g.lineWidth = s * 0.07; g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(c, c, R0, 0, TAU); g.stroke();
+  g.strokeStyle = '#3dff8a'; g.beginPath(); g.arc(c, c, R0, k.zone - k.w / 2 - Math.PI / 2, k.zone + k.w / 2 - Math.PI / 2); g.stroke();
+  g.strokeStyle = k.flash > 0 ? (k.good ? '#3dff8a' : '#ff4d5e') : '#ffc83d'; g.lineWidth = s * 0.03; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.sin(k.ang) * R0 * 1.12, c - Math.cos(k.ang) * R0 * 1.12); g.stroke();
+  for (let i = 0; i < k.need; i++) { g.fillStyle = i < k.hits ? '#3dff8a' : 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(c + (i - (k.need - 1) / 2) * s * 0.09, c + s * 0.12, s * 0.028, 0, TAU); g.fill(); }
+  g.fillStyle = '#fff'; g.font = `900 ${s * 0.075}px Cairo, Tahoma`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(CRACK[k.t.type].title, c, c - s * 0.08);
 }
 function stopRob() { const p = G.player; if (p.robTarget) { p.robTarget = null; p.robT = 0; } }
 function sell() {
@@ -642,7 +702,7 @@ function updateCamera(dt) {
   const wantRoll = car ? clamp(-car.steer * spd * 0.006 - car.slip * 0.02, -0.09, 0.09) : clamp(-I.jx * spd * 0.006, -0.03, 0.03);
   camRoll = lerp(camRoll, wantRoll, damp(4, dt));
   camera.rotateZ(camRoll);
-  const fov = (innerHeight > innerWidth ? 72 : 62) + (car ? Math.min(14, spd * 0.42) : p.sprinting ? 5 : 0);
+  const fov = (innerHeight > innerWidth ? 72 : 62) + (car ? Math.min(14, spd * 0.42) + (car.boost ? 8 : 0) : p.sprinting ? 5 : 0);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, damp(3, dt)); camera.updateProjectionMatrix(); }
   const L = G.lights.dir;
   sun.position.set(head.x + L.x * 90, L.y * 90, head.z + L.z * 90); sun.target.position.set(head.x, 0, head.z);
@@ -829,6 +889,7 @@ function syncToggles() {
   const s = 'الصوت: ' + (S().sound ? 'شغال' : 'مقفول');
   $('mSound').textContent = s; $('pSound').textContent = s;
   $('pQual').textContent = 'الجودة: ' + (S().hq ? 'عالية' : 'خفيفة');
+  $('pDrive').textContent = 'سواقة العربية: ' + (S().drive === 'btn' ? 'زراير' : 'جويستيك');
 }
 function menuStats() {
   const s = S();
@@ -890,6 +951,7 @@ click('mSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist();
 click('pSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
 click('pQual', () => { S().hq = !S().hq; persist(); applyQuality(); syncToggles(); });
 click('pResume', () => startPlay());
+click('pDrive', () => { S().drive = S().drive === 'btn' ? 'joy' : 'btn'; persist(); syncToggles(); });
 click('pHelp', () => { helpBack = 'pause'; show('help'); });
 click('pMenu', () => openMenu());
 click('pReset', () => show('confirm'));
@@ -912,7 +974,9 @@ G.hooks = {
   toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
-  carSees: policeCarSees, memberShot, unhide, guardDown,
+  carSees: policeCarSees, memberShot, unhide, guardDown, flame,
+  recoil: (k) => { camPitch = clamp(camPitch + k, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2); },
+  hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; if (kind === 'kill') toast('وقّعته!', 'good'); else if (kind === 'crit') toast('في الراس!', 'good'); },
 };
 
 // marker beams fade out when the camera is close so they do not wash the screen
@@ -968,7 +1032,7 @@ function frame() {
     if (G.state === 'play') {
       updateCamera(dt); updateHUD(dt);
       if (S().tut === 1 && G.wanted === 0) setTut(2);
-      drawMap(dt);
+      drawMap(dt); drawCrack(dt);
       if (G.waypoint && Math.hypot(G.waypoint.x - p.pos.x, G.waypoint.z - p.pos.z) < 7) { setWaypoint(null); toast('وصلت للعلامة', 'good'); }
       if (wayMark && wayMark.beam.visible) wayMark.beam.material.opacity = 0.3 * near(G.waypoint);
       const o = objective(), key = o.text + (o.at ? 1 : 0); curObj = o;
@@ -998,6 +1062,7 @@ function frame() {
     const avail = t.cd <= 0, locked = t.tt.tools > S().up.tools;
     t.beam.visible = avail && !locked; t.beam.material.opacity = pulse * near(t);
     t.ring.material.opacity = avail ? (locked ? 0.25 : 0.85) : 0.15;
+    if (t.sign) { const v = 0.85 + G.night * 1.4 + (t.alarmed && avail ? (Math.floor(G.time * 8) % 2) * 0.8 : 0); t.sign.material.color.setScalar(v); }
     t.front.material.emissiveIntensity = t.alarmed && avail ? (Math.floor(G.time * 8) % 2 ? 2 : 0.1) : 0.25 + G.night * 0.45;
   }
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) q.beam.material.opacity = (pulse + 0.05) * near(q);

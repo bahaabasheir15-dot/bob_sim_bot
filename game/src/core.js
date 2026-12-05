@@ -94,9 +94,9 @@ export const TT = {
   bank: { name: 'البنك', sign: 'بنك', color: 0xb98cff, css: '#b98cff', loot: [2600, 4200], time: 10, stars: 3, cd: 300, tools: 2 },
 };
 export const WEAPONS = {
-  pistol: { name: 'مسدس', price: 1500, pack: 24, packPrice: 120, dmg: 34, rate: 0.32, range: 30, acc: 0.85, auto: false, pellets: 1 },
-  shotgun: { name: 'خرطوش', price: 4000, pack: 10, packPrice: 200, dmg: 30, rate: 0.95, range: 15, acc: 0.95, auto: false, pellets: 5 },
-  smg: { name: 'رشاش', price: 6500, pack: 60, packPrice: 300, dmg: 17, rate: 0.085, range: 26, acc: 0.7, auto: true, pellets: 1 },
+  pistol: { name: 'مسدس', price: 1500, pack: 24, packPrice: 120, dmg: 34, rate: 0.32, range: 30, acc: 0.85, auto: false, pellets: 1, mag: 12, reload: 1.3, kick: 0.025 },
+  shotgun: { name: 'خرطوش', price: 4000, pack: 10, packPrice: 200, dmg: 30, rate: 0.95, range: 15, acc: 0.95, auto: false, pellets: 5, mag: 6, reload: 2.2, kick: 0.06 },
+  smg: { name: 'رشاش', price: 6500, pack: 60, packPrice: 300, dmg: 17, rate: 0.085, range: 26, acc: 0.7, auto: true, pellets: 1, mag: 30, reload: 1.8, kick: 0.012 },
 };
 export const ARMOR_PRICE = 800;
 // gang headquarters: level 1..3 (price, crew slots, income per game hour)
