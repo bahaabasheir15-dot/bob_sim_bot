@@ -7,8 +7,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS } from './core.js';
-import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now } from './hq.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker } from './world.js';
 import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember } from './actors.js';
@@ -154,7 +154,7 @@ function mapIcons() {
   for (const t of G.targets) L.push({ q: t, t: t.type, dim: t.cd > 0 || t.tt.tools > S().up.tools });
   L.push({ q: G.safehouse, t: 'safe' }, { q: G.fence, t: 'fence' }, { q: G.market, t: 'market' }, { q: G.hq, t: 'hq' });
   for (const k of Object.keys(DRUGS)) L.push({ q: G.farms[k].a, t: FARM_ICON[k], dim: !S().biz[k].own });
-  if (Math.hypot(G.stash.x - G.player.pos.x, G.stash.z - G.player.pos.z) < 45) L.push({ q: G.stash, t: 'stash', small: true }, { q: G.garageQ, t: 'garage', small: true });
+  if (Math.hypot(G.stash.x - G.player.pos.x, G.stash.z - G.player.pos.z) < 45) L.push({ q: G.stash, t: 'stash', small: true }, { q: G.office, t: 'office', small: true }, { q: G.garageQ, t: 'garage', small: true });
   if (G.waypoint) L.push({ q: G.waypoint, t: 'way' });
   for (const h of G.hides) if (G.wanted > 0 || Math.hypot(h.x - G.player.pos.x, h.z - G.player.pos.z) < 40) L.push({ q: h, t: 'hide', small: true });
   if (sellable() > 0) for (const b of G.buyers) if (b.leaving <= 0) L.push({ q: b, t: 'buyer' });
@@ -463,6 +463,7 @@ function updateInteract(dt) {
     if (!interact && Math.hypot(G.market.x - px, G.market.z - pz) < 3) interact = { kind: 'market' };
     if (!interact && Math.hypot(G.hq.x - px, G.hq.z - pz) < 3) interact = { kind: 'hq' };
     if (!interact && Math.hypot(G.stash.x - px, G.stash.z - pz) < 2.2) interact = { kind: 'stash' };
+    if (!interact && Math.hypot(G.office.x - px, G.office.z - pz) < 2.2) interact = { kind: 'office' };
     if (!interact) for (const k of Object.keys(DRUGS)) { const F = G.farms[k]; if (Math.hypot(F.a.x - px, F.a.z - pz) < 3 || Math.hypot(F.b.x - px, F.b.z - pz) < 3) { interact = { kind: 'farm', k }; break; } }
     if (!interact) for (const b of G.buyers) if (b.leaving <= 0 && Math.hypot(b.x - px, b.z - pz) < 2.6) { interact = { kind: 'buyer', b }; break; }
     if (!interact) for (const h of G.hides) if (Math.hypot(h.x - px, h.z - pz) < 1.9) { interact = { kind: 'hide', h }; break; }
@@ -487,6 +488,7 @@ function updateInteract(dt) {
       else if (k === 'market') { label = 'اشتري'; off = false; if (I.actionEdge) openMarket(); }
       else if (k === 'hq') { label = 'المقر'; off = false; if (I.actionEdge) openBase(); }
       else if (k === 'stash') { label = 'المخزن'; off = S().base === 0; if (I.actionEdge) { if (S().base === 0) toast('اشتري المقر الأول'); else openBase('stash'); } }
+      else if (k === 'office') { label = 'المكتب'; off = S().base === 0; if (I.actionEdge) { if (S().base === 0) toast('اشتري المقر الأول'); else openBase('office'); } }
       else if (k === 'farm') { label = S().biz[interact.k].own ? 'المزرعة' : 'اشتري'; if (interact.k === 'shabu') label = S().biz.shabu.own ? 'المعمل' : 'اشتري'; off = false; if (I.actionEdge) openBase('farm:' + interact.k); }
       else if (k === 'buyer') { label = 'بيع'; off = S().goods <= 0; if (I.actionEdge) sellGoods(interact.b); }
       else if (k === 'surrender') { label = 'سلّم'; off = false; if (I.actionEdge) endRun('busted', 'surrender'); }
@@ -734,6 +736,25 @@ function renderBase() {
       if (s.stash.prod[k] > 0) rows.push(row(DRUGS[k].name + ' (مخزّن)', 'في المخزن ' + s.stash.prod[k], 'خد', 'dOut:' + k));
     }
     $('bsBack').textContent = 'رجوع';
+  } else if (baseMode === 'office') {
+    for (const k of Object.keys(DRUGS)) autoRun(k); distRun();
+    $('bsTitle').textContent = 'المكتب';
+    $('bsBack').textContent = 'رجوع';
+    $('bsTxt').innerHTML = 'من هنا تدير المزارع: حط رجّالة في كل مزرعة وحطلهم فلوس تشغيل، وهما يزرعوا ويحصدوا ويجهّزوا لوحدهم لحد ما الفلوس تخلص. انت تروح المزرعة تاخد البضاعة الجاهزة. ' +
+      'وبعدين يا تبيعها بنفسك، يا تديها <b>للموزّع</b> هنا: بيبيعها قطاعي وياخد ' + Math.round(DIST_CUT * 100) + '% ويسيبلك الباقي.';
+    for (const k of Object.keys(DRUGS)) {
+      const D = DRUGS[k], b = s.biz[k];
+      if (!b.own) { rows.push(row(D.farm, 'لسه مش بتاعتك · اشتريها من عند المزرعة', 'مقفولة', 'x', true)); continue; }
+      const f = farmState(k);
+      const st = b.field === 'grow' ? D.a + ' ' + Math.round(f.growK * 100) + '%' : b.field === 'ready' ? 'المحصول جاهز' : 'الأرض فاضية';
+      const pr = b.proc > 0 ? ' · بيتجهز ' + b.proc + ' (' + Math.round(f.procK * 100) + '%)' : '';
+      rows.push(row(D.farm + ' · رجّالة ' + b.men + '/2', st + pr + ' · جاهز للاستلام: <b>' + (b.done || 0) + '</b>' + (b.men >= 2 ? ' · اتنين بيشتغلوا أسرع' : ''), b.men >= 2 ? 'كامل' : 'شغّل واحد ' + fmt(MANAGER_PRICE), 'men:' + k, b.men >= 2 || s.cash < MANAGER_PRICE));
+      rows.push(row('ميزانية ' + D.name, 'فلوس التشغيل: <b style="direction:ltr;display:inline-block">' + fmt(b.fund) + '</b> · كل دفعة ' + fmt(D.batch) + ' = ' + Math.floor(b.fund / D.batch) + ' دفعات' + (b.men ? '' : ' · محتاج رجّالة الأول'), 'حط ' + fmt(D.batch * 5), 'fund:' + k, s.cash < D.batch * 5));
+      if (b.fund > 0) rows.push(row('اسحب ميزانية ' + D.name, '', 'اسحب ' + fmt(b.fund), 'unfund:' + k));
+    }
+    const left = distLeft();
+    rows.push(row('الموزّع', (left ? 'معاه ' + left + ' لسه بيبيعهم (حوالي ' + Math.ceil(left * DIST_SEC / 60) + ' دقيقة) · ' : 'مستني بضاعة · ') + 'جمعلك: <b style="direction:ltr;display:inline-block">' + fmt(s.dist.cash) + '</b>', 'خد ' + fmt(s.dist.cash), 'distCol', s.dist.cash < 1));
+    for (const k of Object.keys(DRUGS)) if (s.prod[k] > 0) rows.push(row('ادي ' + DRUGS[k].name + ' للموزّع', 'معاك ' + s.prod[k] + ' · هيرجعلك حوالي ' + fmt(Math.round(s.prod[k] * ((DRUGS[k].retail[0] + DRUGS[k].retail[1]) / 2) * (1 - DIST_CUT))), 'اديله ' + s.prod[k], 'dist:' + k));
   } else if (baseMode.startsWith('farm:')) {
     const k = baseMode.slice(5), f = farmState(k), b = f.b, D = f.D;
     $('bsTitle').textContent = D.farm;
@@ -742,7 +763,7 @@ function renderBase() {
       $('bsTxt').innerHTML = 'اشتري ' + D.farm + ' وابدأ: ' + D.a + ' ← ' + D.b + ' ← ' + D.c + ' ← بيع. كل دفعة بـ ' + fmt(D.batch) + ' وبتطلع ' + D.yield + ' ' + D.name + ' تتباع قطاعي بـ ' + fmt(D.retail[0]) + '–' + fmt(D.retail[1]) + ' للواحدة.';
       rows.push(row('اشتري ' + D.farm, 'الوقت بيعدّي حتى واللعبة مقفولة', fmt(D.price), 'fBuy:' + k, s.cash < D.price));
     } else {
-      $('bsTxt').innerHTML = '١. ' + D.a + ' (' + D.grow + ' ث) ← ٢. ' + D.b + ' ← ٣. ' + D.c + ' (' + D.proc + ' ث) ← ٤. خد البضاعة وبيعها: جملة للمعلمة أو قطاعي للزباين.';
+      $('bsTxt').innerHTML = (b.men > 0 ? '<b>رجّالتك شغالين في المزرعة لوحدهم</b> (الميزانية ' + fmt(b.fund) + '). ' : '') + '١. ' + D.a + ' (' + D.grow + ' ث) ← ٢. ' + D.b + ' ← ٣. ' + D.c + ' (' + D.proc + ' ث) ← ٤. خد البضاعة وبيعها: جملة للمعلمة أو قطاعي للزباين.';
       if (b.field === 'empty') rows.push(row('١. ' + D.a, 'دفعة جديدة · ' + D.yield + ' ' + D.name, D.a + ' ' + fmt(D.batch), 'fA:' + k, s.cash < D.batch));
       else if (b.field === 'grow') rows.push(row('١. ' + D.a, 'شغال.. ' + Math.round(f.growK * 100) + '%', 'فاضل ' + f.growLeft + ' ث', 'x', true));
       else rows.push(row('٢. ' + D.b, 'المحصول جاهز!', D.b + ' +' + D.yield, 'fB:' + k));
@@ -787,8 +808,14 @@ $('bsList').addEventListener('click', (e) => {
   if (w === 'gOut') { s.guns[k] = true; s.ammo[k] += s.stash.ammo[k]; s.stash.guns[k] = false; s.stash.ammo[k] = 0; if (!p.weapon) p.weapon = k; }
   if (w === 'dIn') { s.stash.prod[k] += s.prod[k]; s.prod[k] = 0; }
   if (w === 'dOut') { s.prod[k] += s.stash.prod[k]; s.stash.prod[k] = 0; }
+  // office
+  if (w === 'men' && DRUGS[k]) { const bz = s.biz[k]; if (!bz.own || bz.men >= 2 || s.cash < MANAGER_PRICE) return; s.cash -= MANAGER_PRICE; bz.men++; bz.fundAt = now(); toast('حطيت راجل في ' + DRUGS[k].farm, 'good'); }
+  if (w === 'fund' && DRUGS[k]) { const bz = s.biz[k], n = DRUGS[k].batch * 5; if (s.cash < n) return; s.cash -= n; autoRun(k); if (bz.field === 'empty' && bz.fund < DRUGS[k].batch) bz.fundAt = now(); bz.fund += n; autoRun(k); toast('حطيت ' + fmt(n) + ' ميزانية لـ' + DRUGS[k].farm, 'good'); }
+  if (w === 'unfund' && DRUGS[k]) { const bz = s.biz[k]; s.cash += bz.fund; bz.fund = 0; }
+  if (w === 'dist' && DRUGS[k]) { const n = s.prod[k]; if (n <= 0) return; distRun(); if (distLeft() === 0) s.dist.t = now(); s.dist[k] += n; s.prod[k] = 0; toast('الموزّع خد ' + n + ' ' + DRUGS[k].name + ' وهيبيعهم', 'good'); }
+  if (w === 'distCol') { const c = s.dist.cash; s.cash += c; s.stats.earned += c; s.dist.cash = 0; toast('خدت ربحك من الموزّع ' + fmt(c), 'money'); }
   // farms
-  if (k && DRUGS[k]) {
+  if (k && DRUGS[k] && w.startsWith('f')) {
     const bz = s.biz[k], D = DRUGS[k];
     if (w === 'fBuy') { if (s.cash < D.price || bz.own) return; s.cash -= D.price; bz.own = true; toast(D.farm + ' بقت بتاعتك!', 'good'); }
     if (w === 'fA') { if (s.cash < D.batch || bz.field !== 'empty') return; s.cash -= D.batch; bz.field = 'grow'; bz.t0 = now(); toast(D.a + '.. ارجع بعد ' + D.grow + ' ثانية', 'good'); }
@@ -906,7 +933,7 @@ function makeSigns() {
   addSignSprite(G.market, 'market', 5.2, 90, 2); addSignSprite(G.hq, 'hq', 7, 110, 2.4);
   for (const h of G.hides) addSignSprite(h, 'hide', 2.4, 22, 0.9);
   for (const k of Object.keys(DRUGS)) addSignSprite(G.farms[k].a, FARM_ICON[k], 4.5, 110, 2.2);
-  addSignSprite(G.stash, 'stash', 2.6, 12, 0.8); addSignSprite(G.garageQ, 'garage', 4.4, 40, 1.3);
+  addSignSprite(G.stash, 'stash', 2.6, 12, 0.8); addSignSprite(G.office, 'office', 2.6, 12, 0.8); addSignSprite(G.garageQ, 'garage', 4.4, 40, 1.3);
   for (let i = 0; i < 3; i++) addSignSprite({ x: 0, z: 0, leaving: 1 }, 'buyer', 2.75, 60, 0.9, { buyer: i });
 }
 
@@ -955,7 +982,7 @@ function frame() {
         if (fpsT > 6) { const fps = fpsN / fpsT; S().autoQ = true; if (fps < 30) { S().hq = false; applyQuality(); toast('خففت الجودة عشان اللعبة تبقى أنعم'); } persist(); }
       }
     }
-  } else if (G.state === 'base' && baseMode.startsWith('farm:')) {
+  } else if (G.state === 'base' && (baseMode.startsWith('farm:') || baseMode === 'office')) {
     baseT -= dt; if (baseT <= 0) { baseT = 1; renderBase(); }
   } else if (G.state === 'menu') {
     arrow.visible = false;
@@ -995,6 +1022,8 @@ async function boot() {
   buildWorld(scene, renderer); await step(55);
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) Object.assign(q, marker(scene, q.x, q.z, q.color));
   Object.assign(G.stash, marker(scene, G.stash.x, G.stash.z, G.stash.color, 0.6)); G.stash.beam.visible = false;
+  Object.assign(G.office, marker(scene, G.office.x, G.office.z, G.office.color, 0.6)); G.office.beam.visible = false;
+  spawnOfficeNPC();
   for (const k of Object.keys(DRUGS)) for (const q of [G.farms[k].a, G.farms[k].b]) Object.assign(q, marker(scene, q.x, q.z, q.color, 0.7));
   G.garageQ = { x: G.garage.px, z: G.garage.pz };
   buildNav(); await step(70);

@@ -3,7 +3,7 @@ const cache = {};
 const COL = {
   kiosk: '#ffc83d', atm: '#39c6ff', jewel: '#ff5fa2', bank: '#b98cff', fence: '#3dff8a', safe: '#4da3ff',
   market: '#ff7a1a', hq: '#ff3d3d', buyer: '#c77dff', hide: '#9aa3ad',
-  way: '#ffe14a', farmH: '#7be05a', farmC: '#e8f0f0', farmS: '#5ad8ff', stash: '#e8c14a', garage: '#d0d4dc',
+  way: '#ffe14a', office: '#6ad1ff', farmH: '#7be05a', farmC: '#e8f0f0', farmS: '#5ad8ff', stash: '#e8c14a', garage: '#d0d4dc',
 };
 export const iconColor = (t) => COL[t] || '#fff';
 
@@ -42,6 +42,9 @@ function draw(g, t, s) {
   } else if (t === 'buyer') { // a box of goods with $
     R(16, 24, 32, 22); g.fillStyle = '#1b1830'; R(16, 30, 32, 3);
     g.font = `900 ${14 * k}px Tahoma`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', 32 * k, 40 * k);
+  } else if (t === 'office') { // briefcase
+    R(14, 24, 36, 24); g.fillStyle = '#1b1830'; R(14, 33, 36, 3); g.fillStyle = COL[t];
+    g.lineWidth = 4 * k; g.strokeRect(25 * k, 16 * k, 14 * k, 9 * k);
   } else if (t === 'way') { // map pin
     g.beginPath(); g.arc(32 * k, 26 * k, 12 * k, Math.PI, 0); g.lineTo(32 * k, 52 * k); g.closePath(); g.fill();
     g.fillStyle = '#1b1830'; g.beginPath(); g.arc(32 * k, 26 * k, 5 * k, 0, Math.PI * 2); g.fill();

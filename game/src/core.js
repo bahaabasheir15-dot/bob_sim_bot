@@ -42,8 +42,9 @@ export const defSave = () => ({
   guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, armor: 0,
   base: 0, crew: 0, goods: 0, income: 0, guards: 0, myCar: null,
   stash: { cash: 0, guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, prod: { hash: 0, coke: 0, shabu: 0 } },
-  biz: { hash: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0 }, coke: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0 }, shabu: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0 } },
+  biz: { hash: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 }, coke: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 }, shabu: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 } },
   prod: { hash: 0, coke: 0, shabu: 0 },
+  dist: { hash: 0, coke: 0, shabu: 0, t: 0, cash: 0 },
 });
 export function loadSave() {
   let save = defSave();
@@ -54,7 +55,7 @@ export function loadSave() {
       save = Object.assign(d, s, {
         up: Object.assign(d.up, s.up || {}), stats: Object.assign(d.stats, s.stats || {}),
         guns: Object.assign(d.guns, s.guns || {}), ammo: Object.assign(d.ammo, s.ammo || {}),
-        stash: Object.assign(d.stash, s.stash || {}), prod: Object.assign(d.prod, s.prod || {}),
+        stash: Object.assign(d.stash, s.stash || {}), dist: Object.assign(d.dist, s.dist || {}), prod: Object.assign(d.prod, s.prod || {}),
         biz: { hash: Object.assign(d.biz.hash, (s.biz || {}).hash || {}), coke: Object.assign(d.biz.coke, (s.biz || {}).coke || {}), shabu: Object.assign(d.biz.shabu, (s.biz || {}).shabu || {}) },
       });
     }
@@ -106,6 +107,8 @@ export const BASE = [
 ];
 export const RECRUIT_PRICE = 1500;
 export const GUARD_PRICE = 2500;
+export const MANAGER_PRICE = 3000; // a gang member who runs a farm
+export const DIST_CUT = 0.15, DIST_SEC = 4; // the distributor keeps 15% and sells one unit every 4 s
 export const MY_CARS = [
   { body: 'sedan', name: 'ملاكي', price: 8000, color: '#1f4f9c' },
   { body: 'suv', name: 'جيب', price: 16000, color: '#202226' },

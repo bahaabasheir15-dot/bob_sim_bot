@@ -480,6 +480,13 @@ function buildHQ(scene, plain, hb) {
   g.box(hx1 - 1.6, 0.28, hz0 + 0.4, hx1 - 0.4, 1.5, hz0 + 1.4, col('#3a4048'));
   g.box(hx1 - 1.3, 0.6, hz0 + 1.4, hx1 - 0.7, 1.2, hz0 + 1.45, col('#b8a040'));
   G.colliders.push({ x0: hx1 - 1.6, z0: hz0 + 0.4, x1: hx1 - 0.4, z1: hz0 + 1.4, h: 1.5 });
+  // office desk (east side): the clerk stands behind it, you talk to him in front
+  g.box(hx1 - 3.6, 0.28, hz0 + 4.8, hx1 - 1.0, 1.0, hz0 + 5.7, col('#5a3a22'));
+  g.box(hx1 - 3.3, 1.0, hz0 + 5.0, hx1 - 2.7, 1.35, hz0 + 5.4, col('#20242c'));
+  g.box(hx1 - 1.9, 1.0, hz0 + 5.0, hx1 - 1.3, 1.04, hz0 + 5.5, col('#f2efe6'));
+  G.colliders.push({ x0: hx1 - 3.6, z0: hz0 + 4.8, x1: hx1 - 1.0, z1: hz0 + 5.7, h: 1.0 });
+  G.office = { x: hx1 - 2.3, z: hz0 + 6.7, color: 0x6ad1ff, css: '#6ad1ff' };
+  G.officeDesk = { x: hx1 - 2.3, z: hz0 + 4.1 };
   // roof (hidden while you are inside)
   roof.box(hx0 - 0.2, HH, hz0 - 0.2, hx1 + 0.2, HH + 0.3, hz1 + 0.2, col('#7a4a38'));
   roof.box(hx0 - 0.2, HH + 0.3, hz0 - 0.2, hx1 + 0.2, HH + 0.8, hz0 + 0.1, col('#7a4a38'));
