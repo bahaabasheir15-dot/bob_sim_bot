@@ -397,7 +397,9 @@ function copSees(c, t = meT) {
   if (G.wanted === 0 && d > 5) { const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y); if ((fx * dx + fz * dz) / d < 0.42) return false; }
   return los(g.position.x, g.position.z, t.pos.x, t.pos.z);
 }
-const desiredCops = () => [3, 4, 5, 7, 8, 9][G.wanted];
+// officers on foot: a few patrols, and more as the stars go up. Reinforcements come one by one with a gap,
+// not straight away when one falls, and never in sight
+const desiredCops = () => [3, 3, 4, 5, 6, 7][G.wanted];
 export function copsSeePlayer() { return G.cops.some((c) => !c.dead && c.see); }
 
 export function updateCops(dt) {
@@ -409,11 +411,13 @@ export function updateCops(dt) {
     G.policeETA -= dt;
     if (G.policeETA <= 0) { G.policeETA = 0; for (const c of G.cops) if (!c.dead && c.state !== 'chase') c.state = 'chase'; G.hooks.toast('البوليس وصل!', 'bad'); Snd.alert(); }
   }
+  G.copReinT = (G.copReinT || 0) - dt;
   if (G.policeETA > 0 && G.wanted > 0) { /* wait */ }
-  else if (alive.length < desiredCops()) {
+  else if (alive.length < desiredCops() && G.copReinT <= 0) {
+    G.copReinT = G.wanted > 0 ? rr(9, 15) - G.wanted : rr(1, 2);
     for (let tries = 0; tries < 6; tries++) {
       const i = ri(0, NB), j = ri(0, NB), x = roadC(i), z = roadC(j), d = Math.hypot(x - p.pos.x, z - p.pos.z);
-      if (d > 45 && d < 120 && !los(x, z, p.pos.x, p.pos.z)) { const qx = i === NB ? -1 : 1, qz = j === NB ? -1 : 1; const c = spawnCop(x + qx * SIDE, z + qz * SIDE, G.wanted > 0 ? 'chase' : 'patrol'); c.node = [i, j]; c.q = [qx, qz]; break; }
+      if (d > 60 && d < 130 && !los(x, z, p.pos.x, p.pos.z)) { const qx = i === NB ? -1 : 1, qz = j === NB ? -1 : 1; const c = spawnCop(x + qx * SIDE, z + qz * SIDE, G.wanted > 0 ? 'chase' : 'patrol'); c.node = [i, j]; c.q = [qx, qz]; break; }
     }
   } else if (alive.length > desiredCops() && G.wanted === 0) {
     const c = alive.find((c) => c.state === 'patrol' && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) > 60);

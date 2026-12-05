@@ -1097,7 +1097,7 @@ function respawn() {
   const p = G.player;
   const home = S().base > 0 ? G.hqSpawn : G.safehouse;
   p.pos.set(home.x, 0.22, home.z + 1.5); p.vel.set(0, 0, 0); p.yaw = 0; camYaw = Math.PI; p.hidden = null;
-  G.policeETA = 0; G.hostile = false; p.downed = false; p.h.down = 0;
+  G.policeETA = 0; G.hostile = false; G.copReinT = 0; G.pcReinT = 0; p.downed = false; p.h.down = 0;
   for (const m of G.gang) { m.h.g.position.set(home.x + rr(-2, 2), 0.22, home.z + rr(1, 3)); m.h.down = 0; }
   p.masked = false; p.mask.visible = false; p.stamina = maxStamina(); p.hp = 100; p.h.down = 0; p.h.g.visible = true;
   G.wanted = 0; G.seenT = 0; last.w = -1;

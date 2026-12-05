@@ -132,6 +132,8 @@ function onData(d) {
   const p = G.player;
   if (d.t === 'hi') { makeRemote(String(d.name || '').slice(0, 16), d.outfit); toast(MP.remote.name + ' دخل معاك!', 'good'); return; }
   const r = MP.remote; if (!r) return;
+  // one clock for both: the room maker's time of day (day/night) is the same on the friend's phone
+  if (d.t === 's' && !MP.host && typeof d.td === 'number') { let df = d.td - G.tod; if (df > 12) df -= 24; if (df < -12) df += 24; if (Math.abs(df) > 0.08) G.tod = (G.tod + df + 24) % 24; }
   if (d.t === 's') {
     r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0.22; r.tyaw = +d.a || 0; r.spd = +d.v || 0; r.aim = !!d.aim; r.w = d.w || null; r.stars = d.st | 0; r.hp = clamp(+d.hp || 0, 0, 100); r.rd = !!d.rd; r.mk = !!d.mk; r.hd = !!d.hd;
     if (!!d.dn && !r.down && MP.team) toast(r.name + ' وقع! روح قوّمه بسرعة', 'bad');
@@ -240,7 +242,7 @@ export function updateMP(dt) {
   if (sendT <= 0) {
     sendT = 1 / 12;
     const c = p.car, h = p.h.g;
-    send({ t: 's', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), y: +p.pos.y.toFixed(2), a: +h.rotation.y.toFixed(3), v: +Math.hypot(p.vel.x, p.vel.z).toFixed(2), aim: !!(p.weapon && p.aimT > 0), w: p.weapon || null, dn: !!p.downed, st: G.wanted, hp: Math.round(p.hp), rd: !!p.ride, mk: !!p.masked, hd: !!p.hidden,
+    send({ t: 's', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), y: +p.pos.y.toFixed(2), a: +h.rotation.y.toFixed(3), v: +Math.hypot(p.vel.x, p.vel.z).toFixed(2), aim: !!(p.weapon && p.aimT > 0), w: p.weapon || null, dn: !!p.downed, st: G.wanted, hp: Math.round(p.hp), rd: !!p.ride, mk: !!p.masked, hd: !!p.hidden, td: MP.host ? +G.tod.toFixed(3) : undefined,
       c: c ? { m: c.model, k: c.col, b: c.body || null, x: +c.x.toFixed(2), z: +c.z.toFixed(2), h: +c.h.toFixed(3), s: +(c.steer || 0).toFixed(2), f: +(c.fwd || 0).toFixed(1) } : null });
   }
   const r = MP.remote; if (!r || !r.seen) return;

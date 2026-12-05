@@ -379,7 +379,8 @@ function hitPeople(c) {
 }
 
 // ---------------------------------------------------------------- police cars
-const policeWanted = () => (G.wanted >= 2 && G.policeETA <= 0 ? Math.min(3, G.wanted - 1) : 0);
+// police cars on the hunt: 1 car at 2-3 stars, 2 at 4-5. A new one only comes after a gap
+const policeWanted = () => (G.wanted >= 2 && G.policeETA <= 0 ? (G.wanted >= 4 ? 2 : 1) : 0);
 export function policeCarSees() {
   const p = G.player, f = G.hooks.mpFriend ? G.hooks.mpFriend() : null;
   const sees = (x, z) => G.cars.some((c) => c.kind === 'police' && c.crew > 0 && Math.hypot(c.x - x, c.z - z) < 40 && los(c.x, c.z, x, z));
@@ -462,8 +463,10 @@ export function updateCars(dt) {
   // police car population
   const guest = G.hooks.mpIsGuest && G.hooks.mpIsGuest(); // shared team game: the host's phone runs the police cars
   if (playing) {
-    const pc = G.cars.filter((c) => c.kind === 'police' && c.crew > 0).length;
-    if (pc < policeWanted() && !guest) spawnPoliceCar();
+    // every police car counts, also the ones whose crew already got out
+    const pc = G.cars.filter((c) => c.kind === 'police').length;
+    G.pcReinT = (G.pcReinT || 0) - dt;
+    if (pc < policeWanted() && !guest && G.pcReinT <= 0) { if (spawnPoliceCar()) G.pcReinT = rr(20, 30); }
     for (const c of G.cars.filter((c) => c.kind === 'police')) {
       const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z);
       if ((G.wanted === 0 || c.crew === 0) && d > 70 && !los(c.x, c.z, p.pos.x, p.pos.z)) removeCar(c);
