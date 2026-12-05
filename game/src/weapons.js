@@ -41,7 +41,7 @@ function emit(x, y, z, { color = 0xffffff, size = 1, life = 1, vx = 0, vy = 0, v
   Object.assign(p, { life, max: life, vx, vy, vz, grow, o0: opacity });
 }
 export function smoke(x, y, z, dark) { emit(x + rr(-0.3, 0.3), y, z + rr(-0.3, 0.3), { color: dark ? 0x222222 : 0x9a9a9a, size: 0.8, life: 1.6, vy: 1.6, vx: rr(-0.4, 0.4), vz: rr(-0.4, 0.4), grow: 1.4, opacity: 0.55 }); }
-function flash(x, y, z) {
+export function flash(x, y, z) {
   emit(x, y, z, { color: 0xffc070, size: 0.9, life: 0.06, additive: true, opacity: 1, map: glowTex, grow: 0 });
   muzzleLight.position.set(x, y, z); muzzleLight.intensity = 25;
 }
@@ -49,7 +49,7 @@ function sparks(x, y, z) {
   for (let i = 0; i < 4; i++) emit(x, y, z, { color: 0xffd080, size: 0.18, life: 0.25, vx: rr(-3, 3), vy: rr(1, 4), vz: rr(-3, 3), additive: true, opacity: 1, map: glowTex, grow: 0 });
   emit(x, y, z, { color: 0xb8a88f, size: 0.4, life: 0.7, vy: 0.4, grow: 1.5, opacity: 0.5 });
 }
-function tracer(ax, ay, az, bx, by, bz) {
+export function tracer(ax, ay, az, bx, by, bz) {
   const t = tracers.find((q) => q.life <= 0) || tracers[0];
   const a = t.l.geometry.attributes.position; a.setXYZ(0, ax, ay, az); a.setXYZ(1, bx, by, bz); a.needsUpdate = true;
   t.l.visible = true; t.life = 0.06;

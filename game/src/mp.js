@@ -6,13 +6,15 @@
 // No accounts or personal data are sent: only a nickname, the outfit, positions and what you type or say.
 import * as THREE from 'three';
 import { Peer } from 'peerjs';
-import { G, angLerp, damp, lerp, clamp } from './core.js';
-import { makeHuman, animHuman, makeGun, holdInHand, pose } from './actors.js';
+import { G, angLerp, damp, lerp, clamp, rr, R } from './core.js';
+import { makeHuman, animHuman, makeGun, holdInHand, pose, spawnCop, removeCop, knock, realHurtCop } from './actors.js';
 import { makeCarModel, place } from './vehicles.js';
 import { remoteShot } from './weapons.js';
 import { outfitOpts } from './progress.js';
 import { canvasTex } from './world.js';
 import { Snd } from './audio.js';
+import { applyFuse, applyCam } from './heist.js';
+import { flash, tracer } from './weapons.js';
 
 const PFX = 'dashgrab-room-';
 const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0 }; // tests point this at a local broker
@@ -131,7 +133,7 @@ function onData(d) {
   if (d.t === 'hi') { makeRemote(String(d.name || '').slice(0, 16), d.outfit); toast(MP.remote.name + ' دخل معاك!', 'good'); return; }
   const r = MP.remote; if (!r) return;
   if (d.t === 's') {
-    r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0.22; r.tyaw = +d.a || 0; r.spd = +d.v || 0; r.aim = !!d.aim; r.w = d.w || null; r.stars = d.st | 0; r.hp = clamp(+d.hp || 0, 0, 100); r.rd = !!d.rd;
+    r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0.22; r.tyaw = +d.a || 0; r.spd = +d.v || 0; r.aim = !!d.aim; r.w = d.w || null; r.stars = d.st | 0; r.hp = clamp(+d.hp || 0, 0, 100); r.rd = !!d.rd; r.mk = !!d.mk; r.hd = !!d.hd;
     if (!!d.dn && !r.down && MP.team) toast(r.name + ' وقع! روح قوّمه بسرعة', 'bad');
     r.down = !!d.dn;
     if (!r.seen) { r.x = r.tx; r.z = r.tz; r.yaw = r.tyaw; r.seen = true; }
@@ -149,6 +151,12 @@ function onData(d) {
   else if (d.t === 'ref') { MP.invOut = 0; toast(r.name + ' رفض ينضم لفريقك', 'bad'); }
   else if (d.t === 'lv') { MP.team = false; mpUnride(true); retag(); toast(r.name + ' ساب الفريق', 'bad'); }
   else if (!MP.team) return; // the rest is for teammates only
+  else if (d.t === 'sp') onShop(d);
+  else if (d.t === 'cr' && MP.host) { G.lastKnown.set(+d.x, +d.z); G.hooks.setWanted(Math.max(G.wanted, d.n | 0), d.why ? r.name + ': ' + d.why : null, +d.eta || 20); }
+  else if (d.t === 'w' && !MP.host) onWorld(d);
+  else if (d.t === 'hc' && MP.host) { const c = G.cops.find((k) => k.id === d.id); if (c) { realHurtCop(c, +d.dmg || 0); G.hostile = true; } }
+  else if (d.t === 'cs' && !MP.host) copShotAtMe(d);
+  else if (d.t === 'bu' && !MP.host) { if (G.state === 'play' && !p.downed) G.hooks.busted('caught'); }
   else if (d.t === 'rv') {
     if (!p.downed) return;
     p.downed = false; p.downT = 0; p.h.down = 0; p.hp = Math.max(p.hp, 50); p.regenT = 3;
@@ -232,7 +240,7 @@ export function updateMP(dt) {
   if (sendT <= 0) {
     sendT = 1 / 12;
     const c = p.car, h = p.h.g;
-    send({ t: 's', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), y: +p.pos.y.toFixed(2), a: +h.rotation.y.toFixed(3), v: +Math.hypot(p.vel.x, p.vel.z).toFixed(2), aim: !!(p.weapon && p.aimT > 0), w: p.weapon || null, dn: !!p.downed, st: G.wanted, hp: Math.round(p.hp), rd: !!p.ride,
+    send({ t: 's', x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), y: +p.pos.y.toFixed(2), a: +h.rotation.y.toFixed(3), v: +Math.hypot(p.vel.x, p.vel.z).toFixed(2), aim: !!(p.weapon && p.aimT > 0), w: p.weapon || null, dn: !!p.downed, st: G.wanted, hp: Math.round(p.hp), rd: !!p.ride, mk: !!p.masked, hd: !!p.hidden,
       c: c ? { m: c.model, k: c.col, b: c.body || null, x: +c.x.toFixed(2), z: +c.z.toFixed(2), h: +c.h.toFixed(3), s: +(c.steer || 0).toFixed(2), f: +(c.fwd || 0).toFixed(1) } : null });
   }
   const r = MP.remote; if (!r || !r.seen) return;
@@ -264,3 +272,144 @@ export function updateMP(dt) {
 }
 // where the other player is (for the minimap and the team panel), or null
 export const mpWhere = () => (MP.remote && MP.remote.seen ? { x: MP.remote.car ? MP.remote.car.x : MP.remote.x, z: MP.remote.car ? MP.remote.car.z : MP.remote.z, name: MP.remote.name, hp: MP.remote.hp, down: MP.remote.down, stars: MP.remote.stars, team: MP.team } : null);
+
+// ---------------------------------------------------------------- shared world (team play)
+// The phone that made the room ("host") runs the police for both: one wanted level for the team, its cops and
+// police cars chase whichever of you they see. The guest's own police is switched off; it shows the host's
+// cops and police cars as copies, and its crimes and shots at cops go to the host. Robberies, alarms, cut
+// power and broken cameras happen in both games, and every job's money is split half and half.
+export const shared = () => !!(mpOn() && MP.team && MP.remote && MP.remote.seen);
+export const isGuest = () => shared() && !MP.host;
+const ti = (t) => G.targets.indexOf(t);
+export function mpShop(k, t, v) {
+  if (!shared()) return 0;
+  const i = ti(t); if (i < 0) return 0;
+  if (k === 'd') { const half = Math.floor(v / 20) * 10; send({ t: 'sp', k, i, v: half }); return half; } // your friend's share of the job
+  send({ t: 'sp', k, i }); return 0;
+}
+function onShop(d) {
+  const t = G.targets[d.i | 0]; if (!t) return;
+  if (d.k === 'a') t.alarmed = true;
+  else if (d.k === 'd') {
+    t.cd = t.tt.cd; t.alarmed = true;
+    const got = G.hooks.addLoot ? G.hooks.addLoot(Math.max(0, d.v | 0)) : 0;
+    toast((MP.remote ? MP.remote.name : 'صاحبك') + ' سرق ' + t.name + ' — نصيبك +$' + got + (got < (d.v | 0) ? ' (الشنطة اتملت)' : ''), 'money'); Snd.coin();
+  } else if (d.k === 'f') applyFuse(t);
+  else if (d.k === 'c') applyCam(t);
+}
+// guest: a crime or a higher wanted level goes to the host, who owns the team's stars
+export function mpWanted(n, why, eta) {
+  if (!isGuest()) return false;
+  if (n > G.wanted) {
+    const p = G.player;
+    send({ t: 'cr', n, why: why || '', eta, x: +p.pos.x.toFixed(1), z: +p.pos.z.toFixed(1) });
+    if (why) toast(why, 'bad'); Snd.alert();
+    G.wanted = n;
+  }
+  return true;
+}
+// host: what the police know about the guest (null when there is no shared game)
+const friendT = { pos: { x: 0, z: 0 }, vel: { x: 0, z: 0 }, car: false, hidden: false, downed: false, masked: false, aiming: false, me: false };
+let friendSafe = 0;
+export function mpFriend() {
+  if (!shared() || !MP.host || friendSafe > 0) return null;
+  const r = MP.remote;
+  friendT.pos.x = r.car ? r.car.x : r.x; friendT.pos.z = r.car ? r.car.z : r.z;
+  friendT.vel.x = r.car ? r.car.vx : 0; friendT.vel.z = r.car ? r.car.vz : 0;
+  friendT.car = !!r.car; friendT.hidden = !!r.hd; friendT.downed = !!r.down; friendT.masked = !!r.mk; friendT.aiming = !!r.aim;
+  return friendT;
+}
+// host: a cop fires at the guest; draw it here and let the guest take the hit
+export function mpCopShot(c, hit) {
+  const g = c.h.g, f = friendT.pos, dx = f.x - g.position.x, dz = f.z - g.position.z, dd = Math.hypot(dx, dz) || 1;
+  const mx = g.position.x + (dx / dd) * 0.9, mz = g.position.z + (dz / dd) * 0.9, my = g.position.y + 1.5;
+  flash(mx, my, mz); Snd.gun('pistol', g.position.x, g.position.z);
+  tracer(mx, my, mz, f.x + (hit ? 0 : rr(-2, 2)), hit ? 1.2 : rr(0.2, 2), f.z + (hit ? 0 : rr(-2, 2)));
+  send({ t: 'cs', x: +mx.toFixed(2), y: +my.toFixed(2), z: +mz.toFixed(2), hit: !!hit });
+}
+function copShotAtMe(d) {
+  const p = G.player; flash(d.x, d.y, d.z); Snd.gun('pistol', d.x, d.z);
+  if (d.hit) {
+    tracer(d.x, d.y, d.z, p.pos.x, p.pos.y + 1.2, p.pos.z);
+    if (p.car) { p.car.hp -= 3; Snd.hit(p.pos.x, p.pos.z); if (p.car.hp < 25) G.hooks.damagePlayer(5, 'gun'); }
+    else G.hooks.damagePlayer(rr(8, 13), 'gun');
+  } else tracer(d.x, d.y, d.z, p.pos.x + rr(-2, 2), p.pos.y + rr(0.2, 2), p.pos.z + rr(-2, 2));
+}
+// host: the police caught the guest
+export function mpBustFriend() { if (friendSafe > 0) return; send({ t: 'bu' }); friendSafe = 30; toast('البوليس قبض على ' + (MP.remote ? MP.remote.name : 'صاحبك') + '!', 'bad'); }
+// guest: our shot at one of the host's cops
+export function mpHurtCop(c, dmg) { send({ t: 'hc', id: c.id, dmg: Math.round(dmg) }); }
+
+// ---- guest: copies of the host's police
+const ghostCars = new Map();
+G.copSeq = 0;
+let wasGuest = false;
+function onWorld(d) {
+  const p = G.player;
+  if (d.wd !== G.wanted) {
+    if (d.wd === 0 && G.wanted > 0) { toast('هربتوا منهم!', 'good'); Snd.cash(); }
+    else if (d.wd > G.wanted) Snd.alert();
+    G.wanted = d.wd; G.seenT = 0;
+  }
+  G.policeETA = +d.eta || 0; if (d.lk) G.lastKnown.set(d.lk[0], d.lk[1]);
+  if (!isGuest()) return;
+  const seen = new Set();
+  for (const [id, x, z, a, fl] of d.cops || []) {
+    seen.add(id);
+    let c = G.cops.find((k) => k.ghost && k.id === id);
+    if (!c) { c = spawnCop(x, z, 'chase'); c.ghost = true; c.id = id; c.tx = x; c.tz = z; c.ta = a; }
+    c.tx = x; c.tz = z; c.ta = a; c.fl = fl;
+    if (fl & 4 && !c.dead) { c.dead = 6; knock(c.h, 99); c.ex.visible = false; }
+  }
+  for (const c of G.cops.slice()) if (c.ghost && !seen.has(c.id)) removeCop(c);
+  const cs = new Set();
+  for (const [id, x, z, h] of d.pc || []) {
+    cs.add(id);
+    let c = ghostCars.get(id);
+    if (!c) { const g = makeCarModel('police', '#f3f3f3'); G.scene.add(g); c = { g, kind: 'ghost', model: 'police', x, z, h, steer: 0 }; ghostCars.set(id, c); }
+    c.tx = x; c.tz = z; c.th = h;
+  }
+  for (const [id, c] of ghostCars) if (!cs.has(id)) { G.scene.remove(c.g); ghostCars.delete(id); }
+}
+export const mpGhostCars = () => ghostCars.values();
+// called at the top of the police update: true = this phone shows the host's police instead of running its own
+export function mpGhostPolice(dt) {
+  const guest = isGuest();
+  if (guest !== wasGuest) {
+    wasGuest = guest;
+    // switching: drop this phone's own police (not the checkpoint posts) or the copies
+    for (const c of G.cops.slice()) if (guest ? !c.post : c.ghost) removeCop(c);
+    if (guest) { for (const c of G.cars.slice()) if (c.kind === 'police') { G.scene.remove(c.g); G.cars.splice(G.cars.indexOf(c), 1); } }
+    else { for (const c of ghostCars.values()) G.scene.remove(c.g); ghostCars.clear(); }
+  }
+  if (!guest) return false;
+  const k = damp(10, dt);
+  for (const c of G.cops) {
+    if (!c.ghost) continue;
+    const pos = c.h.g.position;
+    if (c.dead) { animHuman(c.h, 0, dt); continue; }
+    const ox = pos.x, oz = pos.z;
+    pos.x = lerp(pos.x, c.tx, k); pos.z = lerp(pos.z, c.tz, k); pos.y = 0.22;
+    c.h.g.rotation.y = angLerp(c.h.g.rotation.y, c.ta, k);
+    const sp = dt > 0 ? Math.hypot(pos.x - ox, pos.z - oz) / dt : 0;
+    c.state = c.fl & 1 ? 'chase' : 'patrol'; c.gun.visible = !!(c.fl & 1) && G.wanted > 0; c.see = !!(c.fl & 8);
+    animHuman(c.h, sp, dt, !!(c.fl & 2));
+    c.ex.visible = c.see && c.state === 'chase';
+  }
+  for (const c of ghostCars.values()) { c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.h = angLerp(c.h, c.th, k); place(c); }
+  return true;
+}
+// host: send the police and the team's wanted level to the guest
+let worldT = 0;
+function sendWorld(dt) {
+  worldT -= dt; if (worldT > 0) return; worldT = 1 / 8;
+  const cops = [];
+  for (const c of G.cops) { if (c.post) continue; if (!c.id) c.id = ++G.copSeq; const g = c.h.g; cops.push([c.id, +g.position.x.toFixed(2), +g.position.z.toFixed(2), +g.rotation.y.toFixed(2), (c.state === 'chase' ? 1 : 0) | (c.aimNow ? 2 : 0) | (c.dead ? 4 : 0) | (c.see ? 8 : 0)]); }
+  const pc = [];
+  for (const c of G.cars) if (c.kind === 'police') { if (!c.id) c.id = ++G.copSeq; pc.push([c.id, +c.x.toFixed(2), +c.z.toFixed(2), +c.h.toFixed(3)]); }
+  send({ t: 'w', wd: G.wanted, eta: +G.policeETA.toFixed(1), lk: [+G.lastKnown.x.toFixed(1), +G.lastKnown.y.toFixed(1)], cops, pc });
+}
+export function updateShared(dt) {
+  friendSafe = Math.max(0, friendSafe - dt);
+  if (shared() && MP.host) sendWorld(dt);
+}

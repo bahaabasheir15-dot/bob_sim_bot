@@ -359,10 +359,12 @@ export function updateCivs(dt, playing) {
 // ---------------------------------------------------------------- police on foot
 const lightRed = new THREE.MeshBasicMaterial({ color: 0xff2a3a }), lightBlue = new THREE.MeshBasicMaterial({ color: 0x2a6cff });
 export function spawnCop(x, z, state = 'patrol') {
+  G.copSeq = (G.copSeq || 0) + 1;
   const h = makeHuman({ shirt: '#f4f4f0', pants: '#1c1f2c', skin: pick(SKIN), shoes: '#111', cap: '#14161f', badge: '#e8c14a', belt: '#14161f', police: true, collar: true, mustache: R() < 0.6 ? '#1b130d' : null, stubble: '#1b130d', hair: '#1b130d', glasses: R() < 0.25 });
   const l = new THREE.Mesh(GEO.box, lightBlue); l.scale.set(0.08, 0.06, 0.08); l.position.set(0.17, 0.3, 0.06); h.spine.add(l);
   const gun = makeGun('pistol'); holdInHand(h, gun);
   const c = { h, state, node: nearestNode(x, z), prev: null, ex: exclaim(), lightM: l, gun, see: false, sightT: 0, stuckT: 0, lastP: new THREE.Vector2(x, z), wander: null, wanderT: 0, catchT: 0, hp: 100, fireT: rr(0.5, 1.5), dead: 0 };
+  c.id = G.copSeq;
   h.g.add(c.ex); h.g.position.set(x, groundY(x, z), z);
   G.scene.add(h.g); G.cops.push(c);
   return c;
@@ -372,21 +374,35 @@ export function nearestNode(x, z) { return [clamp(Math.round((x + HALF - ROAD / 
 export function removeCop(c) { G.scene.remove(c.h.g); const i = G.cops.indexOf(c); if (i >= 0) G.cops.splice(i, 1); }
 export function hurtCop(c, dmg) {
   if (c.dead) return;
+  if (c.ghost) { if (G.hooks.mpHurtCop) G.hooks.mpHurtCop(c, dmg); c.state = 'chase'; return; } // a copy of your teammate's cop: their game decides
+  realHurtCop(c, dmg);
+}
+export function realHurtCop(c, dmg) {
+  if (c.dead) return;
   c.hp -= dmg; c.state = 'chase';
   if (c.hp <= 0) { if (G.ev) { G.ev('cop'); G.xp(15); } c.dead = 6; knock(c.h, 99); c.ex.visible = false; }
 }
-function copSees(c) {
-  if (G.player.hidden) return false;
-  const p = G.player, g = c.h.g, dx = p.pos.x - g.position.x, dz = p.pos.z - g.position.z, d = Math.hypot(dx, dz);
+// the people the police can go after: you, and in a shared team game also your teammate (played on the other phone)
+const meT = { pos: null, vel: null, car: false, hidden: false, downed: false, masked: false, aiming: false, me: true };
+function copTargets() {
+  const p = G.player;
+  meT.pos = p.pos; meT.vel = p.vel; meT.car = !!p.car; meT.hidden = !!p.hidden; meT.downed = !!p.downed; meT.masked = !!p.masked; meT.aiming = !!(p.weapon && p.aimT > 0);
+  const f = G.hooks.mpFriend ? G.hooks.mpFriend() : null;
+  return f ? [meT, f] : [meT];
+}
+function copSees(c, t = meT) {
+  if (t.hidden) return false;
+  const g = c.h.g, dx = t.pos.x - g.position.x, dz = t.pos.z - g.position.z, d = Math.hypot(dx, dz);
   if (d > (G.wanted > 0 ? 36 : 26)) return false;
   if (G.wanted === 0 && d > 5) { const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y); if ((fx * dx + fz * dz) / d < 0.42) return false; }
-  return los(g.position.x, g.position.z, p.pos.x, p.pos.z);
+  return los(g.position.x, g.position.z, t.pos.x, t.pos.z);
 }
 const desiredCops = () => [3, 4, 5, 7, 8, 9][G.wanted];
 export function copsSeePlayer() { return G.cops.some((c) => !c.dead && c.see); }
 
 export function updateCops(dt) {
-  const p = G.player;
+  if (G.hooks.mpGhostPolice && G.hooks.mpGhostPolice(dt)) return; // shared team game on the guest's phone: the host runs the police
+  const p = G.player, T = copTargets();
   const alive = G.cops.filter((c) => !c.dead && !c.post);
   // reinforcements are on their way: nobody new spawns until they "arrive"
   if (G.policeETA > 0 && G.wanted > 0) {
@@ -407,14 +423,22 @@ export function updateCops(dt) {
   for (const c of G.cops) {
     if (c.dead) { c.see = false; continue; }
     c.sightT -= dt;
-    if (c.sightT <= 0) { c.sightT = 0.18 + R() * 0.08; c.see = copSees(c); }
+    if (c.sightT <= 0) {
+      c.sightT = 0.18 + R() * 0.08; c.see = false;
+      let bd = 1e9; const gp = c.h.g.position;
+      for (const t of T) { const d = Math.hypot(t.pos.x - gp.x, t.pos.z - gp.z); if (copSees(c, t) && (!c.see || d < bd)) { c.see = true; bd = d; c.tgt = t; } }
+      if (!c.see) { c.tgt = T[0]; for (const t of T) if (!t.downed && Math.hypot(t.pos.x - gp.x, t.pos.z - gp.z) < Math.hypot(c.tgt.pos.x - gp.x, c.tgt.pos.z - gp.z)) c.tgt = t; }
+    }
+    if (!c.tgt) c.tgt = meT;
     if (c.see) anySee = true;
     if (c.see && G.wanted > 0 && c.state !== 'chase') c.state = 'chase';
   }
   const suspicious = p.masked || (p.weapon && p.aimT > 0);
-  if (G.wanted === 0 && suspicious && anySee && !p.car) { G.lastKnown.set(p.pos.x, p.pos.z); G.hooks.setWanted(p.weapon && p.aimT > 0 ? 2 : 1, p.weapon && p.aimT > 0 ? 'البوليس شافك شايل سلاح!' : 'البوليس شافك بالقناع!'); }
+  // the teammate seen masked or holding a gun
+  if (G.wanted === 0 && T.length > 1) { const f = T[1]; if ((f.masked || f.aiming) && !f.car && G.cops.some((c) => !c.dead && c.see && c.tgt === f)) { G.lastKnown.set(f.pos.x, f.pos.z); G.hooks.setWanted(f.aiming ? 2 : 1, f.aiming ? 'البوليس شاف صاحبك شايل سلاح!' : 'البوليس شاف صاحبك لابس قناع!', 8); } }
+  if (G.wanted === 0 && suspicious && anySee && !p.car && G.cops.some((c) => !c.dead && c.see && c.tgt === meT)) { G.lastKnown.set(p.pos.x, p.pos.z); G.hooks.setWanted(p.weapon && p.aimT > 0 ? 2 : 1, p.weapon && p.aimT > 0 ? 'البوليس شافك شايل سلاح!' : 'البوليس شافك بالقناع!'); }
   if (G.wanted > 0) {
-    if (anySee || G.hooks.carSees()) { G.seenT = 0; G.lastKnown.set(p.pos.x, p.pos.z); }
+    if (anySee || G.hooks.carSees()) { G.seenT = 0; const sc = G.cops.find((c) => !c.dead && c.see); const lt = sc ? sc.tgt : meT; G.lastKnown.set(lt.pos.x, lt.pos.z); }
     else if (G.policeETA <= 0 || G.cops.some((c) => !c.dead && c.state === 'chase')) {
       G.seenT += dt * (p.hidden ? 1.6 : 1);
       const need = (7 + 2.5 * G.wanted) * (1 - 0.13 * G.save.up.contacts) * (p.masked ? 1.25 : 0.7) * (p.car ? 1.2 : 1);
@@ -432,19 +456,20 @@ export function updateCops(dt) {
     if (c.dead) { c.dead -= dt; animHuman(c.h, 0, dt); if (c.dead <= 0) removeCop(c); continue; }
     if (c.h.down > 0) { animHuman(c.h, 0, dt); continue; }
     let dirx = 0, dirz = 0, sp = 2.4;
-    const dxp = p.pos.x - pos.x, dzp = p.pos.z - pos.z, dp = Math.hypot(dxp, dzp);
+    const tg0 = c.tgt || meT, tp = tg0.pos;
+    const dxp = tp.x - pos.x, dzp = tp.z - pos.z, dp = Math.hypot(dxp, dzp);
     c.gun.visible = c.state === 'chase' && G.wanted > 0;
     let aim = false, ax = dxp, az = dzp;
     if (c.state === 'chase') {
       sp = 5.0 + 0.3 * G.wanted;
-      if (c.see && dp < 18 && !p.downed) {
+      if (c.see && dp < 18 && !tg0.downed) {
         dirx = dxp / dp; dirz = dzp / dp; c.wander = null;
         aim = dp < 15;
         // close in carefully with the gun raised, ordering you to give up
-        if (!hostile && dp < 7) { sp = dp > 1.1 ? 1.5 : 0; G.standoff = true; }
+        if (!hostile && dp < 7) { sp = dp > 1.1 ? 1.5 : 0; if (tg0.me) G.standoff = true; }
       } else {
         const f = fieldDir(pos.x, pos.z, NAV.chase);
-        if (p.downed && dp < 6) { dirx = dxp / (dp || 1); dirz = dzp / (dp || 1); sp = dp > 2 ? 2 : 0; }
+        if (tg0.downed && dp < 6) { dirx = dxp / (dp || 1); dirz = dzp / (dp || 1); sp = dp > 2 ? 2 : 0; }
         else if (f && f[2] > 2) { dirx = f[0]; dirz = f[1]; c.wander = null; }
         else {
           c.wanderT -= dt;
@@ -455,7 +480,7 @@ export function updateCops(dt) {
       // open fire only once the shooting started: at you or at your men, whoever is closest in sight
       if (hostile) {
         let tg = null, td = 24;
-        if (c.see && !p.downed && dp < td) { tg = 'player'; td = dp; }
+        if (c.see && !tg0.downed && dp < td) { tg = 'player'; td = dp; }
         for (const m of G.gang) {
           if (p.car) break;
           const mx = m.h.g.position.x - pos.x, mz = m.h.g.position.z - pos.z, md = Math.hypot(mx, mz);
@@ -471,9 +496,9 @@ export function updateCops(dt) {
           c.fireT -= dt;
           if (c.fireT <= 0) {
             c.fireT = rr(0.9, 1.5);
-            const moving = tg === 'player' ? Math.hypot(p.vel.x, p.vel.z) > 6 : false;
-            const hitChance = 0.5 * (1 - td / 30) * (tg === 'player' && p.car ? 0.8 : moving ? 0.55 : 1);
-            G.hooks.copShot(c, R() < hitChance, tg === 'player' ? null : tg);
+            const moving = tg === 'player' ? Math.hypot(tg0.vel.x, tg0.vel.z) > 6 : false;
+            const hitChance = 0.5 * (1 - td / 30) * (tg === 'player' && tg0.car ? 0.8 : moving ? 0.55 : 1);
+            if (tg === 'player' && !tg0.me) G.hooks.mpCopShot(c, R() < hitChance); else G.hooks.copShot(c, R() < hitChance, tg === 'player' ? null : tg);
           }
         }
       }
@@ -508,6 +533,13 @@ export function updateCops(dt) {
     if (c.stuckT > 1.5) { const moved = Math.hypot(pos.x - c.lastP.x, pos.z - c.lastP.y); c.lastP.set(pos.x, pos.z); c.stuckT = 0; if (moved < 0.5 && vl > 0.1) { pos.x += rr(-1.5, 1.5); pos.z += rr(-1.5, 1.5); collide(pos, 0.4); } }
     // a searching cop walking right past your hiding place may check it
     if (p.hidden && c.state === 'chase' && Math.hypot(pos.x - p.hidden.x, pos.z - p.hidden.z) < 1.8 && R() < dt * 0.35) { G.hooks.unhide(true); return; }
+    c.aimNow = aim;
+    // the teammate is arrested by the same rules; their phone shows the "busted" screen
+    if (!tg0.me) {
+      if (!tg0.car && !tg0.hidden && !tg0.downed && dp < 1.3 && G.wanted > 0) { c.catchT += dt; if (c.catchT > 1.4) { c.catchT = 0; G.hooks.mpBustFriend(); } }
+      else c.catchT = Math.max(0, c.catchT - dt);
+      continue;
+    }
     // arrest on foot (in a car the vehicle code decides)
     if (!p.car && !p.hidden && !p.downed && dp < 1.3 && (G.wanted > 0 || suspicious)) {
       if (G.wanted === 0) G.hooks.setWanted(1, 'البوليس مسكك متلبس!');

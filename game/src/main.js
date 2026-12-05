@@ -12,7 +12,7 @@ import { loadProps } from './props.js';
 import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear, fuseTick, fuseReset } from './heist.js';
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
-import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam } from './mp.js';
+import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -23,7 +23,7 @@ import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker, inRoom, roomLocal, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
-import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop, pose } from './actors.js';
+import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop, pose, hurtCop } from './actors.js';
 import { makeCarModel, spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
 import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
 import { updateFX } from './weapons.js';
@@ -100,6 +100,7 @@ function violation(n, why) {
 }
 function setWanted(n, why, eta = 20) {
   n = clamp(n, 0, 5);
+  if (mpWanted(n, why, eta)) return; // shared team game, guest's phone: the host keeps the team's stars
   if (n > G.wanted && why) { toast(why, 'bad'); Snd.alert(); }
   if (n > 0) G.peak = Math.max(G.peak || 0, n);
   if (n === 0 && G.wanted > 0) { const pk = G.peak || G.wanted; G.peak = 0; EV('escape'); if (pk >= 3) EV('escape3'); if (pk >= 5) EV('escape5'); XP(25 * pk); }
@@ -248,7 +249,7 @@ function drawMap(dt) {
   { const f = mpWhere(); if (f && f.team) { const [X, Y] = M(f.x, f.z), dx = X - c, dy = Y - c, r = Math.hypot(dx, dy), rim = c - 11 * d, s = r > rim ? rim / r : 1, sz = 20 * d; if (!f.down || blink) g.drawImage(icon('mate', 64), c + dx * s - sz / 2, c + dy * s - sz / 2, sz, sz); } }
   for (const m of G.gang) if (!G.player.car) dot(m.h.g.position.x, m.h.g.position.z, 2.4 * d, '#ff6b6b');
   for (const cp of G.cops) if (!cp.dead) dot(cp.h.g.position.x, cp.h.g.position.z, 3 * d, cp.state === 'chase' ? (blink ? '#ff4d5e' : '#4da3ff') : '#9fc3ff');
-  for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = blink ? '#ff4d5e' : '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
+  for (const car of [...G.cars, ...mpGhostCars()]) if (car.kind === 'police' || car.kind === 'ghost') { const [X, Y] = M(car.x, car.z); g.fillStyle = blink ? '#ff4d5e' : '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
   // player arrow, relative to the map rotation
   g.save(); g.translate(c, c); g.rotate(rot + Math.PI / 2 + Math.atan2(Math.cos(p.yaw), Math.sin(p.yaw)));
   g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5 * d;
@@ -364,7 +365,7 @@ function drawBigMap() {
     if (PLACE_NAME[it.t]) { g.globalAlpha = 1; g.lineWidth = 3 * d; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(PLACE_NAME[it.t], X, Y + z2 / 2 + 2 * d); g.fillStyle = '#fff'; g.fillText(PLACE_NAME[it.t], X, Y + z2 / 2 + 2 * d); }
   }
   g.globalAlpha = 1;
-  for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
+  for (const car of [...G.cars, ...mpGhostCars()]) if (car.kind === 'police' || car.kind === 'ghost') { const [X, Y] = M(car.x, car.z); g.fillStyle = '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
   if (G.myCarObj && G.cars.includes(G.myCarObj) && G.player.car !== G.myCarObj) { const [X, Y] = M(G.myCarObj.x, G.myCarObj.z); g.fillStyle = '#ff5a5a'; g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X, Y, 6 * d, 0, TAU); g.fill(); g.stroke(); }
   // you: an arrow in the direction you face
   const p = G.player, [X, Y] = M(p.pos.x, p.pos.z);
@@ -654,7 +655,7 @@ function updateInteract(dt) {
 function startAlarm(t) {
   const p = G.player;
   if (t.alarmed) return;
-  t.alarmed = true; G.lastKnown.set(p.pos.x, p.pos.z);
+  t.alarmed = true; G.lastKnown.set(p.pos.x, p.pos.z); mpShop('a', t);
   Snd.glass(t.x, t.z);
   const rec = camWatching(t), silent = isSilent(t);
   const stars = Math.max(G.wanted + (G.wanted > 0 ? 1 : 0), t.tt.stars) + (rec ? 1 : 0);
@@ -664,7 +665,11 @@ function startAlarm(t) {
 }
 function finishRob(t, bonus = 1, note = '') {
   const p = G.player;
-  const amt = Math.round(rr(t.tt.loot[0], t.tt.loot[1]) * bonus / 10) * 10, take = Math.min(amt, capNow() - p.loot);
+  const amt = Math.round(rr(t.tt.loot[0], t.tt.loot[1]) * bonus / 10) * 10;
+  let take = Math.min(amt, capNow() - p.loot);
+  // team game: half of the job goes to your teammate's bag
+  const half = mpShop('d', t, take);
+  if (half > 0) { take -= half; note += ' — نص الفلوس لصاحبك ($' + half + ')'; }
   p.loot += take; t.cd = t.tt.cd;
   S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); EV('rob_' + t.type); XP(XP_ROB[t.type] || 20);
   Snd.register(); Snd.coin(); toast('+' + fmt(take) + (take < amt ? ' (الشنطة اتملت)' : '') + note, 'money');
@@ -1200,7 +1205,8 @@ click('bOk', () => { respawn(); startPlay(); });
 click('wOk', () => { respawn(); startPlay(); });
 
 G.hooks = {
-  mpShot, setWaypoint, toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
+  mpShot, setWaypoint, toast, mpShop, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpIsGuest: isGuest,
+  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
@@ -1617,7 +1623,7 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateTeamHud(dt); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateShared(dt); updateTeamHud(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     G.viol = Math.max(0, (G.viol || 0) - dt * 0.08); if (G.viol < 4) G.violWarn = false;
@@ -1740,4 +1746,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, life: lifeDebug, mp: { MP, mpMate, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

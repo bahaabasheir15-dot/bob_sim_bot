@@ -381,9 +381,9 @@ function hitPeople(c) {
 // ---------------------------------------------------------------- police cars
 const policeWanted = () => (G.wanted >= 2 && G.policeETA <= 0 ? Math.min(3, G.wanted - 1) : 0);
 export function policeCarSees() {
-  const p = G.player;
-  if (p.hidden) return false;
-  return G.cars.some((c) => c.kind === 'police' && c.crew > 0 && Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 40 && los(c.x, c.z, p.pos.x, p.pos.z));
+  const p = G.player, f = G.hooks.mpFriend ? G.hooks.mpFriend() : null;
+  const sees = (x, z) => G.cars.some((c) => c.kind === 'police' && c.crew > 0 && Math.hypot(c.x - x, c.z - z) < 40 && los(c.x, c.z, x, z));
+  return (!p.hidden && sees(p.pos.x, p.pos.z)) || (!!f && !f.hidden && sees(f.pos.x, f.pos.z));
 }
 function spawnPoliceCar() {
   const p = G.player;
@@ -397,7 +397,10 @@ function spawnPoliceCar() {
   return null;
 }
 function updatePoliceCar(c, dt) {
-  const p = G.player;
+  // chase whichever of the team is closer (in a shared team game the teammate counts too)
+  let p = G.player;
+  const f = G.hooks.mpFriend ? G.hooks.mpFriend() : null;
+  if (f && !f.hidden && !f.downed && (p.hidden || p.downed || Math.hypot(f.pos.x - c.x, f.pos.z - c.z) < Math.hypot(p.pos.x - c.x, p.pos.z - c.z))) p = { pos: f.pos, car: f.car ? { vx: f.vel.x, vz: f.vel.z } : null };
   const dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = Math.hypot(dx, dz);
   let tx, tz, thr = 1;
   if (G.wanted === 0 || c.crew === 0) { drive(c, 0, 0, true, dt); return; }
@@ -457,9 +460,10 @@ function updateTraffic(c, dt) {
 export function updateCars(dt) {
   const p = G.player, playing = G.state === 'play';
   // police car population
+  const guest = G.hooks.mpIsGuest && G.hooks.mpIsGuest(); // shared team game: the host's phone runs the police cars
   if (playing) {
     const pc = G.cars.filter((c) => c.kind === 'police' && c.crew > 0).length;
-    if (pc < policeWanted()) spawnPoliceCar();
+    if (pc < policeWanted() && !guest) spawnPoliceCar();
     for (const c of G.cars.filter((c) => c.kind === 'police')) {
       const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z);
       if ((G.wanted === 0 || c.crew === 0) && d > 70 && !los(c.x, c.z, p.pos.x, p.pos.z)) removeCar(c);
@@ -474,7 +478,7 @@ export function updateCars(dt) {
   for (const c of G.cars) {
     if (c.kind === 'traffic') updateTraffic(c, dt);
     else if (c.kind === 'player') { if (playing) updatePlayerCar(c, dt); }
-    else if (c.kind === 'police') { if (playing) updatePoliceCar(c, dt); }
+    else if (c.kind === 'police') { if (playing && !guest) updatePoliceCar(c, dt); }
     else { if (Math.abs(c.vx) + Math.abs(c.vz) > 0.05) { drive(c, 0, 0, true, dt); wallHit(c); } }
   }
   // collisions between moving cars

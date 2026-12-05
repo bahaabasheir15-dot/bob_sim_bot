@@ -71,8 +71,8 @@ export function shotCam(x, z, dx, dz, range) {
     best = t; bd = along;
   }
   if (!best) return false;
-  const c = best.cctv; c.ok = false; c.led.material = ledOff; c.head.rotation.x = 1.25; c.head.rotation.z = 0.5;
-  Snd.glass(c.w.x, c.w.z); G.hooks.toast('كسرت الكاميرا!', 'good');
+  applyCam(best); Snd.glass(best.cctv.w.x, best.cctv.w.z); G.hooks.toast('كسرت الكاميرا!', 'good');
+  if (G.hooks.mpShop) G.hooks.mpShop('c', best);
   return true;
 }
 const powered = (t) => !t.fuse || t.fuse.cut <= 0;
@@ -87,7 +87,7 @@ export function fuseTick(t, dt) {
   const f = t.fuse; if (f.cut > 0) return 1;
   f.prog += dt / FUSE_TIME;
   if (R() < dt * 6) Snd.lockpick(f.w.x, f.w.z);
-  if (f.prog >= 1) { f.prog = 0; f.cut = POWER_OFF; Snd.thump(f.w.x, f.w.z, 60, 0.4, 0.6); G.hooks.toast('فصلت الكهربا! الكاميرا والإنذار مقفولين', 'good'); return 1; }
+  if (f.prog >= 1) { f.prog = 0; applyFuse(t); Snd.thump(f.w.x, f.w.z, 60, 0.4, 0.6); G.hooks.toast('فصلت الكهربا! الكاميرا والإنذار مقفولين', 'good'); if (G.hooks.mpShop) G.hooks.mpShop('f', t); return 1; }
   return f.prog;
 }
 export function fuseReset(t) { if (t && t.fuse && t.fuse.cut <= 0) t.fuse.prog = 0; }
@@ -114,3 +114,7 @@ export function updateHeist(dt) {
     else if (d < 6) pose(k.h, 'talk');
   }
 }
+
+// the same changes when they come from your teammate's game
+export function applyCam(t) { const c = t.cctv; if (!c || !c.ok) return; c.ok = false; c.led.material = ledOff; c.head.rotation.x = 1.25; c.head.rotation.z = 0.5; }
+export function applyFuse(t) { if (t.fuse) { t.fuse.cut = POWER_OFF; t.fuse.prog = 0; } }
