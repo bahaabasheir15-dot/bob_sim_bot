@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS } from './core.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS } from './core.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker } from './world.js';
@@ -154,13 +154,14 @@ function mapIcons() {
   L.push({ q: G.safehouse, t: 'safe' }, { q: G.fence, t: 'fence' }, { q: G.market, t: 'market' }, { q: G.hq, t: 'hq' });
   for (const k of Object.keys(DRUGS)) L.push({ q: G.farms[k].a, t: FARM_ICON[k], dim: !S().biz[k].own });
   if (Math.hypot(G.stash.x - G.player.pos.x, G.stash.z - G.player.pos.z) < 45) L.push({ q: G.stash, t: 'stash', small: true }, { q: G.garageQ, t: 'garage', small: true });
+  if (G.waypoint) L.push({ q: G.waypoint, t: 'way' });
   for (const h of G.hides) if (G.wanted > 0 || Math.hypot(h.x - G.player.pos.x, h.z - G.player.pos.z) < 40) L.push({ q: h, t: 'hide', small: true });
   if (sellable() > 0) for (const b of G.buyers) if (b.leaving <= 0) L.push({ q: b, t: 'buyer' });
   return L;
 }
 let mapYaw = null, curObj = { at: null };
 const FARM_ICON = { hash: 'farmH', coke: 'farmC', shabu: 'farmS' };
-const RIM = new Set(['hq', 'safe', 'fence', 'market', 'farmH', 'farmC', 'farmS']);
+const RIM = new Set(['way', 'hq', 'safe', 'fence', 'market', 'farmH', 'farmC', 'farmS']);
 const sellable = () => S().goods + carriedDrugs();
 function drawMap(dt) {
   const size = mapC.width; if (!size) return;
@@ -176,6 +177,7 @@ function drawMap(dt) {
   g.save(); g.translate(c, c); g.rotate(rot); g.translate(-p.pos.x * k, -p.pos.z * k);
   const bs = (WORLD * k) / mapBase.width;
   g.drawImage(mapBase, -HALF * k, -HALF * k, mapBase.width * bs, mapBase.height * bs);
+  if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.9)'; g.lineWidth = size / 45; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k))); g.stroke(); }
   if (G.wanted > 0) { g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = size / 70; g.beginPath(); g.arc(G.lastKnown.x * k, G.lastKnown.y * k, 30 * k, 0, TAU); g.stroke(); }
   g.restore();
   const blink = Math.floor(G.time * 4) % 2, d = size / 150;
@@ -205,6 +207,97 @@ function drawMap(dt) {
   g.fillText('N', c + ((nx - c) / nd) * rr2, c + ((ny - c) / nd) * rr2);
 }
 
+// GPS: an L-shaped route along the streets from you to the waypoint
+const nearRoad = (v) => roadC(clamp(Math.round((v + HALF - 6) / (WORLD - 12) * NB), 0, NB));
+function routePts() {
+  const p = G.player, w = G.waypoint, px = p.pos.x, pz = p.pos.z;
+  const rxp = nearRoad(px), rzp = nearRoad(pz), rxt = nearRoad(w.x), rzt = nearRoad(w.z);
+  return Math.abs(px - rxp) < Math.abs(pz - rzp)
+    ? [[px, pz], [rxp, pz], [rxp, rzt], [w.x, rzt], [w.x, w.z]]
+    : [[px, pz], [px, rzp], [rxt, rzp], [rxt, w.z], [w.x, w.z]];
+}
+let wayMark = null;
+function setWaypoint(x, z) {
+  if (x === null) { G.waypoint = null; if (wayMark) { wayMark.beam.visible = wayMark.ring.visible = false; } return; }
+  G.waypoint = { x: clamp(x, -HALF + 2, HALF - 2), z: clamp(z, -HALF + 2, HALF - 2) };
+  if (!wayMark) wayMark = marker(scene, 0, 0, 0xffe14a, 1.2);
+  wayMark.beam.position.x = wayMark.ring.position.x = G.waypoint.x; wayMark.beam.position.z = wayMark.ring.position.z = G.waypoint.z;
+  wayMark.beam.visible = wayMark.ring.visible = true;
+}
+// full-screen map: drag to move, pinch / buttons to zoom, tap to put a waypoint
+const bmC = $('bmap'), bmG = bmC.getContext('2d'), BM = { x: 0, z: 0, s: 1, ptrs: new Map(), down: null, pinch: 0 };
+const PLACE_NAME = { hq: 'المقر', safe: 'المخبأ', fence: 'التاجر', market: 'السوق السودة', farmH: 'الحشيش', farmC: 'الكوكايين', farmS: 'معمل الشابو', way: 'العلامة' };
+function bmFit() { const r = Math.min(2, devicePixelRatio || 1); bmC.width = innerWidth * r; bmC.height = innerHeight * r; BM.min = Math.min(bmC.width, bmC.height) / WORLD * 0.9; BM.s = clamp(BM.s, BM.min, BM.min * 8); }
+function openBigMap() {
+  if (G.state !== 'play') return;
+  G.state = 'bigmap'; quiet(); show('bigmap'); bmFit();
+  BM.s = BM.min * 2.2; BM.x = G.player.pos.x; BM.z = G.player.pos.z; drawBigMap();
+}
+const bmToWorld = (sx, sy) => [BM.x + (sx - bmC.width / 2) / BM.s, BM.z + (sy - bmC.height / 2) / BM.s];
+function drawBigMap() {
+  if (!mapBase) buildMapBase();
+  const g = bmG, W = bmC.width, H = bmC.height, s = BM.s, d = Math.min(2, devicePixelRatio || 1);
+  BM.x = clamp(BM.x, -HALF, HALF); BM.z = clamp(BM.z, -HALF, HALF);
+  const M = (x, z) => [W / 2 + (x - BM.x) * s, H / 2 + (z - BM.z) * s];
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1b1930'; g.fillRect(0, 0, W, H);
+  const [ox, oy] = M(-HALF, -HALF); g.imageSmoothingEnabled = true; g.drawImage(mapBase, ox, oy, WORLD * s, WORLD * s);
+  if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.95)'; g.lineWidth = Math.max(4 * d, 3.5 * s); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, z], i) => { const [X, Y] = M(x, z); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
+  if (G.wanted > 0) { const [X, Y] = M(G.lastKnown.x, G.lastKnown.y); g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = 3 * d; g.beginPath(); g.arc(X, Y, 30 * s, 0, TAU); g.stroke(); }
+  const sz = clamp(9 * s, 22 * d, 40 * d);
+  g.font = `900 ${12 * d}px Cairo, Tahoma`; g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const it of mapIcons()) {
+    const [X, Y] = M(it.q.x, it.q.z), z2 = it.small ? sz * 0.7 : sz;
+    if (X < -40 || Y < -40 || X > W + 40 || Y > H + 40) continue;
+    g.globalAlpha = it.dim ? 0.45 : 1; g.drawImage(icon(it.t, 64), X - z2 / 2, Y - z2 / 2, z2, z2);
+    if (PLACE_NAME[it.t]) { g.globalAlpha = 1; g.lineWidth = 3 * d; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(PLACE_NAME[it.t], X, Y + z2 / 2 + 2 * d); g.fillStyle = '#fff'; g.fillText(PLACE_NAME[it.t], X, Y + z2 / 2 + 2 * d); }
+  }
+  g.globalAlpha = 1;
+  for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
+  if (G.myCarObj && G.cars.includes(G.myCarObj) && G.player.car !== G.myCarObj) { const [X, Y] = M(G.myCarObj.x, G.myCarObj.z); g.fillStyle = '#ff5a5a'; g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X, Y, 6 * d, 0, TAU); g.fill(); g.stroke(); }
+  // you: an arrow in the direction you face
+  const p = G.player, [X, Y] = M(p.pos.x, p.pos.z);
+  g.save(); g.translate(X, Y); g.rotate(Math.PI - p.yaw);
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2 * d; const a = 11 * d;
+  g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.75, a * 0.75); g.lineTo(0, a * 0.35); g.lineTo(-a * 0.75, a * 0.75); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+  // north
+  g.fillStyle = '#ffc83d'; g.font = `900 ${16 * d}px Tahoma`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N ▲', W - 40 * d, H - 26 * d);
+}
+const bmXY = (e) => { const r = Math.min(2, devicePixelRatio || 1); return [e.clientX * r, e.clientY * r]; };
+bmC.addEventListener('pointerdown', (e) => {
+  bmC.setPointerCapture(e.pointerId); BM.ptrs.set(e.pointerId, bmXY(e));
+  if (BM.ptrs.size === 1) BM.down = { xy: bmXY(e), t: performance.now(), moved: false };
+  else { BM.down = null; const [a, b] = [...BM.ptrs.values()]; BM.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+});
+bmC.addEventListener('pointermove', (e) => {
+  if (!BM.ptrs.has(e.pointerId)) return;
+  const prev = BM.ptrs.get(e.pointerId), cur = bmXY(e); BM.ptrs.set(e.pointerId, cur);
+  if (BM.ptrs.size === 1) {
+    BM.x -= (cur[0] - prev[0]) / BM.s; BM.z -= (cur[1] - prev[1]) / BM.s;
+    if (BM.down && Math.hypot(cur[0] - BM.down.xy[0], cur[1] - BM.down.xy[1]) > 12) BM.down.moved = true;
+  } else if (BM.ptrs.size === 2) {
+    const [a, b] = [...BM.ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (BM.pinch > 0) BM.s = clamp(BM.s * dd / BM.pinch, BM.min, BM.min * 8);
+    BM.pinch = dd;
+  }
+  drawBigMap();
+});
+const bmUp = (e) => {
+  if (!BM.ptrs.has(e.pointerId)) return;
+  BM.ptrs.delete(e.pointerId);
+  if (BM.down && !BM.down.moved && performance.now() - BM.down.t < 500) {
+    const [sx, sy] = BM.down.xy, [x, z] = bmToWorld(sx, sy);
+    const w = G.waypoint, d = w ? Math.hypot(w.x - x, w.z - z) * BM.s : 1e9;
+    if (d < 30) { setWaypoint(null); toast('اتمسحت العلامة'); } else { setWaypoint(x, z); Snd.click(); }
+    drawBigMap();
+  }
+  BM.down = null; if (BM.ptrs.size < 2) BM.pinch = 0;
+};
+bmC.addEventListener('pointerup', bmUp); bmC.addEventListener('pointercancel', bmUp);
+bmC.addEventListener('wheel', (e) => { e.preventDefault(); BM.s = clamp(BM.s * (e.deltaY < 0 ? 1.15 : 0.87), BM.min, BM.min * 8); drawBigMap(); }, { passive: false });
+$('mapWrap').addEventListener('click', () => { Snd.init(); openBigMap(); });
+addEventListener('resize', () => { if (G.state === 'bigmap') { bmFit(); drawBigMap(); } });
+
 // objective text + arrow
 function nearestTarget(types) {
   let best = null, bd = 1e9; const p = G.player;
@@ -221,6 +314,7 @@ function objective() {
     const h = nearestOf(G.hides);
     return { text: 'اهرب! اركب عربية أو <b>استخبى</b> في صندوق زبالة واقلع القناع', at: h && Math.hypot(h.x - p.pos.x, h.z - p.pos.z) < 60 ? h : null };
   }
+  if (G.waypoint) return { text: 'روح <b>للعلامة</b> اللي حطيتها · ' + Math.round(Math.hypot(G.waypoint.x - p.pos.x, G.waypoint.z - p.pos.z)) + ' م', at: G.waypoint };
   if (T === 0) return { text: 'البس القناع واسرق <b>الكشك</b> (العلامة الصفرا)', at: nearestTarget(['kiosk']) };
   if (T <= 2 && p.loot > 0) return { text: (p.masked ? 'اقلع القناع وروح ' : 'روح ') + '<b>للتاجر</b> وبيع الغنيمة (العلامة الخضرا)', at: G.fence };
   if (T <= 3 && s.cash >= cheapestUpgrade()) return { text: 'روح <b>المخبأ</b> واشتري أول تطوير (العلامة الزرقا)', at: G.safehouse };
@@ -290,12 +384,13 @@ $('pauseBtn').addEventListener('click', () => { if (G.state === 'play') openPaus
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(); Snd.init();
   if (I.keys[k]) return; I.keys[k] = true;
-  if (G.state !== 'play') { if (k === 'escape' && G.state === 'pause') startPlay(); return; }
+  if (G.state !== 'play') { if ((k === 'escape' && G.state === 'pause') || ((k === 'm' || k === 'escape') && G.state === 'bigmap')) startPlay(); return; }
   if (k === 'e') { I.action = true; I.actionEdge = true; }
   if (k === 'q') toggleMask();
   if (k === 'f') I.fire = true;
   if (k === 'r') cycleWeapon();
   if (k === 'escape' || k === 'p') openPause();
+  if (k === 'm') openBigMap();
 });
 addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); I.keys[k] = false; if (k === 'e') I.action = false; if (k === 'f') I.fire = false; });
 addEventListener('blur', () => { I.keys = {}; I.action = I.sprint = I.fire = false; if (G.state === 'play') openPause(); });
@@ -552,7 +647,7 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['menu', 'help', 'pause', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['menu', 'help', 'pause', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -777,6 +872,11 @@ click('cYes', () => { const snd = S().sound, hq = S().hq; G.save = defSave(); G.
 click('sBack', () => startPlay());
 click('mkBack', () => startPlay());
 click('bsBack', () => startPlay());
+click('bmBack', () => startPlay());
+click('bmClear', () => { setWaypoint(null); drawBigMap(); });
+click('bmIn', () => { BM.s = clamp(BM.s * 1.4, BM.min, BM.min * 8); drawBigMap(); });
+click('bmOut', () => { BM.s = clamp(BM.s / 1.4, BM.min, BM.min * 8); drawBigMap(); });
+click('bmMe', () => { BM.x = G.player.pos.x; BM.z = G.player.pos.z; drawBigMap(); });
 click('bOk', () => { respawn(); startPlay(); });
 click('wOk', () => { respawn(); startPlay(); });
 
@@ -841,6 +941,8 @@ function frame() {
       updateCamera(dt); updateHUD(dt);
       if (S().tut === 1 && G.wanted === 0) setTut(2);
       drawMap(dt);
+      if (G.waypoint && Math.hypot(G.waypoint.x - p.pos.x, G.waypoint.z - p.pos.z) < 7) { setWaypoint(null); toast('وصلت للعلامة', 'good'); }
+      if (wayMark && wayMark.beam.visible) wayMark.beam.material.opacity = 0.3 * near(G.waypoint);
       const o = objective(), key = o.text + (o.at ? 1 : 0); curObj = o;
       if (last.obj !== key) { last.obj = key; ui.obj.innerHTML = o.text; }
       if (o.at && Math.hypot(o.at.x - p.pos.x, o.at.z - p.pos.z) > 5) {
@@ -906,4 +1008,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
