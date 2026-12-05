@@ -236,13 +236,14 @@ export function buildWorld(scene, renderer) {
   asphMap.repeat.set((WORLD + 30) / 10, (WORLD + 30) / 10);
   const asphRough = rep(canvasTex(256, 256, (g) => noisePaint(g, 256, 256, 'rgb(200,200,200)', 90, 9000, 3), false));
   asphRough.repeat.copy(asphMap.repeat);
-  const asph = new THREE.Mesh(new THREE.PlaneGeometry(WORLD + 30, WORLD + 30), new THREE.MeshStandardMaterial({ map: asphMap, roughnessMap: asphRough, roughness: 1, metalness: 0 }));
+  const asph = new THREE.Mesh(new THREE.PlaneGeometry(WORLD + 8, WORLD + 8), new THREE.MeshStandardMaterial({ map: asphMap, roughnessMap: asphRough, roughness: 1, metalness: 0 }));
   asph.rotation.x = -Math.PI / 2; asph.receiveShadow = true; scene.add(asph);
   dyn.asphalt = asph.material;
   const sandMap = rep(canvasTex(256, 256, (g) => noisePaint(g, 256, 256, '#c9a271', 40, 12000, 2)));
   sandMap.repeat.set(200, 200);
-  const desert = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ map: sandMap, roughness: 1 }));
-  desert.rotation.x = -Math.PI / 2; desert.position.y = -0.06; scene.add(desert);
+  // far shores: desert with the pyramids to the west, the other city to the east
+  const shoreM = new THREE.MeshStandardMaterial({ map: sandMap, roughness: 1 });
+  for (const [x0, x1] of [[-1400, -HALF - 230], [HALF + 128, 1400]]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, 2400), shoreM); d.rotation.x = -Math.PI / 2; d.position.set((x0 + x1) / 2, 0.3, 0); scene.add(d); }
   const edge = new Geo(), E = HALF + 2, ec = col('#a8907a');
   edge.box(-E, 0, FZ0 - 3, E, 1.6, FZ0 - 2, ec); edge.box(-E - 1, 0, FZ0 - 2, -E, 1.1, -E, ec); edge.box(E, 0, FZ0 - 2, E + 1, 1.1, -E, ec); edge.box(-E, 0, E, E, 1.1, E + 1, ec); edge.box(-E - 1, 0, -E, -E, 1.1, E, ec); edge.box(E, 0, -E, E + 1, 1.1, E, ec);
   scene.add(edge.mesh(plain));
@@ -259,11 +260,17 @@ export function buildWorld(scene, renderer) {
   }, false));
   nrm.repeat.set(10, 200);
   const water = new THREE.MeshStandardMaterial({ color: 0x1e4d66, roughness: 0.06, metalness: 0.25, normalMap: nrm, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.5 });
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(110, 2400), water);
-  river.rotation.x = -Math.PI / 2; river.position.set(HALF + 70, -0.02, 0); scene.add(river);
+  // the city sits on an island: water all around
+  nrm.repeat.set(120, 120);
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), water);
+  river.rotation.x = -Math.PI / 2; river.position.set(0, -0.7, 0); scene.add(river);
   dyn.waterNrm = nrm;
-  const bank = new Geo(); bank.box(HALF + 12, 0, -1200, HALF + 15, 0.6, 1200, col('#bfa684')); bank.box(HALF + 125, 0, -1200, HALF + 128, 0.6, 1200, col('#bfa684'));
+  const bank = new Geo(), qc = col('#b8a283'), E2 = HALF + 4;
+  bank.box(-E2, -2, FZ0 - 4, E2, 0, FZ0 - 2, qc); bank.box(-E2, -2, E2 - 2, E2, 0, E2, qc);
+  bank.box(-E2, -2, FZ0 - 4, -E2 + 2, 0, E2, qc); bank.box(E2 - 2, -2, FZ0 - 4, E2, 0, E2, qc);
+  bank.box(HALF + 125, -2, -1200, HALF + 128, 0.6, 1200, col('#bfa684'));
   scene.add(bank.mesh(plain));
+  buildBridge(scene, plain);
   const far = new Geo();
   for (let k = 0; k < 30; k++) { const z = -380 + k * 26 + rr(-6, 6), w = rr(8, 16), h = rr(14, 70); far.box(HALF + 140, 0, z, HALF + 140 + w, h, z + w, col(pick(palette)), { su: 1 / 16, sv: 1 / 14 }); }
   scene.add(far.mesh(facades[1]));
@@ -278,7 +285,7 @@ export function buildWorld(scene, renderer) {
   }
   for (let k = 0; k < 18; k++) {
     const d = new THREE.Mesh(new THREE.SphereGeometry(rr(30, 70), 12, 6, 0, TAU, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ map: sandMap, roughness: 1 }));
-    const a = rr(Math.PI * 0.55, Math.PI * 1.45), r = rr(HALF + 90, HALF + 420);
+    const a = rr(Math.PI * 0.75, Math.PI * 1.25), r = rr(HALF + 330, HALF + 520);
     d.position.set(Math.cos(a) * r, -2, Math.sin(a) * r); d.scale.y = rr(0.12, 0.3); scene.add(d);
   }
 
@@ -859,3 +866,34 @@ export function buildCheckpoints(scene, carModel) {
   scene.add(g.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })));
 }
 const CONE = new THREE.ConeGeometry(0.25, 0.7, 10), CONE_M = new THREE.MeshStandardMaterial({ color: 0xff6a1a });
+
+// ---------------------------------------------------------------- the bridge east over the Nile to the other city (closed for now)
+function buildBridge(scene, plain) {
+  const g = new Geo(), z = roadC(4), x0 = HALF - 1, x1 = HALF + 132, W = ROAD / 2;
+  const deck = col('#4a4950'), side = col('#cfc6b8'), steel = col('#b8423a');
+  g.box(x0, -0.9, z - W - 1.4, x1, 0.02, z + W + 1.4, col('#8a8278'));
+  g.box(x0, 0.02, z - W, x1, 0.05, z + W, deck);
+  for (let x = x0 + 2; x < x1; x += 6) g.box(x, 0.05, z - 0.12, x + 3, 0.06, z + 0.12, col('#f2e6cc'));
+  for (const s of [-1, 1]) {
+    g.box(x0, 0.02, z + s * W, x1, 0.25, z + s * (W + 1.4), side);
+    g.box(x0, 0.25, z + s * (W + 1.25), x1, 1.25, z + s * (W + 1.4), steel);
+  }
+  for (let x = x0 + 18; x < x1 - 4; x += 22) g.box(x - 1.2, -9, z - W - 1, x + 1.2, -0.9, z + W + 1, col('#9a9288'));
+  // two towers with cables
+  for (const tx of [x0 + 45, x0 + 95]) for (const s of [-1, 1]) g.box(tx - 0.8, 0.02, z + s * (W + 1.4) - 0.8, tx + 0.8, 22, z + s * (W + 1.4) + 0.8, steel);
+  for (const tx of [x0 + 45, x0 + 95]) g.box(tx - 0.8, 19, z - W - 2.2, tx + 0.8, 21, z + W + 2.2, steel);
+  scene.add(g.mesh(plain));
+  const pts = [];
+  for (const tx of [x0 + 45, x0 + 95]) for (const s of [-1, 1]) for (let k = 1; k <= 6; k++) { pts.push(tx, 21, z + s * (W + 1.4), tx - k * 3.5, 1.2, z + s * (W + 1.4), tx, 21, z + s * (W + 1.4), tx + k * 3.5, 1.2, z + s * (W + 1.4)); }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  scene.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0xd8d0c8 })));
+  // the closed gate at the city end
+  const gb = new Geo(), gx = HALF - 3;
+  for (let k = 0; k < 8; k++) gb.box(gx - 0.3, 0.6, z - W + k * 1.5, gx + 0.3, 1.4, z - W + (k + 1) * 1.5, k % 2 ? col('#ffffff') : col('#e02a2a'));
+  for (const s of [-1, 1]) gb.box(gx - 0.4, 0, z + s * W - 0.4, gx + 0.4, 3.4, z + s * W + 0.4, col('#3a3a40'));
+  gb.box(gx - 0.2, 3.4, z - W - 0.4, gx + 0.2, 3.8, z + W + 0.4, col('#3a3a40'));
+  scene.add(gb.mesh(plain));
+  G.colliders.push({ x0: gx - 0.5, z0: z - W - 1, x1: gx + 0.5, z1: z + W + 1, h: 3 });
+  addSign(scene, 'الجسر مقفول · قريباً', '#8f1d24', '#fff', gx - 0.35, 2.6, z, -Math.PI / 2, 5);
+  G.bridge = { x: gx - 4, z };
+}

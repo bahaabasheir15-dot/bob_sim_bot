@@ -126,7 +126,8 @@ function spawnTraffic(far = false) {
   for (let tries = 0; tries < 20; tries++) {
     const axis = R() < 0.5 ? 'x' : 'z', dir = R() < 0.5 ? 1 : -1, road = ri(0, NB), c = roadC(road);
     const lane = axis === 'x' ? c + dir * LANE : c - dir * LANE;
-    const s = far ? -dir * (HALF + 20) : rr(-HALF, HALF);
+    if (axis === 'x' && road === 4) continue; // the bridge road east is closed
+    const s = far ? -dir * (HALF + 2) : rr(-HALF, HALF);
     const x = axis === 'x' ? s : lane, z = axis === 'x' ? lane : s;
     if (G.cars.some((o) => Math.hypot(o.x - x, o.z - z) < 9)) continue;
     const h = axis === 'x' ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -417,9 +418,9 @@ function updateTraffic(c, dt) {
   c.braking = block && c.v > 0.5;
   if (c.axis === 'x') c.x += c.dir * c.v * dt; else c.z += c.dir * c.v * dt;
   const s = c.axis === 'x' ? c.x : c.z;
-  if (s > HALF + 25 || s < (c.axis === 'z' ? -HALF - 3 : -HALF - 25)) {
+  if (s > HALF + 3 || s < -HALF - 3) {
     // leave the map and come back from the other edge
-    if (c.axis === 'x') c.x = -c.dir * (HALF + 24); else c.z = c.dir > 0 ? -HALF - 2 : HALF + 24;
+    if (c.axis === 'x') c.x = -c.dir * (HALF + 2); else c.z = -c.dir * (HALF + 2);
   }
 }
 

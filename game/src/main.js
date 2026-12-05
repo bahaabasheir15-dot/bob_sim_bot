@@ -153,7 +153,7 @@ const MAP_SPAN = 150; // metres across the minimap
 function buildMapBase() {
   const size = 640, s = size / WORLD, c = document.createElement('canvas'); c.width = size; c.height = Math.round((WORLD + FD) * s);
   const g = c.getContext('2d');
-  g.fillStyle = '#3a3654'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#2a5a86'; g.fillRect(0, 0, c.width, c.height);
   // forest (north): dark green, roads and village
   g.fillStyle = '#2f5a2e'; g.fillRect(0, 0, size, FD * s);
   g.fillStyle = '#6a6470'; g.fillRect((HALF - 5) * s, (-258 - FZ0) * s, 10 * s, (FD - 258 + HALF + 166) * s);
@@ -193,7 +193,7 @@ function drawMap(dt) {
   const cs = Math.cos(rot), sn = Math.sin(rot);
   const M = (x, z) => { const dx = (x - p.pos.x) * k, dz = (z - p.pos.z) * k; return [c + dx * cs - dz * sn, c + dx * sn + dz * cs]; };
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = '#2a2740'; g.fillRect(0, 0, size, size);
+  g.fillStyle = '#2a5a86'; g.fillRect(0, 0, size, size);
   g.save(); g.translate(c, c); g.rotate(rot); g.translate(-p.pos.x * k, -p.pos.z * k);
   const bs = (WORLD * k) / mapBase.width;
   g.drawImage(mapBase, -HALF * k, FZ0 * k, mapBase.width * bs, mapBase.height * bs);
@@ -266,7 +266,10 @@ function updatePosts(dt) {
 }
 // running a red light in front of the police
 let inCross = null;
+let bridgeT = 0;
 function checkRedLight() {
+  bridgeT -= 1 / 60;
+  if (G.bridge && bridgeT <= 0 && Math.hypot(G.player.pos.x - G.bridge.x, G.player.pos.z - G.bridge.z) < 9) { bridgeT = 8; toast('الجسر مقفول.. قريب هيتفتح على مدينة جديدة'); }
   const p = G.player, c = p.car; if (!c) { inCross = null; return; }
   const i = Math.round((c.x + HALF - ROAD / 2) / P), j = Math.round((c.z + HALF - ROAD / 2) / P);
   const inside = Math.abs(c.x - roadC(i)) < ROAD / 2 && Math.abs(c.z - roadC(j)) < ROAD / 2 && hasLight(i, j);
@@ -314,7 +317,7 @@ function drawBigMap() {
   const g = bmG, W = bmC.width, H = bmC.height, s = BM.s, d = Math.min(2, devicePixelRatio || 1);
   BM.x = clamp(BM.x, -HALF, HALF); BM.z = clamp(BM.z, FZ0, HALF);
   const M = (x, z) => [W / 2 + (x - BM.x) * s, H / 2 + (z - BM.z) * s];
-  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1b1930'; g.fillRect(0, 0, W, H);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2a5a86'; g.fillRect(0, 0, W, H);
   const [ox, oy] = M(-HALF, FZ0); g.imageSmoothingEnabled = true; g.drawImage(mapBase, ox, oy, WORLD * s, (WORLD + FD) * s);
   if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.95)'; g.lineWidth = Math.max(4 * d, 3.5 * s); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, z], i) => { const [X, Y] = M(x, z); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
   if (G.wanted > 0) { const [X, Y] = M(G.lastKnown.x, G.lastKnown.y); g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = 3 * d; g.beginPath(); g.arc(X, Y, 30 * s, 0, TAU); g.stroke(); }
