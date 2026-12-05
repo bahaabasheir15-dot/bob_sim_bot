@@ -1,7 +1,7 @@
 // People: player body, civilians, police on foot.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G, R, rr, ri, pick, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
+import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
 import { mat, canvasTex } from './world.js';
 import { Snd } from './audio.js';
 import { buildHuman } from './humans.js';
@@ -272,36 +272,52 @@ export function updateCops(dt) {
     if (NAV.chaseT <= 0 || src !== NAV.chaseSrc) { bfs([src], NAV.chase); NAV.chaseSrc = src; NAV.chaseT = 0.35; }
   }
   const blink = Math.floor(G.time * 6) % 2;
-  const armed = G.wanted >= 3;
+  const hostile = G.hostile; // the player (or the gang) opened fire: police shoot back
+  G.standoff = false;
   for (const c of G.cops.slice()) {
     const g = c.h.g, pos = g.position;
     if (c.dead) { c.dead -= dt; animHuman(c.h, 0, dt); if (c.dead <= 0) removeCop(c); continue; }
     if (c.h.down > 0) { animHuman(c.h, 0, dt); continue; }
     let dirx = 0, dirz = 0, sp = 2.4;
     const dxp = p.pos.x - pos.x, dzp = p.pos.z - pos.z, dp = Math.hypot(dxp, dzp);
-    c.gun.visible = armed && c.state === 'chase';
-    let aim = false;
+    c.gun.visible = c.state === 'chase' && G.wanted > 0;
+    let aim = false, ax = dxp, az = dzp;
     if (c.state === 'chase') {
-      sp = 5.3 + 0.35 * G.wanted;
-      if (c.see && dp < 16) {
+      sp = 5.0 + 0.3 * G.wanted;
+      if (c.see && dp < 18 && !p.downed) {
         dirx = dxp / dp; dirz = dzp / dp; c.wander = null;
-        if (armed && dp < 22 && dp > 4) { aim = true; sp = 2.2; }
+        aim = dp < 15;
+        // close in carefully with the gun raised, ordering you to give up
+        if (!hostile && dp < 7) { sp = dp > 1.1 ? 1.5 : 0; G.standoff = true; }
       } else {
         const f = fieldDir(pos.x, pos.z, NAV.chase);
-        if (f && f[2] > 2) { dirx = f[0]; dirz = f[1]; c.wander = null; }
+        if (p.downed && dp < 6) { dirx = dxp / (dp || 1); dirz = dzp / (dp || 1); sp = dp > 2 ? 2 : 0; }
+        else if (f && f[2] > 2) { dirx = f[0]; dirz = f[1]; c.wander = null; }
         else {
           c.wanderT -= dt;
           if (!c.wander || c.wanderT <= 0) { c.wander = [G.lastKnown.x + rr(-14, 14), G.lastKnown.y + rr(-14, 14)]; c.wanderT = rr(2, 4); }
           const wx = c.wander[0] - pos.x, wz = c.wander[1] - pos.z, wd = Math.hypot(wx, wz) || 1; dirx = wx / wd; dirz = wz / wd; sp = 3.2;
         }
       }
-      // shooting at the player
-      if (aim) {
-        c.fireT -= dt;
-        if (c.fireT <= 0) {
-          c.fireT = rr(0.9, 1.5);
-          const hitChance = 0.5 * (1 - dp / 30) * (p.car ? 0.8 : Math.hypot(p.vel.x, p.vel.z) > 6 ? 0.55 : 1);
-          G.hooks.copShot(c, R() < hitChance);
+      // open fire only once the shooting started: at you or at your men, whoever is closest in sight
+      if (hostile) {
+        let tg = null, td = 24;
+        if (c.see && !p.downed && dp < td) { tg = 'player'; td = dp; }
+        for (const m of G.gang) {
+          if (p.car) break;
+          const mx = m.h.g.position.x - pos.x, mz = m.h.g.position.z - pos.z, md = Math.hypot(mx, mz);
+          if (md < td && los(pos.x, pos.z, m.h.g.position.x, m.h.g.position.z)) { tg = m; td = md; }
+        }
+        if (tg) {
+          aim = true; sp = Math.min(sp, td > 10 ? 2.4 : 0.8);
+          if (tg !== 'player') { ax = tg.h.g.position.x - pos.x; az = tg.h.g.position.z - pos.z; }
+          c.fireT -= dt;
+          if (c.fireT <= 0) {
+            c.fireT = rr(0.9, 1.5);
+            const moving = tg === 'player' ? Math.hypot(p.vel.x, p.vel.z) > 6 : false;
+            const hitChance = 0.5 * (1 - td / 30) * (tg === 'player' && p.car ? 0.8 : moving ? 0.55 : 1);
+            G.hooks.copShot(c, R() < hitChance, tg === 'player' ? null : tg);
+          }
         }
       }
     } else {
@@ -322,7 +338,7 @@ export function updateCops(dt) {
     pos.x += dirx * sp * dt; pos.z += dirz * sp * dt;
     collide(pos, 0.4);
     pos.y = groundY(pos.x, pos.z);
-    if (aim) g.rotation.y = Math.atan2(dxp, dzp);
+    if (aim) g.rotation.y = Math.atan2(ax, az);
     else if (vl > 0.1) g.rotation.y = angLerp(g.rotation.y, Math.atan2(dirx, dirz), damp(10, dt));
     animHuman(c.h, vl * sp, dt, aim);
     c.ex.visible = c.see && (c.state === 'chase' || suspicious);
@@ -332,10 +348,10 @@ export function updateCops(dt) {
     // a searching cop walking right past your hiding place may check it
     if (p.hidden && c.state === 'chase' && Math.hypot(pos.x - p.hidden.x, pos.z - p.hidden.z) < 1.8 && R() < dt * 0.35) { G.hooks.unhide(true); return; }
     // arrest on foot (in a car the vehicle code decides)
-    if (!p.car && !p.hidden && dp < 1.3 && (G.wanted > 0 || suspicious)) {
+    if (!p.car && !p.hidden && !p.downed && dp < 1.3 && (G.wanted > 0 || suspicious)) {
       if (G.wanted === 0) G.hooks.setWanted(1, 'البوليس مسكك متلبس!');
       c.catchT += dt;
-      if (c.catchT > 0.6) { G.hooks.busted(); return; }
+      if (c.catchT > 1.4) { G.hooks.busted('caught'); return; }
     } else c.catchT = Math.max(0, c.catchT - dt);
   }
 }
@@ -386,7 +402,7 @@ export function syncGang() {
     const p = G.player, a = (k / 6) * TAU;
     h.g.position.set(p.pos.x + Math.cos(a) * 2.5, 0.22, p.pos.z + Math.sin(a) * 2.5);
     G.scene.add(h.g);
-    G.gang.push({ h, gun, slot: k, fireT: rr(0.5, 1.5), aimT: 0, vel: new THREE.Vector2() });
+    G.gang.push({ h, gun, slot: k, fireT: rr(0.5, 1.5), aimT: 0, vel: new THREE.Vector2(), hp: 100 });
   }
 }
 function memberTarget(m) {
@@ -395,8 +411,19 @@ function memberTarget(m) {
   for (const c of G.cops) { if (c.dead) continue; const d = Math.hypot(c.h.g.position.x - g.x, c.h.g.position.z - g.z); if (d < bd && los(g.x, g.z, c.h.g.position.x, c.h.g.position.z)) { bd = d; best = c; } }
   return best ? { c: best, d: bd } : null;
 }
+// a gang member is hit by police fire
+export function hurtMember(m, dmg) {
+  m.hp -= dmg;
+  if (m.hp > 0) return;
+  const i = G.gang.indexOf(m); if (i >= 0) G.gang.splice(i, 1);
+  m.h.down = 999; corpses.push({ h: m.h, t: 6 });
+  G.save.crew = Math.max(0, G.save.crew - 1); persist();
+  G.hooks.toast(G.gang.length ? 'واحد من رجالتك وقع! فاضل ' + G.gang.length : 'رجالتك كلهم وقعوا!', 'bad');
+}
+const corpses = [];
 export function updateGang(dt) {
   const p = G.player;
+  for (const c of corpses.slice()) { c.t -= dt; animHuman(c.h, 0, dt); if (c.t <= 0) { G.scene.remove(c.h.g); corpses.splice(corpses.indexOf(c), 1); } }
   for (const m of G.gang) {
     const g = m.h.g, pos = g.position;
     if (p.car) { g.visible = false; const a = (m.slot / 6) * TAU; pos.set(p.pos.x + Math.cos(a) * 2.2, 0.22, p.pos.z + Math.sin(a) * 2.2); continue; }
@@ -411,8 +438,8 @@ export function updateGang(dt) {
     let dx = tx - pos.x, dz = tz - pos.z; const d = Math.hypot(dx, dz);
     if (d > 45) { pos.set(tx, groundY(tx, tz), tz); collide(pos, 0.4); continue; }
     let sp = d > 6 ? 7.2 : d > 1.2 ? Math.min(5.5, d * 2) : 0;
-    const tg = G.wanted >= 2 ? memberTarget(m) : null;
-    m.gun.visible = G.wanted >= 2 || (p.weapon && p.aimT > 0);
+    const tg = G.hostile && G.wanted > 0 ? memberTarget(m) : null;
+    m.gun.visible = G.wanted > 0 || (p.weapon && p.aimT > 0);
     let aim = false;
     if (tg && tg.d < 24) {
       aim = true; sp *= 0.6;

@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick } from './core.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker } from './world.js';
-import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers } from './actors.js';
+import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember } from './actors.js';
 import { spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
 import { setupFX, updateFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot } from './weapons.js';
 
@@ -76,7 +76,7 @@ function setWanted(n, why, eta = 20) {
   if (n === 0 && G.wanted > 0) { toast('هربت منهم!', 'good'); Snd.cash(); if (S().tut === 1) setTut(2); }
   // reinforcements need time to reach the scene; only nearby patrols react at once
   if (G.wanted === 0 && n > 0) G.policeETA = eta + 2 * S().up.contacts;
-  if (n === 0) G.policeETA = 0;
+  if (n === 0) { G.policeETA = 0; G.hostile = false; }
   G.wanted = n; G.seenT = 0;
   const p = G.player;
   if (n > 0) for (const c of G.cops) if (!c.dead && c.state !== 'chase' && (G.policeETA <= 0 || Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 40)) c.state = 'chase';
@@ -123,6 +123,8 @@ function updateHUD(dt) {
   if (p.car) setText(ui.speed.firstElementChild, 'kmh', String(Math.round(Math.abs(p.car.fwd) * 3.6)));
   const hh = Math.floor(G.tod), mm = Math.floor((G.tod - hh) * 60);
   setText(ui.clock, 'clk', String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
+  if (G.standoff && !last.so && !p.downed) toast('البوليس: "ارفع إيدك! سلّم نفسك!"', 'bad');
+  last.so = G.standoff;
   const showEta = G.wanted > 0 && G.policeETA > 0;
   ui.eta.classList.toggle('hidden', !showEta);
   if (showEta) setText(ui.eta, 'eta', '🚨 البوليس جاي خلال ' + Math.ceil(G.policeETA) + ' ثانية');
@@ -338,7 +340,9 @@ function updateInteract(dt) {
   const p = G.player, px = p.pos.x, pz = p.pos.z;
   interact = null;
   let label = 'اسرق', off = true, prog = 0;
-  if (p.hidden) {
+  if (p.downed) {
+    label = 'واقع'; off = true;
+  } else if (p.hidden) {
     interact = { kind: 'unhide' }; label = 'اطلع'; off = false;
     if (I.actionEdge) unhide(false);
   } else if (p.car) {
@@ -353,6 +357,8 @@ function updateInteract(dt) {
     if (!interact) for (const b of G.buyers) if (b.leaving <= 0 && Math.hypot(b.x - px, b.z - pz) < 2.6) { interact = { kind: 'buyer', b }; break; }
     if (!interact) for (const h of G.hides) if (Math.hypot(h.x - px, h.z - pz) < 1.9) { interact = { kind: 'hide', h }; break; }
     if (!interact) { const c = nearestCar(px, pz); if (c) interact = { kind: 'car', c }; }
+    // police have you at gunpoint: give up?
+    if (G.standoff) interact = { kind: 'surrender' };
     if (interact) {
       const k = interact.kind;
       if (k === 'target') {
@@ -371,6 +377,7 @@ function updateInteract(dt) {
       else if (k === 'market') { label = 'اشتري'; off = false; if (I.actionEdge) openMarket(); }
       else if (k === 'hq') { label = 'المقر'; off = false; if (I.actionEdge) openBase(); }
       else if (k === 'buyer') { label = 'بيع'; off = S().goods <= 0; if (I.actionEdge) sellGoods(interact.b); }
+      else if (k === 'surrender') { label = 'سلّم'; off = false; if (I.actionEdge) endRun('busted', 'surrender'); }
       else if (k === 'hide') { label = 'استخبى'; off = false; if (I.actionEdge) hide(interact.h); }
       else if (k === 'car') {
         const c = interact.c;
@@ -423,6 +430,26 @@ function enterSafe() {
   if (G.wanted > 0) { toast('مينفعش تدخل والبوليس وراك، هتكشف المخبأ!', 'bad'); return; }
   const p = G.player; if (p.masked) { p.masked = false; p.mask.visible = false; }
   p.hp = 100; openShop();
+}
+
+// shot down: alone you get arrested; with your crew around you lie on the ground while they fight
+function playerDown() {
+  const p = G.player;
+  if (p.car || !G.gang.length || G.wanted === 0) { endRun('busted', 'shot'); return; }
+  p.downed = true; p.downT = 0; p.h.down = 1e9; p.vel.set(0, 0, 0); stopRob(); G.hostile = true;
+  I.fire = false;
+  toast('اتصبت! رجالتك بيحموك.. لو وقعوا هيقبضوا عليك', 'bad');
+}
+function updateDowned(dt) {
+  const p = G.player;
+  animHuman(p.h, 0, dt);
+  if (!G.gang.length) { endRun('busted', 'gangDown'); return; }
+  const copsNear = G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 30);
+  p.downT = (p.downT || 0) + dt;
+  if (!copsNear && p.downT > 2) {
+    p.downed = false; p.downT = 0; p.h.down = 0; p.hp = 40; p.regenT = 4;
+    toast('رجالتك قوّموك! اهربوا بسرعة', 'good'); Snd.cash();
+  }
 }
 
 // hiding inside a dumpster: police can't see you while you're in
@@ -597,15 +624,16 @@ function menuStats() {
   $('menuStats').innerHTML = s.stats.heists > 0 ? '<span>الفلوس <b style="direction:ltr;display:inline-block">' + fmt(s.cash) + '</b></span><span>السرقات <b>' + s.stats.heists + '</b></span><span>أكبر سرقة <b style="direction:ltr;display:inline-block">' + fmt(s.stats.best) + '</b></span>' : '<span>مدينة على النيل، محلات مليانة فلوس، وبوليس صاحي.</span>';
 }
 function openMenu() { G.state = 'menu'; quiet(); menuStats(); syncToggles(); show('menu'); $('hud').classList.add('hidden'); }
-function penalty(kind) {
+function penalty(kind, why) {
   const p = G.player, s = S();
-  const fine = Math.floor(s.cash * (kind === 'wasted' ? 0.15 : 0.1)), lost = p.loot;
-  s.cash -= fine; if (kind === 'busted') { s.stats.busted++; for (const k of Object.keys(WEAPONS)) s.ammo[k] = Math.floor(s.ammo[k] / 2); }
+  const soft = why === 'surrender';
+  const fine = Math.floor(s.cash * (kind === 'wasted' ? 0.15 : soft ? 0.05 : 0.1)), lost = p.loot;
+  s.cash -= fine; if (kind === 'busted') { s.stats.busted++; if (!soft) for (const k of Object.keys(WEAPONS)) s.ammo[k] = Math.floor(s.ammo[k] / 2); }
   persist();
   const money = (v) => '<b style="color:#fff;direction:ltr;display:inline-block">' + fmt(v) + '</b>';
   return (lost > 0 ? (kind === 'busted' ? 'البوليس صادر الغنيمة اللي معاك: ' : 'الغنيمة ضاعت: ') + money(lost) + '<br>' : '') +
     (fine > 0 ? (kind === 'busted' ? 'ودفعت غرامة ' : 'ودفعت للمستشفى ') + money(fine) + '.' : 'المرة الجاية خليك أسرع، أو اقلع القناع وانت بعيد عن عينهم.') +
-    (kind === 'busted' && Object.values(s.guns).some(Boolean) ? '<br>وأخدوا نص ذخيرتك.' : '') + lostMember(kind) + lostGoods(kind);
+    (kind === 'busted' && !soft && Object.values(s.guns).some(Boolean) ? '<br>وأخدوا نص ذخيرتك.' : '') + lostMember(kind) + lostGoods(kind);
 }
 function lostMember(kind) {
   const s = S(); if (s.crew <= 0 || R() > 0.5) return '';
@@ -613,12 +641,18 @@ function lostMember(kind) {
   return '<br>' + (kind === 'busted' ? 'واتقبض على واحد من رجالتك.' : 'وواحد من رجالتك اتصاب ومشي.');
 }
 function lostGoods(kind) { const s = S(); if (kind !== 'busted' || s.goods <= 0) return ''; const n = s.goods; s.goods = 0; persist(); return '<br>والبوليس صادر البضاعة (' + n + ').'; }
-function endRun(kind) {
+const WHY = {
+  surrender: 'سلّمت نفسك من غير مقاومة، فالغرامة أخف وسابولك الذخيرة.<br>',
+  shot: 'اتصبت ومكانش معاك حد يحميك، فالبوليس قبض عليك.<br>',
+  gangDown: 'رجالتك وقعوا وانت مصاب على الأرض، فالبوليس قبض عليك.<br>',
+};
+function endRun(kind, why) {
   if (G.state !== 'play') return;
   G.state = kind; quiet(); Snd.bust();
-  $(kind === 'busted' ? 'bustTxt' : 'wastedTxt').innerHTML = penalty(kind);
+  $(kind === 'busted' ? 'bustTxt' : 'wastedTxt').innerHTML = (WHY[why] || '') + penalty(kind, why);
   if (G.player.car) exitCar();
   if (G.player.hidden) { G.player.hidden = null; G.player.h.g.visible = true; }
+  if (G.player.downed) { G.player.downed = false; G.player.h.down = 0; }
   G.player.loot = 0; if (kind === 'wasted') { S().armor = 0; persist(); }
   stopRob(); show(kind); $('hud').classList.add('hidden');
 }
@@ -626,7 +660,7 @@ function respawn() {
   const p = G.player;
   const home = S().base > 0 ? G.hq : G.safehouse;
   p.pos.set(home.x, 0.22, home.z + 1.5); p.vel.set(0, 0, 0); p.yaw = 0; camYaw = Math.PI; p.hidden = null;
-  G.policeETA = 0;
+  G.policeETA = 0; G.hostile = false; p.downed = false; p.h.down = 0;
   for (const m of G.gang) { m.h.g.position.set(home.x + rr(-2, 2), 0.22, home.z + rr(1, 3)); m.h.down = 0; }
   p.masked = false; p.mask.visible = false; p.stamina = maxStamina(); p.hp = 100; p.h.down = 0; p.h.g.visible = true;
   G.wanted = 0; G.seenT = 0; last.w = -1;
@@ -657,7 +691,7 @@ click('wOk', () => { respawn(); startPlay(); });
 
 G.hooks = {
   toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
-  busted: () => endRun('busted'), wasted: () => endRun('wasted'),
+  busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, memberShot, unhide,
 };
@@ -694,13 +728,14 @@ function frame() {
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     p.hurtT -= dt;
-    if (p.hidden) { p.vel.set(0, 0, 0); }
+    if (p.downed) { updateDowned(dt); if (G.state !== 'play') return; }
+    else if (p.hidden) { p.vel.set(0, 0, 0); }
     else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
     updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
     // gang HQ business income: per game hour (25 s)
     if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
     p.regenT = (p.regenT || 0) - dt;
-    if (p.regenT <= 0 && p.hp < 100) p.hp = Math.min(100, p.hp + (G.wanted ? 2 : 6) * dt);
+    if (p.regenT <= 0 && p.hp < 100 && !p.downed) p.hp = Math.min(100, p.hp + (G.wanted ? 2 : 6) * dt);
     if (!p.robTarget) Snd.bellOff();
     if (G.wanted > 0) {
       let sx = 0, sz = 0, sd = 1e9;
@@ -773,4 +808,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, startPlay, setWanted: (n) => setWanted(n, 'test'), enterCar, exitCar };
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, 'test'), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, 'gun'), hurtMember };

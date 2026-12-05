@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G, R, rr, clamp, WEAPONS, segEntry, los, persist } from './core.js';
 import { glowTex, canvasTex } from './world.js';
 import { Snd } from './audio.js';
-import { hurtCop, knock, scare } from './actors.js';
+import { hurtCop, knock, scare, hurtMember } from './actors.js';
 
 // ---------------------------------------------------------------- particles
 const smokeTex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -90,7 +90,7 @@ export function updatePlayerGun(dt) {
   const p = G.player, I = G.input;
   p.fireCd -= dt; p.aimT = Math.max(0, p.aimT - dt); copHitCd -= dt;
   for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && p.weapon === k;
-  if (!p.weapon || p.car || p.hidden || p.h.down > 0) { p.firedOnce = false; return; }
+  if (!p.weapon || p.car || p.hidden || p.downed || p.h.down > 0) { p.firedOnce = false; return; }
   const W = WEAPONS[p.weapon];
   if (!I.fire) { p.firedOnce = false; return; }
   p.aimT = Math.max(p.aimT, 2.5);
@@ -100,6 +100,7 @@ export function updatePlayerGun(dt) {
     p.firedOnce = true; return;
   }
   p.firedOnce = true; p.fireCd = W.rate; G.save.ammo[p.weapon]--;
+  if (!G.hostile && G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 60)) { G.hostile = true; G.hooks.toast('ضربت نار.. البوليس هيرد بالنار!', 'bad'); }
   const tg = findTarget(W.range);
   let dx, dz;
   if (tg) { dx = tg.x - p.pos.x; dz = tg.z - p.pos.z; }
@@ -133,8 +134,16 @@ export function updatePlayerGun(dt) {
 const lerpN = (a, b, t) => a + (b - a) * t;
 
 // ---------------------------------------------------------------- police shooting at the player
-export function copShot(c, hit) {
+export function copShot(c, hit, member) {
   const p = G.player, g = c.h.g;
+  if (member) {
+    const t = member.h.g.position, dx = t.x - g.position.x, dz = t.z - g.position.z, d = Math.hypot(dx, dz) || 1;
+    const mx = g.position.x + (dx / d) * 0.9 + (dz / d) * 0.31, mz = g.position.z + (dz / d) * 0.9 - (dx / d) * 0.31, my = g.position.y + 1.5;
+    flash(mx, my, mz); Snd.gun('pistol', g.position.x, g.position.z);
+    if (hit) { tracer(mx, my, mz, t.x, 1.2, t.z); Snd.hit(t.x, t.z); hurtMember(member, rr(14, 24)); }
+    else tracer(mx, my, mz, t.x + rr(-2, 2), rr(0.2, 2), t.z + rr(-2, 2));
+    return;
+  }
   const dx = p.pos.x - g.position.x, dz = p.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
   const mx = g.position.x + (dx / d) * 0.9 + (dz / d) * 0.31, mz = g.position.z + (dz / d) * 0.9 - (dx / d) * 0.31, my = g.position.y + 1.5;
   flash(mx, my, mz);
@@ -157,16 +166,17 @@ export function memberShot(m, c, hit) {
   flash(mx, my, mz);
   Snd.gun('pistol', g.position.x, g.position.z);
   scare(g.position.x, g.position.z, 30);
+  G.hostile = true;
   if (hit) { tracer(mx, my, mz, t.x, 1.3, t.z); hurtCop(c, 28); Snd.hit(t.x, t.z); }
   else tracer(mx, my, mz, t.x + rr(-2, 2), rr(0.3, 2), t.z + rr(-2, 2));
 }
 export function damagePlayer(dmg, src) {
   const p = G.player;
-  if (G.state !== 'play') return;
+  if (G.state !== 'play' || p.downed) return;
   if (src === 'car' && p.hurtT > 0) return;
   const s = G.save;
   const a = Math.min(s.armor, dmg * 0.7);
   s.armor -= a; p.hp -= dmg - a; p.hurtT = 0.6; p.regenT = 6;
   Snd.hurt(); G.hooks.hurtFlash();
-  if (p.hp <= 0) { p.hp = 0; G.hooks.wasted(); }
+  if (p.hp <= 0) { p.hp = 0; G.hooks.playerDown(); }
 }

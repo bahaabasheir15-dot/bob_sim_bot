@@ -65,7 +65,7 @@ export const G = {
   colliders: [], blocks: [], buildings: [], targets: [],
   safehouse: null, fence: null, market: null,
   civs: [], cops: [], cars: [], hides: [], hq: null, gang: [], buyers: [], dealerF: null,
-  policeETA: 0, // seconds until police reinforcements reach the scene
+  policeETA: 0, hostile: false, standoff: false, // seconds until police reinforcements reach the scene
   player: null, wanted: 0, seenT: 0, lastKnown: new THREE.Vector2(),
   tod: 18.2, // time of day in hours
   night: 0, // 0 day .. 1 night
