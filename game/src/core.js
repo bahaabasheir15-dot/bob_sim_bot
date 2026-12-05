@@ -36,7 +36,18 @@ export function groundY(x, z) {
 export function onRoad(x, z) { return groundY(x, z) === 0; }
 
 // ---------------------------------------------------------------- save
-const SAVE_KEY = 'nileheist_v1';
+const SAVE_KEY = 'nileheist_v1', PROF_KEY = 'nileheist_profiles';
+// player profiles: every player on this device has a name and an own save
+export function getProfiles() {
+  try { const p = JSON.parse(localStorage.getItem(PROF_KEY) || 'null'); if (p && p.list && p.list.length && p.list.some((x) => x.id === p.cur)) return p; } catch (e) { /* ignore */ }
+  const p = { list: [{ id: 'p1', name: 'اللاعب 1', t: Date.now() }], cur: 'p1' };
+  try { const old = localStorage.getItem(SAVE_KEY); if (old && !localStorage.getItem('nileheist_p_p1')) localStorage.setItem('nileheist_p_p1', old); localStorage.setItem(PROF_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }
+  return p;
+}
+export function setProfiles(p) { try { localStorage.setItem(PROF_KEY, JSON.stringify(p)); } catch (e) { /* ignore */ } }
+export const profKey = (id) => 'nileheist_p_' + id;
+export function peekSave(id) { try { return JSON.parse(localStorage.getItem(profKey(id)) || 'null'); } catch (e) { return null; } }
+const CUR = getProfiles().cur;
 export const defSave = () => ({
   cash: 0, up: { speed: 0, stamina: 0, bag: 0, tools: 0, contacts: 0 },
   stats: { earned: 0, heists: 0, busted: 0, best: 0, cars: 0 },
@@ -47,11 +58,13 @@ export const defSave = () => ({
   biz: { hash: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 }, coke: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 }, shabu: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 } },
   prod: { hash: 0, coke: 0, shabu: 0 },
   dist: { hash: 0, coke: 0, shabu: 0, t: 0, cash: 0 },
+  // settings: camera sensitivity, invert up/down, camera distance, auto follow, shake, button size and moved buttons
+  sens: 1, invY: false, camFar: 1, camAuto: true, shake: true, btnScale: 1, layout: {},
 });
 export function loadSave() {
   let save = defSave();
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    const s = JSON.parse(localStorage.getItem(profKey(CUR)) || 'null');
     if (s) {
       const d = defSave();
       save = Object.assign(d, s, {
@@ -64,7 +77,7 @@ export function loadSave() {
   } catch (e) { /* storage unavailable */ }
   return save;
 }
-export function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.save)); } catch (e) { /* ignore */ } }
+export function persist() { try { localStorage.setItem(profKey(CUR), JSON.stringify(G.save)); } catch (e) { /* ignore */ } }
 
 // ---------------------------------------------------------------- the shared game object
 export const G = {

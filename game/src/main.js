@@ -7,7 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
@@ -70,7 +70,7 @@ addEventListener('resize', onResize);
 const S = () => G.save;
 const capNow = () => BAG[S().up.bag];
 const maxStamina = () => 100 * (1 + 0.25 * S().up.stamina);
-let camYaw = Math.PI, camPitch = 0.3, shakeT = 0;
+let camYaw = Math.PI, camPitch = 0.3, shakeT = 0, lookIdle = 0;
 const last = {};
 
 function setWanted(n, why, eta = 20) {
@@ -438,7 +438,9 @@ touchL.addEventListener('pointermove', (e) => {
     if (d > m) { dx *= m / d; dy *= m / d; }
     I.jx = dx / m; I.jy = dy / m; ui.knob.style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === lookId) {
-    camYaw -= (e.clientX - lookP[0]) * 0.0065; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.004, 0.02, 0.9);
+    const k = S().sens || 1;
+    camYaw -= (e.clientX - lookP[0]) * 0.0065 * k; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.004 * k * (S().invY ? -1 : 1), 0.02, 0.9);
+    lookIdle = 1.3;
     lookP = [e.clientX, e.clientY];
   }
 });
@@ -733,17 +735,19 @@ function sellGoods(b) {
 
 // ---------------------------------------------------------------- camera
 const camTarget = new THREE.Vector3(), head = new THREE.Vector3(), lookAhead = new THREE.Vector3();
-let camRoll = 0, camDist = 7.5, bobT = 0;
+let camRoll = 0, camDist = 7.5, bobT = 0, colD = 7.5, shoulder = 0;
 // dynamic camera: lags behind, looks ahead in the direction of motion, leans into turns, widens with speed
 function updateCamera(dt) {
   const p = G.player, car = p.car;
   if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + 1.7, p.pos.z);
+  lookIdle -= dt;
+  const free = lookId === null && lookIdle <= 0, shk = S().shake !== false;
   const spd = car ? Math.abs(car.fwd) : Math.hypot(p.vel.x, p.vel.z);
   if (car) {
     const behind = Math.atan2(-Math.cos(car.h), -Math.sin(car.h));
     // heading follows with a lag that grows with speed, so you see the car swing in a turn
-    if (lookId === null) camYaw = angLerp(camYaw, behind, damp(Math.abs(car.fwd) > 1 ? 2.2 + Math.min(2, spd * 0.05) : 0.8, dt));
-  } else if (lookId === null && spd > 2 && Math.abs(I.jx) < 0.6 && !p.robTarget && !I.fire && !p.hidden) {
+    if (free) camYaw = angLerp(camYaw, behind, damp(Math.abs(car.fwd) > 1 ? 2.2 + Math.min(2, spd * 0.05) : 0.8, dt));
+  } else if (free && S().camAuto !== false && spd > 2 && Math.abs(I.jx) < 0.6 && !p.robTarget && !I.fire && !p.hidden) {
     camYaw = angLerp(camYaw, p.yaw + Math.PI, damp(p.sprinting ? 1.6 : 0.9, dt));
   }
   // look-ahead: aim the camera a little in front of where you are going
@@ -751,23 +755,29 @@ function updateCamera(dt) {
   const vx = car ? car.vx : p.vel.x, vz = car ? car.vz : p.vel.z, vl = Math.hypot(vx, vz) || 1;
   lookAhead.lerp(camTarget.set((vx / vl) * la, 0, (vz / vl) * la), damp(3, dt));
   head.add(lookAhead);
+  const hx = head.x, hz = head.z; // the player's own head, for the wall test
+  // over-the-shoulder on foot (more when aiming), centred in a car
+  shoulder = lerp(shoulder, car || G.indoors ? 0 : p.weapon && (p.aimT > 0 || I.fire) ? 0.8 : 0.45, damp(5, dt));
+  head.x += Math.cos(camYaw) * shoulder; head.z -= Math.sin(camYaw) * shoulder;
   // distance and height react to speed (pull back and drop lower when going fast)
   const port = innerHeight > innerWidth ? 1.2 : 1;
-  const wantD = (car ? 8.8 + spd * 0.11 : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port;
+  const wantD = (car ? 8.8 + spd * 0.11 : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port * (S().camFar || 1);
   camDist = lerp(camDist, wantD, damp(car ? 2.5 : 4, dt));
   if (G.indoors) camDist = lerp(camDist, 7, damp(4, dt));
   const pitch = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : camPitch;
   const dx = Math.sin(camYaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = Math.cos(camYaw) * Math.cos(pitch);
   let dist = camDist;
   const ex = head.x + dx * camDist, ez = head.z + dz * camDist;
-  for (const b of G.colliders) { if (b.h < head.y + dy * camDist * 0.5) continue; const t = segEntry(head.x, head.z, ex, ez, b, 0); if (t >= 0 && t * camDist < dist) dist = Math.max(1.4, t * camDist - 0.35); }
-  camTarget.set(head.x + dx * dist, head.y + dy * dist + 0.4, head.z + dz * dist);
+  for (const b of G.colliders) { if (b.h < head.y + dy * camDist * 0.5) continue; const t = segEntry(hx, hz, ex, ez, b, 0); if (t >= 0 && t * camDist < dist) dist = Math.max(1.4, t * camDist - 0.35); }
+  // walls pull the camera in fast; it eases back out slowly (no popping)
+  colD = dist < colD ? lerp(colD, dist, damp(22, dt)) : lerp(colD, dist, damp(2.5, dt));
+  camTarget.set(head.x + dx * colD, Math.max(0.7, head.y + dy * colD + 0.4), head.z + dz * colD);
   camera.position.lerp(camTarget, damp(car ? 7 : 11, dt));
   // walking/running bob
-  if (!car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.025 * Math.min(1.5, spd / 4); }
-  if (car && spd > 18) { camera.position.x += rr(-1, 1) * 0.012 * (spd - 18) / 10; camera.position.y += rr(-1, 1) * 0.012 * (spd - 18) / 10; }
-  if (shakeT > 0) { shakeT -= dt; camera.position.x += rr(-1, 1) * shakeT * 0.6; camera.position.y += rr(-1, 1) * shakeT * 0.6; }
-  camera.lookAt(head.x, head.y + 0.1, head.z);
+  if (shk && !car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.025 * Math.min(1.5, spd / 4); }
+  if (shk && car && spd > 18) { camera.position.x += rr(-1, 1) * 0.012 * (spd - 18) / 10; camera.position.y += rr(-1, 1) * 0.012 * (spd - 18) / 10; }
+  if (shakeT > 0) { shakeT -= dt; if (shk) camera.position.x += rr(-1, 1) * shakeT * 0.6; camera.position.y += rr(-1, 1) * shakeT * 0.6; }
+  camera.lookAt(head.x, head.y + (car ? 0.1 : 0.3), head.z);
   // lean into turns
   const wantRoll = car ? clamp(-car.steer * spd * 0.006 - car.slip * 0.02, -0.09, 0.09) : clamp(-I.jx * spd * 0.006, -0.03, 0.03);
   camRoll = lerp(camRoll, wantRoll, damp(4, dt));
@@ -780,7 +790,7 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['menu', 'help', 'pause', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['menu', 'help', 'pause', 'settings', 'profiles', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -960,8 +970,15 @@ function syncToggles() {
   $('mSound').textContent = s; $('pSound').textContent = s;
   $('pQual').textContent = 'الجودة: ' + (S().hq ? 'عالية' : 'خفيفة');
   $('pDrive').textContent = 'سواقة العربية: ' + (S().drive === 'btn' ? 'زراير' : 'جويستيك');
+  const f = S().camFar || 1;
+  $('sFar').textContent = 'بعد الكاميرا: ' + (f < 0.95 ? 'قريبة' : f > 1.1 ? 'بعيدة' : 'عادي');
+  $('sInv').textContent = 'فوق/تحت: ' + (S().invY ? 'معكوس' : 'عادي');
+  $('sAuto').textContent = 'الكاميرا تلف ورايا: ' + (S().camAuto === false ? 'لأ' : 'أيوه');
+  $('sShake').textContent = 'اهتزاز الكاميرا: ' + (S().shake === false ? 'مقفول' : 'شغال');
 }
+function profName() { const P = getProfiles(); return (P.list.find((x) => x.id === P.cur) || P.list[0]).name; }
 function menuStats() {
+  $('mProf').textContent = 'اللاعب: ' + profName() + ' · غيّر';
   const s = S();
   $('menuStats').innerHTML = s.stats.heists > 0 ? '<span>الفلوس <b style="direction:ltr;display:inline-block">' + fmt(s.cash) + '</b></span><span>السرقات <b>' + s.stats.heists + '</b></span><span>أكبر سرقة <b style="direction:ltr;display:inline-block">' + fmt(s.stats.best) + '</b></span>' : '<span>مدينة على النيل، محلات مليانة فلوس، وبوليس صاحي.</span>';
 }
@@ -1021,6 +1038,25 @@ click('mSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist();
 click('pSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
 click('pQual', () => { S().hq = !S().hq; persist(); applyQuality(); syncToggles(); });
 click('pResume', () => startPlay());
+click('pSet', () => openSettings('pause'));
+click('mSet', () => openSettings('menu'));
+click('mProf', () => openProfiles());
+click('setBack', () => { persist(); setBackTo === 'pause' ? openPause() : openMenu(); });
+click('sFar', () => { const v = S().camFar || 1; S().camFar = v < 0.95 ? 1 : v < 1.1 ? 1.25 : 0.82; persist(); syncToggles(); });
+click('sInv', () => { S().invY = !S().invY; persist(); syncToggles(); });
+click('sAuto', () => { S().camAuto = S().camAuto === false; persist(); syncToggles(); });
+click('sShake', () => { S().shake = S().shake === false; persist(); syncToggles(); });
+click('sLayout', () => openLayout());
+click('prBack', () => openMenu());
+click('prAdd', () => {
+  const name = $('prName').value.trim().slice(0, 16) || 'اللاعب ' + (getProfiles().list.length + 1);
+  const P = getProfiles(), id = 'p' + Date.now().toString(36);
+  P.list.push({ id, name, t: Date.now() }); P.cur = id; setProfiles(P);
+  // the new player starts fresh but keeps this device's sound/quality choice
+  const d = defSave(); d.sound = S().sound; d.hq = S().hq; d.autoQ = S().autoQ;
+  try { localStorage.setItem(profKey(id), JSON.stringify(d)); } catch (e) { /* ignore */ }
+  location.reload();
+});
 click('pDrive', () => { S().drive = S().drive === 'btn' ? 'joy' : 'btn'; persist(); syncToggles(); });
 click('pHelp', () => { helpBack = 'pause'; show('help'); });
 click('pMenu', () => openMenu());
@@ -1028,7 +1064,7 @@ click('pReset', () => show('confirm'));
 // test money (temporary, for trying everything)
 click('pMoney', () => { S().cash += 1000000; persist(); Snd.cash(); toast('+$1,000,000 للتجربة', 'money'); openPause(); });
 click('cNo', () => show('pause'));
-click('cYes', () => { const snd = S().sound, hq = S().hq; G.save = defSave(); G.save.sound = snd; G.save.hq = hq; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
+click('cYes', () => { const o = S(); G.save = defSave(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) G.save[k] = o[k]; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
 click('sBack', () => startPlay());
 click('mkBack', () => startPlay());
 click('bsBack', () => startPlay());
@@ -1073,6 +1109,118 @@ function makeSigns() {
 
 // ---------------------------------------------------------------- main loop
 let toonT = 0, menuAng = 0, mapT = 0, fpsT = 0, fpsN = 0;
+// ---------------------------------------------------------------- settings
+let setBackTo = 'menu';
+function slider(id, min, max, get, set, show) {
+  const el = $(id), fill = el.firstElementChild, knob = el.lastElementChild;
+  const upd = () => { const f = clamp((get() - min) / (max - min), 0, 1); fill.style.width = f * 100 + '%'; knob.style.left = f * 100 + '%'; $(id + 'V').textContent = show(get()); };
+  const at = (e) => { const r = el.getBoundingClientRect(); set(min + clamp((e.clientX - r.left) / r.width, 0, 1) * (max - min)); upd(); };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } el.dn = true; at(e); });
+  el.addEventListener('pointermove', (e) => { if (el.dn) at(e); });
+  const up = () => { if (el.dn) { el.dn = false; persist(); } };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  return upd;
+}
+const sensUpd = slider('sSens', 0.3, 2.5, () => S().sens || 1, (v) => { S().sens = Math.round(v * 20) / 20; }, (v) => v.toFixed(2).replace(/0$/, ''));
+const sizeUpd = slider('sSize', 0.7, 1.5, () => S().btnScale || 1, (v) => { S().btnScale = Math.round(v * 20) / 20; applyLayout(); }, (v) => Math.round(v * 100) + '%');
+function openSettings(from) { setBackTo = from; G.state = 'settings'; quiet(); syncToggles(); show('settings'); sensUpd(); sizeUpd(); }
+
+// ---------------------------------------------------------------- moveable, resizable controls
+const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bWeapon', 'bReload', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
+let laySel = null, layDrag = null;
+const hudEl = $('hud');
+function applyLayout() {
+  const L = S().layout || {}, g = S().btnScale || 1;
+  for (const id of LAY_IDS) {
+    const e = $(id);
+    if (!e.dataset.w) { const cs = getComputedStyle(e); e.dataset.w = parseFloat(cs.width) || 64; e.dataset.h = parseFloat(cs.height) || 64; e.dataset.f = parseFloat(cs.fontSize) || 15; }
+    const q = L[id] || {}, k = g * (q.s || 1), w = e.dataset.w * k, h = e.dataset.h * k;
+    e.style.width = w + 'px'; e.style.height = h + 'px'; e.style.fontSize = e.dataset.f * k + 'px';
+    if (id === 'bAct') e.firstElementChild.style.fontSize = 17 * k + 'px';
+    // a moved button leaves its (maybe scaled) group so its spot is exact on screen
+    if (!e.home) e.home = e.parentElement;
+    const want = q.x !== undefined ? hudEl : e.home; if (e.parentElement !== want) want.appendChild(e);
+    if (q.x !== undefined) Object.assign(e.style, { position: 'fixed', left: q.x * innerWidth - w / 2 + 'px', top: q.y * innerHeight - h / 2 + 'px', right: 'auto', bottom: 'auto' });
+    else Object.assign(e.style, { position: '', left: '', top: '', right: '', bottom: '' });
+  }
+}
+addEventListener('resize', () => applyLayout());
+function openLayout() {
+  G.state = 'layout'; quiet(); hideAll();
+  $('hud').classList.remove('hidden'); $('layBar').classList.remove('hidden'); document.body.classList.add('laying');
+  for (const id of LAY_IDS) $(id).classList.remove('hidden');
+  laySel = null; applyLayout();
+}
+function closeLayout() {
+  $('layBar').classList.add('hidden'); document.body.classList.remove('laying');
+  if (laySel) laySel.classList.remove('sel'); laySel = null; layDrag = null;
+  persist(); openSettings(setBackTo);
+}
+hudEl.addEventListener('pointerdown', (e) => {
+  if (G.state !== 'layout') return;
+  e.stopPropagation(); e.preventDefault();
+  const b = e.target.closest('.rb'); if (!b || !LAY_IDS.includes(b.id)) return;
+  if (laySel) laySel.classList.remove('sel'); laySel = b; b.classList.add('sel');
+  const r = b.getBoundingClientRect();
+  layDrag = { id: b.id, pid: e.pointerId, ox: e.clientX - (r.left + r.width / 2), oy: e.clientY - (r.top + r.height / 2) };
+  try { b.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+}, true);
+hudEl.addEventListener('pointermove', (e) => {
+  if (G.state !== 'layout' || !layDrag || e.pointerId !== layDrag.pid) return;
+  e.stopPropagation();
+  const L = S().layout || (S().layout = {});
+  L[layDrag.id] = Object.assign(L[layDrag.id] || {}, { x: clamp((e.clientX - layDrag.ox) / innerWidth, 0.03, 0.97), y: clamp((e.clientY - layDrag.oy) / innerHeight, 0.04, 0.97) });
+  applyLayout();
+}, true);
+const layUp = (e) => { if (G.state !== 'layout') return; e.stopPropagation(); if (layDrag && e.pointerId === layDrag.pid) layDrag = null; };
+hudEl.addEventListener('pointerup', layUp, true); hudEl.addEventListener('pointercancel', layUp, true);
+const laySize = (d) => {
+  if (!laySel) { toast('دوس على زرار الأول'); return; }
+  const L = S().layout || (S().layout = {}); const q = L[laySel.id] || (L[laySel.id] = {});
+  q.s = clamp(Math.round(((q.s || 1) + d) * 10) / 10, 0.6, 1.8); applyLayout();
+};
+click('lMinus', () => laySize(-0.1));
+click('lPlus', () => laySize(0.1));
+click('lReset', () => { S().layout = {}; applyLayout(); toast('رجعت الأماكن الأصلية'); });
+click('lDone', () => closeLayout());
+
+// ---------------------------------------------------------------- player profiles
+function openProfiles() {
+  G.state = 'profiles'; quiet(); show('profiles'); $('prName').value = '';
+  renderProfiles();
+}
+function renderProfiles() {
+  const P = getProfiles();
+  $('prList').innerHTML = P.list.map((x) => {
+    const sv = x.id === P.cur ? S() : peekSave(x.id) || {}, st = sv.stats || {};
+    const info = 'الفلوس ' + fmt(sv.cash || 0) + ' · سرقات ' + (st.heists || 0) + (sv.base ? ' · المقر مستوى ' + sv.base : '');
+    const cur = x.id === P.cur;
+    return '<div class="prow' + (cur ? ' cur' : '') + '"><div><b></b><small style="direction:rtl">' + info + '</small></div>' +
+      (cur ? '<button data-rn="' + x.id + '">غيّر الاسم</button><span style="color:var(--gold)">بتلعب دلوقتي</span>' :
+        '<button class="go" data-go="' + x.id + '">العب</button><button class="del" data-del="' + x.id + '">امسح</button>') + '</div>';
+  }).join('');
+  // names go in as text, never as markup
+  [...$('prList').querySelectorAll('.prow b')].forEach((b, i) => { b.textContent = P.list[i].name; });
+}
+$('prList').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  Snd.click(); const P = getProfiles();
+  if (b.dataset.go) { persist(); P.cur = b.dataset.go; setProfiles(P); location.reload(); return; }
+  if (b.dataset.del) {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'متأكد؟ دوس تاني'; return; }
+    P.list = P.list.filter((x) => x.id !== b.dataset.del); setProfiles(P);
+    try { localStorage.removeItem(profKey(b.dataset.del)); } catch (er) { /* ignore */ }
+    renderProfiles(); return;
+  }
+  if (b.dataset.rn) {
+    const typed = $('prName').value.trim().slice(0, 16);
+    let name = typed;
+    if (!name) { try { name = (prompt('اسم اللاعب', profName()) || '').trim().slice(0, 16); } catch (er) { name = ''; } }
+    if (!name) return;
+    const x = P.list.find((q) => q.id === b.dataset.rn); x.name = name; setProfiles(P); $('prName').value = ''; renderProfiles();
+  }
+});
+
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1119,6 +1267,8 @@ function frame() {
     }
   } else if (G.state === 'base' && (baseMode.startsWith('farm:') || baseMode === 'office')) {
     baseT -= dt; if (baseT <= 0) { baseT = 1; renderBase(); }
+  } else if (G.state === 'layout') {
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toast.className = ''; }
   } else if (G.state === 'menu') {
     arrow.visible = false;
     menuAng += dt * 0.05;
@@ -1167,7 +1317,7 @@ async function boot() {
   makePlayer(); spawnCivs(32); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
   respawn();
-  applyQuality();
+  applyQuality(); applyLayout();
   toonify(scene);
   renderer.compile(scene, camera);
   await step(100);
@@ -1177,4 +1327,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, applyLayout, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

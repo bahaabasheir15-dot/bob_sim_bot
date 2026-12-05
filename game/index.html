@@ -26,7 +26,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:#ff
 .hidden{display:none!important}
 button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #hud{position:fixed;inset:0;z-index:2;pointer-events:none}
-#hud>*{pointer-events:none}
+#hud>*{pointer-events:none}#hud>.rb{pointer-events:auto}
 #tl{position:absolute;top:calc(10px + var(--st));left:calc(12px + var(--sl));direction:ltr;display:grid;gap:6px;width:min(220px,42vw)}
 .plate{background:rgba(20,18,42,.72);border:1px solid rgba(255,200,61,.35);border-radius:12px;padding:4px 12px;backdrop-filter:blur(4px)}
 #cash{font-size:26px;font-weight:900;color:var(--gold);line-height:1.25;text-shadow:0 2px 0 rgba(0,0,0,.4)}
@@ -107,6 +107,27 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #flash{position:absolute;inset:0;box-shadow:inset 0 0 0 0 transparent}
 #flash.on{animation:siren 1s infinite}
 @keyframes siren{0%,100%{box-shadow:inset 0 0 70px 6px rgba(255,40,60,.55)}50%{box-shadow:inset 0 0 70px 6px rgba(40,110,255,.55)}}
+/* settings, profiles, layout editor */
+.set{display:grid;grid-template-columns:auto 1fr 44px;gap:12px;align-items:center;margin:12px 0}
+.set em{font-style:normal;color:var(--gold);direction:ltr;text-align:center}
+.sl{position:relative;height:34px;direction:ltr;touch-action:none;cursor:pointer}
+.sl:before{content:'';position:absolute;left:0;right:0;top:14px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+.sl i{position:absolute;left:0;top:14px;height:6px;border-radius:3px;background:var(--gold)}
+.sl b{position:absolute;top:5px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.prow{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.prow.cur{border-color:var(--gold);background:rgba(255,200,61,.12)}
+.prow div{flex:1}.prow small{display:block;opacity:.7;font-size:13px}
+.prow button{border-radius:10px;padding:8px 12px;font-weight:900;background:rgba(255,255,255,.12);color:#fff}
+.prow button.go{background:var(--gold);color:#1b1400}.prow button.del{color:var(--red)}
+.newp{display:flex;gap:8px;margin-top:10px}.newp .bigbtn{margin-top:0;width:auto;padding:0 16px}
+.newp input{flex:1;min-height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:17px;padding:0 12px;user-select:text;-webkit-user-select:text}
+#layBar{position:fixed;z-index:6;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:rgba(20,18,42,.9);border:1px solid var(--gold);border-radius:14px;padding:6px 8px;white-space:nowrap}
+#layBar span{font-size:13px;padding:0 6px}
+#layBar button{min-width:42px;height:40px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:900;font-size:15px;padding:0 10px}
+#layBar #lDone{background:var(--gold);color:#1b1400}
+body.laying #hud .rb{outline:2px dashed rgba(255,255,255,.7);outline-offset:2px}
+body.laying #hud .rb.sel{outline:3px solid var(--gold)}
+body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 /* overlays */
 .ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(180deg,rgba(20,18,42,.35),rgba(20,18,42,.88));overflow:auto}
 .card{width:min(560px,100%);background:rgba(28,24,60,.92);border:1px solid rgba(255,200,61,.35);border-radius:22px;padding:22px clamp(16px,4vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -189,7 +210,8 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
   <div class="sub">NILE HEIST</div>
   <div class="stats" id="menuStats"></div>
   <button class="bigbtn" id="mPlay">العب</button>
-  <div class="row2"><button class="bigbtn alt" id="mHelp">إزاي تلعب</button><button class="bigbtn alt" id="mSound">الصوت: شغال</button></div>
+  <button class="bigbtn alt" id="mProf">اللاعب: …</button>
+  <div class="row2"><button class="bigbtn alt" id="mHelp">إزاي تلعب</button><button class="bigbtn alt" id="mSet">الإعدادات</button></div>
   <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
 </div></div>
 
@@ -221,6 +243,8 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
     <li><b>البوليس مش بيوصل على طول</b>: بعد جرس الإنذار عندك ثواني (فوق الشاشة) تخلّص وتهرب. لو شافك عسكري قريب هيجري وراك على طول.</li>
     <li><b>البوليس</b> لما يوصلك بيوجّه السلاح ويطلب منك تسلّم (زرار <b>سلّم</b> = غرامة أخف). مش بيضرب نار غير لو انت أو رجالتك ضربتوا الأول. لو اتصبت وانت لوحدك هيقبضوا عليك، ولو رجالتك معاك هتفضل واقع لحد ما يخلّصوا على البوليس ويقوّموك، ولو وقعوا كلهم هيتقبض عليك.</li>
     <li><b>صناديق الزبالة الخضرا</b> (العين المقفولة على الخريطة): ادخل استخبى فيها لما محدش من البوليس شايفك، والنجوم هتنزل أسرع.</li>
+    <li><b>الإعدادات</b> (من القائمة أو الإيقاف): حساسية الكاميرا، عكس فوق/تحت، بعد الكاميرا، الكاميرا تلف ورا اللاعب ولا لأ، الاهتزاز، حجم الزراير. و<b>غيّر أماكن التحكم</b>: اسحب أي زرار لمكانه، واختاره ودوس + أو − عشان تكبّره أو تصغّره، وبعدين <b>حفظ</b>.</li>
+    <li><b>اللاعبين</b>: من القائمة دوس <b>اللاعب</b> وتقدر تعمل ملف لكل واحد بيلعب على الموبايل ده. كل ملف ليه فلوسه ومقره ومزارعه وإعداداته لوحده.</li>
     <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تعمير، <b>C</b> تبديل السلاح، <b>N</b> نيترو، <b>M</b> الخريطة، <b>Esc</b> إيقاف.</li>
   </ul>
   <button class="bigbtn" id="hBack">تمام</button>
@@ -230,12 +254,33 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
   <h2>واقف شوية</h2>
   <p id="pStats"></p>
   <button class="bigbtn" id="pResume">كمّل</button>
-  <div class="row2"><button class="bigbtn alt" id="pSound">الصوت: شغال</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
-  <button class="bigbtn alt" id="pDrive">سواقة العربية: جويستيك</button>
+  <div class="row2"><button class="bigbtn alt" id="pSound">الصوت: شغال</button><button class="bigbtn alt" id="pSet">الإعدادات</button></div>
   <div class="row2"><button class="bigbtn alt" id="pHelp">إزاي تلعب</button><button class="bigbtn alt" id="pMenu">القائمة</button></div>
   <button class="bigbtn alt" id="pMoney" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
   <button class="bigbtn danger" id="pReset">ابدأ من الأول</button>
 </div></div>
+
+<div id="settings" class="ov hidden"><div class="card">
+  <h2>الإعدادات</h2>
+  <div class="set"><span>حساسية الكاميرا</span><div class="sl" id="sSens"><i></i><b></b></div><em id="sSensV">1.0</em></div>
+  <div class="set"><span>حجم الزراير</span><div class="sl" id="sSize"><i></i><b></b></div><em id="sSizeV">100%</em></div>
+  <div class="row2"><button class="bigbtn alt" id="sFar">بعد الكاميرا: عادي</button><button class="bigbtn alt" id="sInv">فوق/تحت: عادي</button></div>
+  <div class="row2"><button class="bigbtn alt" id="sAuto">الكاميرا تلف ورايا: أيوه</button><button class="bigbtn alt" id="sShake">اهتزاز الكاميرا: شغال</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pDrive">سواقة العربية: جويستيك</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
+  <button class="bigbtn alt" id="mSound">الصوت: شغال</button>
+  <button class="bigbtn alt" id="sLayout">غيّر أماكن التحكم</button>
+  <button class="bigbtn" id="setBack">رجوع</button>
+</div></div>
+
+<div id="profiles" class="ov hidden"><div class="card">
+  <h2>اللاعبين</h2>
+  <p>كل لاعب ليه ملف لوحده بيتحفظ فيه تقدمه كله (الفلوس، المقر، المزارع، الإعدادات) على الجهاز ده.</p>
+  <div id="prList"></div>
+  <div class="newp"><input id="prName" maxlength="16" placeholder="اسم اللاعب الجديد"><button class="bigbtn" id="prAdd">+ لاعب جديد</button></div>
+  <button class="bigbtn alt" id="prBack">رجوع</button>
+</div></div>
+
+<div id="layBar" class="hidden"><span>اسحب أي زرار لمكانه</span><button id="lMinus">−</button><button id="lPlus">+</button><button id="lReset">الأصلي</button><button id="lDone">حفظ ✓</button></div>
 
 <div id="shop" class="ov hidden"><div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المخبأ</h2><div class="shopCash" id="shopCash">$0</div></div>
