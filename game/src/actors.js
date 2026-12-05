@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { G, R, rr, ri, pick, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
 import { mat, canvasTex } from './world.js';
 import { Snd } from './audio.js';
+import { buildHuman } from './humans.js';
 
 // ---------------------------------------------------------------- people: one skinned mesh per person
 // Every body part is rigidly bound to one bone, so a whole person is a single draw call with real joints
@@ -66,62 +67,8 @@ function partGeo([geo, c, bone, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0]) {
 }
 export function makeHuman(o) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const F = !!o.female, sk = o.skin, top = o.shirt, sl = o.sleeve || o.shirt, pa = o.pants;
-  const hx = F ? 0.088 : 0.1, shx = F ? 0.185 : 0.21;
-  const P = [];
-  // torso, hips, neck (bone 1 spine / 0 hips)
-  P.push([F ? TORSO_F : TORSO_M, top, 1, 0, 0, 0, F ? 1.08 : 1.15, 1, 0.72]);
-  if (o.jacket) { P.push([JACKET, o.jacket, 1, 0, 0, 0, 1.17, 1, 0.76]); P.push([GEO.box, top, 1, 0, 1.3, 0.125, 0.07, 0.36, 0.02]); }
-  P.push([PELVIS, pa, 0, 0, 0, 0, F ? 1.12 : 1.1, 1, 0.78]);
-  if (o.belt) P.push([GEO.box, o.belt, 0, 0, 0.99, 0, 0.36, 0.06, 0.25]);
-  P.push([GEO.neck, sk, 1, 0, 1.56, 0]);
-  for (const s of [-1, 1]) P.push([GEO.shoulder, o.jacket || sl, 1, s * (shx - 0.012), 1.455, 0, 0.95, 0.85, 0.95]);
-  // head (bone 2)
-  const HY = 1.715;
-  P.push([GEO.head, sk, 2, 0, HY, 0, 0.9, 1.08, 1]);
-  P.push([GEO.jaw, sk, 2, 0, HY - 0.055, 0.018, 0.82, 0.8, 0.95]);
-  P.push([GEO.nose, o.skinD || sk, 2, 0, HY - 0.005, 0.113]);
-  for (const s of [-1, 1]) {
-    P.push([GEO.ear, sk, 2, s * 0.105, HY, -0.005, 0.5, 1, 0.8]);
-    P.push([GEO.eyeW, '#f2eee6', 2, s * 0.04, HY + 0.025, 0.093]);
-    P.push([GEO.eye, '#20140c', 2, s * 0.04, HY + 0.025, 0.108]);
-    P.push([GEO.box, o.hair || '#2a1d14', 2, s * 0.042, HY + 0.058, 0.1, 0.05, 0.012, 0.015, -s * 0.12]);
-  }
-  P.push([GEO.box, F ? '#a8434d' : '#6b3e33', 2, 0, HY - 0.07, 0.098, 0.05, 0.012, 0.012]);
-  if (o.beard) P.push([GEO.jaw, o.beard, 2, 0, HY - 0.07, 0.03, 0.86, 0.72, 0.92]);
-  if (o.mustache) P.push([GEO.box, o.mustache, 2, 0, HY - 0.045, 0.105, 0.075, 0.018, 0.02]);
-  if (o.hair && !o.scarf) { P.push([GEO.hairCap, o.hair, 2, 0, HY + 0.03, -0.012, 0.95, 1, 1.02]); P.push([GEO.hairBack, o.hair, 2, 0, HY + 0.005, -0.004, 0.96, 1.05, 1.02]); }
-  if (o.longHair) P.push([GEO.hairLong, o.hair, 2, 0, HY - 0.12, -0.075, 1.15, 1, 0.55]);
-  if (o.scarf) { P.push([GEO.scarf, o.scarf, 2, 0, HY + 0.005, -0.02, 0.88, 1.1, 0.92]); P.push([GEO.scarf, o.scarf, 1, 0, 1.5, -0.01, 1.25, 0.5, 0.9]); }
-  if (o.cap) { P.push([GEO.capTop, o.cap, 2, 0, HY + 0.11, 0]); P.push([GEO.brim, o.cap, 2, 0, HY + 0.08, 0.13]); if (o.badge) P.push([GEO.box, o.badge, 2, 0, HY + 0.12, 0.128, 0.04, 0.035, 0.01]); }
-  if (o.kufi) P.push([GEO.hairCap, o.kufi, 2, 0, HY + 0.045, -0.008, 0.98, 0.85, 1.02]);
-  if (o.glasses) for (const s of [-1, 1]) P.push([GEO.box, '#0b0b0e', 2, s * 0.042, HY + 0.025, 0.112, 0.05, 0.03, 0.01]);
-  if (o.earrings) for (const s of [-1, 1]) P.push([GEO.sph, o.earrings, 2, s * 0.108, HY - 0.04, 0, 0.012, 0.018, 0.012]);
-  if (o.necklace) P.push([GEO.box, o.necklace, 1, 0, 1.47, 0.1, 0.12, 0.012, 0.02]);
-  if (o.robe) P.push([ROBE, o.robe, 1, 0, 0, 0, 1, 1, 0.82]);
-  if (o.skirt) P.push([SKIRT, o.skirt, 0, 0, 0, 0, 1, 1, 0.85]);
-  // legs: thigh on 3/4, shin + shoe on 5/6
-  for (const [s, t, k] of [[-1, 3, 5], [1, 4, 6]]) {
-    P.push([GEO.thigh, pa, t, s * hx, 0.95, 0]);
-    P.push([GEO.shin, o.socks || pa, k, s * hx, 0.51, 0]);
-    P.push([GEO.shoe, o.shoes, k, s * hx, 0.06, 0.05, 1, 0.8, 1]);
-  }
-  // arms: upper on 7/8, forearm + hand on 9/10
-  for (const [s, u, f] of [[-1, 7, 9], [1, 8, 10]]) {
-    P.push([GEO.upper, o.jacket || sl, u, s * shx, 1.47, 0]);
-    P.push([GEO.fore, o.shortSleeve ? sk : o.jacket || sl, f, s * shx, 1.18, 0]);
-    P.push([GEO.hand, sk, f, s * shx, 0.89, 0.005, 0.85, 1.3, 0.65]);
-  }
-  const geo = mergeGeometries(P.map(partGeo));
-  const mesh = new THREE.SkinnedMesh(geo, humanMat);
-  mesh.castShadow = o.shadow !== false; mesh.frustumCulled = false;
-  const bones = BONES.map(() => new THREE.Bone());
-  BONES.forEach(([par, x, y, z], i) => {
-    bones[i].position.set(i === 3 || i === 4 ? x * (hx / 0.1) : i === 7 || i === 8 ? x * (shx / 0.21) : x, y, z);
-    if (par >= 0) bones[par].add(bones[i]);
-  });
-  mesh.add(bones[0]); bones[0].updateMatrixWorld(true);
-  mesh.bind(new THREE.Skeleton(bones));
+  if (o.socks && !o.legs) { o.legs = o.socks; o.hem = 0.45; }
+  const { mesh, bones } = buildHuman(o);
   body.add(mesh);
   return { g, body, mesh, bones, spine: bones[1], head: bones[2], legL: bones[3], legR: bones[4], kneeL: bones[5], kneeR: bones[6], armL: bones[7], armR: bones[8], elbowL: bones[9], elbowR: bones[10], phase: R() * TAU, robe: !!(o.robe || o.skirt), down: 0, stepT: 0 };
 }
@@ -179,7 +126,7 @@ export function exclaim() { const s = new THREE.Sprite(new THREE.SpriteMaterial(
 
 // ---------------------------------------------------------------- player
 export function makePlayer() {
-  const h = makeHuman({ shirt: '#e9e4da', jacket: '#20232c', pants: '#2b4a7a', skin: '#b07a52', skinD: '#9c6a46', hair: '#1b130d', shoes: '#f2f2f2', beard: '#1b130d' });
+  const h = makeHuman({ shirt: '#e9e4da', jacket: '#262a33', pants: '#2b4a7a', jeans: true, skin: '#b07a52', hair: '#1b130d', shoes: '#f2f2f2', beard: '#1b130d', watch: true });
   const mk = new THREE.Group(); h.head.add(mk);
   const m = new THREE.Mesh(GEO.mask, mat('#0e0e12', { roughness: 0.9 })); m.position.set(0, 0.15, 0.005); m.scale.set(0.95, 1.12, 1.05); mk.add(m);
   const slit = new THREE.Mesh(GEO.box, mat('#c8946c')); slit.scale.set(0.17, 0.04, 0.04); slit.position.set(0, 0.17, 0.11); mk.add(slit);
@@ -201,12 +148,12 @@ const SKIN = ['#8d5a3b', '#b07a52', '#c99673', '#6e4630', '#d4a582'];
 export function spawnCivs(n) {
   for (let k = 0; k < n; k++) {
     const type = R();
-    const o = { skin: pick(SKIN), shoes: pick(['#3a2e26', '#1c1c1c', '#6b4a2e']), shadow: false };
+    const o = { skin: pick(SKIN), shoes: pick(['#3a2e26', '#1c1c1c', '#6b4a2e', '#f2f2f2']), shadow: false, collar: R() < 0.4, pattern: R() < 0.2 ? pick(['stripes', 'plaid']) : null, stubble: R() < 0.4 ? '#1b130d' : null, heavy: R() < 0.2 };
     const grey = R() < 0.3;
-    if (type < 0.28) Object.assign(o, { shirt: pick(['#f2ece0', '#7fa6c8', '#9a7a55', '#d8d2c4']), robe: pick(['#f2ece0', '#7fa6c8', '#9a7a55', '#4a5a72', '#b8c4c8']), pants: '#5a5146', kufi: R() < 0.5 ? '#f7f4ea' : null, hair: grey ? '#9a958c' : '#2a2018', mustache: grey ? '#b5afa5' : '#2a2018', beard: R() < 0.3 ? (grey ? '#c8c2b8' : '#2a2018') : null });
+    if (type < 0.28) Object.assign(o, { shirt: pick(['#f2ece0', '#7fa6c8', '#9a7a55', '#d8d2c4']), robe: pick(['#f2ece0', '#7fa6c8', '#9a7a55', '#4a5a72', '#b8c4c8']), trim: R() < 0.4 ? '#c9a24a' : null, pants: '#5a5146', kufi: R() < 0.5 ? '#f7f4ea' : null, hair: grey ? '#9a958c' : '#2a2018', mustache: grey ? '#b5afa5' : '#2a2018', beard: R() < 0.3 ? (grey ? '#c8c2b8' : '#2a2018') : null });
     else if (type < 0.52) Object.assign(o, { female: true, shirt: pick(['#9a4a72', '#2f6f93', '#b8783c', '#5a5a8a', '#3f8a6a']), robe: pick(['#2a2840', '#5a466e', '#2f5a52', '#7a2f45', '#1f3a5a']), pants: '#262434', scarf: pick(['#e0607d', '#f2c04a', '#4a8fd0', '#f7f0e2', '#7a4d8e', '#2fa38a']) });
     else if (type < 0.66) Object.assign(o, { female: true, shirt: pick(['#ffffff', '#f08080', '#7fd0ff', '#ffd166']), skirt: pick(['#2b3f66', '#7a2f45', '#3a3a3a']), pants: '#d9b8a0', socks: '#c9a088', hair: pick(['#1b130d', '#4a2a18']), longHair: true, shortSleeve: true });
-    else Object.assign(o, { shirt: pick(['#e85a48', '#3d8ae8', '#f2d050', '#ffffff', '#4fc07f', '#f08a3f', '#8a5ae0']), jacket: R() < 0.3 ? pick(['#2a2a30', '#5a4632', '#2f4a6a']) : null, pants: pick(['#2b4a7a', '#3a3a3a', '#7a6650', '#d8cfb8']), hair: '#1b130d', shortSleeve: R() < 0.5, mustache: R() < 0.3 ? '#1b130d' : null });
+    else Object.assign(o, { shirt: pick(['#e85a48', '#3d8ae8', '#f2d050', '#ffffff', '#4fc07f', '#f08a3f', '#8a5ae0']), jacket: R() < 0.3 ? pick(['#2a2a30', '#5a4632', '#2f4a6a']) : null, pants: pick(['#2b4a7a', '#3a3a3a', '#7a6650', '#d8cfb8', '#34507f']), hair: pick(['#1b130d', '#2a1d14', '#120c08']), logo: R() < 0.3 ? '#fff' : null, shortSleeve: R() < 0.5, mustache: R() < 0.3 ? '#1b130d' : null });
     const h = makeHuman(o);
     const b = pick(G.blocks);
     const c = { h, b, t: R() * 100, dir: R() < 0.5 ? 1 : -1, speed: rr(1.1, 1.6), see: 0, cool: 0, ex: exclaim(), flee: 0, panic: 0 };
@@ -259,7 +206,7 @@ export function updateCivs(dt, playing) {
 // ---------------------------------------------------------------- police on foot
 const lightRed = new THREE.MeshBasicMaterial({ color: 0xff2a3a }), lightBlue = new THREE.MeshBasicMaterial({ color: 0x2a6cff });
 export function spawnCop(x, z, state = 'patrol') {
-  const h = makeHuman({ shirt: '#f4f4f0', pants: '#1c1f2c', skin: pick(SKIN), shoes: '#111', cap: '#14161f', badge: '#e8c14a', belt: '#14161f', mustache: R() < 0.6 ? '#1b130d' : null, hair: '#1b130d', glasses: R() < 0.25 });
+  const h = makeHuman({ shirt: '#f4f4f0', pants: '#1c1f2c', skin: pick(SKIN), shoes: '#111', cap: '#14161f', badge: '#e8c14a', belt: '#14161f', police: true, collar: true, mustache: R() < 0.6 ? '#1b130d' : null, stubble: '#1b130d', hair: '#1b130d', glasses: R() < 0.25 });
   const l = new THREE.Mesh(GEO.box, lightBlue); l.scale.set(0.08, 0.06, 0.08); l.position.set(0.17, 0.3, 0.06); h.spine.add(l);
   const gun = makeGun('pistol'); holdInHand(h, gun);
   const c = { h, state, node: nearestNode(x, z), prev: null, ex: exclaim(), lightM: l, gun, see: false, sightT: 0, stuckT: 0, lastP: new THREE.Vector2(x, z), wander: null, wanderT: 0, catchT: 0, hp: 100, fireT: rr(0.5, 1.5), dead: 0 };
@@ -419,10 +366,10 @@ export function idleDealer(dt) {
 
 // ---------------------------------------------------------------- gang members
 const GANG_LOOK = [
-  { shirt: '#c22d36', jacket: '#1d1e24', pants: '#2a2a2e', beard: '#1b130d', hair: '#1b130d' },
+  { shirt: '#c22d36', jacket: '#1d1e24', pants: '#2a2a2e', logo: '#fff', beard: '#1b130d', hair: '#1b130d' },
   { shirt: '#c22d36', pants: '#3a3226', mustache: '#1b130d', hair: '#1b130d', shortSleeve: true },
   { shirt: '#1d1e24', jacket: '#5a1c22', pants: '#1d1e24', hair: '#2a1d14', glasses: true },
-  { shirt: '#c22d36', pants: '#2b3f66', beard: '#2a1d14', kufi: '#c22d36' },
+  { shirt: '#c22d36', pants: '#2b3f66', jeans: true, beard: '#2a1d14', kufi: '#c22d36', heavy: true },
   { shirt: '#1d1e24', jacket: '#c22d36', pants: '#2a2a2e', hair: '#1b130d' },
   { shirt: '#c22d36', jacket: '#3a3a40', pants: '#3a3a40', mustache: '#1b130d', hair: '#1b130d', glasses: true },
 ];
