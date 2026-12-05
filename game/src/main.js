@@ -645,6 +645,8 @@ click('pResume', () => startPlay());
 click('pHelp', () => { helpBack = 'pause'; show('help'); });
 click('pMenu', () => openMenu());
 click('pReset', () => show('confirm'));
+// test money (temporary, for trying everything)
+click('pMoney', () => { S().cash += 1000000; persist(); Snd.cash(); toast('+$1,000,000 للتجربة', 'money'); openPause(); });
 click('cNo', () => show('pause'));
 click('cYes', () => { const snd = S().sound, hq = S().hq; G.save = defSave(); G.save.sound = snd; G.save.hq = hq; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
 click('sBack', () => startPlay());
