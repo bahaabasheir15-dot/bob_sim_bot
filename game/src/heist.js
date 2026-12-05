@@ -7,7 +7,7 @@
 //   Leave them alone and they press the silent alarm (+1 star).
 import * as THREE from 'three';
 import { G, R, rr, clamp, los, TAU } from './core.js';
-import { mat, canvasTex } from './world.js';
+import { mat, canvasTex, inRoom } from './world.js';
 import { makeHuman, animHuman, pose } from './actors.js';
 import { Snd } from './audio.js';
 
@@ -43,15 +43,18 @@ export function setupHeist() {
     grp.updateMatrixWorld(true);
     const atm = t.type === 'atm';
     // camera
-    const c = makeCCTV(); c.g.position.set(atm ? -1.0 : -2.05, atm ? 2.55 : 3.0, 0.27); c.g.rotation.y = atm ? 0.35 : 0.3; grp.add(c.g);
-    t.cctv = { ...c, ok: true, w: wpos(grp, c.g.position.x, c.g.position.y, 0.6) };
+    const r = t.room, c = makeCCTV();
+    if (r) { c.g.position.set(r.H - 0.15, 2.8, -0.35); c.g.rotation.y = Math.PI + 0.6; c.head.rotation.x = 0.35; } // inside, up in the front corner, watching the counter
+    else { c.g.position.set(-1.0, 2.55, 0.27); c.g.rotation.y = 0.35; }
+    grp.add(c.g); c.g.updateMatrixWorld(true);
+    t.cctv = { ...c, ok: true, w: c.head.getWorldPosition(new THREE.Vector3()) };
     // fuse box (not on the ATMs)
     if (!atm) {
-      const f = makeFuse(), fx = t.type === 'bank' ? -3.2 : -3.0; f.g.position.set(fx, 1.3, 0.12); grp.add(f.g);
+      const f = makeFuse(), fx = r ? -r.H - 0.7 : -3.0; f.g.position.set(fx, 1.3, 0.12); grp.add(f.g);
       t.fuse = { ...f, w: wpos(grp, fx, 0, 0.9), cut: 0, prog: 0 };
       // the cashier
       const h = makeHuman({ female: R() < 0.4, skin: SKINS[Math.floor(R() * SKINS.length)], shirt: t.type === 'bank' ? '#2a3550' : t.type === 'jewel' ? '#1d1d22' : '#b8462e', pants: '#24242a', shoes: '#111', hair: '#1b130d', shadow: false });
-      const lp = t.type === 'kiosk' ? [0.3, 0, 0.55] : t.type === 'bank' ? [1.0, 0, 0.95] : [1.75, 0, 0.75];
+      const lp = r ? [t.type === 'kiosk' ? -0.4 : t.type === 'bank' ? -r.H + 3.2 : 0, 0, -r.D + 0.72] : [0.3, 0, 0.55]; // behind the counter
       const w = wpos(grp, ...lp); h.g.position.set(w.x, 0.22, w.z); h.g.rotation.y = Math.atan2(t.nx, t.nz);
       G.scene.add(h.g);
       t.clerk = { h, scared: 0, silent: 0, done: false };
@@ -100,7 +103,7 @@ export function updateHeist(dt) {
     k.h.g.visible = d < 90;
     if (d > 60) continue;
     // a gun pointed at them, close and in sight: they cower
-    if (aiming && d < 9 && los(p.pos.x, p.pos.z, k.h.g.position.x, k.h.g.position.z)) { if (k.scared <= 0) G.hooks.toast('الكاشير رفع إيده.. مش هيضرب إنذار', 'good'); k.scared = 12; }
+    if (aiming && d < 9 && (inRoom(t, p.pos.x, p.pos.z, -0.3) || los(p.pos.x, p.pos.z, k.h.g.position.x, k.h.g.position.z))) { if (k.scared <= 0) G.hooks.toast('الكاشير رفع إيده.. مش هيضرب إنذار', 'good'); k.scared = 12; }
     k.scared = Math.max(0, k.scared - dt);
     // being robbed and not scared: the silent alarm
     const robbing = p.robTarget === t || (p.crack && p.crack.t === t);

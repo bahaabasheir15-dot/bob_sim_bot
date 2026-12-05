@@ -189,8 +189,8 @@ export function buildWorld(scene, renderer) {
       const roof = col('#5a5650');
       // plain textured box: shown far away (and casts the shadow), the kit walls cover it near the camera
       const I = 0.25;
-      walls[style].box(L.x0 + I, 0.22, L.z0 + I, L.x1 - I, hh + 0.4, L.z1 - I, tint, { su: 1 / 8, sv: 1 / 12, colTop: roof });
       const B = Object.assign({}, L, { h: hh + 1, block: b, used: false, style, kit, floors });
+      B.core = [L.x0 + I, L.z0 + I, L.x1 - I, hh + 0.4, L.z1 - I, tint, roof]; // emitted after the shops cut their rooms
       G.buildings.push(B); G.colliders.push(B);
       for (let k = ri(1, 3); k > 0; k--) props.tanks.push([rr(L.x0 + 1.2, L.x1 - 1.2), hh + 0.4, rr(L.z0 + 1.2, L.z1 - 1.2)]);
       for (let k = ri(0, 3); k > 0; k--) props.acs.push([rr(L.x0 + 1, L.x1 - 1), hh + 0.4, rr(L.z0 + 1, L.z1 - 1), R() * TAU]);
@@ -219,7 +219,6 @@ export function buildWorld(scene, renderer) {
       }
     }
   }
-  for (let s = 0; s < 2; s++) { const m = walls[s].mesh(facades[s]); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   const st = stone.mesh(plain); st.receiveShadow = true; st.castShadow = true; scene.add(st);
   const tileMap = rep(canvasTex(256, 256, (g) => {
@@ -294,6 +293,14 @@ export function buildWorld(scene, renderer) {
 
   buildPlaces(scene, plain);
   placeTargets(scene);
+  // building cores (plain textured boxes seen far away), with the walk-in shop rooms cut out of the ground floor
+  for (const B of G.buildings) {
+    const [x0, z0, x1, y1, z1, tint, roof] = B.core, o = { su: 1 / 8, sv: 1 / 12, colTop: roof }, w = walls[B.style];
+    if (!B.room) { w.box(x0, 0.22, z0, x1, y1, z1, tint, o); continue; }
+    for (const q of cutRect({ x0, z0, x1, z1 }, B.room.rect)) w.box(q.x0, 0.22, q.z0, q.x1, 3.22, q.z1, tint, { su: 1 / 8, sv: 1 / 12, top: false });
+    w.box(x0, 3.22, z0, x1, y1, z1, tint, { ...o, ov: 3 / 12 });
+  }
+  for (let s = 0; s < 2; s++) { const m = walls[s].mesh(facades[s]); m.castShadow = true; m.receiveShadow = true; scene.add(m); }
   placeHides(scene, plain);
   addTrafficLights();
   buildKitCity(scene);
@@ -416,6 +423,18 @@ function buildPlaces(scene, plain) {
 // ---------------------------------------------------------------- targets
 const faceN = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
 const TEX_SIGN = {};
+// rectangle A minus rectangle C (axis aligned): up to four pieces
+export function cutRect(A, C) {
+  const x0 = Math.max(A.x0, C.x0), x1 = Math.min(A.x1, C.x1), z0 = Math.max(A.z0, C.z0), z1 = Math.min(A.z1, C.z1);
+  if (x1 <= x0 || z1 <= z0) return [A];
+  const out = [{ x0: A.x0, z0: A.z0, x1: x0, z1: A.z1 }, { x0: x1, z0: A.z0, x1: A.x1, z1: A.z1 }, { x0, z0: A.z0, x1, z1: z0 }, { x0, z0: z1, x1, z1: A.z1 }];
+  return out.filter((q) => q.x1 - q.x0 > 0.01 && q.z1 - q.z0 > 0.01);
+}
+// walk-in shop rooms: width along the street (whole 2 m kit modules) and depth into the building
+const ROOM = { kiosk: { w: 4, d: 3.2 }, jewel: { w: 6, d: 4.5 }, bank: { w: 8, d: 5.5 } };
+// position in the room's own frame: x along the shop front, z out of it (inside the room z < 0)
+export function roomLocal(t, x, z) { const r = t.room, dx = x - r.cx, dz = z - r.cz; return [dx * r.nz - dz * r.nx, dx * r.nx + dz * r.nz]; }
+export function inRoom(t, x, z, m = 0) { if (!t.room) return false; const [lx, lz] = roomLocal(t, x, z); return Math.abs(lx) < t.room.H - m && lz < -m && lz > -t.room.D + m; }
 function placeTargets(scene) {
   const want = [['bank', 4], ['jewel', 7], ['atm', 9], ['kiosk', 12]];
   const pool = shuffle(G.buildings.slice());
@@ -427,14 +446,32 @@ function placeTargets(scene) {
       if (got >= n) break;
       if (b.used) continue;
       const f = pick(b.faces), [nx, nz] = faceN[f];
-      const cx = nx ? (nx > 0 ? b.x1 : b.x0) : (b.x0 + b.x1) / 2;
-      const cz = nz ? (nz > 0 ? b.z1 : b.z0) : (b.z0 + b.z1) / 2;
-      const dOff = type === 'kiosk' ? 2.0 : 1.3; // the kiosk's counter stands out on the pavement
+      let cx = nx ? (nx > 0 ? b.x1 : b.x0) : (b.x0 + b.x1) / 2;
+      let cz = nz ? (nz > 0 ? b.z1 : b.z0) : (b.z0 + b.z1) / 2;
+      let room = null;
+      if (ROOM[type]) {
+        // the room takes whole kit modules of this face, as near the middle as they fit
+        const s = faceStart(b, f), deep = nx ? b.x1 - b.x0 : b.z1 - b.z0;
+        const Wd = Math.min(ROOM[type].w, s.len - 4), D = Math.min(ROOM[type].d, deep - 2);
+        const a0 = clamp(2 * Math.round((s.len - Wd) / 4), 2, s.len - Wd - 2), am = a0 + Wd / 2;
+        cx = s.ox + s.ax * am; cz = s.oz + s.az * am;
+        const H = Wd / 2, tx = nz, tz = -nx;
+        const xs = [cx + tx * H, cx - tx * H, cx + tx * H - nx * D, cx - tx * H - nx * D], zs = [cz + tz * H, cz - tz * H, cz + tz * H - nz * D, cz - tz * H - nz * D];
+        room = { f, a0, a1: a0 + Wd, cx, cz, nx, nz, H, D, rect: { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) } };
+      }
+      const dOff = 1.3;
       const door = { x: cx + nx * dOff, z: cz + nz * dOff };
-      if (G.targets.some((t) => Math.hypot(t.x - door.x, t.z - door.z) < 22)) continue;
+      if (G.targets.some((t) => Math.hypot(t.ox - door.x, t.oz - door.z) < 22)) continue;
       if (avoid.some((a) => Math.hypot(door.x - a.x, door.z - a.z) < 30)) continue;
       b.used = true; got++;
-      G.targets.push(makeTarget(scene, type, cx, cz, nx, nz, door));
+      if (room) {
+        b.room = room;
+        // the building's collider becomes the lot minus the room
+        const i = G.colliders.indexOf(b);
+        if (i >= 0) G.colliders.splice(i, 1);
+        for (const q of cutRect(b, room.rect)) G.colliders.push({ ...q, h: b.h });
+      }
+      G.targets.push(makeTarget(scene, type, cx, cz, nx, nz, door, room));
     }
   }
 }
@@ -455,12 +492,94 @@ function shopSignTex(type, name, css) {
     g.fillText(name, (W - isz - 30) / 2 + 6, H / 2 + 4);
   });
 }
-function makeTarget(scene, type, cx, cz, nx, nz, door) {
+const inMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+const goods = ['#d23b3b', '#f2c230', '#3a8fd2', '#3fae5a', '#f07a2a', '#e8e2d0', '#8a3fbf', '#2a2a30'];
+// the inside of a walk-in shop, in the shop's own frame (x along the front, z out of it, floor at 0)
+function shopInterior(type, H, D, tt) {
+  const g = new Geo(), C = [], gems = [];
+  const floorC = col(type === 'bank' ? '#d8d2c6' : type === 'jewel' ? '#2b2530' : '#bfb4a2'), wallC = col(type === 'bank' ? '#e9e2d2' : type === 'jewel' ? '#efe2c8' : '#e6dcc4');
+  const wood = col(type === 'kiosk' ? '#b08850' : '#6a4a32'), dark = col('#2a2a30'), T = 0.12;
+  g.box(-H, 0, -D, H, 0.02, 0, floorC, { tu: 0.5 });
+  // walls: back, left, right
+  g.box(-H, 0, -D, H, 3.0, -D + T, wallC); g.box(-H, 0, -D, -H + T, 3.0, 0, wallC); g.box(H - T, 0, -D, H, 3.0, 0, wallC);
+  g.box(-H, 0, -D + T, H, 0.14, -D + T + 0.02, dark); // skirting
+  // ceiling (seen from below) and the front header over the glass
+  const cl = col('#f4f0e6'), y = 3.0;
+  g.quad([-H, y, -D], [H, y, -D], [H, y, 0], [-H, y, 0], [0, -1, 0], [0, 0], [1, 0], [1, 1], [0, 1], cl);
+  g.box(-H, 2.55, -0.18, H, 3.0, 0.04, col('#2b2b33'));
+  g.box(-H, 0, -0.18, -0.8, 0.12, 0.04, dark); g.box(0.8, 0, -0.18, H, 0.12, 0.04, dark);
+  g.box(-0.9, 0, -0.16, -0.8, 2.55, 0.02, dark); g.box(0.8, 0, -0.16, 0.9, 2.55, 0.02, dark); // door frame
+  const box = (x0, y0, z0, x1, y1, z1, c, solid = true) => { g.box(x0, y0, z0, x1, y1, z1, c); if (solid) C.push([x0, z0, x1, z1, y1]); };
+  const shelf = (x0, z0, x1, z1, h, rows) => {
+    box(x0, 0, z0, x1, h, z1, wood);
+    const along = x1 - x0 > z1 - z0;
+    for (let r = 0; r < rows; r++) {
+      const yy = 0.35 + r * ((h - 0.4) / rows);
+      g.box(x0, yy - 0.03, z0, x1, yy, z1, col('#d8d0c0'));
+      const len = along ? x1 - x0 : z1 - z0;
+      for (let u = 0.08; u < len - 0.15; u += rr(0.16, 0.3)) {
+        const w = rr(0.09, 0.16), hh = rr(0.14, 0.3), c = col(pick(goods));
+        if (along) g.box(x0 + u, yy, z0 + 0.04, x0 + u + w, yy + hh, z1 + 0.06, c);
+        else g.box(x0 - 0.06, yy, z0 + u, x1 + 0.06, yy + hh, z0 + u + w, c);
+      }
+    }
+  };
+  const cz0 = -D + 1.15, cz1 = -D + 1.65; // the counter; the cashier stands between it and the back wall
+  if (type === 'kiosk') {
+    shelf(-H + 0.15, -D + T, H - 0.15, -D + 0.45, 2.3, 4);
+    box(-H + 0.2, 0, cz0, H - 0.9, 1.0, cz1, wood); g.box(-H + 0.15, 1.0, cz0 - 0.05, H - 0.85, 1.05, cz1 + 0.05, col('#e8d9b0'));
+    g.box(-H + 0.5, 1.05, cz0 + 0.1, -H + 0.85, 1.3, cz0 + 0.4, dark); // till
+    shelf(-H + T, cz1 + 0.35, -H + 0.5, -0.3, 1.6, 3); // snack rack along the side wall
+    box(H - 0.75, 0, cz1 + 0.25, H - T, 1.9, cz1 + 0.95, col('#d9dee4')); g.box(H - 0.78, 0.15, cz1 + 0.3, H - 0.74, 1.8, cz1 + 0.9, col('#7fc8e8')); // fridge
+  } else if (type === 'jewel') {
+    g.box(-H + T, 1.0, -D + T, H - T, 2.4, -D + T + 0.03, col('#c9a14a'));
+    shelf(-H + 0.3, -D + T, -H + 1.4, -D + 0.45, 2.1, 3); shelf(H - 1.4, -D + T, H - 0.3, -D + 0.45, 2.1, 3);
+    box(-H + 0.3, 0, cz0, H - 0.3, 0.9, cz1, wood);
+    for (const x of [-1.6, -0.6, 0.6, 1.6]) if (Math.abs(x) < H - 0.4) gems.push([x, 1.0, (cz0 + cz1) / 2]);
+    for (const sx of [-1, 1]) {
+      const x0 = sx < 0 ? -H + T : H - 0.75, x1 = sx < 0 ? -H + 0.75 : H - T;
+      box(x0, 0, cz1 + 0.6, x1, 0.9, -0.5, wood);
+      for (let zz = cz1 + 0.9; zz < -0.7; zz += 0.7) gems.push([(x0 + x1) / 2, 1.0, zz]);
+    }
+  } else {
+    // bank: marble lobby, teller counter with a glass screen, the vault door behind
+    g.box(-H + T, 0.02, -D + T, H - T, 0.03, cz0, col('#b8b0a2'));
+    box(-H + T, 0, cz0, H - T - 1.1, 1.1, cz1, col('#8a7a66')); g.box(-H + T, 1.1, cz0 - 0.05, H - T - 1.05, 1.16, cz1 + 0.05, col('#e8e2d6'));
+    box(H - T - 0.1, 0, cz0, H - T, 1.1, cz1, col('#8a7a66'));
+    for (let x = -H + 1.2; x < H - 1.4; x += 1.9) g.box(x, 1.16, (cz0 + cz1) / 2 - 0.02, x + 0.06, 2.4, (cz0 + cz1) / 2 + 0.02, dark);
+    g.box(-H + 0.8, 0.4, -D + T, -H + 2.6, 2.6, -D + T + 0.12, col('#6d7480')); // vault door
+    for (let k = 0; k < 4; k++) g.box(H - 2.6 + k * 0.5, 0, -0.9, H - 2.5 + k * 0.5, 1.0, -0.8, col('#c9a14a')); // queue posts
+    box(-H + T, 0, -1.6, -H + 0.6, 0.48, -0.5, col('#3b4a6a')); // bench
+  }
+  return { g, C, gems, glassZ: -0.08 };
+}
+function makeTarget(scene, type, cx, cz, nx, nz, door, room) {
   const tt = TT[type];
   const grp = new THREE.Group(); grp.position.set(cx, 0.22, cz); grp.rotation.y = Math.atan2(nx, nz); scene.add(grp);
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: 0.05, metalness: 0.8, emissive: tt.color, emissiveIntensity: 0.4 });
-  const front = new THREE.Mesh(new THREE.BoxGeometry(type === 'atm' ? 1.6 : 4.6, type === 'atm' ? 2.2 : 3, 0.3), glass);
-  front.position.set(0, type === 'atm' ? 1.1 : 1.5, 0.12); grp.add(front);
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1a1d26, roughness: 0.05, metalness: 0.8, emissive: tt.color, emissiveIntensity: 0.4, transparent: !!room, opacity: room ? 0.28 : 1, depthWrite: !room });
+  let front, inside = null, x = door.x, z = door.z, lamp = null;
+  const toW = (lx, lz) => [cx + nz * lx + nx * lz, cz - nx * lx + nz * lz];
+  if (room) {
+    const { H, D } = room, I = shopInterior(type, H, D, tt);
+    const m = I.g.mesh(inMat); m.castShadow = true; grp.add(m);
+    // glass front either side of the door
+    const pw = H - 0.9;
+    for (const sx of [-1, 1]) { const pane = new THREE.Mesh(new THREE.BoxGeometry(pw, 2.43, 0.05), glass); pane.position.set(sx * (0.9 + pw / 2), 1.335, I.glassZ); grp.add(pane); front = front || pane; }
+    // a lit ceiling panel
+    lamp = new THREE.MeshBasicMaterial({ color: 0xfff4dc });
+    for (const lx of H > 3 ? [-H / 2, H / 2] : [0]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.6), lamp); p.position.set(lx, 2.98, -D / 2); grp.add(p); }
+    for (const [gx, gy, gz] of I.gems) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: pick([0xff7ac0, 0x7ae8ff, 0xffe07a, 0xffffff]) })); gem.position.set(gx, gy + 0.1, gz); grp.add(gem); }
+    if (type === 'jewel') { const top = new THREE.Mesh(new THREE.BoxGeometry(2 * H - 0.6, 0.28, 0.5), glass); top.position.set(0, 1.04, -D + 1.4); grp.add(top); }
+    // colliders in world space: furniture and the two glass panes
+    for (const [x0, z0, x1, z1, h] of I.C) { const a = toW(x0, z0), b = toW(x1, z1); G.colliders.push({ x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]), h: h + 0.22 }); }
+    for (const [x0, x1] of [[-H, -0.8], [0.8, H]]) { const a = toW(x0, -0.16), b = toW(x1, 0.02); G.colliders.push({ x0: Math.min(a[0], b[0]), z0: Math.min(a[1], b[1]), x1: Math.max(a[0], b[0]), z1: Math.max(a[1], b[1]), h: 3.2 }); }
+    // the job is done in front of the counter, inside
+    [x, z] = toW(0, -D + 2.35);
+    inside = { ...room, lamp };
+  } else {
+    front = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.3), glass);
+    front.position.set(0, 1.1, 0.12); grp.add(front);
+  }
   if (type !== 'atm') {
     const aw = new THREE.Mesh(new THREE.BoxGeometry(5, 0.14, 1.5), mat(tt.css)); aw.position.set(0, 3.25, 0.75); aw.rotation.x = 0.28; aw.castShadow = true; grp.add(aw);
   } else {
@@ -471,11 +590,11 @@ function makeTarget(scene, type, cx, cz, nx, nz, door) {
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(type === 'atm' ? 2.4 : 4.4, type === 'atm' ? 1.05 : 1.3), new THREE.MeshBasicMaterial({ map: shopSignTex(type, name, tt.css), toneMapped: false }));
   const box = new THREE.Mesh(new THREE.BoxGeometry(type === 'atm' ? 2.55 : 4.6, type === 'atm' ? 1.2 : 1.45, 0.22), mat('#15131f'));
   box.position.set(0, type === 'atm' ? 2.95 : 4.2, 0.08); sg.position.set(0, box.position.y, 0.2); grp.add(box, sg);
-  if (type === 'bank') for (const x of [-1.9, 1.9]) { const col_ = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 12), mat('#ece6d8')); col_.position.set(x, 1.6, 0.55); col_.castShadow = true; grp.add(col_); }
-  if (type === 'jewel') for (const x of [-1.2, 0, 1.2]) { const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: pick([0xff7ac0, 0x7ae8ff, 0xffe07a]) })); gem.position.set(x, 1.3, 0.32); grp.add(gem); }
-  if (type === 'kiosk') { const ctr = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.0, 0.5), mat('#c9a45a')); ctr.position.set(0, 0.5, 1.05); ctr.castShadow = true; grp.add(ctr); }
-  const { beam, ring } = marker(scene, door.x, door.z, tt.color, 0.7);
-  return { type, tt, name, x: door.x, z: door.z, cd: 0, beam, ring, front, sign: sg, alarmed: false, nx, nz, grp };
+  if (type === 'bank') for (const bx of [-2.4, 2.4]) { const col_ = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 3.2, 12), mat('#ece6d8')); col_.position.set(bx, 1.6, 0.55); col_.castShadow = true; grp.add(col_); }
+  // beam outside at the door (seen from afar), ring on the floor where the job is done
+  const { beam, ring } = marker(scene, x, z, tt.color, 0.7);
+  if (room) beam.position.set(door.x, 35, door.z);
+  return { type, tt, name, x, z, ox: door.x, oz: door.z, cd: 0, beam, ring, front, sign: sg, alarmed: false, nx, nz, grp, room: inside };
 }
 export function marker(scene, x, z, color, r = 0.9) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 70, 16, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));

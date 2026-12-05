@@ -115,11 +115,13 @@ export function planBuilding(B, out, shops) {
     const doorAt = outer ? Math.floor(n / 2) : -1;
     for (let k = 0; k < n; k++) {
       const a = k * 2 + 1, x = s.ox + s.ax * a, z = s.oz + s.az * a;
-      const nearTarget = blocked.some((t) => Math.hypot(t.x - (x + s.nx * 1.3), t.z - (z + s.nz * 1.3)) < 3.4);
+      const nearTarget = blocked.some((t) => Math.hypot((t.ox ?? t.x) - (x + s.nx * 1.3), (t.oz ?? t.z) - (z + s.nz * 1.3)) < 3.4);
+      const opening = B.room && B.room.f === f && a > B.room.a0 && a < B.room.a1; // the shop's glass front goes here
       for (let fl = 0; fl < F; fl++) {
         let p;
         if (!outer) p = fl < 2 ? 'Brick_Plain_3' : (KIT.meta.pieces['LP_' + pat[k % 2]] ? 'LP_' + pat[k % 2] : 'Brick_Plain_3');
         else if (fl === 0) {
+          if (opening) continue;
           if (nearTarget) p = S.gwall;
           else if (k === doorAt) p = pick(S.door);
           else if (R() < 0.7) { p = pick(S.shop); if (R() < 0.45) shops.push([x + s.nx * 0.6, z + s.nz * 0.6, ry, pick(['#b23a3a', '#2f6f8f', '#c98b2b', '#3f7f4f', '#7a3f8f', '#d9d2c0'])]); }

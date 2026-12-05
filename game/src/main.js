@@ -20,7 +20,7 @@ import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, 
 import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
-import { buildWorld, updateDayNight, marker, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
+import { buildWorld, updateDayNight, marker, inRoom, roomLocal, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
 import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop, pose } from './actors.js';
 import { makeCarModel, spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
 import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
@@ -814,6 +814,16 @@ function updateCamera(dt) {
   // walls pull the camera in fast; it eases back out slowly (no popping)
   colD = dist < colD ? lerp(colD, dist, damp(22, dt)) : lerp(colD, dist, damp(2.5, dt));
   camTarget.set(head.x + dx * colD, Math.max(0.7, head.y + dy * colD + 0.4), head.z + dz * colD);
+  // inside a shop: keep the camera under the ceiling and between the walls
+  const shop = !car && G.targets.find((t) => inRoom(t, p.pos.x, p.pos.z, -0.3));
+  if (shop) {
+    const r = shop.room; let [lx, lz] = roomLocal(shop, camTarget.x, camTarget.z);
+    const plz = roomLocal(shop, p.pos.x, p.pos.z)[1];
+    lz = Math.max(lz, -r.D + 0.3); if (plz < -1.2) lz = Math.min(lz, -0.35); // deep inside: the camera stays in the room
+    if (lz < 0.5) lx = clamp(lx, -r.H + 0.3, r.H - 0.3);
+    camTarget.set(r.cx + r.nz * lx + r.nx * lz, Math.min(camTarget.y, 2.7), r.cz - r.nx * lx + r.nz * lz);
+  }
+  G.inShop = shop || null;
   camera.position.lerp(camTarget, damp(car ? 7 : 11, dt));
   // walking/running bob
   if (shk && !car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.025 * Math.min(1.5, spd / 4); }
@@ -1605,6 +1615,7 @@ function frame() {
     if (t.sign) { const v = 0.85 + G.night * 1.4 + (t.alarmed && avail ? (Math.floor(G.time * 8) % 2) * 0.8 : 0); t.sign.material.color.setScalar(v); }
     const dark = isSilent(t);
     if (t.sign && dark) t.sign.material.color.setScalar(0.12);
+    if (t.room) t.room.lamp.color.setHex(dark ? 0x2a2620 : 0xfff4dc);
     t.front.material.emissiveIntensity = dark ? 0.02 : t.alarmed && avail ? (Math.floor(G.time * 8) % 2 ? 2 : 0.1) : 0.25 + G.night * 0.45;
   }
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) q.beam.material.opacity = (pulse + 0.05) * near(q);
