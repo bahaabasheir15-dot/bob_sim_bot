@@ -1,7 +1,7 @@
 // City, materials, day/night cycle, reflections.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G, R, rr, ri, pick, lerp, clamp, TAU, shuffle, NB, BLOCK, ROAD, P, WORLD, HALF, SW, roadC, groundY, TT } from './core.js';
+import { G, R, rr, ri, pick, lerp, clamp, TAU, shuffle, NB, BLOCK, ROAD, P, WORLD, HALF, SW, roadC, groundY, TT, DRUGS } from './core.js';
 
 // ---------------------------------------------------------------- material helpers
 const matCache = new Map();
@@ -161,7 +161,7 @@ export function buildWorld(scene, renderer) {
   dyn.facades = facades;
   const walls = [new Geo(), new Geo()], stone = new Geo(), walk = new Geo();
   const palette = ['#f2d08f', '#e8b878', '#e0976a', '#f5e6c8', '#d9b48a', '#cf8a62', '#f0c2b0', '#e6d6b8', '#d99a86', '#f4dca8', '#bcd6cf', '#e8a2a0', '#a9c7e0'];
-  const PARKS = { '1,1': 'safe', '4,4': 'fence', '3,0': 'park', '0,4': 'market', '2,3': 'hq' };
+  const PARKS = { '1,1': 'safe', '6,5': 'fence', '4,0': 'park', '3,6': 'park', '0,5': 'market', '3,3': 'hq', '7,1': 'farmH', '0,7': 'farmC', '7,7': 'farmS' };
   for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
     const x0 = -HALF + ROAD + i * P, z0 = -HALF + ROAD + j * P;
     const b = { i, j, x0, z0, x1: x0 + BLOCK, z1: z0 + BLOCK, type: PARKS[i + ',' + j] || 'city' };
@@ -375,31 +375,10 @@ function buildPlaces(scene, plain) {
     G.market = { x: cx + 1, z: cz + 4, color: 0xff7a1a, css: '#ff7a1a', dealer: [cx + 1, cz + 3.2] };
     for (let k = 0; k < 4; k++) props.palms.push([rr(mb.x0 + 5, mb.x1 - 5), rr(mb.z0 + 5, cz - 4)]);
   }
-  {
-    // gang HQ: a two-storey house with a walled yard, garage and a red flag
-    const hb = blocks.find((b) => b.type === 'hq');
-    const cx = (hb.x0 + hb.x1) / 2, cz = (hb.z0 + hb.z1) / 2, g = new Geo();
-    const H = { x0: cx - 6, z0: cz - 8, x1: cx + 6, z1: cz - 1, h: 7.4 };
-    g.box(H.x0, 0.22, H.z0, H.x1, H.h, H.z1, col('#c9744a'), { colTop: col('#6e4a38') });
-    g.box(H.x0 - 0.3, H.h, H.z0 - 0.3, H.x1 + 0.3, H.h + 0.5, H.z1 + 0.3, col('#5a3a2c'));
-    g.box(H.x0 - 0.2, 3.6, H.z1, H.x1 + 0.2, 3.8, H.z1 + 1.2, col('#5a3a2c'));
-    for (const x of [-4, -1.5, 1.5, 4]) g.box(cx + x - 0.7, 4.6, H.z1, cx + x + 0.7, 6.2, H.z1 + 0.06, col('#2a3442'));
-    g.box(cx + 1.2, 0.22, H.z1, cx + 5, 3.2, H.z1 + 0.08, col('#3b3f46'));
-    g.box(cx - 2.6, 0.22, H.z1, cx - 0.6, 2.8, H.z1 + 0.08, col('#6b3b22'));
-    const wc = col('#b99a7a');
-    const walls = [[hb.x0 + SW, hb.z0 + SW, hb.x1 - SW, hb.z0 + SW + 0.35], [hb.x0 + SW, hb.z0 + SW, hb.x0 + SW + 0.35, hb.z1 - SW], [hb.x1 - SW - 0.35, hb.z0 + SW, hb.x1 - SW, hb.z1 - SW],
-      [hb.x0 + SW, hb.z1 - SW - 0.35, cx - 3, hb.z1 - SW], [cx + 3, hb.z1 - SW - 0.35, hb.x1 - SW, hb.z1 - SW]];
-    for (const w of walls) { g.box(w[0], 0.22, w[1], w[2], 2.2, w[3], wc); G.colliders.push({ x0: w[0], z0: w[1], x1: w[2], z1: w[3], h: 2.2 }); }
-    g.box(cx - 3.4, 0.22, hb.z1 - SW - 0.45, cx - 3, 2.8, hb.z1 - SW, col('#8a6a4a')); g.box(cx + 3, 0.22, hb.z1 - SW - 0.45, cx + 3.4, 2.8, hb.z1 - SW, col('#8a6a4a'));
-    g.box(H.x0 + 1, H.h + 0.5, H.z0 + 1, H.x0 + 1.15, H.h + 5, H.z0 + 1.15, col('#ddd'));
-    const m = g.mesh(plain); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-    G.colliders.push(H);
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0xd8262f, side: THREE.DoubleSide, emissive: 0x400000 }));
-    flag.position.set(H.x0 + 2.0, H.h + 4.3, H.z0 + 1.07); scene.add(flag); dyn.flag = flag;
-    for (let k = 0; k < 5; k++) props.palms.push([rr(hb.x0 + 4, hb.x1 - 4), rr(cz + 3, hb.z1 - 5)]);
-    G.hq = { x: cx - 1.6, z: H.z1 + 1.8, color: 0xff3d3d, css: '#ff3d3d', yard: [cx, cz + 3], block: hb };
-    addSign(scene, 'المقر', '#8f1d24', '#fff', cx - 1.6, 4.5, H.z1 + 1.25, 0, 3.6);
-  }
+  buildHQ(scene, plain, blocks.find((b) => b.type === 'hq'));
+  buildFarm(scene, plain, 'hash', blocks.find((b) => b.type === 'farmH'));
+  buildFarm(scene, plain, 'coke', blocks.find((b) => b.type === 'farmC'));
+  buildFarm(scene, plain, 'shabu', blocks.find((b) => b.type === 'farmS'));
   for (const b of blocks.filter((b) => b.type === 'park')) {
     for (let k = 0; k < 12; k++) props.palms.push([rr(b.x0 + 4, b.x1 - 4), rr(b.z0 + 4, b.z1 - 4)]);
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
@@ -413,9 +392,9 @@ function buildPlaces(scene, plain) {
 const faceN = { '+x': [1, 0], '-x': [-1, 0], '+z': [0, 1], '-z': [0, -1] };
 const TEX_SIGN = {};
 function placeTargets(scene) {
-  const want = [['bank', 3], ['jewel', 5], ['atm', 6], ['kiosk', 8]];
+  const want = [['bank', 4], ['jewel', 7], ['atm', 9], ['kiosk', 12]];
   const pool = shuffle(G.buildings.slice());
-  const avoid = [G.safehouse, G.fence, G.market, G.hq];
+  const avoid = [G.safehouse, G.fence, G.market, G.hq, G.farms.hash.a, G.farms.coke.a, G.farms.shabu.a];
   for (const [type, n] of want) {
     let got = 0;
     const order = type === 'bank' ? pool.filter((b) => b.big).concat(pool.filter((b) => !b.big)) : pool;
@@ -459,10 +438,124 @@ export function marker(scene, x, z, color, r = 0.9) {
 }
 
 
+
+// ---------------------------------------------------------------- gang HQ: walled yard, sliding gate, garage, a house you can walk into
+function buildHQ(scene, plain, hb) {
+  const g = new Geo(), roof = new Geo();
+  const ix0 = hb.x0 + SW, ix1 = hb.x1 - SW, iz0 = hb.z0 + SW, iz1 = hb.z1 - SW, T = 0.35, WH = 2.6;
+  const wc = col('#c9a986'), wall = (x0, z0, x1, z1, h = WH, c = wc, collide = true) => { g.box(x0, 0.22, z0, x1, h, z1, c); if (collide) G.colliders.push({ x0, z0, x1, z1, h }); };
+  // ground of the yard
+  g.box(ix0, 0.22, iz0, ix1, 0.25, iz1, col('#b9b2a4'));
+  const gx0 = ix1 - 8.3, gx1 = ix1 - 1.7;
+  wall(ix0, iz0, ix1, iz0 + T); wall(ix0, iz0, ix0 + T, iz1); wall(ix1 - T, iz0, ix1, iz1);
+  wall(ix0, iz1 - T, gx0, iz1); wall(gx1, iz1 - T, ix1, iz1);
+  wall(gx0 - 0.25, iz1 - T - 0.1, gx0, iz1, 3.1, col('#8a6a4a'), false); wall(gx1, iz1 - T - 0.1, gx1 + 0.25, iz1, 3.1, col('#8a6a4a'), false);
+  // driveway
+  g.box(gx0 + 0.5, 0.25, iz0 + 9.4, gx1 - 0.5, 0.27, iz1, col('#5a5a60'));
+  // garage (open to the south)
+  const kx0 = ix1 - 8.6, kx1 = ix1 - 1.4, kz0 = iz0 + 0.4, kz1 = iz0 + 9.4, gc = col('#a8846a');
+  wall(kx0, kz0, kx0 + 0.3, kz1, 3.4, gc); wall(kx1 - 0.3, kz0, kx1, kz1, 3.4, gc); wall(kx0, kz0, kx1, kz0 + 0.3, 3.4, gc);
+  g.box(kx0, 3.4, kz0, kx1, 3.65, kz1, col('#6e5040'));
+  g.box(kx0 + 0.3, 2.7, kz1 - 0.25, kx1 - 0.3, 3.4, kz1, col('#3b3f46'));
+  g.box(kx0 + 0.3, 0.25, kz0 + 0.3, kx1 - 0.3, 0.26, kz1, col('#6a6a70'));
+  for (let k = 0; k < 3; k++) g.box(kx0 + 0.35, 1 + k * 0.6, kz0 + 1 + k * 2, kx0 + 0.8, 1.08 + k * 0.6, kz0 + 2.5 + k * 2, col('#7a5a3a'));
+  G.garage = { x0: kx0 + 0.3, z0: kz0 + 0.3, x1: kx1 - 0.3, z1: kz1 + 1.5, px: (kx0 + kx1) / 2, pz: kz0 + 4.6, h: Math.PI / 2 };
+  // house: hollow, door in the south wall
+  const hx0 = ix0 + 0.4, hx1 = ix0 + 12.4, hz0 = iz0 + 0.4, hz1 = iz0 + 9.4, HH = 3.6, hc = col('#d98a5c'), dcx = (hx0 + hx1) / 2;
+  wall(hx0, hz0, hx1, hz0 + 0.3, HH, hc); wall(hx0, hz0, hx0 + 0.3, hz1, HH, hc); wall(hx1 - 0.3, hz0, hx1, hz1, HH, hc);
+  wall(hx0, hz1 - 0.3, dcx - 0.95, hz1, HH, hc); wall(dcx + 0.95, hz1 - 0.3, hx1, hz1, HH, hc);
+  g.box(dcx - 0.95, 2.5, hz1 - 0.3, dcx + 0.95, HH, hz1, hc);
+  for (const x of [hx0 + 1.5, hx1 - 3.3]) g.box(x, 1.2, hz1, x + 1.8, 2.4, hz1 + 0.05, col('#20303f'));
+  // inside
+  g.box(hx0 + 0.3, 0.25, hz0 + 0.3, hx1 - 0.3, 0.28, hz1 - 0.3, col('#c8b49a'));
+  g.box(hx0 + 3, 0.28, hz0 + 3, hx1 - 3, 0.29, hz1 - 3, col('#8f2a34'));
+  g.box(hx0 + 3, 0.28, hz0 + 0.5, hx0 + 8, 0.75, hz0 + 1.4, col('#4a3a5a')); g.box(hx0 + 3, 0.75, hz0 + 0.5, hx0 + 8, 1.3, hz0 + 0.8, col('#4a3a5a'));
+  G.colliders.push({ x0: hx0 + 3, z0: hz0 + 0.5, x1: hx0 + 8, z1: hz0 + 1.4, h: 1.3 });
+  g.box(hx0 + 4.3, 0.28, hz0 + 2.6, hx0 + 6.8, 0.7, hz0 + 3.8, col('#6b4a2e'));
+  G.colliders.push({ x0: hx0 + 4.3, z0: hz0 + 2.6, x1: hx0 + 6.8, z1: hz0 + 3.8, h: 0.7 });
+  g.box(hx0 + 4.2, 1.4, hz0 + 0.31, hx0 + 6.9, 2.8, hz0 + 0.36, col('#0d0f14'));
+  g.box(hx0 + 0.31, 1.2, hz0 + 2.5, hx0 + 0.4, 2.6, hz0 + 6.5, col('#4a3522'));
+  for (let k = 0; k < 4; k++) g.box(hx0 + 0.4, 1.4 + k * 0.32, hz0 + 3 + k * 0.7, hx0 + 0.5, 1.5 + k * 0.32, hz0 + 4.2 + k * 0.7, col('#1b1c20'));
+  // the stash safe
+  g.box(hx1 - 1.6, 0.28, hz0 + 0.4, hx1 - 0.4, 1.5, hz0 + 1.4, col('#3a4048'));
+  g.box(hx1 - 1.3, 0.6, hz0 + 1.4, hx1 - 0.7, 1.2, hz0 + 1.45, col('#b8a040'));
+  G.colliders.push({ x0: hx1 - 1.6, z0: hz0 + 0.4, x1: hx1 - 0.4, z1: hz0 + 1.4, h: 1.5 });
+  // roof (hidden while you are inside)
+  roof.box(hx0 - 0.2, HH, hz0 - 0.2, hx1 + 0.2, HH + 0.3, hz1 + 0.2, col('#7a4a38'));
+  roof.box(hx0 - 0.2, HH + 0.3, hz0 - 0.2, hx1 + 0.2, HH + 0.8, hz0 + 0.1, col('#7a4a38'));
+  roof.box(hx0 - 0.2, HH + 0.3, hz1 - 0.1, hx1 + 0.2, HH + 0.8, hz1 + 0.2, col('#7a4a38'));
+  roof.box(hx0 + 1, HH + 0.3, hz0 + 1, hx0 + 1.15, HH + 5, hz0 + 1.15, col('#ddd'));
+  const m = g.mesh(plain); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  const rm = roof.mesh(plain); rm.castShadow = true; scene.add(rm);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0xd8262f, side: THREE.DoubleSide, emissive: 0x400000 }));
+  flag.position.set(hx0 + 2.0, HH + 4.3, hz0 + 1.07); scene.add(flag); dyn.flag = flag;
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8 })); lamp.position.set(dcx, 3.3, hz0 + 4.5); scene.add(lamp);
+  G.hqHouse = { x0: hx0, z0: hz0, x1: hx1, z1: hz1, roof: [rm, flag] };
+  // sliding gate
+  const gate = new THREE.Mesh(new THREE.BoxGeometry(gx1 - gx0, 2.4, 0.15), mat('#2b2e36', { metalness: 0.7, roughness: 0.4 }));
+  gate.position.set((gx0 + gx1) / 2, 1.42, iz1 - 0.6); gate.castShadow = true; scene.add(gate);
+  const gcol = { x0: gx0, z0: iz1 - 0.7, x1: gx1, z1: iz1 - 0.45, h: 2.4, gate: true, off: false };
+  G.colliders.push(gcol);
+  G.hqGate = { mesh: gate, col: gcol, open: 0, x: (gx0 + gx1) / 2, z: iz1, w: gx1 - gx0 };
+  for (let k = 0; k < 4; k++) props.palms.push([rr(ix0 + 2, ix0 + 10), rr(iz0 + 12, iz1 - 2)]);
+  G.hq = { x: dcx + 2.6, z: hz1 + 1.6, color: 0xff3d3d, css: '#ff3d3d', block: hb };
+  G.stash = { x: hx1 - 1.0, z: hz0 + 2.3, color: 0xe8c14a, css: '#e8c14a' };
+  G.hqSpawn = { x: dcx, z: hz0 + 5.5 };
+  G.guardPosts = [[gx0 - 1.2, iz1 - 1.6], [gx1 - 0.3, iz1 - 1.6], [dcx - 2.2, hz1 + 1.0], [hx1 + 1.0, iz0 + 6], [ix0 + 2, iz1 - 2], [ix0 + 7, iz1 - 6]];
+  addSign(scene, 'المقر', '#8f1d24', '#fff', dcx, 3.0, hz1 + 0.06, 0, 2.6);
+}
+
+// ---------------------------------------------------------------- farms and the lab
+const FARM_COL = { hash: '#3d8a3a', coke: '#2f6b3f', shabu: '#7a7f88' };
+function buildFarm(scene, plain, type, fb) {
+  const g = new Geo(), ix0 = fb.x0 + SW, ix1 = fb.x1 - SW, iz0 = fb.z0 + SW, iz1 = fb.z1 - SW, cx = (ix0 + ix1) / 2;
+  const fc = col(type === 'shabu' ? '#6a6f78' : '#8a6a4a');
+  const fence = (x0, z0, x1, z1, h) => { g.box(x0, 0.22, z0, x1, h, z1, fc); G.colliders.push({ x0, z0, x1, z1, h }); };
+  const H = type === 'shabu' ? 2.6 : 1.1;
+  fence(ix0, iz0, ix1, iz0 + 0.15, H); fence(ix0, iz0, ix0 + 0.15, iz1, H); fence(ix1 - 0.15, iz0, ix1, iz1, H);
+  fence(ix0, iz1 - 0.15, cx - 2, iz1, H); fence(cx + 2, iz1 - 0.15, ix1, iz1, H);
+  if (type !== 'shabu') g.box(ix0 + 0.2, 0.22, iz0 + 0.2, ix1 - 0.2, 0.3, iz0 + 13, col('#5a3e26'));
+  else g.box(ix0 + 0.2, 0.22, iz0 + 0.2, ix1 - 0.2, 0.26, iz1 - 0.2, col('#8a8a86'));
+  // shed / lab building
+  const sx0 = ix1 - 8, sx1 = ix1 - 1, sz0 = iz1 - 8, sz1 = iz1 - 3;
+  g.box(sx0, 0.22, sz0, sx1, 3.2, sz1, col(type === 'shabu' ? '#cfd2d6' : '#b08a5a'), { colTop: col('#6a5040') });
+  g.box(sx0 + 2.6, 0.22, sz1, sx0 + 4.4, 2.4, sz1 + 0.06, col('#3a2a1a'));
+  G.colliders.push({ x0: sx0, z0: sz0, x1: sx1, z1: sz1, h: 3.2 });
+  const plants = [];
+  if (type === 'shabu') {
+    // barrels and a camper van that serves as the lab
+    g.box(ix0 + 2, 0.6, iz0 + 3, ix0 + 8, 3, iz0 + 5.2, col('#e8e2d6')); g.box(ix0 + 2, 0.22, iz0 + 3.2, ix0 + 8, 0.6, iz0 + 5, col('#222'));
+    G.colliders.push({ x0: ix0 + 2, z0: iz0 + 3, x1: ix0 + 8, z1: iz0 + 5.2, h: 3 });
+    for (let k = 0; k < 10; k++) plants.push([ix0 + 10 + (k % 5) * 1.3, iz0 + 3 + Math.floor(k / 5) * 1.4]);
+  } else {
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 9; k++) plants.push([ix0 + 2 + k * 2.2, iz0 + 2 + r * 2.8]);
+  }
+  const m = g.mesh(plain); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  let geo, pm;
+  if (type === 'hash') { const leafs = []; for (let k = 0; k < 7; k++) { const l = new THREE.ConeGeometry(0.12, 0.9, 4); l.translate(0, 0.45, 0); l.rotateZ(0.5); l.rotateY((k / 7) * TAU); leafs.push(l); } const stem = new THREE.CylinderGeometry(0.03, 0.04, 1.2, 5); stem.translate(0, 0.6, 0); leafs.push(stem); geo = mergeGeometries(leafs.map((x) => x.toNonIndexed())); pm = mat('#4fa64a', { flatShading: true }); }
+  else if (type === 'coke') { geo = new THREE.IcosahedronGeometry(0.55, 1); geo.translate(0, 0.55, 0); pm = mat('#2f7a3a', { flatShading: true }); }
+  else { geo = new THREE.CylinderGeometry(0.35, 0.35, 0.95, 12); geo.translate(0, 0.48, 0); pm = mat('#2f5fa8', { metalness: 0.4, roughness: 0.4 }); }
+  const im = new THREE.InstancedMesh(geo, pm, plants.length); im.castShadow = true; scene.add(im);
+  G.farms[type] = { a: { x: type === 'shabu' ? ix0 + 5 : cx, z: type === 'shabu' ? iz0 + 6.6 : iz0 + 13.8, color: 0x9be36a, css: '#9be36a' }, b: { x: sx0 + 3.5, z: sz1 + 1.2, color: 0x9be36a, css: '#9be36a' }, plants, im, block: fb, grow: -1 };
+  setFarmGrowth(type, 0);
+  addSign(scene, DRUGS[type].farm, type === 'shabu' ? '#3a3f48' : '#2f5a2a', '#fff', sx0 + 3.5, 2.9, sz1 + 0.08, 0, 3.4);
+}
+const _d = new THREE.Object3D();
+// k: 0 = empty field, 0..1 growing, 1 = ready
+export function setFarmGrowth(type, k) {
+  const F = G.farms[type]; if (!F || Math.abs(F.grow - k) < 0.01) return;
+  F.grow = k;
+  F.plants.forEach((p, i) => {
+    const s = type === 'shabu' ? (k > 0 ? 1 : 0.001) : Math.max(0.001, 0.15 + k * 0.95 + ((i * 37) % 10) * 0.01);
+    _d.position.set(p[0], 0.28, p[1]); _d.rotation.set(0, i * 1.7, 0); _d.scale.setScalar(s); _d.updateMatrix(); F.im.setMatrixAt(i, _d.matrix);
+  });
+  F.im.instanceMatrix.needsUpdate = true;
+}
+
 // ---------------------------------------------------------------- hiding spots (dumpsters against walls)
 function placeHides(scene, plain) {
   const g = new Geo(), body = col('#2f7a46'), lid = col('#1f5a32'), dark = col('#2a2a2a');
-  const avoid = G.targets.concat([G.safehouse, G.fence, G.market, G.hq]);
+  const avoid = G.targets.concat([G.safehouse, G.fence, G.market, G.hq, G.farms.hash.a, G.farms.coke.a, G.farms.shabu.a]);
   G.hides = [];
   for (const B of shuffle(G.buildings.slice())) {
     if (G.hides.length >= 18) break;
@@ -516,6 +609,7 @@ function buildInstances(scene) {
   inst(crown, mat('#3f7a35', { side: THREE.DoubleSide }), pl, setPalm, true);
   // street lights (keep them clear of doors and markers)
   const spots = G.targets.concat([G.safehouse, G.fence, G.market, G.hq], G.hides);
+  props.lights = props.lights.filter((l) => !G.blocks.some((b) => b.type !== 'city' && b.type !== 'park' && b.type !== 'safe' && b.type !== 'fence' && l[0] > b.x0 + 1 && l[0] < b.x1 - 1 && l[1] > b.z0 + 1 && l[1] < b.z1 - 1));
   props.lights = props.lights.filter((l) => !spots.some((t) => Math.hypot(t.x - l[0], t.z - l[1]) < 4.5));
   const pole = new THREE.CylinderGeometry(0.08, 0.11, 6, 6); pole.translate(0, 3, 0);
   const arm = new THREE.BoxGeometry(0.1, 0.1, 1.4); arm.translate(0, 6, -0.6);

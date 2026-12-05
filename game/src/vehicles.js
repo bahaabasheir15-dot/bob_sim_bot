@@ -22,6 +22,7 @@ const merge = (list) => mergeGeometries(list.map(strip));
 const SPEC = {
   sedan: { body: [[-2.15, 0.32], [2.1, 0.32], [2.3, 0.36, 2.28, 0.62], [2.15, 0.86], [1.15, 0.98], [-1.7, 1.0], [-2.22, 0.98, -2.24, 0.7], [-2.15, 0.32]], roof: [[-0.98, 1.43], [0.38, 1.41], [0.36, 1.48], [-0.98, 1.5]], glass: [[-1.55, 0.96], [1.12, 0.96], [0.36, 1.44], [-0.97, 1.46]], roofY: 1.5, pillarX: -0.3, wheel: 0.36 },
   suv: { body: [[-2.2, 0.42], [2.15, 0.42], [2.32, 0.48, 2.3, 0.8], [2.2, 1.05], [1.35, 1.12], [-2.15, 1.14], [-2.28, 1.1, -2.28, 0.8], [-2.2, 0.42]], roof: [[-2.1, 1.78], [0.62, 1.76], [0.6, 1.84], [-2.1, 1.86]], glass: [[-2.12, 1.1], [1.3, 1.1], [0.62, 1.78], [-2.1, 1.8]], roofY: 1.86, pillarX: -0.55, wheel: 0.42 },
+  sport: { body: [[-2.2, 0.28], [2.15, 0.28], [2.38, 0.32, 2.35, 0.5], [2.2, 0.7], [1.2, 0.82], [-1.8, 0.86], [-2.25, 0.84, -2.26, 0.6], [-2.2, 0.28]], roof: [[-1.1, 1.18], [0.1, 1.17], [0.08, 1.22], [-1.1, 1.24]], glass: [[-1.75, 0.82], [1.15, 0.8], [0.1, 1.18], [-1.1, 1.22]], roofY: 1.24, pillarX: -0.5, wheel: 0.37 },
   van: { body: [[-2.25, 0.4], [2.2, 0.4], [2.36, 0.46, 2.34, 0.8], [2.3, 1.15], [-2.25, 1.15], [-2.3, 1.1, -2.3, 0.8], [-2.25, 0.4]], roof: [[-2.25, 2.02], [1.55, 2.02], [1.98, 1.95], [2.02, 2.0], [-2.25, 2.1]], glass: [[-2.22, 1.15], [2.28, 1.15], [1.85, 1.98], [-2.22, 2.0]], roofY: 2.1, pillarX: 0.9, wheel: 0.4 },
 };
 const plateTex = canvasTex(128, 40, (g) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 128, 40); g.fillStyle = '#3a6fd0'; g.fillRect(0, 0, 128, 10); g.fillStyle = '#111'; g.font = '900 22px Tahoma'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('٤٧٣ ن ه س', 64, 26); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(1, 1, 126, 38); });
@@ -54,7 +55,7 @@ function buildCG(sp) {
   const taxiSign = box(0.5, 0.18, 0.2, sp.pillarX, ry + 0.1, 0);
   return { shell: merge([body, roof, pillar, mirrors]), glass, dark: merge([dark, ...tires]), rims: merge(rims), head, tail, plates, stripe, bar, lightL, lightR, taxiSign, side: bodyTop - 0.28 };
 }
-const CGS = { sedan: buildCG(SPEC.sedan), suv: buildCG(SPEC.suv), van: buildCG(SPEC.van) };
+const CGS = { sedan: buildCG(SPEC.sedan), suv: buildCG(SPEC.suv), van: buildCG(SPEC.van), sport: buildCG(SPEC.sport) };
 const MAT = {
   glass: new THREE.MeshPhysicalMaterial({ color: 0x0e141c, metalness: 0.9, roughness: 0.06, envMapIntensity: 1.6 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.85 }),
@@ -96,16 +97,25 @@ export function makeCarModel(kind, color, body) {
 
 // ---------------------------------------------------------------- car objects
 const COLORS = ['#b8282c', '#1f4f9c', '#e6e6e6', '#202226', '#7b8088', '#c9962f', '#2f6b4a', '#5a2f6b', '#d8d3c2'];
-function newCar(kind, x, z, h, color) {
+function newCar(kind, x, z, h, color, body) {
   const model = kind === 'police' ? 'police' : color === 'taxi' ? 'taxi' : 'car';
   const c = color === 'taxi' ? '#f3f3ef' : kind === 'police' ? '#f3f3f3' : color || pick(COLORS);
-  const g = makeCarModel(model, c);
+  const g = makeCarModel(model, c, body);
   G.scene.add(g);
   const car = { g, kind, model, x, z, h, vx: 0, vz: 0, fwd: 0, steer: 0, slip: 0, hp: 100, locked: R() < 0.6, alarm: R() < 0.35, max: kind === 'police' ? 30 : 27, acc: kind === 'police' ? 15 : 12, wait: 0, honkT: 0, stuckT: 0, revT: 0, crew: kind === 'police' ? 2 : 0, deployed: false, smokeT: 0, braking: false };
   place(car);
   G.cars.push(car);
   return car;
 }
+// your own car: unlocked, no alarm, tougher, faster; it waits for you in the HQ garage
+const MYSPEC = { sedan: [30, 14, 160], suv: [31, 15, 220], sport: [37, 17, 170] };
+export function spawnOwnedCar(def, x, z, h) {
+  const c = newCar('parked', x, z, h, def.color, def.body);
+  const [mx, ac, hp] = MYSPEC[def.body] || MYSPEC.sedan;
+  Object.assign(c, { mine: true, locked: false, alarm: false, max: mx, acc: ac, hp, hpMax: hp });
+  return c;
+}
+export function removeOwnedCar(c) { removeCar(c); }
 function place(c) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = -c.h; }
 const LANE = 2.8, PARK = ROAD / 2 - 1.25;
 function spawnTraffic(far = false) {
@@ -136,8 +146,8 @@ function spawnParked() {
   return null;
 }
 export function spawnCars() {
-  for (let k = 0; k < 13; k++) spawnTraffic();
-  for (let k = 0; k < 14; k++) spawnParked();
+  for (let k = 0; k < 18; k++) spawnTraffic();
+  for (let k = 0; k < 20; k++) spawnParked();
 }
 function removeCar(c) { G.scene.remove(c.g); const i = G.cars.indexOf(c); if (i >= 0) G.cars.splice(i, 1); }
 
@@ -395,7 +405,7 @@ export function updateCars(dt) {
       if ((G.wanted === 0 || c.crew === 0) && d > 70 && !los(c.x, c.z, p.pos.x, p.pos.z)) removeCar(c);
     }
     // wrecks and abandoned cars far away are cleaned up and replaced by parked ones
-    for (const c of G.cars.filter((c) => (c.kind === 'wreck' || (c.kind === 'parked' && c.hp < 60)) && c !== p.car)) {
+    for (const c of G.cars.filter((c) => (c.kind === 'wreck' || (c.kind === 'parked' && c.hp < 60)) && c !== p.car && !c.mine)) {
       if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > 120) { removeCar(c); spawnParked(); }
     }
     const traffic = G.cars.filter((c) => c.kind === 'traffic').length;

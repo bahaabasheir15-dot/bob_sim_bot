@@ -308,6 +308,10 @@ export function updateCops(dt) {
           const mx = m.h.g.position.x - pos.x, mz = m.h.g.position.z - pos.z, md = Math.hypot(mx, mz);
           if (md < td && los(pos.x, pos.z, m.h.g.position.x, m.h.g.position.z)) { tg = m; td = md; }
         }
+        for (const m of G.guardsL) {
+          const mx = m.h.g.position.x - pos.x, mz = m.h.g.position.z - pos.z, md = Math.hypot(mx, mz);
+          if (md < td && los(pos.x, pos.z, m.h.g.position.x, m.h.g.position.z)) { tg = m; td = md; }
+        }
         if (tg) {
           aim = true; sp = Math.min(sp, td > 10 ? 2.4 : 0.8);
           if (tg !== 'player') { ax = tg.h.g.position.x - pos.x; az = tg.h.g.position.z - pos.z; }
@@ -415,6 +419,7 @@ function memberTarget(m) {
 export function hurtMember(m, dmg) {
   m.hp -= dmg;
   if (m.hp > 0) return;
+  if (m.guard) { m.h.down = 999; corpses.push({ h: m.h, t: 6 }); G.hooks.guardDown(m); return; }
   const i = G.gang.indexOf(m); if (i >= 0) G.gang.splice(i, 1);
   m.h.down = 999; corpses.push({ h: m.h, t: 6 });
   G.save.crew = Math.max(0, G.save.crew - 1); persist();

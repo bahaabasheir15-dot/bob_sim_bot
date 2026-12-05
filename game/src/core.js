@@ -24,7 +24,7 @@ export function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = 
 export const damp = (k, dt) => 1 - Math.exp(-k * dt);
 
 // ---------------------------------------------------------------- world dimensions
-export const NB = 6, BLOCK = 28, ROAD = 12, P = BLOCK + ROAD, WORLD = NB * P + ROAD, HALF = WORLD / 2, SW = 2.6;
+export const NB = 8, BLOCK = 28, ROAD = 12, P = BLOCK + ROAD, WORLD = NB * P + ROAD, HALF = WORLD / 2, SW = 2.6;
 export const roadC = (i) => -HALF + ROAD / 2 + i * P;
 export function groundY(x, z) {
   const lx = x + HALF - ROAD, lz = z + HALF - ROAD;
@@ -40,7 +40,10 @@ export const defSave = () => ({
   stats: { earned: 0, heists: 0, busted: 0, best: 0, cars: 0 },
   tut: 0, sound: true, hq: true, autoQ: false,
   guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, armor: 0,
-  base: 0, crew: 0, goods: 0, income: 0,
+  base: 0, crew: 0, goods: 0, income: 0, guards: 0, myCar: null,
+  stash: { cash: 0, guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, prod: { hash: 0, coke: 0, shabu: 0 } },
+  biz: { hash: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0 }, coke: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0 }, shabu: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0 } },
+  prod: { hash: 0, coke: 0, shabu: 0 },
 });
 export function loadSave() {
   let save = defSave();
@@ -51,6 +54,8 @@ export function loadSave() {
       save = Object.assign(d, s, {
         up: Object.assign(d.up, s.up || {}), stats: Object.assign(d.stats, s.stats || {}),
         guns: Object.assign(d.guns, s.guns || {}), ammo: Object.assign(d.ammo, s.ammo || {}),
+        stash: Object.assign(d.stash, s.stash || {}), prod: Object.assign(d.prod, s.prod || {}),
+        biz: { hash: Object.assign(d.biz.hash, (s.biz || {}).hash || {}), coke: Object.assign(d.biz.coke, (s.biz || {}).coke || {}), shabu: Object.assign(d.biz.shabu, (s.biz || {}).shabu || {}) },
       });
     }
   } catch (e) { /* storage unavailable */ }
@@ -64,7 +69,7 @@ export const G = {
   scene: null, camera: null, renderer: null,
   colliders: [], blocks: [], buildings: [], targets: [],
   safehouse: null, fence: null, market: null,
-  civs: [], cops: [], cars: [], hides: [], hq: null, gang: [], buyers: [], dealerF: null,
+  civs: [], cops: [], cars: [], hides: [], hq: null, farms: {}, hqGate: null, hqHouse: null, garage: null, stash: null, guardsL: [], gang: [], buyers: [], dealerF: null,
   policeETA: 0, hostile: false, standoff: false, // seconds until police reinforcements reach the scene
   player: null, wanted: 0, seenT: 0, lastKnown: new THREE.Vector2(),
   tod: 18.2, // time of day in hours
@@ -100,12 +105,25 @@ export const BASE = [
   { price: 32000, slots: 6, income: 160, name: 'مقر كبير + بزنس' },
 ];
 export const RECRUIT_PRICE = 1500;
+export const GUARD_PRICE = 2500;
+export const MY_CARS = [
+  { body: 'sedan', name: 'ملاكي', price: 8000, color: '#1f4f9c' },
+  { body: 'suv', name: 'جيب', price: 16000, color: '#202226' },
+  { body: 'sport', name: 'سبور', price: 30000, color: '#c21f2a' },
+];
+// drug businesses: grow/cook a batch, harvest, process, then sell (wholesale to the dealer or retail to customers)
+export const DRUGS = {
+  hash: { name: 'حشيش', farm: 'مزرعة الحشيش', price: 8000, batch: 500, yield: 20, grow: 120, proc: 60, retail: [40, 60], a: 'ازرع', b: 'احصد', c: 'جهّز' },
+  coke: { name: 'كوكايين', farm: 'مزرعة الكوكايين', price: 25000, batch: 2000, yield: 15, grow: 180, proc: 90, retail: [150, 220], a: 'ازرع', b: 'احصد', c: 'جهّز' },
+  shabu: { name: 'شابو', farm: 'معمل الشابو', price: 18000, batch: 1500, yield: 20, grow: 150, proc: 80, retail: [90, 130], a: 'حضّر', b: 'لِم', c: 'عبّي' },
+};
 export const GOODS = { price: 60, pack: 10, max: 30, sell: [110, 170] }; // 'البضاعة' bought from the dealer and sold to customers
 
 // ---------------------------------------------------------------- collision / sight helpers
 export function collideList(p, r, list) {
   let hit = false, nx = 0, nz = 0;
   for (const b of list) {
+    if (b.off) continue;
     if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1);
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
@@ -130,7 +148,7 @@ export function collide(p, r) {
   return n;
 }
 export function segEntry(ax, az, bx, bz, b, minH = 2) {
-  if (b.h < minH) return -1;
+  if (b.h < minH || b.off) return -1;
   let t0 = 0, t1 = 1;
   const dx = bx - ax, dz = bz - az;
   // x slab
@@ -153,7 +171,7 @@ export function buildNav() {
   const blocked = new Uint8Array(GN * GN);
   for (let gz = 0; gz < GN; gz++) for (let gx = 0; gx < GN; gx++) {
     const x = cellC(gx), z = cellC(gz);
-    for (const b of G.colliders) if (x > b.x0 - 0.7 && x < b.x1 + 0.7 && z > b.z0 - 0.7 && z < b.z1 + 0.7) { blocked[gz * GN + gx] = 1; break; }
+    for (const b of G.colliders) if (!b.gate && x > b.x0 - 0.7 && x < b.x1 + 0.7 && z > b.z0 - 0.7 && z < b.z1 + 0.7) { blocked[gz * GN + gx] = 1; break; }
   }
   NAV.blocked = blocked;
   NAV.road = new Uint16Array(GN * GN); NAV.chase = new Uint16Array(GN * GN);
