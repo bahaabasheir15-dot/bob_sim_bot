@@ -31,7 +31,7 @@ How to judge an engine (on top of the PROTOCOL rules):
    target 1 ATR, close 21:00 (the opposite of the night engine's continuation; check that it does not cancel N1).
 7. REJECTED (2026-12-05, vs V461, PROMISING: stop 1 range = 920/1,604/5,026/8,344 = 15,895 every year better but year DDs higher; neighbours stop 0.75/1.25, tp 0.75, buf 0.1, Monday-to-12h fail, only one/week, tp 1.5, Tue-Wed pass; $2k 1,342,735 DD 14.4 -> 12.2% but worst month -4.5 -> -6.8%; $5k 2,002,822 DD 13.6 -> 10.9%; see idea 19) — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
    side, stop = half the range, target = range, close Friday 20:00.
-8. TODO — Second X1 channel as a separate engine on a FASTER channel (48 H4 bars) with half risk and NO overlap with
+8. IN PROGRESS (2026-12-05 19:25 UTC, baseline V461) — Second X1 channel as a separate engine on a FASTER channel (48 H4 bars) with half risk and NO overlap with
    X1 in the same direction (X2 = second Beaver set with a 0.5% TP was rejected; this one keeps the 3% TP).
 9. TODO — Daily Donchian 20/55 trend engine (enter on a D1 close beyond the 20-day channel, chandelier exit 3 ATR,
    0.25% risk); compare with X1 so it is not the same trades.
