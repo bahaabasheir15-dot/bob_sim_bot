@@ -40,6 +40,7 @@ export const defSave = () => ({
   stats: { earned: 0, heists: 0, busted: 0, best: 0, cars: 0 },
   tut: 0, sound: true, hq: true, autoQ: false,
   guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, armor: 0,
+  base: 0, crew: 0, goods: 0, income: 0,
 });
 export function loadSave() {
   let save = defSave();
@@ -63,7 +64,8 @@ export const G = {
   scene: null, camera: null, renderer: null,
   colliders: [], blocks: [], buildings: [], targets: [],
   safehouse: null, fence: null, market: null,
-  civs: [], cops: [], cars: [],
+  civs: [], cops: [], cars: [], hides: [], hq: null, gang: [], buyers: [], dealerF: null,
+  policeETA: 0, // seconds until police reinforcements reach the scene
   player: null, wanted: 0, seenT: 0, lastKnown: new THREE.Vector2(),
   tod: 18.2, // time of day in hours
   night: 0, // 0 day .. 1 night
@@ -91,6 +93,14 @@ export const WEAPONS = {
   smg: { name: 'رشاش', price: 6500, pack: 60, packPrice: 300, dmg: 17, rate: 0.085, range: 26, acc: 0.7, auto: true, pellets: 1 },
 };
 export const ARMOR_PRICE = 800;
+// gang headquarters: level 1..3 (price, crew slots, income per game hour)
+export const BASE = [
+  { price: 6000, slots: 2, income: 0, name: 'مقر صغير' },
+  { price: 15000, slots: 4, income: 60, name: 'مقر متوسط + ورشة' },
+  { price: 32000, slots: 6, income: 160, name: 'مقر كبير + بزنس' },
+];
+export const RECRUIT_PRICE = 1500;
+export const GOODS = { price: 60, pack: 10, max: 30, sell: [110, 170] }; // 'البضاعة' bought from the dealer and sold to customers
 
 // ---------------------------------------------------------------- collision / sight helpers
 export function collideList(p, r, list) {

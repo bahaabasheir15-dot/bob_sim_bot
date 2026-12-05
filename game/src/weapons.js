@@ -89,8 +89,8 @@ let copHitCd = 0;
 export function updatePlayerGun(dt) {
   const p = G.player, I = G.input;
   p.fireCd -= dt; p.aimT = Math.max(0, p.aimT - dt); copHitCd -= dt;
-  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && p.weapon === k;
-  if (!p.weapon || p.car || p.h.down > 0) { p.firedOnce = false; return; }
+  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && p.weapon === k;
+  if (!p.weapon || p.car || p.hidden || p.h.down > 0) { p.firedOnce = false; return; }
   const W = WEAPONS[p.weapon];
   if (!I.fire) { p.firedOnce = false; return; }
   p.aimT = Math.max(p.aimT, 2.5);
@@ -148,6 +148,17 @@ export function copShot(c, hit) {
     tracer(mx, my, mz, p.pos.x + ox, p.pos.y + rr(0.2, 2), p.pos.z + oz);
     if (R() < 0.4) Snd.ricochet(p.pos.x + ox, p.pos.z + oz);
   }
+}
+// a gang member shoots at a cop
+export function memberShot(m, c, hit) {
+  const g = m.h.g, t = c.h.g.position;
+  const dx = t.x - g.position.x, dz = t.z - g.position.z, d = Math.hypot(dx, dz) || 1;
+  const mx = g.position.x + (dx / d) * 0.9 - (dz / d) * 0.3, mz = g.position.z + (dz / d) * 0.9 + (dx / d) * 0.3, my = g.position.y + 1.4;
+  flash(mx, my, mz);
+  Snd.gun('pistol', g.position.x, g.position.z);
+  scare(g.position.x, g.position.z, 30);
+  if (hit) { tracer(mx, my, mz, t.x, 1.3, t.z); hurtCop(c, 28); Snd.hit(t.x, t.z); }
+  else tracer(mx, my, mz, t.x + rr(-2, 2), rr(0.3, 2), t.z + rr(-2, 2));
 }
 export function damagePlayer(dmg, src) {
   const p = G.player;

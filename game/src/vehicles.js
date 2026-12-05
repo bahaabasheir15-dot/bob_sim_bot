@@ -18,26 +18,43 @@ const box = (sx, sy, sz, x, y, z) => { const g = new THREE.BoxGeometry(sx, sy, s
 const strip = (g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k); return g; };
 const merge = (list) => mergeGeometries(list.map(strip));
 
-const CG = (() => {
-  const body = shapeGeo([[-2.15, 0.32], [2.1, 0.32], [2.3, 0.36, 2.28, 0.62], [2.15, 0.86], [1.15, 0.98], [-1.7, 1.0], [-2.22, 0.98, -2.24, 0.7], [-2.15, 0.32]], 1.76, 0.08);
-  const roof = shapeGeo([[-0.98, 1.43], [0.38, 1.41], [0.36, 1.48], [-0.98, 1.5]], 1.62, 0.03);
-  const pillar = box(0.1, 0.5, 1.66, -0.3, 1.2, 0);
-  const mirrors = merge([box(0.12, 0.1, 0.18, 0.95, 1.05, 1.0), box(0.12, 0.1, 0.18, 0.95, 1.05, -1.0)]);
-  const glass = shapeGeo([[-1.55, 0.96], [1.12, 0.96], [0.36, 1.44], [-0.97, 1.46]], 1.58, 0.04);
-  const dark = merge([box(0.18, 0.22, 1.9, 2.28, 0.42, 0), box(0.18, 0.22, 1.9, -2.27, 0.42, 0), box(0.06, 0.18, 1.0, 2.34, 0.62, 0)]);
+// three body styles: a sedan, an SUV and a Cairo microbus. All about 4.5 x 1.9 m so the physics is shared.
+const SPEC = {
+  sedan: { body: [[-2.15, 0.32], [2.1, 0.32], [2.3, 0.36, 2.28, 0.62], [2.15, 0.86], [1.15, 0.98], [-1.7, 1.0], [-2.22, 0.98, -2.24, 0.7], [-2.15, 0.32]], roof: [[-0.98, 1.43], [0.38, 1.41], [0.36, 1.48], [-0.98, 1.5]], glass: [[-1.55, 0.96], [1.12, 0.96], [0.36, 1.44], [-0.97, 1.46]], roofY: 1.5, pillarX: -0.3, wheel: 0.36 },
+  suv: { body: [[-2.2, 0.42], [2.15, 0.42], [2.32, 0.48, 2.3, 0.8], [2.2, 1.05], [1.35, 1.12], [-2.15, 1.14], [-2.28, 1.1, -2.28, 0.8], [-2.2, 0.42]], roof: [[-2.1, 1.78], [0.62, 1.76], [0.6, 1.84], [-2.1, 1.86]], glass: [[-2.12, 1.1], [1.3, 1.1], [0.62, 1.78], [-2.1, 1.8]], roofY: 1.86, pillarX: -0.55, wheel: 0.42 },
+  van: { body: [[-2.25, 0.4], [2.2, 0.4], [2.36, 0.46, 2.34, 0.8], [2.3, 1.15], [-2.25, 1.15], [-2.3, 1.1, -2.3, 0.8], [-2.25, 0.4]], roof: [[-2.25, 2.02], [1.55, 2.02], [1.98, 1.95], [2.02, 2.0], [-2.25, 2.1]], glass: [[-2.22, 1.15], [2.28, 1.15], [1.85, 1.98], [-2.22, 2.0]], roofY: 2.1, pillarX: 0.9, wheel: 0.4 },
+};
+const plateTex = canvasTex(128, 40, (g) => { g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, 128, 40); g.fillStyle = '#3a6fd0'; g.fillRect(0, 0, 128, 10); g.fillStyle = '#111'; g.font = '900 22px Tahoma'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('٤٧٣ ن ه س', 64, 26); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeRect(1, 1, 126, 38); });
+function buildCG(sp) {
+  const body = shapeGeo(sp.body, 1.76, 0.08);
+  const roof = shapeGeo(sp.roof, 1.62, 0.03);
+  const pillar = box(0.1, 0.5, 1.66, sp.pillarX, sp.roofY - 0.3, 0);
+  const bodyTop = sp.body.reduce((m, p) => Math.max(m, p[p.length - 1]), 0);
+  const mirrors = merge([box(0.12, 0.1, 0.2, 1.0, bodyTop + 0.08, 1.0), box(0.12, 0.1, 0.2, 1.0, bodyTop + 0.08, -1.0)]);
+  const glass = shapeGeo(sp.glass, 1.58, 0.04);
+  const w = sp.wheel;
+  const seams = [];
+  for (const sz of [1, -1]) for (const x of sp === SPEC.van ? [1.3, -0.2] : [0.95, -0.45]) seams.push(box(0.03, bodyTop - 0.5, 0.02, x, 0.25 + bodyTop / 2, sz * 0.97));
+  const dark = merge([box(0.18, 0.24, 1.9, 2.3, w + 0.08, 0), box(0.18, 0.24, 1.9, -2.29, w + 0.08, 0), box(0.06, 0.2, 1.1, 2.35, w + 0.28, 0), ...seams,
+    box(4.2, 0.12, 1.84, 0, w - 0.04, 0)]);
   const tires = [], rims = [];
   for (const [x, z] of [[1.38, 0.84], [-1.38, 0.84], [1.38, -0.84], [-1.38, -0.84]]) {
-    const t = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 18).toNonIndexed(); t.rotateX(Math.PI / 2); t.translate(x, 0.36, z); tires.push(t);
-    const r = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 12).toNonIndexed(); r.rotateX(Math.PI / 2); r.translate(x, 0.36, z); rims.push(r);
+    const t = new THREE.CylinderGeometry(w, w, 0.26, 20).toNonIndexed(); t.rotateX(Math.PI / 2); t.translate(x, w, z); tires.push(t);
+    const r = new THREE.CylinderGeometry(w * 0.62, w * 0.62, 0.27, 10).toNonIndexed(); r.rotateX(Math.PI / 2); r.translate(x, w, z); rims.push(r);
+    const hub = new THREE.CylinderGeometry(w * 0.2, w * 0.2, 0.29, 8).toNonIndexed(); hub.rotateX(Math.PI / 2); hub.translate(x, w, z); rims.push(hub);
   }
-  const head = merge([box(0.06, 0.14, 0.34, 2.27, 0.7, 0.62), box(0.06, 0.14, 0.34, 2.27, 0.7, -0.62)]);
-  const tail = merge([box(0.06, 0.14, 0.34, -2.25, 0.74, 0.62), box(0.06, 0.14, 0.34, -2.25, 0.74, -0.62)]);
-  const stripe = box(3.9, 0.12, 1.95, 0.05, 0.7, 0);
-  const bar = box(0.3, 0.12, 1.0, -0.3, 1.56, 0);
-  const lightL = box(0.28, 0.12, 0.42, -0.3, 1.64, 0.27), lightR = box(0.28, 0.12, 0.42, -0.3, 1.64, -0.27);
-  const taxiSign = box(0.5, 0.18, 0.2, -0.3, 1.6, 0);
-  return { shell: merge([body, roof, pillar, mirrors]), glass, dark: merge([dark, ...tires]), rims: merge(rims), head, tail, stripe, bar, lightL, lightR, taxiSign };
-})();
+  const hy = w + 0.32;
+  const head = merge([box(0.06, 0.14, 0.36, 2.3, hy, 0.62), box(0.06, 0.14, 0.36, 2.3, hy, -0.62)]);
+  const tail = merge([box(0.06, 0.16, 0.34, -2.28, hy + 0.04, 0.66), box(0.06, 0.16, 0.34, -2.28, hy + 0.04, -0.66)]);
+  const plates = merge([box(0.03, 0.17, 0.52, 2.4, w + 0.12, 0), box(0.03, 0.17, 0.52, -2.4, w + 0.18, 0)]);
+  const stripe = box(3.9, 0.12, 1.95, 0.05, bodyTop - 0.28, 0);
+  const ry = sp.roofY;
+  const bar = box(0.3, 0.12, 1.0, sp.pillarX, ry + 0.06, 0);
+  const lightL = box(0.28, 0.12, 0.42, sp.pillarX, ry + 0.14, 0.27), lightR = box(0.28, 0.12, 0.42, sp.pillarX, ry + 0.14, -0.27);
+  const taxiSign = box(0.5, 0.18, 0.2, sp.pillarX, ry + 0.1, 0);
+  return { shell: merge([body, roof, pillar, mirrors]), glass, dark: merge([dark, ...tires]), rims: merge(rims), head, tail, plates, stripe, bar, lightL, lightR, taxiSign, side: bodyTop - 0.28 };
+}
+const CGS = { sedan: buildCG(SPEC.sedan), suv: buildCG(SPEC.suv), van: buildCG(SPEC.van) };
 const MAT = {
   glass: new THREE.MeshPhysicalMaterial({ color: 0x0e141c, metalness: 0.9, roughness: 0.06, envMapIntensity: 1.6 }),
   dark: new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.85 }),
@@ -55,18 +72,20 @@ function paintMat(c) {
 }
 const policeTex = canvasTex(256, 64, (g) => { g.fillStyle = '#1d3f8f'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#fff'; g.font = '900 40px Cairo, Tahoma'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText('شرطة', 128, 34); });
 
-export function makeCarModel(kind, color) {
+const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.5 });
+export function makeCarModel(kind, color, body) {
   const g = new THREE.Group();
+  const CG = CGS[kind === 'police' || kind === 'taxi' ? 'sedan' : body || pick(['sedan', 'sedan', 'suv', 'van'])];
   const add = (geo, m, sh = false) => { const x = new THREE.Mesh(geo, m); x.castShadow = sh; g.add(x); return x; };
   add(CG.shell, paintMat(color), true); add(CG.glass, MAT.glass); add(CG.dark, MAT.dark, true); add(CG.rims, MAT.rim);
-  add(CG.head, MAT.head);
+  add(CG.head, MAT.head); add(CG.plates, plateMat);
   const tail = add(CG.tail, MAT.tail);
   const parts = { tail };
   if (kind === 'taxi') { add(CG.stripe, mat('#111111', { roughness: 0.5 })); add(CG.taxiSign, new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); }
   if (kind === 'police') {
     add(CG.stripe, paintMat('#1d3f8f')); add(CG.bar, MAT.dark);
     parts.lL = add(CG.lightL, MAT.red); parts.lR = add(CG.lightR, MAT.blue);
-    for (const s of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ map: policeTex, toneMapped: false, color: 0xcccccc })); pl.position.set(-0.3, 0.72, s * 0.99); pl.rotation.y = s > 0 ? 0 : Math.PI; g.add(pl); }
+    for (const s of [1, -1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.35), new THREE.MeshBasicMaterial({ map: policeTex, toneMapped: false, color: 0xcccccc })); pl.position.set(-0.3, CG.side, s * 0.99); pl.rotation.y = s > 0 ? 0 : Math.PI; g.add(pl); }
   }
   // headlight glow on the road (night)
   const cone = new THREE.Mesh(new THREE.PlaneGeometry(9, 5), new THREE.MeshBasicMaterial({ map: glowTex, color: 0xfff0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -301,9 +320,10 @@ function hitPeople(c) {
 }
 
 // ---------------------------------------------------------------- police cars
-const policeWanted = () => (G.wanted >= 2 ? Math.min(3, G.wanted - 1) : 0);
+const policeWanted = () => (G.wanted >= 2 && G.policeETA <= 0 ? Math.min(3, G.wanted - 1) : 0);
 export function policeCarSees() {
   const p = G.player;
+  if (p.hidden) return false;
   return G.cars.some((c) => c.kind === 'police' && c.crew > 0 && Math.hypot(c.x - p.pos.x, c.z - p.pos.z) < 40 && los(c.x, c.z, p.pos.x, p.pos.z));
 }
 function spawnPoliceCar() {

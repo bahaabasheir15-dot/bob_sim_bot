@@ -160,8 +160,8 @@ export function buildWorld(scene, renderer) {
   const facades = [facade(0), facade(1)];
   dyn.facades = facades;
   const walls = [new Geo(), new Geo()], stone = new Geo(), walk = new Geo();
-  const palette = ['#e8d2aa', '#dcbc8f', '#cfa77a', '#f0e4cc', '#cbb9a0', '#bd9470', '#e3c6b2', '#d9d1c1', '#c79c84', '#e9dcc0', '#c7c9c6'];
-  const PARKS = { '1,1': 'safe', '4,4': 'fence', '3,0': 'park', '0,4': 'market' };
+  const palette = ['#f2d08f', '#e8b878', '#e0976a', '#f5e6c8', '#d9b48a', '#cf8a62', '#f0c2b0', '#e6d6b8', '#d99a86', '#f4dca8', '#bcd6cf', '#e8a2a0', '#a9c7e0'];
+  const PARKS = { '1,1': 'safe', '4,4': 'fence', '3,0': 'park', '0,4': 'market', '2,3': 'hq' };
   for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
     const x0 = -HALF + ROAD + i * P, z0 = -HALF + ROAD + j * P;
     const b = { i, j, x0, z0, x1: x0 + BLOCK, z1: z0 + BLOCK, type: PARKS[i + ',' + j] || 'city' };
@@ -283,6 +283,7 @@ export function buildWorld(scene, renderer) {
 
   buildPlaces(scene, plain);
   placeTargets(scene);
+  placeHides(scene, plain);
   buildInstances(scene);
   updateDayNight(0, true);
 }
@@ -374,6 +375,31 @@ function buildPlaces(scene, plain) {
     G.market = { x: cx + 1, z: cz + 4, color: 0xff7a1a, css: '#ff7a1a', dealer: [cx + 1, cz + 3.2] };
     for (let k = 0; k < 4; k++) props.palms.push([rr(mb.x0 + 5, mb.x1 - 5), rr(mb.z0 + 5, cz - 4)]);
   }
+  {
+    // gang HQ: a two-storey house with a walled yard, garage and a red flag
+    const hb = blocks.find((b) => b.type === 'hq');
+    const cx = (hb.x0 + hb.x1) / 2, cz = (hb.z0 + hb.z1) / 2, g = new Geo();
+    const H = { x0: cx - 6, z0: cz - 8, x1: cx + 6, z1: cz - 1, h: 7.4 };
+    g.box(H.x0, 0.22, H.z0, H.x1, H.h, H.z1, col('#c9744a'), { colTop: col('#6e4a38') });
+    g.box(H.x0 - 0.3, H.h, H.z0 - 0.3, H.x1 + 0.3, H.h + 0.5, H.z1 + 0.3, col('#5a3a2c'));
+    g.box(H.x0 - 0.2, 3.6, H.z1, H.x1 + 0.2, 3.8, H.z1 + 1.2, col('#5a3a2c'));
+    for (const x of [-4, -1.5, 1.5, 4]) g.box(cx + x - 0.7, 4.6, H.z1, cx + x + 0.7, 6.2, H.z1 + 0.06, col('#2a3442'));
+    g.box(cx + 1.2, 0.22, H.z1, cx + 5, 3.2, H.z1 + 0.08, col('#3b3f46'));
+    g.box(cx - 2.6, 0.22, H.z1, cx - 0.6, 2.8, H.z1 + 0.08, col('#6b3b22'));
+    const wc = col('#b99a7a');
+    const walls = [[hb.x0 + SW, hb.z0 + SW, hb.x1 - SW, hb.z0 + SW + 0.35], [hb.x0 + SW, hb.z0 + SW, hb.x0 + SW + 0.35, hb.z1 - SW], [hb.x1 - SW - 0.35, hb.z0 + SW, hb.x1 - SW, hb.z1 - SW],
+      [hb.x0 + SW, hb.z1 - SW - 0.35, cx - 3, hb.z1 - SW], [cx + 3, hb.z1 - SW - 0.35, hb.x1 - SW, hb.z1 - SW]];
+    for (const w of walls) { g.box(w[0], 0.22, w[1], w[2], 2.2, w[3], wc); G.colliders.push({ x0: w[0], z0: w[1], x1: w[2], z1: w[3], h: 2.2 }); }
+    g.box(cx - 3.4, 0.22, hb.z1 - SW - 0.45, cx - 3, 2.8, hb.z1 - SW, col('#8a6a4a')); g.box(cx + 3, 0.22, hb.z1 - SW - 0.45, cx + 3.4, 2.8, hb.z1 - SW, col('#8a6a4a'));
+    g.box(H.x0 + 1, H.h + 0.5, H.z0 + 1, H.x0 + 1.15, H.h + 5, H.z0 + 1.15, col('#ddd'));
+    const m = g.mesh(plain); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    G.colliders.push(H);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0xd8262f, side: THREE.DoubleSide, emissive: 0x400000 }));
+    flag.position.set(H.x0 + 2.0, H.h + 4.3, H.z0 + 1.07); scene.add(flag); dyn.flag = flag;
+    for (let k = 0; k < 5; k++) props.palms.push([rr(hb.x0 + 4, hb.x1 - 4), rr(cz + 3, hb.z1 - 5)]);
+    G.hq = { x: cx - 1.6, z: H.z1 + 1.8, color: 0xff3d3d, css: '#ff3d3d', yard: [cx, cz + 3], block: hb };
+    addSign(scene, 'المقر', '#8f1d24', '#fff', cx - 1.6, 4.5, H.z1 + 1.25, 0, 3.6);
+  }
   for (const b of blocks.filter((b) => b.type === 'park')) {
     for (let k = 0; k < 12; k++) props.palms.push([rr(b.x0 + 4, b.x1 - 4), rr(b.z0 + 4, b.z1 - 4)]);
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
@@ -389,7 +415,7 @@ const TEX_SIGN = {};
 function placeTargets(scene) {
   const want = [['bank', 3], ['jewel', 5], ['atm', 6], ['kiosk', 8]];
   const pool = shuffle(G.buildings.slice());
-  const avoid = [G.safehouse, G.fence, G.market];
+  const avoid = [G.safehouse, G.fence, G.market, G.hq];
   for (const [type, n] of want) {
     let got = 0;
     const order = type === 'bank' ? pool.filter((b) => b.big).concat(pool.filter((b) => !b.big)) : pool;
@@ -432,6 +458,30 @@ export function marker(scene, x, z, color, r = 0.9) {
   return { beam, ring };
 }
 
+
+// ---------------------------------------------------------------- hiding spots (dumpsters against walls)
+function placeHides(scene, plain) {
+  const g = new Geo(), body = col('#2f7a46'), lid = col('#1f5a32'), dark = col('#2a2a2a');
+  const avoid = G.targets.concat([G.safehouse, G.fence, G.market, G.hq]);
+  G.hides = [];
+  for (const B of shuffle(G.buildings.slice())) {
+    if (G.hides.length >= 18) break;
+    const f = pick(B.faces), s = faceStart(B, f);
+    const along = s.len * rr(0.25, 0.75), wx = s.ox + s.ax * along, wz = s.oz + s.az * along;
+    const spot = { x: wx + s.nx * 1.75, z: wz + s.nz * 1.75 };
+    if (avoid.some((a) => Math.hypot(a.x - spot.x, a.z - spot.z) < 9)) continue;
+    if (G.hides.some((h) => Math.hypot(h.x - spot.x, h.z - spot.z) < 30)) continue;
+    // box 1.8 wide along the wall, 1.0 deep
+    const hx = s.ax ? 0.9 : 0.5, hz = s.az ? 0.9 : 0.5, cx = wx + s.nx * 0.55, cz = wz + s.nz * 0.55;
+    g.box(cx - hx, 0.32, cz - hz, cx + hx, 1.3, cz + hz, body);
+    g.box(cx - hx - 0.05, 1.3, cz - hz - 0.05, cx + hx + 0.05, 1.42, cz + hz + 0.05, lid);
+    for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.box(cx + ax * (hx - 0.15) - 0.08, 0.22, cz + az * (hz - 0.15) - 0.08, cx + ax * (hx - 0.15) + 0.08, 0.34, cz + az * (hz - 0.15) + 0.08, dark);
+    G.colliders.push({ x0: cx - hx, z0: cz - hz, x1: cx + hx, z1: cz + hz, h: 1.4 });
+    G.hides.push(Object.assign(spot, { yaw: Math.atan2(s.nx, s.nz), color: 0x9aa3ad, css: '#9aa3ad' }));
+  }
+  const m = g.mesh(plain); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+}
+
 // ---------------------------------------------------------------- instanced props
 function buildInstances(scene) {
   const dummy = new THREE.Object3D();
@@ -465,7 +515,7 @@ function buildInstances(scene) {
   inst(trunk, mat('#7b5b3d'), pl, setPalm, true);
   inst(crown, mat('#3f7a35', { side: THREE.DoubleSide }), pl, setPalm, true);
   // street lights (keep them clear of doors and markers)
-  const spots = G.targets.concat([G.safehouse, G.fence, G.market]);
+  const spots = G.targets.concat([G.safehouse, G.fence, G.market, G.hq], G.hides);
   props.lights = props.lights.filter((l) => !spots.some((t) => Math.hypot(t.x - l[0], t.z - l[1]) < 4.5));
   const pole = new THREE.CylinderGeometry(0.08, 0.11, 6, 6); pole.translate(0, 3, 0);
   const arm = new THREE.BoxGeometry(0.1, 0.1, 1.4); arm.translate(0, 6, -0.6);
@@ -488,9 +538,9 @@ function buildInstances(scene) {
 
 // ---------------------------------------------------------------- day / night
 const K = {
-  day: { top: '#2f66b5', mid: '#8db6e3', low: '#e8dcc6', sun: '#fff3df', sunI: 2.6, hs: '#c4dcff', hg: '#8a7a66', hI: 0.85, fog: '#c9d6e4', exp: 0.82 },
-  gold: { top: '#232552', mid: '#ee8a5d', low: '#fdd08a', sun: '#ffac6a', sunI: 2.4, hs: '#ffd6b0', hg: '#4b3f63', hI: 0.95, fog: '#e9a47c', exp: 0.95 },
-  night: { top: '#03040b', mid: '#0b1330', low: '#1c2442', sun: '#9fb6ff', sunI: 0.45, hs: '#3a4a7a', hg: '#151320', hI: 0.55, fog: '#10152a', exp: 1.25 },
+  day: { top: '#1f63c9', mid: '#7fb8f0', low: '#f2e6cc', sun: '#fff1d6', sunI: 2.9, hs: '#cfe4ff', hg: '#a08a6a', hI: 1.15, fog: '#bcd4ee', exp: 0.98 },
+  gold: { top: '#2a2c66', mid: '#ff8a55', low: '#ffd488', sun: '#ffaa62', sunI: 2.7, hs: '#ffdcb8', hg: '#5e4c78', hI: 1.15, fog: '#f0a878', exp: 1.08 },
+  night: { top: '#050820', mid: '#10204e', low: '#283466', sun: '#a8c0ff', sunI: 0.6, hs: '#4f63a0', hg: '#221f36', hI: 0.8, fog: '#141c3a', exp: 1.45 },
 };
 const tmpA = new THREE.Color(), tmpB = new THREE.Color();
 function mix3(key, wDay, wGold, wNight, out) {
