@@ -487,7 +487,7 @@ export function updateCars(dt) {
     }
   }
   // the player on foot is pushed by cars
-  if (!p.car && playing) {
+  if (!p.car && !p.ride && playing) {
     for (const c of G.cars) {
       for (const q of circles(c)) {
         const dx = p.pos.x - q[0], dz = p.pos.z - q[1], d = Math.hypot(dx, dz);

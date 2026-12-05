@@ -12,7 +12,7 @@ import { loadProps } from './props.js';
 import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear, fuseTick, fuseReset } from './heist.js';
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
-import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere } from './mp.js';
+import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -503,6 +503,7 @@ holdBtn($('bRight'), () => { I.right = true; }, () => { I.right = false; });
 $('pauseBtn').addEventListener('click', () => { if (G.state === 'play') openPause(); });
 $('msBtn').addEventListener('click', () => { if (G.state === 'play') { Snd.init(); Snd.click(); openMissions('play'); } });
 addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase(); Snd.init();
   if (I.keys[k]) return; I.keys[k] = true;
   if (G.state !== 'play') { if ((k === 'escape' && G.state === 'pause') || ((k === 'm' || k === 'escape') && G.state === 'bigmap')) startPlay(); return; }
@@ -513,8 +514,9 @@ addEventListener('keydown', (e) => {
   if (k === 'c') cycleWeapon();
   if (k === 'escape' || k === 'p') openPause();
   if (k === 'm') openBigMap();
+  if ((k === 't' || k === 'enter') && mpOn()) { e.preventDefault(); openChat(); }
 });
-addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); I.keys[k] = false; if (k === 'e') I.action = false; if (k === 'f') I.fire = false; });
+addEventListener('keyup', (e) => { if (e.target && e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); I.keys[k] = false; if (k === 'e') I.action = false; if (k === 'f') I.fire = false; });
 addEventListener('blur', () => { I.keys = {}; I.action = I.sprint = I.fire = false; if (G.state === 'play') openPause(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') openPause(); });
 
@@ -574,11 +576,15 @@ function updateInteract(dt) {
   } else if (p.hidden) {
     interact = { kind: 'unhide' }; label = 'اطلع'; off = false;
     if (I.actionEdge) unhide(false);
+  } else if (p.ride) {
+    interact = { kind: 'unride' }; label = 'انزل'; off = false;
+    if (I.actionEdge) mpUnride();
   } else if (p.car) {
     interact = { kind: 'exit' }; label = 'انزل'; off = false;
     if (I.actionEdge) { if (Math.abs(p.car.fwd) < 7) exitCar(); else toast('هدّي السرعة الأول'); }
   } else {
-    { const ft = fuseNear(px, pz); if (ft) interact = { kind: 'fuse', t: ft }; }
+    { const m = mpMate(px, pz); if (m) interact = { kind: 'mate', m }; }
+    if (!interact) { const ft = fuseNear(px, pz); if (ft) interact = { kind: 'fuse', t: ft }; }
     if (!interact) for (const t of G.targets) if (Math.hypot(t.x - px, t.z - pz) < 2.4) { interact = { kind: 'target', t }; break; }
     if (!interact && Math.hypot(G.fence.x - px, G.fence.z - pz) < 3) interact = { kind: 'fence' };
     if (!interact && Math.hypot(G.safehouse.x - px, G.safehouse.z - pz) < 3) interact = { kind: 'safe' };
@@ -612,6 +618,9 @@ function updateInteract(dt) {
         const t = interact.t; const cut = t.fuse.cut > 0;
         label = cut ? 'مفصولة' : 'افصل الكهربا'; off = cut;
         if (I.action && !cut) prog = fuseTick(t, dt); else { fuseReset(t); prog = cut ? 1 : 0; }
+      } else if (k === 'mate') {
+        const m = interact.m; label = m.label; off = !!m.off;
+        if (m.hold) { if (I.action) prog = mpReviveTick(dt); else mpReviveReset(); } else if (I.actionEdge && m.act) m.act();
       } else if (k === 'fence') { label = 'بيع'; off = p.loot <= 0; if (I.actionEdge) sell(); }
       else if (k === 'safe') { label = 'ادخل'; off = false; if (I.actionEdge) enterSafe(); }
       else if (k === 'market') { label = 'اشتري'; off = false; if (I.actionEdge) openMarket(); }
@@ -634,6 +643,7 @@ function updateInteract(dt) {
     if (!interact || interact.kind !== 'fuse') for (const t of G.targets) fuseReset(t);
     if (p.crack && (!interact || interact.t !== p.crack.t)) stopCrack();
     if (!interact || interact.kind !== 'car') p.pickCar = null;
+    if (!interact || interact.kind !== 'mate') mpReviveReset();
   }
   I.actionEdge = false;
   setText(ui.actLbl, 'lbl', label);
@@ -725,15 +735,18 @@ function enterSafe() {
 // shot down: alone you get arrested; with your crew around you lie on the ground while they fight
 function playerDown() {
   const p = G.player;
-  if (p.car || (!G.gang.length && !guardsNear(p.pos.x, p.pos.z)) || G.wanted === 0) { endRun('busted', 'shot'); return; }
+  if (p.ride) mpUnride(true);
+  if (p.car || (!G.gang.length && !guardsNear(p.pos.x, p.pos.z) && !mpCanRevive()) || G.wanted === 0) { endRun('busted', 'shot'); return; }
   p.downed = true; p.downT = 0; p.h.down = 1e9; p.vel.set(0, 0, 0); stopRob(); G.hostile = true;
   I.fire = false;
-  toast(G.gang.length ? 'اتصبت! رجالتك بيحموك.. لو وقعوا هيقبضوا عليك' : 'اتصبت! حراس المقر بيحموك..', 'bad');
+  toast(G.gang.length ? 'اتصبت! رجالتك بيحموك.. لو وقعوا هيقبضوا عليك' : guardsNear(p.pos.x, p.pos.z) ? 'اتصبت! حراس المقر بيحموك..' : 'اتصبت! استنى صاحبك يقوّمك', 'bad');
 }
 function updateDowned(dt) {
   const p = G.player;
   animHuman(p.h, 0, dt);
-  if (!G.gang.length && !guardsNear(p.pos.x, p.pos.z)) { endRun('busted', 'gangDown'); return; }
+  const helpers = G.gang.length || guardsNear(p.pos.x, p.pos.z);
+  if (!helpers && !mpCanRevive()) { endRun('busted', 'gangDown'); return; }
+  if (!helpers) { p.downT = (p.downT || 0) + dt; if (p.downT > 45) endRun('busted', 'gangDown'); return; } // only the friend can help: wait for them
   const copsNear = G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 30);
   p.downT = (p.downT || 0) + dt;
   if (!copsNear && p.downT > 2) {
@@ -782,7 +795,7 @@ const camTarget = new THREE.Vector3(), head = new THREE.Vector3(), lookAhead = n
 let camRoll = 0, camDist = 7.5, bobT = 0, colD = 7.5, shoulder = 0;
 // dynamic camera: lags behind, looks ahead in the direction of motion, leans into turns, widens with speed
 function updateCamera(dt) {
-  const p = G.player, car = p.car;
+  const p = G.player, car = p.car || mpRideCar();
   const tps = S().camStyle !== 'top' && !G.indoors; // close behind the shoulder (default) or the higher classic view
   if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + (tps ? 1.55 : 1.7), p.pos.z);
   lookIdle -= dt;
@@ -1099,6 +1112,42 @@ click('cHost', () => mpHost(mpName()));
 click('cJoin', () => { const c = $('cCode').value.replace(/\D/g, ''); if (c.length !== 4) { $('coopSt').textContent = 'اكتب الكود 4 أرقام'; return; } mpJoin(mpName(), c); });
 click('cGo', () => startPlay());
 click('cBack', () => { if (!mpOn()) mpLeave(); openMenu(); });
+// team panel, chat and voice in the game
+const QUICK = ['تعالى هنا', 'ساعدني!', 'البوليس ورايا!', 'يلا نسرق', 'استناني', 'تمام', 'ركّبني معاك', 'اهرب!'];
+$('chatQuick').innerHTML = QUICK.map((q) => `<button data-q="${q}">${q}</button>`).join('');
+function chatLine(who, text, me) {
+  const d = document.createElement('div'); if (me) d.className = 'me';
+  const b = document.createElement('b'); b.textContent = who + ': '; d.append(b, document.createTextNode(text));
+  const log = $('chatLog'); log.append(d); while (log.children.length > 5) log.firstChild.remove();
+  setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 1000); }, 9000);
+}
+MP.onChat = (who, text) => chatLine(who, text, false);
+function sendChat(text) { if (mpChat(text)) chatLine('انت', String(text).trim().slice(0, 80), true); }
+function openChat() { $('chatBox').classList.remove('hidden'); }
+function closeChat() { $('chatBox').classList.add('hidden'); $('chatIn').blur(); }
+for (const id of ['team', 'chatBox']) $(id).addEventListener('pointerdown', (e) => e.stopPropagation());
+$('chatQuick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; sendChat(b.dataset.q); closeChat(); });
+click('chatSend', () => { sendChat($('chatIn').value); $('chatIn').value = ''; closeChat(); });
+$('chatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { sendChat($('chatIn').value); $('chatIn').value = ''; closeChat(); } else if (e.key === 'Escape') closeChat(); });
+click('chatX', closeChat);
+click('tmChat', () => ($('chatBox').classList.contains('hidden') ? openChat() : closeChat()));
+click('tmMic', async () => { const on = await mpMic(!MP.mic); $('tmMic').classList.toggle('on', on); $('tmMic').textContent = on ? 'مايك: شغال' : 'مايك: مقفول'; });
+click('tmSpk', () => { mpSpeaker(!MP.spk); $('tmSpk').textContent = MP.spk ? 'صوته: شغال' : 'صوته: مقفول'; });
+click('tmPing', () => mpPing());
+click('tmGo', () => mpGoTo());
+let teamT = 0;
+function updateTeamHud(dt) {
+  teamT -= dt; if (teamT > 0) return; teamT = 0.25;
+  const on = mpOn() && G.state === 'play', f = on && mpWhere();
+  $('team').classList.toggle('hidden', !on);
+  if (!on) { $('chatBox').classList.add('hidden'); return; }
+  if (!f) { $('tmName').textContent = 'مستني صاحبك…'; $('tmDist').textContent = ''; return; }
+  const p = G.player, d = Math.round(Math.hypot(f.x - p.pos.x, f.z - p.pos.z));
+  $('tmName').textContent = f.name + (f.stars ? ' ' + '★'.repeat(f.stars) : '');
+  $('tmDist').textContent = f.down ? 'واقع!' : d + ' م';
+  $('tmHp').classList.toggle('down', !!f.down); $('tmHp').firstElementChild.style.width = (f.down ? 100 : f.hp) + '%';
+  $('tmMic').classList.toggle('on', MP.mic); $('tmMic').textContent = MP.mic ? 'مايك: شغال' : 'مايك: مقفول';
+}
 click('hBack', () => show(helpBack));
 click('mSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
 click('pSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
@@ -1144,7 +1193,7 @@ click('bOk', () => { respawn(); startPlay(); });
 click('wOk', () => { respawn(); startPlay(); });
 
 G.hooks = {
-  mpShot, toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
+  mpShot, setWaypoint, toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
@@ -1561,7 +1610,7 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateTeamHud(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     G.viol = Math.max(0, (G.viol || 0) - dt * 0.08); if (G.viol < 4) G.violWarn = false;
@@ -1571,7 +1620,7 @@ function frame() {
     p.hurtT -= dt;
     if (p.downed) { updateDowned(dt); if (G.state !== 'play') return; }
     else if (p.hidden) { p.vel.set(0, 0, 0); }
-    else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
+    else if (p.ride) rideTick(dt); else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
     updateLights(); updatePosts(dt); checkRedLight(dt);
     if (p.car) { driveM += Math.abs(p.car.fwd) * dt; if (driveM >= 100) { driveM -= 100; pEv('drive', 100); } }
     updateHQ(dt); updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
@@ -1684,4 +1733,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, life: lifeDebug, updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, life: lifeDebug, mp: { MP, mpMate, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

@@ -7,6 +7,10 @@ app = os.path.join(root, 'app', 'src', 'main')
 
 man = os.path.join(app, 'AndroidManifest.xml')
 s = open(man, encoding='utf-8').read()
+# voice chat in two-player mode needs the microphone (the WebView asks the user at first use)
+for perm in ('android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'):
+    if perm not in s:
+        s = s.replace('</manifest>', '    <uses-permission android:name="%s" />\n</manifest>' % perm, 1)
 if 'screenOrientation' not in s:
     s = s.replace('<activity', '<activity\n            android:screenOrientation="sensorLandscape"', 1)
 open(man, 'w', encoding='utf-8').write(s)
