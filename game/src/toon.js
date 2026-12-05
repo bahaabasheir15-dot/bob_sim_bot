@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // 3-tone ramp: shadow / mid / light
-const ramp = (() => {
+export const ramp = (() => {
   const d = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
   const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;

@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
+import { loadKit, updateCity, setKitRange } from './city.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
 import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
@@ -57,6 +58,7 @@ function applyQuality() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hq ? 1.6 : 1));
   renderer.shadowMap.enabled = hq; sun.castShadow = hq;
   sun.shadow.mapSize.set(hq ? 2048 : 1024, hq ? 2048 : 1024);
+  setKitRange(hq ? 150 : 100);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); });
   onResize();
@@ -1563,6 +1565,7 @@ function frame() {
     const L = G.lights.dir; sun.position.set(L.x * 90, L.y * 90, L.z * 90); sun.target.position.set(0, 0, 0);
     Snd.listener.x = camera.position.x; Snd.listener.z = camera.position.z;
   }
+  updateCity(camera);
   updateFX(dt);
   toonT -= dt; if (toonT <= 0) { toonT = 0.5; toonify(scene); }
   const pulse = 0.18 + Math.sin(G.time * 3) * 0.06;
@@ -1591,7 +1594,8 @@ function frame() {
 async function boot() {
   const bar = $('loadBar'), step = (v) => { bar.style.width = v + '%'; return new Promise((r) => setTimeout(r, 20)); };
   try { await Promise.race([Promise.all([document.fonts.load('900 54px Cairo', 'كشك'), document.fonts.load('900 54px Cairo', 'ATM')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* ignore */ }
-  await step(15);
+  await step(10);
+  await loadKit(); await step(20);
   buildWorld(scene, renderer); await step(55);
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) Object.assign(q, marker(scene, q.x, q.z, q.color));
   Object.assign(G.stash, marker(scene, G.stash.x, G.stash.z, G.stash.color, 0.6)); G.stash.beam.visible = false;

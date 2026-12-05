@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { icon } from './icons.js';
+import { hasKit, pickStyle, planBuilding, mergeBlock, addKitBlock, setCityNight } from './city.js';
 import { G, R, rr, ri, pick, lerp, clamp, TAU, shuffle, NB, BLOCK, ROAD, P, WORLD, HALF, SW, roadC, groundY, TT, DRUGS, FD, FZ0 } from './core.js';
 
 // ---------------------------------------------------------------- material helpers
@@ -177,21 +178,23 @@ export function buildWorld(scene, renderer) {
       for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) lots.push({ x0: ix0 + a * (half + 1), z0: iz0 + c * (half + 1), x1: ix0 + a * (half + 1) + half, z1: iz0 + c * (half + 1) + half, big: false, faces: [a ? '+x' : '-x', c ? '+z' : '-z'] });
     }
     for (const L of lots) {
-      const style = L.big ? (R() < 0.6 ? 1 : 0) : R() < 0.2 ? 1 : 0;
+      // snap the lot to the kit's 2 m grid
+      const nx = Math.floor((L.x1 - L.x0) / 2), nz = Math.floor((L.z1 - L.z0) / 2);
+      const mx = (L.x0 + L.x1) / 2, mz = (L.z0 + L.z1) / 2;
+      L.x0 = mx - nx; L.x1 = mx + nx; L.z0 = mz - nz; L.z1 = mz + nz;
+      const kit = pickStyle(L.big), style = kit === 'metal' ? 1 : 0;
       const h = L.big ? rr(14, 30) : 7 + Math.pow(R(), 1.6) * 26;
-      const hh = Math.round(h / 3.5) * 3.5 + 0.22;
-      const tint = col(style ? pick(['#d8dde2', '#c9d1d8', '#e6e2da']) : pick(palette));
-      const roof = tint.clone().multiplyScalar(0.72);
-      walls[style].box(L.x0, 0.22, L.z0, L.x1, hh, L.z1, tint, { su: 1 / 16, sv: 1 / 14, ou: ri(0, 3) * 0.25, ov: 0, colTop: roof });
-      stone.box(L.x0, hh, L.z0, L.x1, hh + 0.5, L.z0 + 0.3, roof); stone.box(L.x0, hh, L.z1 - 0.3, L.x1, hh + 0.5, L.z1, roof);
-      stone.box(L.x0, hh, L.z0, L.x0 + 0.3, hh + 0.5, L.z1, roof); stone.box(L.x1 - 0.3, hh, L.z0, L.x1, hh + 0.5, L.z1, roof);
-      const B = Object.assign({}, L, { h: hh, block: b, used: false, style });
+      const floors = Math.max(2, Math.round((h - 0.22) / 3)), hh = 0.22 + floors * 3;
+      const tint = col(style ? pick(['#d8dde2', '#c9d1d8', '#e6e2da']) : pick(kit === 'brick' ? ['#c87a5a', '#b8684a', '#d89878', '#a86048'] : palette));
+      const roof = col('#5a5650');
+      // plain textured box: shown far away (and casts the shadow), the kit walls cover it near the camera
+      const I = 0.25;
+      walls[style].box(L.x0 + I, 0.22, L.z0 + I, L.x1 - I, hh + 0.4, L.z1 - I, tint, { su: 1 / 8, sv: 1 / 12, colTop: roof });
+      const B = Object.assign({}, L, { h: hh + 1, block: b, used: false, style, kit, floors });
       G.buildings.push(B); G.colliders.push(B);
-      for (let k = ri(1, 3); k > 0; k--) props.tanks.push([rr(L.x0 + 1.2, L.x1 - 1.2), hh, rr(L.z0 + 1.2, L.z1 - 1.2)]);
-      for (let k = ri(0, 3); k > 0; k--) props.acs.push([rr(L.x0 + 1, L.x1 - 1), hh, rr(L.z0 + 1, L.z1 - 1), R() * TAU]);
-      for (let k = ri(0, 2); k > 0; k--) props.dishes.push([rr(L.x0 + 1, L.x1 - 1), hh, rr(L.z0 + 1, L.z1 - 1), R() * TAU]);
-      if (style === 0) addBalconies(B);
-      addShops(B);
+      for (let k = ri(1, 3); k > 0; k--) props.tanks.push([rr(L.x0 + 1.2, L.x1 - 1.2), hh + 0.4, rr(L.z0 + 1.2, L.z1 - 1.2)]);
+      for (let k = ri(0, 3); k > 0; k--) props.acs.push([rr(L.x0 + 1, L.x1 - 1), hh + 0.4, rr(L.z0 + 1, L.z1 - 1), R() * TAU]);
+      for (let k = ri(0, 2); k > 0; k--) props.dishes.push([rr(L.x0 + 1, L.x1 - 1), hh + 0.4, rr(L.z0 + 1, L.z1 - 1), R() * TAU]);
     }
   }
   // street lights two per block side
@@ -293,8 +296,22 @@ export function buildWorld(scene, renderer) {
   placeTargets(scene);
   placeHides(scene, plain);
   addTrafficLights();
+  buildKitCity(scene);
   buildInstances(scene);
   updateDayNight(0, true);
+}
+
+function buildKitCity(scene) {
+  if (!hasKit()) { for (const B of G.buildings) addShops(B); return; }
+  let tris = 0;
+  for (const b of G.blocks) {
+    const list = [];
+    for (const B of G.buildings) if (B.block === b) planBuilding(B, list, props.awn);
+    if (!list.length) continue;
+    const { mesh, tris: t } = mergeBlock(list); tris += t;
+    scene.add(mesh); addKitBlock(mesh, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
+  }
+  G.kitTris = tris;
 }
 
 function faceStart(B, f) {
@@ -303,17 +320,6 @@ function faceStart(B, f) {
   if (f === '-z') return { ox: B.x1, oz: B.z0, ax: -1, az: 0, nx: 0, nz: -1, len: B.x1 - B.x0 };
   if (f === '+x') return { ox: B.x1, oz: B.z1, ax: 0, az: -1, nx: 1, nz: 0, len: B.z1 - B.z0 };
   return { ox: B.x0, oz: B.z0, ax: 0, az: 1, nx: -1, nz: 0, len: B.z1 - B.z0 };
-}
-function addBalconies(B) {
-  const floors = Math.floor((B.h - 0.22) / 3.5);
-  for (const f of B.faces) {
-    const s = faceStart(B, f), cells = Math.floor(s.len / 4);
-    for (let k = 0; k < cells; k++) for (let fl = 1; fl < floors; fl++) {
-      if (R() > 0.32) continue;
-      const along = (k + 0.5) * 4;
-      props.balc.push([s.ox + s.ax * along + s.nx * 0.45, 0.22 + fl * 3.5 + 0.55, s.oz + s.az * along + s.nz * 0.45, Math.atan2(s.nx, s.nz)]);
-    }
-  }
 }
 function addShops(B) {
   for (const f of B.faces) {
@@ -744,6 +750,7 @@ export function updateDayNight(dt, force = false) {
   }
   const n = wNight, dusk = Math.max(n, wGold * 0.5);
   for (const f of dyn.facades || []) f.emissiveIntensity = 0.12 + dusk * 1.5;
+  setCityNight(dusk);
   if (dyn.shopMat) dyn.shopMat.color.setScalar(0.18 + dusk * 1.1);
   if (dyn.bulbMat) dyn.bulbMat.color.set(0xffe2a8).multiplyScalar(0.35 + dusk * 2.2);
   if (dyn.poolMat) dyn.poolMat.opacity = dusk * 0.5;
