@@ -81,20 +81,32 @@
 //|  Break-even 0.25 / 0.35 and night lot 1.25 / 1.75 also better every year.
 //|  Lower-risk choice: InpSwRiskPct = 0.4 (DD 16.1%, final 1,298,323).
 //|  Back to v45.6: InpSwBEpct = 0.15, InpNightLotMult = 1.0.
-//|  v46.3 (CANDIDATE, research track D 2026-12-05, NOT compiled, NOT tested in MT5) = v46.1 +
+//|  v46.3 (CANDIDATE, research track D 2026-12-05, NOT compiled, NOT tested in MT5) = v46.2 +
 //|  ENGINE X3: a faster copy of X1 on H1 candles. At each new H1 candle, levels =
 //|  highest high / lowest low of the last 192 H1 candles (= 48 H4) +- 0.20; first tick
 //|  through a level opens a market trade (one per side per H1 candle), SKIPPED when an
 //|  X1 or X3 trade is already open in the same direction. Stop 0.45%, target 3%,
 //|  break-even as X1 (0.30% / lock 0.02%), risk 0.15% of equity.
-//|  Simulator vs v46.1: fixed 0.01 682/1,562/4,633/8,172 = 15,049 DD 391 ->
-//|  815/1,594/4,693/8,854 = 15,957 DD 492 (every year better, but DD higher).
+//|  Simulator vs v46.2 (= V461 + runner): fixed 0.01 691/1,588/4,654/8,264 = 15,197
+//|  DD 378 -> 824/1,620/4,715/8,946 = 16,105 DD 479 (every year better, DD higher).
 //|  Neighbours 240 H1, target 2%, stop 0.6% pass; 144 H1 fails 2024 (-1.7%).
-//|  $2,000: 1,287,891 -> 1,326,213, years 937/3,014/32,439/1,287,822, DD 14.4% -> 12.2%,
-//|  worst month -4.5% -> -4.1%. $5,000: 1,960,997 -> 2,008,233, every year better,
-//|  DD 13.6% -> 12.8%, worst month -5.2% -> -4.2%. WARNING: $5k with max lot 50 DD
+//|  $2,000: v46.2 1,359,560 -> 1,404,130, years 950/3,350/34,995/1,362,835 (every year
+//|  better), DD 14.2% -> 12.2%, worst month -4.4% -> -4.3%. $5,000: 2,050,923 ->
+//|  2,195,678, every year better, DD 13.2% -> 12.4%, worst month -5.1% -> -4.2%. WARNING (measured on v46.1): $5k with max lot 50 DD
 //|  18.0% -> 23.6%. Without the "no same-direction X1" rule it doubles X1 (risk up).
-//|  Switch it off with InpUseX3 = false (= v46.1 exactly).
+//|  Switch it off with InpUseX3 = false (= v46.2 exactly).
+//|  v46.2 (CANDIDATE, research track A 2026-12-04, NOT tested in MT5) = v46.1 +
+//|  RECOVERY-LEG RUNNER. A rescued scalp group (original + leg R) still
+//|  closes the ORIGINAL at the group average; the leg is no longer closed
+//|  there: its stop moves to the average (group already ~0) and its target
+//|  is the original's entry. The normal time stop still applies to it.
+//|  Simulator 2023-2026, 0.01 lot: v46.1 682/1,562/4,633/8,172 = 15,049
+//|  DD 391 -> 691/1,588/4,654/8,264 = 15,197 DD 378 (every year better);
+//|  4 of 5 neighbours pass (stop 0.25/0.5 ATR behind avg, target -0.5/-1 ATR).
+//|  $2,000: 1,287,891 -> 1,359,560, DD 14.4% -> 14.2%, worst month -4.5 -> -4.4%,
+//|  years 770 / 3,106 / 33,517 / 1,320,166 (every year better).
+//|  $5,000: 1,960,997 -> 2,050,923, DD 13.6% -> 13.2%; max lot 50: DD 18.0 = 18.0%.
+//|  Switch it off with InpRecRunner = false (= v46.1 exactly).
 //|  v46.1 (CANDIDATE 2026-12-04, NOT tested in MT5) = v46.0 + ENGINE TP (tag P1):
 //|  trend pullback (TIOmarkets article, rule 1). H4 EMA50 > EMA200 and H4 close
 //|  > EMA50 (sell = mirror); the H1 candle that just closed touched H1 EMA20 and
@@ -629,6 +641,9 @@ input group "Recovery add (v2.8)"
 input double InpRecoverAtATR    = 2.0;        // If a trade moves this many ATR AGAINST you, add ONE more same-direction trade (0 = off)
 input double InpRecoverTPATR    = 0.0;        // Both trades then close together at (average entry + this many ATR) (v42: 0.75 -> 0, drawdown -34%)
 input double InpRecoverLotMult  = 1.0;        // Lot of the recovery trade = original lot x this
+input bool   InpRecRunner       = true;       // v46.2: at the group average close only the original; the leg runs on (stop = average, target = original entry)
+input double InpRecRunSLatr     = 0.0;        // v46.2: runner stop this many entry-ATRs behind the average
+input double InpRecRunTPatr     = 0.0;        // v46.2: runner target = original entry + this many entry-ATRs (trade direction)
 input double InpMaxLot          = 5.0;        // Max lot
 input double InpMaxMarginPct    = 30.0;       // Max margin per trade (% of free margin)
 input double InpMaxLossAtMinLot = 5.0;        // Skip if min-lot loss exceeds this % of equity
@@ -1130,6 +1145,43 @@ int RecoveryCount(ulong origTicket)
    return c;
 }
 
+//+------------------------------------------------------------------+
+//| v46.2 recovery-leg runner: the original of leg `leg` is gone.    |
+//| If it closed at its target (the group average), keep the leg with |
+//| its stop at the average. Returns true if the leg stays open.      |
+//+------------------------------------------------------------------+
+bool RecRunner(ulong leg, ulong orig)
+{
+   if(!PositionSelectByTicket(leg)) return false;
+   bool   buy = (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY);
+   double lop = PositionGetDouble(POSITION_PRICE_OPEN);
+   double lsl = PositionGetDouble(POSITION_SL);
+   double ltp = PositionGetDouble(POSITION_TP);
+   double lv  = PositionGetDouble(POSITION_VOLUME);
+   if(lsl > 0 && (buy ? lsl >= lop : lsl <= lop)) return true;   // already a runner (stop in profit)
+   if(!HistorySelectByPosition(orig)) return false;
+   double oop = 0, ov = 0; bool byTP = false;
+   for(int i = HistoryDealsTotal() - 1; i >= 0; i--)
+   {
+      ulong d = HistoryDealGetTicket(i);
+      if(d == 0) continue;
+      long e = HistoryDealGetInteger(d, DEAL_ENTRY);
+      if(e == DEAL_ENTRY_IN) { oop = HistoryDealGetDouble(d, DEAL_PRICE); ov = HistoryDealGetDouble(d, DEAL_VOLUME); }
+      else if(e == DEAL_ENTRY_OUT && HistoryDealGetInteger(d, DEAL_REASON) == DEAL_REASON_TP) byTP = true;
+   }
+   if(!byTP || ov <= 0 || oop <= 0) return false;
+   double avg  = (oop * ov + lop * lv) / (ov + lv);
+   double atrE = EntryATR(leg, lop, lsl);
+   double nsl  = NormalizeDouble(buy ? avg - InpRecRunSLatr * atrE : avg + InpRecRunSLatr * atrE, _Digits);
+   double stopsLvl = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * _Point;
+   double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID), ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+   if(buy  && bid - nsl <= stopsLvl + _Point) return false;   // price already back past the average: close as before
+   if(!buy && nsl - ask <= stopsLvl + _Point) return false;
+   if(!trade.PositionModify(leg, nsl, ltp)) return false;
+   Alarm("RECOVERY RUNNER " + (buy ? "BUY " : "SELL ") + DoubleToString(lv, 2) + " | stop " + DoubleToString(nsl, _Digits) + " | target " + DoubleToString(ltp, _Digits));
+   return true;
+}
+//+------------------------------------------------------------------+
 void ManageRecovery()
 {
    if(InpRecoverAtATR <= 0 || InpSLatr <= 0) return;
@@ -1147,7 +1199,10 @@ void ManageRecovery()
       if(StringSubstr(cm, 0, 1) != "R") continue;
       ulong ot = (ulong)StringToInteger(StringSubstr(cm, 1));
       if(!PositionSelectByTicket(ot))
-      { ArrayResize(closeList, nc + 1); closeList[nc++] = tk; }
+      {
+         if(InpRecRunner && RecRunner(tk, ot)) continue;   // v46.2: the leg runs on
+         ArrayResize(closeList, nc + 1); closeList[nc++] = tk;
+      }
    }
    for(int k = 0; k < nc; k++) trade.PositionClose(closeList[k]);
 
@@ -1260,7 +1315,9 @@ void ManageRecovery()
       if(InpMaxTotalPositions > 0 && CountAllPositions() >= InpMaxTotalPositions)
       { gStatus = "Position cap reached: no recovery add"; continue; }
 
-      bool ok = buy ? trade.Buy(lot, _Symbol, 0.0, gsl, tp, tag) : trade.Sell(lot, _Symbol, 0.0, gsl, tp, tag);
+      double ltp = tp;   // v46.2: a runner leg aims at the original's entry; the original still closes at the average
+      if(InpRecRunner) ltp = NormalizeDouble(buy ? op + InpRecRunTPatr * atrE : op - InpRecRunTPatr * atrE, _Digits);
+      bool ok = buy ? trade.Buy(lot, _Symbol, 0.0, gsl, ltp, tag) : trade.Sell(lot, _Symbol, 0.0, gsl, ltp, tag);
       if(ok)
       {
          //--- every position of this group now closes at the same target
@@ -1272,8 +1329,9 @@ void ManageRecovery()
             if(PositionGetString(POSITION_SYMBOL) != _Symbol) continue;
             if(PositionGetInteger(POSITION_MAGIC) != InpMagic) continue;
             if(PositionGetString(POSITION_COMMENT) != tag) continue;
-            if(MathAbs(PositionGetDouble(POSITION_TP) - tp) > _Point ||
-               MathAbs(PositionGetDouble(POSITION_SL) - gsl) > _Point) trade.PositionModify(qt, gsl, tp);
+            double qtp = InpRecRunner ? PositionGetDouble(POSITION_TP) : tp;   // v46.2: runner legs keep their own target
+            if(MathAbs(PositionGetDouble(POSITION_TP) - qtp) > _Point ||
+               MathAbs(PositionGetDouble(POSITION_SL) - gsl) > _Point) trade.PositionModify(qt, gsl, qtp);
          }
          Alarm("RECOVERY ADD " + (buy ? "BUY " : "SELL ") + DoubleToString(lot, 2) +
                " | group target " + DoubleToString(tp, _Digits) + " | group stop " + DoubleToString(gsl, _Digits));
