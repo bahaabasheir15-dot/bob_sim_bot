@@ -8,8 +8,10 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
+import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
 import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
@@ -74,10 +76,17 @@ const capNow = () => BAG[S().up.bag];
 const maxStamina = () => 100 * (1 + 0.25 * S().up.stamina);
 let camYaw = Math.PI, camPitch = 0.3, shakeT = 0, lookIdle = 0;
 const last = {};
+// progress: counters + XP (both saved)
+const EV = (k, n = 1) => { pEv(k, n); persist(); };
+const XP = (n) => { gainXP(n); persist(); };
+G.ev = EV; G.xp = XP;
+const XP_ROB = { kiosk: 20, atm: 40, jewel: 70, bank: 140 };
 
 function setWanted(n, why, eta = 20) {
   n = clamp(n, 0, 5);
   if (n > G.wanted && why) { toast(why, 'bad'); Snd.alert(); }
+  if (n > 0) G.peak = Math.max(G.peak || 0, n);
+  if (n === 0 && G.wanted > 0) { const pk = G.peak || G.wanted; G.peak = 0; EV('escape'); if (pk >= 3) EV('escape3'); if (pk >= 5) EV('escape5'); XP(25 * pk); }
   if (n === 0 && G.wanted > 0) { toast('هربت منهم!', 'good'); Snd.cash(); if (S().tut === 1) setTut(2); }
   // reinforcements need time to reach the scene; only nearby patrols react at once
   if (G.wanted === 0 && n > 0) G.policeETA = eta + 2 * S().up.contacts;
@@ -110,12 +119,16 @@ let toastT = 0;
 function toast(text, cls = '') { ui.toast.textContent = text; ui.toast.className = 'show ' + cls; toastT = 2.4; }
 function setText(el, key, v) { if (last[key] !== v) { last[key] = v; el.textContent = v; } }
 function setW(el, key, pct) { const v = clamp(pct, 0, 100).toFixed(1) + '%'; if (last[key] !== v) { last[key] = v; el.style.width = v; } }
+let msT = 0;
 function updateHUD(dt) {
   const p = G.player, s = S();
   setText(ui.cash, 'cash', fmt(s.cash)); setText(ui.loot, 'loot', fmt(p.loot)); setText(ui.cap, 'cap', '/ ' + fmt(capNow()));
   setW(ui.bagBar, 'bw', (p.loot / capNow()) * 100); setW(ui.stam, 'st', (p.stamina / maxStamina()) * 100);
   setW(ui.hp.firstElementChild, 'hp', p.hp); setW(ui.ar.firstElementChild, 'ar', s.armor);
   ui.hp.classList.toggle('low', p.hp < 35);
+  const P = pg(); setText($('lvB'), 'lv', 'Lv ' + P.lv); setW($('xpBar').firstElementChild, 'xp', P.lv >= MAX_LV ? 100 : (P.xp / xpNeed(P.lv)) * 100);
+  setText($('gemT'), 'gem', '◆ ' + P.gems); $('xpBar').classList.toggle('boost', boostOn());
+  msT -= dt; if (msT <= 0) { msT = 1; checkMissions(); $('msBtn').classList.toggle('on', claimable()); }
   if (last.w !== G.wanted) { last.w = G.wanted; ui.stars.forEach((e, i) => e.classList.toggle('on', i < G.wanted)); ui.flash.classList.toggle('on', G.wanted > 0); }
   ui.mask.classList.toggle('on', p.masked); setText(ui.mask, 'mk', p.masked ? 'اقلع' : 'قناع');
   ui.sprint.classList.toggle('on', p.sprinting || (!!p.car && G.input.sprint)); setText(ui.sprint, 'sp', p.car ? 'فرامل' : 'جري');
@@ -258,7 +271,7 @@ function updatePosts(dt) {
         if (G.state !== 'play' || G.wanted > 0) return;
         if (hot && R() < 0.6) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(2, 'لقوا البضاعة في العربية!', 3); }
         else if (p.loot > 0 && R() < 0.35) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'لقوا فلوس مسروقة في الشنطة!', 3); }
-        else toast('"عدّي يا باشا"', 'good');
+        else { toast('"عدّي يا باشا"', 'good'); EV('post'); XP(20); }
       }, 1300);
     } else {
       if (hot && R() < 0.4) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'العسكري فتّشك ولقى البضاعة!', 3); }
@@ -471,6 +484,7 @@ holdBtn($('bBrake'), () => { I.brake = true; }, () => { I.brake = false; });
 holdBtn($('bLeft'), () => { I.left = true; }, () => { I.left = false; });
 holdBtn($('bRight'), () => { I.right = true; }, () => { I.right = false; });
 $('pauseBtn').addEventListener('click', () => { if (G.state === 'play') openPause(); });
+$('msBtn').addEventListener('click', () => { if (G.state === 'play') { Snd.init(); Snd.click(); openMissions('play'); } });
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(); Snd.init();
   if (I.keys[k]) return; I.keys[k] = true;
@@ -615,7 +629,7 @@ function finishRob(t, bonus = 1, note = '') {
   const p = G.player;
   const amt = Math.round(rr(t.tt.loot[0], t.tt.loot[1]) * bonus / 10) * 10, take = Math.min(amt, capNow() - p.loot);
   p.loot += take; t.cd = t.tt.cd;
-  S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); persist();
+  S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); EV('rob_' + t.type); XP(XP_ROB[t.type] || 20);
   Snd.register(); Snd.coin(); toast('+' + fmt(take) + (take < amt ? ' (الشنطة اتملت)' : '') + note, 'money');
   if (S().tut === 0) setTut(1);
   p.robTarget = null; p.robT = 0;
@@ -643,7 +657,7 @@ function crackTap() {
   const d = Math.abs(Math.atan2(Math.sin(k.ang - k.zone), Math.cos(k.ang - k.zone)));
   if (d < k.w / 2) {
     k.hits++; Snd.lockpick(t.x, t.z); Snd.coin(); k.flash = 0.25; k.good = true;
-    if (k.hits >= k.need) { const clean = k.miss === 0; stopCrack(); finishRob(t, clean ? 1.25 : 1, clean ? ' · شغل نضيف +25%' : ''); return; }
+    if (k.hits >= k.need) { const clean = k.miss === 0; if (clean) EV('clean'); stopCrack(); finishRob(t, clean ? 1.25 : 1, clean ? ' · شغل نضيف +25%' : ''); return; }
     k.zone = k.ang + rr(1.6, 4.6); k.sp *= -1.12; // next lock turns the other way, a bit faster
   } else {
     k.miss++; k.flash = 0.3; k.good = false; shakeT = Math.max(shakeT, 0.2); Snd.empty();
@@ -671,6 +685,7 @@ function sell() {
   if (p.loot <= 0) { toast('مفيش حاجة تتباع'); return; }
   if (G.wanted > 0) { toast('التاجر مش هيتعامل معاك والبوليس وراك!', 'bad'); return; }
   if (p.masked) { toast('اقلع القناع الأول، التاجر مبيتعاملش مع ملثمين', 'bad'); return; }
+  EV('fence'); EV('earn', p.loot); XP(Math.round(p.loot / 40));
   S().cash += p.loot; S().stats.earned += p.loot; toast('بعت بـ ' + fmt(p.loot), 'money'); Snd.cash(); Snd.register();
   p.loot = 0; if (S().tut <= 2) setTut(3); persist();
 }
@@ -725,7 +740,7 @@ function sellGoods(b) {
   const n = Math.min(dk ? s.prod[dk] : s.goods, b.want * (dk ? 2 : 1)), range = dk ? DRUGS[dk].retail : GOODS.sell;
   const price = Math.round(rr(range[0], range[1]) / 5) * 5, cash = n * price;
   if (dk) s.prod[dk] -= n; else s.goods -= n;
-  s.cash += cash; s.stats.earned += cash; persist();
+  s.cash += cash; s.stats.earned += cash; EV('sell', n); EV('earn', cash); XP(n * 2);
   Snd.cash(); toast('بعت ' + n + ' ' + (dk ? DRUGS[dk].name : 'بضاعة') + ' بـ ' + fmt(cash), 'money');
   b.leaving = 6; b.h.g.rotation.y += Math.PI;
   // a cop who sees the deal calls it in
@@ -792,7 +807,7 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['menu', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['menu', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -803,7 +818,7 @@ function openPause() {
   G.state = 'pause'; quiet(); flushCloud(false);
   const st = S().stats;
   $('pStats').innerHTML = 'سرقت ' + st.heists + ' مرة · كسبت ' + fmt(st.earned) + ' · سرقت ' + st.cars + ' عربية · اتقبض عليك ' + st.busted + ' مرة';
-  syncToggles(); show('pause');
+  syncToggles(); show('pause'); $('pMis').classList.toggle('on', claimable());
 }
 function openShop() { G.state = 'shop'; quiet(); renderShop(); show('shop'); }
 function renderShop() {
@@ -843,9 +858,9 @@ function renderMarket() {
 $('mkList').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-m]'); if (!b || b.disabled) return;
   const s = S(), [what, k] = b.dataset.m.split(':');
-  if (what === 'gun') { const w = WEAPONS[k]; if (s.cash < w.price) return; s.cash -= w.price; s.guns[k] = true; s.ammo[k] += w.pack; G.player.weapon = k; }
+  if (what === 'gun') { const w = WEAPONS[k]; if (s.cash < w.price) return; s.cash -= w.price; s.guns[k] = true; s.ammo[k] += w.pack; G.player.weapon = k; EV('gun'); XP(20); }
   if (what === 'ammo') { const w = WEAPONS[k]; if (s.cash < w.packPrice) return; s.cash -= w.packPrice; s.ammo[k] += w.pack; }
-  if (what === 'whole') { const n = s.prod[k], c = n * wholesale(k); if (n <= 0) return; s.prod[k] = 0; s.cash += c; s.stats.earned += c; toast('المعلمة خدت ' + n + ' ' + DRUGS[k].name + ' بـ ' + fmt(c), 'money'); }
+  if (what === 'whole') { const n = s.prod[k], c = n * wholesale(k); if (n <= 0) return; s.prod[k] = 0; s.cash += c; s.stats.earned += c; EV('sell', n); EV('earn', c); XP(n); toast('المعلمة خدت ' + n + ' ' + DRUGS[k].name + ' بـ ' + fmt(c), 'money'); }
   if (what === 'armor') { if (s.cash < ARMOR_PRICE) return; s.cash -= ARMOR_PRICE; s.armor = 100; }
   if (what === 'goods') { const c = GOODS.price * GOODS.pack; if (s.cash < c || s.goods + GOODS.pack > GOODS.max) return; s.cash -= c; s.goods += GOODS.pack; spawnBuyers(); toast('خد البضاعة وبيعها للزباين (العلامة البنفسجي)'); }
   persist(); Snd.reload(); Snd.cash(); renderMarket();
@@ -940,7 +955,7 @@ $('bsList').addEventListener('click', (e) => {
   if (w === 'guard') { if (s.cash < GUARD_PRICE || s.guards >= BASE[s.base - 1].slots) return; s.cash -= GUARD_PRICE; s.guards++; syncGuards(); toast('حارس جديد في المقر', 'good'); }
   if (w === 'car') { const c = MY_CARS.find((x) => x.body === k); if (!c || s.cash < c.price) return; s.cash -= c.price; s.myCar = c.body; persist(); ensureMyCar(true); toast('عربيتك الجديدة في الجراج!', 'good'); }
   if (w === 'carHome') { ensureMyCar(true); toast('عربيتك رجعت الجراج', 'good'); }
-  if (w === 'col') { s.cash += Math.floor(s.income); s.stats.earned += Math.floor(s.income); s.income = 0; }
+  if (w === 'col') { EV('earn', Math.floor(s.income)); s.cash += Math.floor(s.income); s.stats.earned += Math.floor(s.income); s.income = 0; }
   // stash
   if (w === 'dep') { const n = Math.min(s.cash, 10000); s.cash -= n; s.stash.cash += n; }
   if (w === 'depAll') { s.stash.cash += s.cash; s.cash = 0; }
@@ -955,7 +970,7 @@ $('bsList').addEventListener('click', (e) => {
   if (w === 'fund' && DRUGS[k]) { const bz = s.biz[k], n = DRUGS[k].batch * 5; if (s.cash < n) return; s.cash -= n; autoRun(k); if (bz.field === 'empty' && bz.fund < DRUGS[k].batch) bz.fundAt = now(); bz.fund += n; autoRun(k); toast('حطيت ' + fmt(n) + ' ميزانية لـ' + DRUGS[k].farm, 'good'); }
   if (w === 'unfund' && DRUGS[k]) { const bz = s.biz[k]; s.cash += bz.fund; bz.fund = 0; }
   if (w === 'dist' && DRUGS[k]) { const n = s.prod[k]; if (n <= 0) return; distRun(); if (distLeft() === 0) s.dist.t = now(); s.dist[k] += n; s.prod[k] = 0; toast('الموزّع خد ' + n + ' ' + DRUGS[k].name + ' وهيبيعهم', 'good'); }
-  if (w === 'distCol') { const c = s.dist.cash; s.cash += c; s.stats.earned += c; s.dist.cash = 0; toast('خدت ربحك من الموزّع ' + fmt(c), 'money'); }
+  if (w === 'distCol') { const c = s.dist.cash; s.cash += c; s.stats.earned += c; s.dist.cash = 0; EV('earn', c); toast('خدت ربحك من الموزّع ' + fmt(c), 'money'); }
   // farms
   if (k && DRUGS[k] && w.startsWith('f')) {
     const bz = s.biz[k], D = DRUGS[k];
@@ -981,6 +996,7 @@ function syncToggles() {
 function profName() { const P = getProfiles(); return (P.list.find((x) => x.id === P.cur) || P.list[0]).name; }
 function menuStats() {
   $('mProf').textContent = 'اللاعب: ' + profName();
+  $('mMis').classList.toggle('on', claimable());
   renderAccountBits();
   const s = S();
   $('menuStats').innerHTML = s.stats.heists > 0 ? '<span>الفلوس <b style="direction:ltr;display:inline-block">' + fmt(s.cash) + '</b></span><span>السرقات <b>' + s.stats.heists + '</b></span><span>أكبر سرقة <b style="direction:ltr;display:inline-block">' + fmt(s.stats.best) + '</b></span>' : '<span>مدينة على النيل، محلات مليانة فلوس، وبوليس صاحي.</span>';
@@ -1228,7 +1244,7 @@ $('prList').addEventListener('click', (e) => {
 // ---------------------------------------------------------------- online account
 let acMode = 'in', acBack = 'menu', acting = false, pendingAv = randomAvatar();
 let cloudDirty = false, cloudBusy = false;
-const myStats = () => { const s = S(); return { earned: s.stats.earned || 0, heists: s.stats.heists || 0, best: s.stats.best || 0, base: s.base || 0 }; };
+const myStats = () => { const s = S(); return { lv: pg().lv, earned: s.stats.earned || 0, heists: s.stats.heists || 0, best: s.stats.best || 0, base: s.base || 0 }; };
 const meProf = () => { const P = getProfiles(); return P.list.find((x) => x.id === P.cur); };
 const linkedHere = () => { const m = meProf(); return !!(online.user && online.player && m && m.uid === online.user.uid); };
 G.onPersist = () => { if (linkedHere()) cloudDirty = true; };
@@ -1378,7 +1394,7 @@ async function openRanks() {
       const c = document.createElement('canvas'); c.width = c.height = 92; drawAvatar(c.getContext('2d'), p.avatar, 92);
       const d = document.createElement('div'), st = document.createElement('strong'), sm = document.createElement('small');
       st.textContent = String(p.name || '').slice(0, 16);
-      sm.textContent = 'كسب ' + fmt(Number(p.earned) || 0) + ' · سرقات ' + (Number(p.heists) || 0) + (p.base ? ' · مقر مستوى ' + Number(p.base) : '');
+      sm.textContent = 'مستوى ' + ((p.avatar && Number(p.avatar.lv)) || 1) + ' · كسب ' + fmt(Number(p.earned) || 0) + ' · سرقات ' + (Number(p.heists) || 0) + (p.base ? ' · مقر مستوى ' + Number(p.base) : '');
       d.append(st, sm); row.append(n, c, d); list.append(row);
     });
   } catch (e) { txt.textContent = errText(e); }
@@ -1386,6 +1402,111 @@ async function openRanks() {
 click('mRank', () => openRanks());
 click('rkBack', () => openMenu());
 
+// ---------------------------------------------------------------- levels, missions, store
+PH.onLevel = (lv, cash) => { toast('مستوى جديد ' + lv + '! +' + fmt(cash) + ' و +10 ◆', 'money'); Snd.cash(); Snd.coin(); };
+PH.onMission = (t) => { setTimeout(() => toast('خلصت مهمة: ' + t + ' · استلم جايزتك', 'good'), 900); Snd.coin(); };
+let misBack = 'menu', stBack = 'menu', stTab = 'wear';
+const backTo = (w) => (w === 'pause' ? openPause() : w === 'play' ? startPlay() : openMenu());
+const rewardTxt = (m) => [m.xp ? '+' + m.xp + ' XP' : '', m.cash ? fmt(m.cash) : '', m.gems ? '◆ ' + m.gems : ''].filter(Boolean).join(' · ');
+function openMissions(from) { misBack = from; G.state = 'missions'; quiet(); show('missions'); renderMissions(); }
+function mRow(m, cur, max, state, key) {
+  const pct = Math.min(100, (cur / max) * 100), b = state === 'go' ? '<button class="go" data-c="' + key + '">استلم</button>' : state === 'got' ? '<button disabled>تم ✓</button>' : '<button disabled style="direction:ltr">' + (max > 1 ? fmtN(cur) + '/' + fmtN(max) : '—') + '</button>';
+  return '<div class="mrow ' + (state === 'go' ? 'done' : state === 'got' ? 'got' : '') + '"><b>' + m.t + '</b>' + b + '<small>' + rewardTxt(m) + '</small><div class="pb"><i style="width:' + pct + '%"></i></div></div>';
+}
+const fmtN = (n) => (n >= 1000 ? (n >= 1e6 ? (n / 1e6).toFixed(n % 1e6 ? 1 : 0) + 'M' : Math.round(n / 1000) + 'k') : String(n));
+function renderMissions() {
+  const P = pg(), need = xpNeed(P.lv);
+  $('msLv').textContent = 'مستوى ' + P.lv;
+  $('msXpI').style.width = (P.lv >= MAX_LV ? 100 : (P.xp / need) * 100) + '%';
+  $('msXpT').textContent = P.lv >= MAX_LV ? 'أعلى مستوى' : fmtN(P.xp) + ' / ' + fmtN(need) + ' XP';
+  $('msBoost').textContent = boostOn() ? 'XP مضاعف شغال لحد ' + new Date(P.boost).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '';
+  const m = mainCur();
+  $('msMain').innerHTML = m ? mRow(m, m.st ? countOf(m, P.cnt) : countOf(m, P.cnt), m.st ? 1 : m.n, progOf(m, P.cnt) >= 1 ? 'go' : '', 'main') + '<p class="hint">مهمة ' + (P.main + 1) + ' من ' + MAIN.length + '</p>' : '<p>خلصت كل المهمات الأساسية! استنى مهمات جديدة في التحديث الجاي.</p>';
+  const d = daily(), L = dailyList();
+  $('msDaily').innerHTML = L.map((x) => mRow(x, countOf(x, d.c), x.n, d.got.includes(x.id) ? 'got' : progOf(x, d.c) >= 1 ? 'go' : '', x.id)).join('') +
+    mRow(DAILY_ALL, L.filter((x) => d.got.includes(x.id)).length, 3, d.got.includes('all') ? 'got' : L.every((x) => d.got.includes(x.id)) ? 'go' : '', 'all');
+  const nx = new Date(); nx.setHours(24, 0, 0, 0); const h = Math.max(0, Math.floor((nx - Date.now()) / 3600000)), mi = Math.floor(((nx - Date.now()) % 3600000) / 60000);
+  $('msReset').textContent = '(بتتجدد بعد ' + h + ' ساعة و ' + mi + ' دقيقة)';
+}
+$('missions').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const got = b.dataset.c === 'main' ? claimMain() : claimDaily(b.dataset.c);
+  if (got) { persist(); Snd.cash(); toast('استلمت: ' + rewardTxt(got), 'money'); flushCloud(true); }
+  renderMissions();
+});
+click('msBack', () => backTo(misBack));
+click('mMis', () => openMissions('menu'));
+click('pMis', () => openMissions('pause'));
+
+// store
+function openStore(from) { stBack = from; G.state = 'store'; quiet(); show('store'); renderStore(); }
+function drawFit(c, f) {
+  const g = c.getContext('2d'), o = Object.assign({ skin: '#b07a52' }, f.o), W = c.width, k = W / 46;
+  g.clearRect(0, 0, W, c.height); g.save(); g.scale(k, k); g.lineJoin = 'round';
+  const box = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); g.strokeStyle = '#15121f'; g.lineWidth = 1.5; g.strokeRect(x, y, w, h); };
+  box(14, 48, 8, 18, o.pants); box(24, 48, 8, 18, o.pants);
+  box(12, 64, 10, 5, o.shoes); box(24, 64, 10, 5, o.shoes);
+  const top = o.jacket || o.shirt;
+  box(4, 24, 7, o.shortSleeve ? 10 : 22, o.shortSleeve ? o.shirt : top); box(35, 24, 7, o.shortSleeve ? 10 : 22, o.shortSleeve ? o.shirt : top);
+  if (o.shortSleeve) { box(5, 34, 5, 12, o.skin); box(36, 34, 5, 12, o.skin); }
+  box(11, 22, 24, 28, top);
+  if (o.jacket) { g.fillStyle = o.shirt; g.fillRect(20, 23, 6, 26); }
+  if (o.belt) { g.fillStyle = o.belt; g.fillRect(11, 46, 24, 3); }
+  if (o.necklace) { g.strokeStyle = o.necklace; g.lineWidth = 1.5; g.beginPath(); g.arc(23, 24, 6, 0.2, Math.PI - 0.2); g.stroke(); }
+  if (o.logo) { g.fillStyle = o.logo; g.font = '900 8px Tahoma'; g.textAlign = 'center'; g.fillText('★', 23, 38); }
+  g.beginPath(); g.arc(23, 12, 9, 0, Math.PI * 2); g.fillStyle = o.skin; g.fill(); g.strokeStyle = '#15121f'; g.lineWidth = 1.5; g.stroke();
+  if (o.cap) { g.fillStyle = o.cap; g.beginPath(); g.arc(23, 10, 9, Math.PI, 0); g.fill(); g.stroke(); g.fillRect(23, 8, 12, 2.5); }
+  else { g.fillStyle = '#1b130d'; g.beginPath(); g.arc(23, 9, 8.5, Math.PI, 0); g.fill(); }
+  g.restore();
+}
+function renderStore() {
+  const P = pg(), s = S();
+  $('stCash').textContent = fmt(s.cash); $('stGems').textContent = '◆ ' + P.gems;
+  for (const b of $('stTabs').children) b.classList.toggle('on', b.dataset.t === stTab);
+  const L = $('stList'); L.innerHTML = '';
+  const row = (icon, name, desc, btn, dis, data, on) => {
+    const r = document.createElement('div'); r.className = 'srow' + (on ? ' on' : '');
+    const d = document.createElement('div'), bb = document.createElement('b'), sm = document.createElement('small');
+    bb.textContent = name; sm.textContent = desc; d.append(bb, sm);
+    const bt = document.createElement('button'); bt.textContent = btn; bt.disabled = !!dis; bt.dataset.a = data; if (on) bt.className = 'alt';
+    r.append(icon, d, bt); L.append(r);
+  };
+  const gi = (t) => { const e = document.createElement('div'); e.className = 'gi'; e.textContent = t; return e; };
+  if (stTab === 'wear') {
+    $('stHint').textContent = 'اللبس بيبان على شخصيتك في اللعبة. اشتريه مرة والبسه وقت ما تحب.';
+    for (const f of OUTFITS) {
+      const c = document.createElement('canvas'); c.width = 92; c.height = 140; drawFit(c, f);
+      const own = P.outfits.includes(f.id), worn = P.outfit === f.id, lock = P.lv < (f.lv || 1);
+      const price = f.gems ? '◆ ' + f.gems : fmt(f.cash || 0);
+      row(c, f.name, own ? (worn ? 'لابسه دلوقتي' : 'بتاعك') : lock ? 'بيفتح في مستوى ' + f.lv : 'السعر ' + price,
+        own ? (worn ? 'لابسه' : 'البس') : lock ? '🔒 Lv ' + f.lv : price, worn || (!own && (lock || (f.gems ? P.gems < f.gems : s.cash < (f.cash || 0)))), (own ? 'wear:' : 'buyF:') + f.id, worn);
+    }
+  } else if (stTab === 'packs') {
+    $('stHint').textContent = 'الباكيجات بتتشتري بالجواهر ◆. الجواهر بتكسبها من المهمات وكل مستوى جديد.';
+    for (const k of PACKS) {
+      const done = k.once && P.packs.includes(k.id);
+      row(gi(k.give.cash ? '$' : k.give.boost ? '×2' : k.give.outfit ? '★' : 'XP'), k.name, k.desc + (k.once ? ' · مرة واحدة' : ''), done ? 'اتشترى' : '◆ ' + k.gems, done || P.gems < k.gems, 'pack:' + k.id);
+    }
+  } else {
+    $('stHint').textContent = 'شحن الجواهر بالفلوس الحقيقية لسه مش متفعّل: محتاج اللعبة تتنزل على جوجل بلاي الأول. لحد كده اكسب الجواهر من المهمات والمستويات.';
+    for (const k of GEM_PACKS) row(gi('◆'), k.gems + ' جوهرة', k.tag || '', k.price, false, 'gem:' + k.gems);
+  }
+}
+$('stTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Snd.click(); stTab = b.dataset.t; renderStore(); });
+$('stList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+  const [a, id] = b.dataset.a.split(':');
+  if (a === 'wear') { pg().outfit = id; dressPlayer(id); toast('لبست ' + OUTFITS.find((x) => x.id === id).name, 'good'); }
+  if (a === 'buyF') { if (buyOutfit(id)) { pg().outfit = id; dressPlayer(id); Snd.cash(); toast('اشتريت ' + OUTFITS.find((x) => x.id === id).name + ' ولبسته', 'money'); } }
+  if (a === 'pack') { const k = PACKS.find((x) => x.id === id); if (buyPack(id)) { Snd.cash(); toast('اشتريت ' + k.name, 'money'); if (k.give.outfit) { pg().outfit = k.give.outfit; dressPlayer(k.give.outfit); } } }
+  if (a === 'gem') { toast('الدفع لسه مش متفعّل، قريباً', 'bad'); return; }
+  Snd.click(); persist(); flushCloud(true); renderStore();
+});
+click('stBack', () => backTo(stBack));
+click('mStore', () => openStore('menu'));
+click('pStore', () => openStore('pause'));
+
+let driveM = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -1400,6 +1521,7 @@ function frame() {
     else if (p.hidden) { p.vel.set(0, 0, 0); }
     else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
     updateLights(); updatePosts(dt); checkRedLight(dt);
+    if (p.car) { driveM += Math.abs(p.car.fwd) * dt; if (driveM >= 100) { driveM -= 100; pEv('drive', 100); } }
     updateHQ(dt); updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
     // gang HQ business income: per game hour (25 s)
     if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
@@ -1493,4 +1615,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, applyLayout, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

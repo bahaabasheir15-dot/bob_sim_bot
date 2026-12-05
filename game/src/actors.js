@@ -5,6 +5,7 @@ import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD,
 import { mat, canvasTex } from './world.js';
 import { Snd } from './audio.js';
 import { buildHuman } from './humans.js';
+import { outfitOpts } from './progress.js';
 
 // ---------------------------------------------------------------- people: one skinned mesh per person
 // Every body part is rigidly bound to one bone, so a whole person is a single draw call with real joints
@@ -127,7 +128,7 @@ export function exclaim() { const s = new THREE.Sprite(new THREE.SpriteMaterial(
 
 // ---------------------------------------------------------------- player
 export function makePlayer() {
-  const h = makeHuman({ shirt: '#e9e4da', jacket: '#262a33', pants: '#2b4a7a', jeans: true, skin: '#b07a52', hair: '#1b130d', shoes: '#f2f2f2', beard: '#1b130d', watch: true });
+  const h = makeHuman(outfitOpts(G.save.pg.outfit));
   const mk = new THREE.Group(); h.head.add(mk);
   const m = new THREE.Mesh(GEO.mask, mat('#0e0e12', { roughness: 0.9 })); m.position.set(0, 0.15, 0.005); m.scale.set(0.95, 1.12, 1.05); mk.add(m);
   const slit = new THREE.Mesh(GEO.box, mat('#c8946c')); slit.scale.set(0.17, 0.04, 0.04); slit.position.set(0, 0.17, 0.11); mk.add(slit);
@@ -142,6 +143,17 @@ export function makePlayer() {
     sprinting: false, robT: 0, robTarget: null, alarmTick: 0, hp: 100, hurtT: 0, weapon: null, car: null, aimT: 0, fireCd: 0, pickT: 0, pickCar: null, hidden: null,
   };
   return G.player;
+}
+
+// change the player's clothes: a new body, with the mask, bag, hood and guns moved over
+export function dressPlayer(id) {
+  const p = G.player, old = p.h, nh = makeHuman(outfitOpts(id));
+  const move = (a, b) => { for (const c of [...a.children]) if (!c.isBone) b.add(c); };
+  move(old.head, nh.head); move(old.spine, nh.spine); move(old.elbowR, nh.elbowR); move(old.elbowL, nh.elbowL);
+  nh.g.position.copy(old.g.position); nh.g.rotation.copy(old.g.rotation); nh.g.visible = old.g.visible;
+  nh.down = old.down; nh.body.rotation.copy(old.body.rotation); nh.body.position.copy(old.body.position);
+  G.scene.remove(old.g); G.scene.add(nh.g); p.h = nh;
+  old.mesh.geometry.dispose();
 }
 
 // ---------------------------------------------------------------- civilians
@@ -221,7 +233,7 @@ export function removeCop(c) { G.scene.remove(c.h.g); const i = G.cops.indexOf(c
 export function hurtCop(c, dmg) {
   if (c.dead) return;
   c.hp -= dmg; c.state = 'chase';
-  if (c.hp <= 0) { c.dead = 6; knock(c.h, 99); c.ex.visible = false; }
+  if (c.hp <= 0) { if (G.ev) { G.ev('cop'); G.xp(15); } c.dead = 6; knock(c.h, 99); c.ex.visible = false; }
 }
 function copSees(c) {
   if (G.player.hidden) return false;

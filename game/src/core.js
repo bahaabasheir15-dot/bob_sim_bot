@@ -59,6 +59,8 @@ export const defSave = () => ({
   prod: { hash: 0, coke: 0, shabu: 0 },
   dist: { hash: 0, coke: 0, shabu: 0, t: 0, cash: 0 },
   // settings: camera sensitivity, invert up/down, camera distance, auto follow, shake, button size and moved buttons
+  // levels, missions, outfits, gems
+  pg: { lv: 1, xp: 0, gems: 25, cnt: {}, main: 0, mainNote: -1, day: null, outfits: ['base'], outfit: 'base', boost: 0, packs: [] },
   sens: 1, invY: false, camFar: 1, camAuto: true, shake: true, btnScale: 1, layout: {},
 });
 export function loadSave() {
@@ -70,7 +72,7 @@ export function loadSave() {
       save = Object.assign(d, s, {
         up: Object.assign(d.up, s.up || {}), stats: Object.assign(d.stats, s.stats || {}),
         guns: Object.assign(d.guns, s.guns || {}), ammo: Object.assign(d.ammo, s.ammo || {}),
-        stash: Object.assign(d.stash, s.stash || {}), dist: Object.assign(d.dist, s.dist || {}), prod: Object.assign(d.prod, s.prod || {}),
+        stash: Object.assign(d.stash, s.stash || {}), pg: Object.assign(d.pg, s.pg || {}), dist: Object.assign(d.dist, s.dist || {}), prod: Object.assign(d.prod, s.prod || {}),
         biz: { hash: Object.assign(d.biz.hash, (s.biz || {}).hash || {}), coke: Object.assign(d.biz.coke, (s.biz || {}).coke || {}), shabu: Object.assign(d.biz.shabu, (s.biz || {}).shabu || {}) },
       });
     }

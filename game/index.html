@@ -151,6 +151,33 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 .rk.me{background:rgba(255,200,61,.15);border:1px solid var(--gold)}
 .rk>b{width:30px;text-align:center;color:var(--gold);font-size:18px}.rk canvas{width:46px;height:46px}
 .rk div{flex:1}.rk strong{display:block}.rk small{opacity:.75;font-size:13px}
+/* levels, missions, store */
+#lvRow{display:flex;align-items:center;gap:6px;direction:ltr;margin:3px 0 1px}
+#lvB{min-width:30px;height:19px;padding:0 4px;border-radius:6px;background:#b98cff;color:#16102a;font-size:12px;font-weight:900;text-align:center;line-height:19px}
+#xpBar{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}#xpBar>i{display:block;height:100%;width:0;background:#b98cff;transition:width .3s}
+#xpBar.boost>i{background:linear-gradient(90deg,#b98cff,#ffc83d)}
+#cashRow{display:flex;align-items:center;justify-content:space-between;gap:8px}#gemT{font-size:16px;color:#7fe8ff;font-weight:900;white-space:nowrap}
+#msBtn{position:absolute;top:calc(10px + var(--st));right:calc(min(150px,26vw) + 74px + var(--sr));width:44px;height:44px;border-radius:12px;background:rgba(20,18,42,.72);border:1px solid rgba(255,200,61,.5);font-size:13px;font-weight:900;pointer-events:auto;color:var(--gold)}
+#msBtn i,.dotb i{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:var(--red);border:2px solid #fff;display:none}
+#msBtn.on i,.dotb.on i{display:block}.dotb{position:relative}
+.mrow{padding:10px 12px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.mrow.done{border-color:var(--green)}.mrow.got{opacity:.55}
+.mrow b{font-size:16px}.mrow small{grid-column:1;color:var(--sand);font-size:13px}
+.mrow .pb{grid-column:1/-1;height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;direction:ltr}.mrow .pb i{display:block;height:100%;background:var(--gold)}
+.mrow button{grid-row:1/3;grid-column:2;border-radius:10px;padding:8px 14px;font-weight:900;background:rgba(255,255,255,.12);color:#fff;min-width:74px}
+.mrow button.go{background:var(--green);color:#06260f}
+.card h3{margin:14px 0 4px;font-size:17px;color:var(--gold)}.card h3 small{font-size:12px;color:var(--sand);font-weight:800}
+.xpbig{position:relative;height:22px;border-radius:11px;background:rgba(255,255,255,.12);overflow:hidden;direction:ltr;margin-top:8px}
+.xpbig i{display:block;height:100%;background:linear-gradient(90deg,#7a4ac8,#b98cff)}.xpbig span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;margin-top:10px}
+.tabs3 button{min-height:40px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:15px}.tabs3 button.on{background:var(--gold);color:#1b1400}
+.srow{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.srow.on{border-color:var(--gold);background:rgba(255,200,61,.1)}
+.srow canvas{width:46px;height:70px;flex:none}.srow .gi{width:46px;height:46px;flex:none;display:grid;place-items:center;font-size:26px;border-radius:12px;background:rgba(0,0,0,.25)}
+.srow div{flex:1}.srow b{display:block;font-size:16px}.srow small{display:block;color:var(--sand);font-size:13px}
+.srow button{border-radius:10px;padding:8px 12px;font-weight:900;background:var(--gold);color:#1b1400;min-width:86px;direction:ltr}
+.srow button.alt{background:rgba(255,255,255,.12);color:#fff}.srow button:disabled{opacity:.45}
+.stTop{display:flex;gap:10px;font-size:15px;font-weight:900;direction:ltr}.stTop span:last-child{color:#7fe8ff}
 /* overlays */
 .ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(180deg,rgba(20,18,42,.35),rgba(20,18,42,.88));overflow:auto}
 .card{width:min(560px,100%);background:rgba(28,24,60,.92);border:1px solid rgba(255,200,61,.35);border-radius:22px;padding:22px clamp(16px,4vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -190,9 +217,10 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 
 <div id="hud" class="hidden">
   <div id="tl">
-    <div class="plate"><div id="cash">$0</div>
+    <div class="plate"><div id="cashRow"><div id="cash">$0</div><span id="gemT">◆ 0</span></div>
       <div id="lootRow"><span>الشنطة</span><b id="loot">$0</b><i id="cap">/ $600</i></div>
       <div id="bagBar"><i></i></div>
+      <div id="lvRow"><b id="lvB">1</b><div id="xpBar"><i></i></div></div>
       <div class="bars"><div id="hpBar"><i></i></div><div id="arBar"><i></i></div></div>
     </div>
     <div id="stam"><i></i></div>
@@ -206,6 +234,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="speed" class="hidden"><b>0</b><span>كم/س</span></div>
   <div id="hurt"></div>
   <button id="pauseBtn" aria-label="إيقاف مؤقت">II</button>
+  <button id="msBtn" aria-label="المهمات">مهام<i></i></button>
   <div id="toast"></div>
   <div id="joyHint">حرّك هنا</div>
   <div id="joy"><div id="knob"></div></div>
@@ -234,6 +263,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div class="stats" id="menuStats"></div>
   <button class="bigbtn" id="mPlay">العب</button>
   <button class="bigbtn alt" id="mAcc"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
+  <div class="row2"><button class="bigbtn alt dotb" id="mMis">المهمات<i></i></button><button class="bigbtn alt" id="mStore">المتجر</button></div>
   <div class="row2"><button class="bigbtn alt" id="mProf">اللاعب: …</button><button class="bigbtn alt" id="mRank">ترتيب اللاعبين</button></div>
   <div class="row2"><button class="bigbtn alt" id="mHelp">إزاي تلعب</button><button class="bigbtn alt" id="mSet">الإعدادات</button></div>
   <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
@@ -268,6 +298,9 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
     <li><b>البوليس</b> لما يوصلك بيوجّه السلاح ويطلب منك تسلّم (زرار <b>سلّم</b> = غرامة أخف). مش بيضرب نار غير لو انت أو رجالتك ضربتوا الأول. لو اتصبت وانت لوحدك هيقبضوا عليك، ولو رجالتك معاك هتفضل واقع لحد ما يخلّصوا على البوليس ويقوّموك، ولو وقعوا كلهم هيتقبض عليك.</li>
     <li><b>صناديق الزبالة الخضرا</b> (العين المقفولة على الخريطة): ادخل استخبى فيها لما محدش من البوليس شايفك، والنجوم هتنزل أسرع.</li>
     <li><b>الإعدادات</b> (من القائمة أو الإيقاف): حساسية الكاميرا، عكس فوق/تحت، بعد الكاميرا، الكاميرا تلف ورا اللاعب ولا لأ، الاهتزاز، حجم الزراير. و<b>غيّر أماكن التحكم</b>: اسحب أي زرار لمكانه، واختاره ودوس + أو − عشان تكبّره أو تصغّره، وبعدين <b>حفظ</b>.</li>
+    <li><b>المستوى و XP</b>: كل سرقة، بيعة، عربية، هروب من البوليس بتديك XP. لما المستوى يعلى بتاخد فلوس و ◆ جواهر. اللبس الأغلى بيفتح بالمستوى.</li>
+    <li><b>المهمات</b> (زرار <b>مهام</b> فوق، أو من الإيقاف): مهمة أساسية ورا التانية، و3 مهمات كل يوم بتتجدد. لما تخلص مهمة دوس <b>استلم</b> وخد الـ XP والفلوس والجواهر.</li>
+    <li><b>المتجر</b>: <b>لبس</b> بالفلوس أو بالجواهر، و<b>باكيجات</b> فلوس و XP و XP مضاعف بالجواهر. الجواهر بتكسبها من المهمات والمستويات.</li>
     <li><b>حسابي أونلاين</b>: اعمل حساب بالإيميل والباسورد واختار اسم (مينفعش اتنين بنفس الاسم) واعمل صورتك. تقدمك بيتحفظ على السيرفر، فلو غيرت الموبايل ادخل بنفس الحساب وكمّل. اسمك وصورتك بيظهروا لكل اللاعبين في <b>ترتيب اللاعبين</b>.</li>
     <li><b>اللاعبين</b>: من القائمة دوس <b>اللاعب</b> وتقدر تعمل ملف لكل واحد بيلعب على الموبايل ده. كل ملف ليه فلوسه ومقره ومزارعه وإعداداته لوحده.</li>
     <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تعمير، <b>C</b> تبديل السلاح، <b>N</b> نيترو، <b>M</b> الخريطة، <b>Esc</b> إيقاف.</li>
@@ -279,6 +312,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <h2>واقف شوية</h2>
   <p id="pStats"></p>
   <button class="bigbtn" id="pResume">كمّل</button>
+  <div class="row2"><button class="bigbtn alt dotb" id="pMis">المهمات<i></i></button><button class="bigbtn alt" id="pStore">المتجر</button></div>
   <div class="row2"><button class="bigbtn alt" id="pSound">الصوت: شغال</button><button class="bigbtn alt" id="pSet">الإعدادات</button></div>
   <div class="row2"><button class="bigbtn alt" id="pHelp">إزاي تلعب</button><button class="bigbtn alt" id="pMenu">القائمة</button></div>
   <button class="bigbtn alt" id="pMoney" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
@@ -341,6 +375,23 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <p id="rkTxt"></p>
   <div id="rkList"></div>
   <button class="bigbtn alt" id="rkBack">رجوع</button>
+</div></div>
+
+<div id="missions" class="ov hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المهمات</h2><div class="shopCash" id="msLv">مستوى 1</div></div>
+  <div class="xpbig"><i id="msXpI"></i><span id="msXpT"></span></div>
+  <p class="hint" id="msBoost"></p>
+  <h3>المهمة الأساسية</h3><div id="msMain"></div>
+  <h3>مهمات النهارده <small id="msReset"></small></h3><div id="msDaily"></div>
+  <button class="bigbtn" id="msBack">رجوع</button>
+</div></div>
+
+<div id="store" class="ov hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المتجر</h2><div class="stTop"><span id="stCash">$0</span><span id="stGems">◆ 0</span></div></div>
+  <div class="tabs3" id="stTabs"><button data-t="wear" class="on">لبس</button><button data-t="packs">باكيجات</button><button data-t="gems">جواهر ◆</button></div>
+  <p class="hint" id="stHint"></p>
+  <div id="stList"></div>
+  <button class="bigbtn" id="stBack">رجوع</button>
 </div></div>
 
 <div id="layBar" class="hidden"><span>اسحب أي زرار لمكانه</span><button id="lMinus">−</button><button id="lPlus">+</button><button id="lReset">الأصلي</button><button id="lDone">حفظ ✓</button></div>

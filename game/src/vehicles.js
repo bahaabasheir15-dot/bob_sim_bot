@@ -254,7 +254,7 @@ export function enterCar(c) {
     c.vx = Math.cos(c.h) * c.v; c.vz = Math.sin(c.h) * c.v;
     ejectDriver(c, true);
     G.hooks.crime(1, 'خطفت عربية من صاحبها!');
-    G.save.stats.cars++;
+    G.save.stats.cars++; if (G.ev) { G.ev('car'); G.xp(15); }
   } else if (c.kind === 'police') { G.hooks.crime(2, 'سرقت عربية بوليس!'); }
   c.kind = 'player'; c.locked = false;
   p.car = c; p.h.g.visible = false;
@@ -286,7 +286,7 @@ export function pickTick(c, dt) {
     p.pickCar = null; p.pickT = 0; c.locked = false;
     if (c.alarm) { G.hooks.crime(1, 'إنذار العربية اشتغل!'); for (let i = 0; i < 6; i++) Snd.honk(c.x, c.z); }
     Snd.glass(c.x, c.z);
-    G.save.stats.cars++;
+    G.save.stats.cars++; if (G.ev) { G.ev('car'); G.xp(15); }
     enterCar(c);
   }
   return p.pickT / need;

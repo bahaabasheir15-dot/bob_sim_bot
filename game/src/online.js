@@ -46,6 +46,8 @@ export function errText(e) {
   return m && /[؀-ۿ]/.test(m) ? m : 'حصلت مشكلة، جرب تاني';
 }
 
+// the level rides inside the picture map, so the server rules stay the same
+const withLv = (a, lv) => Object.assign(cleanAvatar(a), { lv: Math.max(1, Math.min(99, Math.floor(Number(lv) || 1))) });
 export async function getPlayer(uid) {
   const s = await getDoc(doc(db, 'players', uid));
   return s.exists() ? s.data() : null;
@@ -65,7 +67,7 @@ export async function claimName(name, avatar, stats) {
     if (old.nameLower && old.nameLower !== key) tx.delete(doc(db, 'names', old.nameLower));
     if (!n.exists()) tx.set(nref, { uid });
     tx.set(pref, {
-      name: clean, nameLower: key, avatar: cleanAvatar(avatar || old.avatar),
+      name: clean, nameLower: key, avatar: withLv(avatar || old.avatar, (stats && stats.lv) || (old.avatar && old.avatar.lv) || 1),
       earned: (stats && stats.earned) || old.earned || 0, heists: (stats && stats.heists) || old.heists || 0,
       best: (stats && stats.best) || old.best || 0, base: (stats && stats.base) || old.base || 0, t: Date.now(),
     });
@@ -88,12 +90,13 @@ export const resetPass = (email) => sendPasswordResetEmail(auth, email.trim());
 
 export async function setAvatar(avatar) {
   if (!online.player) return;
-  const p = Object.assign({}, online.player, { avatar: cleanAvatar(avatar), t: Date.now() });
+  const p = Object.assign({}, online.player, { avatar: withLv(avatar, online.player.avatar && online.player.avatar.lv), t: Date.now() });
   await setDoc(doc(db, 'players', online.user.uid), p); online.player = p;
 }
 export async function pushStats(stats) {
   if (!online.user || !online.player) return;
-  const p = Object.assign({}, online.player, stats, { t: Date.now() });
+  const { lv, ...rest } = stats;
+  const p = Object.assign({}, online.player, rest, { avatar: withLv(online.player.avatar, lv), t: Date.now() });
   await setDoc(doc(db, 'players', online.user.uid), p); online.player = p;
 }
 export async function cloudLoad() {
