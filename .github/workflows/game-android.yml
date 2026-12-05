@@ -1,4 +1,4 @@
-name: Build Nile Heist APK
+name: Build DASH GRAB APK
 
 on:
   push:
@@ -40,17 +40,17 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../NileHeist.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../DashGrab.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: NileHeist-apk
-          path: game/NileHeist.apk
+          name: DashGrab-apk
+          path: game/DashGrab.apk
       - name: Publish APK as a release (direct phone download)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete nile-heist-latest --yes --cleanup-tag || true
-          gh release create nile-heist-latest NileHeist.apk \
+          gh release delete dash-grab-latest --yes --cleanup-tag || true
+          gh release create dash-grab-latest DashGrab.apk \
             --target "${{ github.sha }}" --prerelease \
-            --title "Nile Heist - latest APK" \
+            --title "DASH GRAB - latest APK" \
             --notes "Debug build of the game from branch ${{ github.ref_name }}."

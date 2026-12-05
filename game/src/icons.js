@@ -10,8 +10,14 @@ export const iconColor = (t) => COL[t] || '#fff';
 function draw(g, t, s) {
   const c = s / 2, k = s / 64;
   // round badge
-  g.fillStyle = 'rgba(15,14,30,.92)'; g.beginPath(); g.arc(c, c, c - 1, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 4 * k; g.strokeStyle = COL[t]; g.stroke();
+  // glossy badge: dark disc, coloured ring, thin white rim and a soft highlight on top
+  const bg = g.createRadialGradient(c, c * 0.7, c * 0.1, c, c, c);
+  bg.addColorStop(0, '#2c2752'); bg.addColorStop(1, '#100e22');
+  g.fillStyle = bg; g.beginPath(); g.arc(c, c, c - 1.5 * k, 0, Math.PI * 2); g.fill();
+  g.lineWidth = 4.5 * k; g.strokeStyle = COL[t]; g.beginPath(); g.arc(c, c, c - 4 * k, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 1.5 * k; g.strokeStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(c, c, c - 1.2 * k, 0, Math.PI * 2); g.stroke();
+  const hl = g.createLinearGradient(0, 0, 0, c); hl.addColorStop(0, 'rgba(255,255,255,.22)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hl; g.beginPath(); g.ellipse(c, c * 0.62, c * 0.62, c * 0.42, 0, Math.PI, 0); g.fill();
   g.fillStyle = COL[t]; g.strokeStyle = COL[t]; g.lineWidth = 3.5 * k; g.lineJoin = 'round'; g.lineCap = 'round';
   const P = (pts, fill = true) => { g.beginPath(); g.moveTo(pts[0][0] * k, pts[0][1] * k); for (const p of pts.slice(1)) g.lineTo(p[0] * k, p[1] * k); g.closePath(); fill ? g.fill() : g.stroke(); };
   const R = (x, y, w, h) => g.fillRect(x * k, y * k, w * k, h * k);

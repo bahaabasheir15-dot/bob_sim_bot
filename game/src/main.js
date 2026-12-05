@@ -1,4 +1,4 @@
-// NILE HEIST (سطو النيل) — original mobile 3D heist game. Main loop, input, HUD, game flow.
+// DASH GRAB — original mobile 3D heist game. Main loop, input, HUD, game flow.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
+import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
 import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
@@ -1591,6 +1592,18 @@ function frame() {
 }
 
 // ---------------------------------------------------------------- boot
+// a close button (X, top right) on every menu card: it does what the menu's own back button does
+const CLOSE_BY = { help: 'hBack', pause: 'pResume', settings: 'setBack', profiles: 'prBack', account: 'acBack', avatar: 'avOk', ranks: 'rkBack', missions: 'msBack', store: 'stBack', shop: 'sBack', market: 'mkBack', base: 'bsBack', confirm: 'cNo' };
+function addCloseButtons() {
+  for (const [ov, back] of Object.entries(CLOSE_BY)) {
+    const card = document.querySelector('#' + ov + ' .card'); if (!card) continue;
+    const x = document.createElement('button'); x.className = 'xbtn'; x.dataset.ic = 'close'; x.setAttribute('aria-label', 'قفل');
+    x.addEventListener('click', () => $(back).click());
+    card.prepend(x);
+  }
+}
+installIcons(); addCloseButtons();
+
 async function boot() {
   const bar = $('loadBar'), step = (v) => { bar.style.width = v + '%'; return new Promise((r) => setTimeout(r, 20)); };
   try { await Promise.race([Promise.all([document.fonts.load('900 54px Cairo', 'كشك'), document.fonts.load('900 54px Cairo', 'ATM')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* ignore */ }

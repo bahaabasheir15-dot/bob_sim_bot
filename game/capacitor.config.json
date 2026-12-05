@@ -1,6 +1,6 @@
 {
   "appId": "com.nileheist.game",
-  "appName": "سطو النيل",
+  "appName": "DASH GRAB",
   "webDir": "dist",
   "android": { "backgroundColor": "#14122a" }
 }

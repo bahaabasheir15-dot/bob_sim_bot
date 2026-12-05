@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#14122a">
-<title>سطو النيل</title>
+<title>DASH GRAB</title>
 <style>
 @font-face{font-family:Cairo;font-weight:800;font-display:swap;src:url(fonts/cairo-arabic-800.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:Cairo;font-weight:900;font-display:swap;src:url(fonts/cairo-arabic-900.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
@@ -209,6 +209,31 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 #confirm .card{width:min(420px,100%)}
 @media (max-height:430px){#btns{transform:scale(.85);transform-origin:bottom right}#cash{font-size:22px}.card h2{font-size:26px}}
 @media (max-width:600px) and (orientation:portrait){#eta{top:calc(150px + var(--st))}#obj{top:calc(182px + var(--st));max-width:92vw;font-size:14px}#stars{top:calc(118px + var(--st));font-size:24px}#tl{width:46vw}}
+
+/* icons on buttons (src/ui-icons.js) */
+[data-ic]::before{content:'';display:inline-block;flex:none;width:1.1em;height:1.1em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;vertical-align:-.18em;margin-inline-end:.45em}
+[data-ic]:empty::before{margin:0}
+.bigbtn[data-ic]{display:flex;align-items:center;justify-content:center;gap:0}
+.rb[data-ic]{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-size:12px!important}
+.rb[data-ic]::before{width:28px;height:28px;margin:0 0 2px}
+.rb[data-ic]:empty::before{width:34px;height:34px;margin:0}
+#bLeft[data-ic]::before,#bRight[data-ic]::before{width:44px;height:44px}
+#bGas[data-ic]::before{width:40px;height:40px}#bBrake[data-ic]::before{width:34px;height:34px}
+#bFire[data-ic]::before{width:38px;height:38px}
+#actLbl[data-ic]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#actLbl[data-ic]::before{width:30px;height:30px;margin:0}
+#pauseBtn[data-ic],#msBtn[data-ic]{display:grid;place-items:center;color:#fff}#msBtn[data-ic]{color:var(--gold)}
+#pauseBtn[data-ic]::before,#msBtn[data-ic]::before{width:22px;height:22px;margin:0}
+.rb{background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%)}
+#bAct{background-image:none}
+/* close button at the top right of every menu */
+.card{position:relative}
+.xbtn{position:sticky;top:0;float:right;z-index:2;width:42px;height:42px;margin:-10px -12px 6px 10px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.xbtn::before{width:20px!important;height:20px!important;margin:0!important}
+.xbtn:active{background:var(--red)}
+/* logo */
+.logo{font-family:Cairo,sans-serif;font-weight:900;letter-spacing:.02em;direction:ltr;color:var(--gold);font-style:italic;text-shadow:0 4px 0 #7a3b12,0 8px 24px rgba(0,0,0,.6)}
+#menu h1.logo{font-size:clamp(48px,11vw,86px);transform:skewX(-6deg)}
 </style>
 </head>
 <body>
@@ -233,39 +258,39 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="mapWrap"><canvas id="map"></canvas><div id="clock">18:00</div></div>
   <div id="speed" class="hidden"><b>0</b><span>كم/س</span></div>
   <div id="hurt"></div>
-  <button id="pauseBtn" aria-label="إيقاف مؤقت">II</button>
-  <button id="msBtn" aria-label="المهمات">مهام<i></i></button>
+  <button id="pauseBtn" data-ic="pause" aria-label="إيقاف مؤقت"></button>
+  <button id="msBtn" data-ic="clip" aria-label="المهمات"><i></i></button>
   <div id="toast"></div>
   <div id="joyHint">حرّك هنا</div>
   <div id="joy"><div id="knob"></div></div>
   <div id="btns">
-    <button class="rb" id="bSprint">جري</button>
-    <button class="rb" id="bMask">قناع</button>
-    <button class="rb hidden" id="bFire">نار</button>
+    <button class="rb" id="bSprint" data-ic="run">جري</button>
+    <button class="rb" id="bMask" data-ic="mask">قناع</button>
+    <button class="rb hidden" id="bFire" data-ic="aim">نار</button>
     <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
-    <button class="rb hidden" id="bReload">⟳</button>
-    <button class="rb hidden" id="bNitro">نيترو<i><b id="nitroBar"></b></i></button>
-    <button class="rb hidden" id="bGas">بنزين</button>
-    <button class="rb hidden" id="bBrake">فرامل<br>/ ورا</button>
-    <button class="rb" id="bAct"><span id="actLbl">اسرق</span></button>
+    <button class="rb hidden" id="bReload" data-ic="reload"></button>
+    <button class="rb hidden" id="bNitro" data-ic="flame">نيترو<i><b id="nitroBar"></b></i></button>
+    <button class="rb hidden" id="bGas" data-ic="up">بنزين</button>
+    <button class="rb hidden" id="bBrake" data-ic="down">فرامل</button>
+    <button class="rb" id="bAct"><span id="actLbl" data-ic="hand">اسرق</span></button>
   </div>
-  <div id="steer"><button class="rb hidden" id="bLeft">◀</button><button class="rb hidden" id="bRight">▶</button></div>
+  <div id="steer"><button class="rb hidden" id="bLeft" data-ic="left"></button><button class="rb hidden" id="bRight" data-ic="right"></button></div>
   <canvas id="crack" class="hidden" width="420" height="420"></canvas>
   <div id="hitm"></div>
   <div id="flash"></div>
 </div>
 
-<div id="loading" class="ov"><div style="text-align:center"><div style="font-size:40px;font-weight:900;color:var(--gold)">سطو النيل</div><div id="loadTxt" style="color:var(--sand)">بنبني المدينة…</div><div class="bar"><i id="loadBar"></i></div></div></div>
+<div id="loading" class="ov"><div style="text-align:center"><div class="logo" style="font-size:44px">DASH GRAB</div><div id="loadTxt" style="color:var(--sand)">بنبني المدينة…</div><div class="bar"><i id="loadBar"></i></div></div></div>
 
 <div id="menu" class="ov hidden"><div class="wrap">
-  <h1>سطو النيل</h1>
-  <div class="sub">NILE HEIST</div>
+  <h1 class="logo">DASH GRAB</h1>
+  <div class="sub">اسرق · اجري · اهرب</div>
   <div class="stats" id="menuStats"></div>
-  <button class="bigbtn" id="mPlay">العب</button>
-  <button class="bigbtn alt" id="mAcc"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
-  <div class="row2"><button class="bigbtn alt dotb" id="mMis">المهمات<i></i></button><button class="bigbtn alt" id="mStore">المتجر</button></div>
-  <div class="row2"><button class="bigbtn alt" id="mProf">اللاعب: …</button><button class="bigbtn alt" id="mRank">ترتيب اللاعبين</button></div>
-  <div class="row2"><button class="bigbtn alt" id="mHelp">إزاي تلعب</button><button class="bigbtn alt" id="mSet">الإعدادات</button></div>
+  <button class="bigbtn" id="mPlay" data-ic="play">العب</button>
+  <button class="bigbtn alt" id="mAcc" data-ic="user"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
+  <div class="row2"><button class="bigbtn alt dotb" id="mMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="mStore" data-ic="bag">المتجر</button></div>
+  <div class="row2"><button class="bigbtn alt" id="mProf" data-ic="users">اللاعب: …</button><button class="bigbtn alt" id="mRank" data-ic="trophy">ترتيب اللاعبين</button></div>
+  <div class="row2"><button class="bigbtn alt" id="mHelp" data-ic="help">إزاي تلعب</button><button class="bigbtn alt" id="mSet" data-ic="gear">الإعدادات</button></div>
   <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
 </div></div>
 
@@ -305,18 +330,18 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
     <li><b>اللاعبين</b>: من القائمة دوس <b>اللاعب</b> وتقدر تعمل ملف لكل واحد بيلعب على الموبايل ده. كل ملف ليه فلوسه ومقره ومزارعه وإعداداته لوحده.</li>
     <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تعمير، <b>C</b> تبديل السلاح، <b>N</b> نيترو، <b>M</b> الخريطة، <b>Esc</b> إيقاف.</li>
   </ul>
-  <button class="bigbtn" id="hBack">تمام</button>
+  <button class="bigbtn" id="hBack" data-ic="check">تمام</button>
 </div></div>
 
 <div id="pause" class="ov hidden"><div class="card">
   <h2>واقف شوية</h2>
   <p id="pStats"></p>
-  <button class="bigbtn" id="pResume">كمّل</button>
-  <div class="row2"><button class="bigbtn alt dotb" id="pMis">المهمات<i></i></button><button class="bigbtn alt" id="pStore">المتجر</button></div>
-  <div class="row2"><button class="bigbtn alt" id="pSound">الصوت: شغال</button><button class="bigbtn alt" id="pSet">الإعدادات</button></div>
-  <div class="row2"><button class="bigbtn alt" id="pHelp">إزاي تلعب</button><button class="bigbtn alt" id="pMenu">القائمة</button></div>
-  <button class="bigbtn alt" id="pMoney" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
-  <button class="bigbtn danger" id="pReset">ابدأ من الأول</button>
+  <button class="bigbtn" id="pResume" data-ic="play">كمّل</button>
+  <div class="row2"><button class="bigbtn alt dotb" id="pMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="pStore" data-ic="bag">المتجر</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pSound" data-ic="sound">الصوت: شغال</button><button class="bigbtn alt" id="pSet" data-ic="gear">الإعدادات</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pHelp" data-ic="help">إزاي تلعب</button><button class="bigbtn alt" id="pMenu" data-ic="home">القائمة</button></div>
+  <button class="bigbtn alt" id="pMoney" data-ic="cash" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
+  <button class="bigbtn danger" id="pReset" data-ic="trash">ابدأ من الأول</button>
 </div></div>
 
 <div id="settings" class="ov hidden"><div class="card">
@@ -326,8 +351,8 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div class="row2"><button class="bigbtn alt" id="sFar">بعد الكاميرا: عادي</button><button class="bigbtn alt" id="sInv">فوق/تحت: عادي</button></div>
   <div class="row2"><button class="bigbtn alt" id="sAuto">الكاميرا تلف ورايا: أيوه</button><button class="bigbtn alt" id="sShake">اهتزاز الكاميرا: شغال</button></div>
   <div class="row2"><button class="bigbtn alt" id="pDrive">سواقة العربية: جويستيك</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
-  <button class="bigbtn alt" id="mSound">الصوت: شغال</button>
-  <button class="bigbtn alt" id="sLayout">غيّر أماكن التحكم</button>
+  <button class="bigbtn alt" id="mSound" data-ic="sound">الصوت: شغال</button>
+  <button class="bigbtn alt" id="sLayout" data-ic="move">غيّر أماكن التحكم</button>
   <button class="bigbtn" id="setBack">رجوع</button>
 </div></div>
 
@@ -335,7 +360,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <h2>اللاعبين</h2>
   <p>كل لاعب ليه ملف لوحده بيتحفظ فيه تقدمه كله (الفلوس، المقر، المزارع، الإعدادات) على الجهاز ده.</p>
   <div id="prList"></div>
-  <div class="newp"><input id="prName" maxlength="16" placeholder="اسم اللاعب الجديد"><button class="bigbtn" id="prAdd">+ لاعب جديد</button></div>
+  <div class="newp"><input id="prName" maxlength="16" placeholder="اسم اللاعب الجديد"><button class="bigbtn" id="prAdd" data-ic="plus">+ لاعب جديد</button></div>
   <button class="bigbtn alt" id="prBack">رجوع</button>
 </div></div>
 
@@ -351,14 +376,14 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
       <p class="hint">تقدمك الحالي في اللعبة هيتنقل للحساب الجديد، وصورتك واسمك هيبانوا لكل اللاعبين في الترتيب.</p>
     </div>
     <p id="acErr" class="err"></p>
-    <button class="bigbtn" id="acGo">ادخل</button>
+    <button class="bigbtn" id="acGo" data-ic="user">ادخل</button>
     <button class="linkbtn" id="acForgot">نسيت الباسورد؟</button>
   </div>
   <div id="acIn" class="hidden">
     <div class="avrow"><canvas id="acMeAv" width="168" height="168"></canvas><div><b id="acMeName"></b><small id="acMeInfo"></small></div></div>
     <div class="newp"><input id="acNewName" maxlength="16" placeholder="اسم جديد"><button class="bigbtn" id="acRename">غيّر الاسم</button></div>
     <p id="acErr2" class="err"></p>
-    <div class="row2"><button class="bigbtn alt" id="acAvEdit2">غيّر الصورة</button><button class="bigbtn alt" id="acSync">احفظ دلوقتي</button></div>
+    <div class="row2"><button class="bigbtn alt" id="acAvEdit2">غيّر الصورة</button><button class="bigbtn alt" id="acSync" data-ic="check">احفظ دلوقتي</button></div>
     <button class="bigbtn danger" id="acOutBtn">خروج من الحساب</button>
   </div>
   <button class="bigbtn alt" id="acBack">رجوع</button>
@@ -367,7 +392,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 <div id="avatar" class="ov hidden"><div class="card">
   <h2>اعمل صورتك</h2>
   <div class="avedit"><canvas id="avC" width="300" height="300"></canvas><div id="avRows"></div></div>
-  <div class="row2"><button class="bigbtn alt" id="avRand">عشوائي</button><button class="bigbtn" id="avOk">تمام</button></div>
+  <div class="row2"><button class="bigbtn alt" id="avRand">عشوائي</button><button class="bigbtn" id="avOk" data-ic="check">تمام</button></div>
 </div></div>
 
 <div id="ranks" class="ov hidden"><div class="card">
@@ -400,44 +425,44 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المخبأ</h2><div class="shopCash" id="shopCash">$0</div></div>
   <p>هنا محدش يقدر يوصلك. طوّر عدّتك قبل العملية الجاية.</p>
   <div id="upList"></div>
-  <button class="bigbtn" id="sBack">اطلع للشارع</button>
+  <button class="bigbtn" id="sBack" data-ic="back">اطلع للشارع</button>
 </div></div>
 
 <div id="market" class="ov hidden"><div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:#ff9a4a">المعلمة · السوق السودة</h2><div class="shopCash" id="mkCash">$0</div></div>
   <p id="mkTalk">"عايز إيه؟ بس بسرعة، المكان ده مش آمن."</p>
   <div id="mkList"></div>
-  <button class="bigbtn" id="mkBack">امشي</button>
+  <button class="bigbtn" id="mkBack" data-ic="back">امشي</button>
 </div></div>
 
 <div id="bigmap" class="ov hidden">
   <canvas id="bmap"></canvas>
-  <div id="bmTop"><button class="tb" id="bmBack">رجوع ✕</button><div id="bmHint">دوس على أي مكان في الخريطة عشان تحط علامة ويظهرلك الطريق</div><button class="tb" id="bmClear">امسح العلامة</button></div>
-  <div id="bmZoom"><button id="bmIn">+</button><button id="bmOut">−</button><button id="bmMe" style="font-size:18px">◎</button></div>
+  <div id="bmTop"><button class="tb" id="bmBack" data-ic="close">رجوع</button><div id="bmHint">دوس على أي مكان في الخريطة عشان تحط علامة ويظهرلك الطريق</div><button class="tb" id="bmClear">امسح العلامة</button></div>
+  <div id="bmZoom"><button id="bmIn" data-ic="plus"></button><button id="bmOut" data-ic="minus"></button><button id="bmMe" data-ic="target"></button></div>
 </div>
 <div id="base" class="ov hidden"><div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:#ff5a5a" id="bsTitle">مقر العصابة</h2><div class="shopCash" id="bsCash">$0</div></div>
   <p id="bsTxt"></p>
   <div id="bsList"></div>
-  <button class="bigbtn" id="bsBack">اطلع للشارع</button>
+  <button class="bigbtn" id="bsBack" data-ic="back">اطلع للشارع</button>
 </div></div>
 
 <div id="wasted" class="ov hidden"><div class="card" style="text-align:center">
   <h2 style="color:var(--red);font-size:44px">اتصبت!</h2>
   <p id="wastedTxt"></p>
-  <button class="bigbtn" id="wOk">اخرج من المستشفى</button>
+  <button class="bigbtn" id="wOk" data-ic="back">اخرج من المستشفى</button>
 </div></div>
 
 <div id="busted" class="ov hidden"><div class="card" style="text-align:center">
   <h2 style="color:var(--red);font-size:44px">اتقبض عليك!</h2>
   <p id="bustTxt"></p>
-  <button class="bigbtn" id="bOk">اخرج من القسم</button>
+  <button class="bigbtn" id="bOk" data-ic="back">اخرج من القسم</button>
 </div></div>
 
 <div id="confirm" class="ov hidden"><div class="card">
   <h2>متأكد؟</h2>
   <p>هتخسر كل الفلوس والتطويرات وتبدأ من الأول.</p>
-  <div class="row2"><button class="bigbtn danger" id="cYes">أيوه امسح</button><button class="bigbtn alt" id="cNo">لأ</button></div>
+  <div class="row2"><button class="bigbtn danger" id="cYes" data-ic="trash">أيوه امسح</button><button class="bigbtn alt" id="cNo">لأ</button></div>
 </div></div>
 
 <script src="game.js"></script>
