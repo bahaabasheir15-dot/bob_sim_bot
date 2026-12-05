@@ -125,7 +125,7 @@ function newCar(kind, x, z, h, color, body) {
   const c = color === 'taxi' ? '#f3f3ef' : kind === 'police' ? '#f3f3f3' : color || pick(COLORS);
   const g = makeCarModel(model, c, body);
   G.scene.add(g);
-  const car = { g, kind, model, x, z, h, vx: 0, vz: 0, fwd: 0, steer: 0, slip: 0, hp: 100, locked: R() < 0.6, alarm: R() < 0.35, max: kind === 'police' ? 30 : 27, acc: kind === 'police' ? 15 : 12, wait: 0, honkT: 0, stuckT: 0, revT: 0, crew: kind === 'police' ? 2 : 0, deployed: false, smokeT: 0, braking: false };
+  const car = { g, kind, model, col: c, body, x, z, h, vx: 0, vz: 0, fwd: 0, steer: 0, slip: 0, hp: 100, locked: R() < 0.6, alarm: R() < 0.35, max: kind === 'police' ? 30 : 27, acc: kind === 'police' ? 15 : 12, wait: 0, honkT: 0, stuckT: 0, revT: 0, crew: kind === 'police' ? 2 : 0, deployed: false, smokeT: 0, braking: false };
   place(car);
   G.cars.push(car);
   return car;
@@ -139,7 +139,7 @@ export function spawnOwnedCar(def, x, z, h) {
   return c;
 }
 export function removeOwnedCar(c) { removeCar(c); }
-function place(c) {
+export function place(c) {
   const pp = c.g.userData.parts;
   if (pp && pp.wheels) { // roll the wheels by the distance moved, steer the front ones
     const d = (c.x - c.g.position.x) * Math.cos(c.h) + (c.z - c.g.position.z) * Math.sin(c.h);

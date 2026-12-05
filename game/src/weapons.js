@@ -152,6 +152,7 @@ export function updatePlayerGun(dt) {
   flash(mx, my, mz);
   Snd.gun(p.weapon, p.pos.x, p.pos.z);
   scare(p.pos.x, p.pos.z, 40);
+  if (G.hooks.mpShot) G.hooks.mpShot(p.weapon, mx, my, mz, dx, dz, W.range);
   for (let k = 0; k < W.pellets; k++) {
     const hitP = tg ? W.acc * (1 - (tg.d / W.range) * 0.45) : 0;
     if (tg && R() < hitP) {
@@ -229,4 +230,12 @@ export function damagePlayer(dmg, src) {
 export function flame(c) {
   const bx = c.x - Math.cos(c.h) * 2.4, bz = c.z - Math.sin(c.h) * 2.4;
   emit(bx, 0.45, bz, { color: R() < 0.5 ? 0x4aa8ff : 0xffa040, size: 0.45, life: 0.22, vx: -Math.cos(c.h) * 4 + c.vx * 0.8, vz: -Math.sin(c.h) * 4 + c.vz * 0.8, grow: 0.4, additive: true, opacity: 0.9, map: glowTex });
+}
+
+// a shot fired by the other player in a two-player game: flash, sound and a tracer to the first wall
+export function remoteShot(kind, mx, my, mz, dx, dz, range) {
+  flash(mx, my, mz); Snd.gun(kind, mx, mz);
+  const ex = mx + dx * range, ez = mz + dz * range, t = rayWall(mx, mz, ex, ez), hx = lerpN(mx, ex, t), hz = lerpN(mz, ez, t);
+  tracer(mx, my, mz, hx, my, hz); if (t < 1) sparks(hx, my, hz);
+  scare(mx, mz, 30);
 }

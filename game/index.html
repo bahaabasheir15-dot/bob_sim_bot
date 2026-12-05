@@ -287,11 +287,22 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div class="sub">اسرق · اجري · اهرب</div>
   <div class="stats" id="menuStats"></div>
   <button class="bigbtn" id="mPlay" data-ic="play">العب</button>
+  <button class="bigbtn alt" id="mCoop" data-ic="users">العب مع صاحبك (تجربة)</button>
   <button class="bigbtn alt" id="mAcc" data-ic="user"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
   <div class="row2"><button class="bigbtn alt dotb" id="mMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="mStore" data-ic="bag">المتجر</button></div>
   <div class="row2"><button class="bigbtn alt" id="mProf" data-ic="users">اللاعب: …</button><button class="bigbtn alt" id="mRank" data-ic="trophy">ترتيب اللاعبين</button></div>
   <div class="row2"><button class="bigbtn alt" id="mHelp" data-ic="help">إزاي تلعب</button><button class="bigbtn alt" id="mSet" data-ic="gear">الإعدادات</button></div>
   <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
+</div></div>
+
+<div id="coop" class="ov hidden"><div class="card">
+  <h2>العب مع صاحبك</h2>
+  <p style="opacity:.85;margin:4px 0 10px">واحد فيكم يعمل أوضة ويبعت الكود للتاني. التاني يكتب الكود ويدوس ادخل. الاتنين لازم يكون معاهم نت، وشغالة من تطبيق الموبايل (APK).</p>
+  <button class="bigbtn" id="cHost" data-ic="plus">اعمل أوضة</button>
+  <div class="newp"><input class="inp" id="cCode" maxlength="4" inputmode="numeric" placeholder="كود الأوضة (4 أرقام)"><button class="bigbtn" id="cJoin" data-ic="play">ادخل</button></div>
+  <div id="coopSt" style="min-height:26px;font-weight:900;color:var(--sand);margin:10px 0;font-size:20px"></div>
+  <button class="bigbtn hidden" id="cGo" data-ic="play">ابدأ اللعب</button>
+  <button class="bigbtn alt" id="cBack">رجوع</button>
 </div></div>
 
 <div id="help" class="ov hidden"><div class="card help">

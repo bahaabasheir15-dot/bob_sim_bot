@@ -12,6 +12,7 @@ import { loadProps } from './props.js';
 import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear, fuseTick, fuseReset } from './heist.js';
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
+import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -244,6 +245,7 @@ function drawMap(dt) {
     g.drawImage(icon(it.t, 64), X - sz / 2, Y - sz / 2, sz, sz);
   }
   g.globalAlpha = 1;
+  { const f = mpWhere(); if (f) { const [X, Y] = M(f.x, f.z), dx = X - c, dy = Y - c, r = Math.hypot(dx, dy), rim = c - 9 * d, s = r > rim ? rim / r : 1; dot(c + dx * s, c + dy * s, 5 * d, '#7fe0ff'); } }
   for (const m of G.gang) if (!G.player.car) dot(m.h.g.position.x, m.h.g.position.z, 2.4 * d, '#ff6b6b');
   for (const cp of G.cops) if (!cp.dead) dot(cp.h.g.position.x, cp.h.g.position.z, 3 * d, cp.state === 'chase' ? (blink ? '#ff4d5e' : '#4da3ff') : '#9fc3ff');
   for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = blink ? '#ff4d5e' : '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
@@ -843,7 +845,7 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['menu', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -1089,6 +1091,14 @@ function respawn() {
 const click = (id, fn) => $(id).addEventListener('click', () => { Snd.init(); Snd.click(); fn(); });
 click('mPlay', () => startPlay());
 click('mHelp', () => { helpBack = 'menu'; show('help'); });
+// two-player test
+const mpName = () => (online.player && online.player.name) || (meProf() && meProf().name) || 'لاعب';
+MP.onStatus = (s) => { $('coopSt').textContent = s; $('cGo').classList.toggle('hidden', !mpOn()); };
+click('mCoop', () => { show('coop'); MP.onStatus(MP.status); });
+click('cHost', () => mpHost(mpName()));
+click('cJoin', () => { const c = $('cCode').value.replace(/\D/g, ''); if (c.length !== 4) { $('coopSt').textContent = 'اكتب الكود 4 أرقام'; return; } mpJoin(mpName(), c); });
+click('cGo', () => startPlay());
+click('cBack', () => { if (!mpOn()) mpLeave(); openMenu(); });
 click('hBack', () => show(helpBack));
 click('mSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
 click('pSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
@@ -1134,7 +1144,7 @@ click('bOk', () => { respawn(); startPlay(); });
 click('wOk', () => { respawn(); startPlay(); });
 
 G.hooks = {
-  toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
+  mpShot, toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
@@ -1551,7 +1561,7 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     G.viol = Math.max(0, (G.viol || 0) - dt * 0.08); if (G.viol < 4) G.violWarn = false;
