@@ -1,0 +1,56 @@
+name: Build Nile Heist APK
+
+on:
+  push:
+    paths:
+      - 'game/**'
+      - '.github/workflows/game-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install and build web game
+        run: |
+          npm ci
+          ./build.sh
+      - name: Create Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+          pip install pillow
+          python3 scripts/patch_android.py android
+      - name: Build debug APK
+        working-directory: game/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../NileHeist.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NileHeist-apk
+          path: game/NileHeist.apk
+      - name: Publish APK as a release (direct phone download)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nile-heist-latest --yes --cleanup-tag || true
+          gh release create nile-heist-latest NileHeist.apk \
+            --target "${{ github.sha }}" --prerelease \
+            --title "Nile Heist - latest APK" \
+            --notes "Debug build of the game from branch ${{ github.ref_name }}."

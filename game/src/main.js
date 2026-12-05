@@ -1,0 +1,1108 @@
+// NILE HEIST (سطو النيل) — original mobile 3D heist game. Main loop, input, HUD, game flow.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { icon } from './icons.js';
+import { toonify } from './toon.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
+import { Snd } from './audio.js';
+import { buildWorld, updateDayNight, marker } from './world.js';
+import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember } from './actors.js';
+import { spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
+import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
+import { updateFX } from './weapons.js';
+
+// ---------------------------------------------------------------- renderer
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1500);
+G.renderer = renderer; G.scene = scene; G.camera = camera;
+
+const hemi = new THREE.HemisphereLight(0xffd6b0, 0x4b3f63, 1.1);
+const sun = new THREE.DirectionalLight(0xffb27a, 2.6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 260 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+scene.add(hemi, sun, sun.target);
+G.lights = { sun, hemi, dir: new THREE.Vector3(-1, 0.6, 0.3) };
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.4, 1.05);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+// colour grade: a bit more saturation and contrast for a brighter, livelier look
+composer.addPass(new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.22 }, con: { value: 1.06 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float sat; uniform float con; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.299, 0.587, 0.114)); vec3 o = mix(vec3(l), c.rgb, sat); o = (o - 0.5) * con + 0.5; gl_FragColor = vec4(clamp(o, 0.0, 1.0), c.a); }',
+}));
+
+const mapC = $('map'), mapG = mapC.getContext('2d');
+function applyQuality() {
+  const hq = G.save.hq;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, hq ? 1.6 : 1));
+  renderer.shadowMap.enabled = hq; sun.castShadow = hq;
+  sun.shadow.mapSize.set(hq ? 2048 : 1024, hq ? 2048 : 1024);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); });
+  onResize();
+}
+function onResize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  camera.aspect = w / h; camera.fov = h > w ? 72 : 62; camera.updateProjectionMatrix();
+  const mw = $('mapWrap').clientWidth || 140, px = Math.round(mw * Math.min(2, window.devicePixelRatio || 1));
+  if (mapC.width !== px) mapC.width = mapC.height = px;
+}
+addEventListener('resize', onResize);
+
+// ---------------------------------------------------------------- state helpers
+const S = () => G.save;
+const capNow = () => BAG[S().up.bag];
+const maxStamina = () => 100 * (1 + 0.25 * S().up.stamina);
+let camYaw = Math.PI, camPitch = 0.3, shakeT = 0;
+const last = {};
+
+function setWanted(n, why, eta = 20) {
+  n = clamp(n, 0, 5);
+  if (n > G.wanted && why) { toast(why, 'bad'); Snd.alert(); }
+  if (n === 0 && G.wanted > 0) { toast('هربت منهم!', 'good'); Snd.cash(); if (S().tut === 1) setTut(2); }
+  // reinforcements need time to reach the scene; only nearby patrols react at once
+  if (G.wanted === 0 && n > 0) G.policeETA = eta + 2 * S().up.contacts;
+  if (n === 0) { G.policeETA = 0; G.hostile = false; }
+  G.wanted = n; G.seenT = 0;
+  const p = G.player;
+  if (n > 0) for (const c of G.cops) if (!c.dead && c.state !== 'chase' && (G.policeETA <= 0 || Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 40)) c.state = 'chase';
+  if (n === 0) for (const c of G.cops) if (c.state === 'chase' || c.state === 'search') c.state = 'return';
+}
+// a crime is reported if police can see or hear it, or (usually) by witnesses
+function crime(level, msg, certain = false) {
+  const p = G.player;
+  if (G.wanted > 0 && level <= G.wanted) { G.seenT = 0; G.lastKnown.set(p.pos.x, p.pos.z); return; }
+  const copNear = G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 45 && los(c.h.g.position.x, c.h.g.position.z, p.pos.x, p.pos.z));
+  const witness = G.civs.some((c) => c.h.down <= 0 && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 26);
+  if (certain || copNear || (witness && R() < 0.75)) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(Math.max(G.wanted, level), msg, copNear ? 8 : 20); }
+}
+function setTut(n) { if (S().tut < n) { S().tut = n; persist(); } }
+
+// ---------------------------------------------------------------- HUD
+const ui = {
+  cash: $('cash'), loot: $('loot'), cap: $('cap'), bagBar: $('bagBar').firstElementChild, stam: $('stam').firstElementChild,
+  hp: $('hpBar'), ar: $('arBar'), stars: [...$('stars').children], obj: $('obj'), toast: $('toast'), act: $('bAct'), actLbl: $('actLbl'),
+  mask: $('bMask'), sprint: $('bSprint'), fire: $('bFire'), weapon: $('bWeapon'), wName: $('wName'), wAmmo: $('wAmmo'), flash: $('flash'),
+  joy: $('joy'), knob: $('knob'), joyHint: $('joyHint'), speed: $('speed'), clock: $('clock'), hurt: $('hurt'),
+  eta: $('eta'), hid: $('hidHint'), goods: $('goodsRow'), reload: $('bReload'), nitro: $('bNitro'), nitroBar: $('nitroBar'), hitm: $('hitm'),
+  pedals: [$('bGas'), $('bBrake'), $('bLeft'), $('bRight')],
+};
+let toastT = 0;
+function toast(text, cls = '') { ui.toast.textContent = text; ui.toast.className = 'show ' + cls; toastT = 2.4; }
+function setText(el, key, v) { if (last[key] !== v) { last[key] = v; el.textContent = v; } }
+function setW(el, key, pct) { const v = clamp(pct, 0, 100).toFixed(1) + '%'; if (last[key] !== v) { last[key] = v; el.style.width = v; } }
+function updateHUD(dt) {
+  const p = G.player, s = S();
+  setText(ui.cash, 'cash', fmt(s.cash)); setText(ui.loot, 'loot', fmt(p.loot)); setText(ui.cap, 'cap', '/ ' + fmt(capNow()));
+  setW(ui.bagBar, 'bw', (p.loot / capNow()) * 100); setW(ui.stam, 'st', (p.stamina / maxStamina()) * 100);
+  setW(ui.hp.firstElementChild, 'hp', p.hp); setW(ui.ar.firstElementChild, 'ar', s.armor);
+  ui.hp.classList.toggle('low', p.hp < 35);
+  if (last.w !== G.wanted) { last.w = G.wanted; ui.stars.forEach((e, i) => e.classList.toggle('on', i < G.wanted)); ui.flash.classList.toggle('on', G.wanted > 0); }
+  ui.mask.classList.toggle('on', p.masked); setText(ui.mask, 'mk', p.masked ? 'اقلع' : 'قناع');
+  ui.sprint.classList.toggle('on', p.sprinting || (!!p.car && G.input.sprint)); setText(ui.sprint, 'sp', p.car ? 'فرامل' : 'جري');
+  const owned = Object.keys(WEAPONS).filter((k) => s.guns[k]);
+  ui.weapon.classList.toggle('hidden', owned.length === 0 || !!p.car);
+  setText(ui.wName, 'wn', p.weapon ? WEAPONS[p.weapon].name : 'إيدك');
+  setText(ui.wAmmo, 'wa', p.weapon ? (p.reloadT > 0 ? 'تعمير..' : magOf(p.weapon) + ' / ' + (s.ammo[p.weapon] - magOf(p.weapon))) : '—');
+  ui.reload.classList.toggle('hidden', !p.weapon || !!p.car);
+  ui.reload.classList.toggle('on', p.reloadT > 0);
+  const drv = !!p.car && S().drive === 'btn';
+  for (const e of ui.pedals) e.classList.toggle('hidden', !drv);
+  ui.nitro.classList.toggle('hidden', !p.car);
+  if (p.car) setW(ui.nitroBar, 'nb', (p.nitro === undefined ? 1 : p.nitro) * 100);
+  ui.mask.classList.toggle('hidden', !!p.car);
+  ui.fire.classList.toggle('hidden', !p.weapon || !!p.car);
+  ui.fire.classList.toggle('on', G.input.fire);
+  ui.speed.classList.toggle('hidden', !p.car);
+  if (p.car) setText(ui.speed.firstElementChild, 'kmh', String(Math.round(Math.abs(p.car.fwd) * 3.6)));
+  const hh = Math.floor(G.tod), mm = Math.floor((G.tod - hh) * 60);
+  setText(ui.clock, 'clk', String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
+  if (G.standoff && !last.so && !p.downed) toast('البوليس: "ارفع إيدك! سلّم نفسك!"', 'bad');
+  last.so = G.standoff;
+  const showEta = G.wanted > 0 && G.policeETA > 0;
+  ui.eta.classList.toggle('hidden', !showEta);
+  if (showEta) setText(ui.eta, 'eta', '🚨 البوليس جاي خلال ' + Math.ceil(G.policeETA) + ' ثانية');
+  ui.hid.classList.toggle('hidden', !p.hidden);
+  const dr = Object.keys(DRUGS).filter((k) => s.prod[k] > 0).map((k) => DRUGS[k].name + ' ' + s.prod[k]).join(' · ');
+  ui.goods.classList.toggle('hidden', s.goods <= 0 && s.crew <= 0 && !dr);
+  setText(ui.goods, 'gd', (s.goods > 0 ? 'بضاعة: ' + s.goods + '  ' : '') + (dr ? dr + '  ' : '') + (s.crew > 0 ? 'رجالتك: ' + s.crew : ''));
+  if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toast.className = ''; }
+}
+function hurtFlash() { ui.hurt.classList.add('on'); setTimeout(() => ui.hurt.classList.remove('on'), 80); shakeT = Math.max(shakeT, 0.25); }
+
+// minimap: heading-up (turns with the camera), zoomed around the player, pictogram icons
+let mapBase = null;
+const MAP_SPAN = 150; // metres across the minimap
+function buildMapBase() {
+  const size = 640, c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), s = size / WORLD;
+  g.fillStyle = '#3a3654'; g.fillRect(0, 0, size, size);
+  for (const b of G.blocks) { g.fillStyle = b.type === 'city' ? '#8c84a0' : b.type === 'market' ? '#7a6248' : b.type === 'hq' ? '#7a4a48' : b.type === 'farmS' ? '#6a6a78' : b.type === 'farmH' || b.type === 'farmC' ? '#4f7a2a' : '#5f9a48'; g.fillRect((b.x0 + HALF) * s, (b.z0 + HALF) * s, BLOCK * s, BLOCK * s); }
+  g.fillStyle = '#c4bcd6';
+  for (const b of G.buildings) g.fillRect((b.x0 + HALF) * s + 1, (b.z0 + HALF) * s + 1, (b.x1 - b.x0) * s - 2, (b.z1 - b.z0) * s - 2);
+  mapBase = c;
+}
+function mapIcons() {
+  const L = [];
+  for (const t of G.targets) L.push({ q: t, t: t.type, dim: t.cd > 0 || t.tt.tools > S().up.tools });
+  L.push({ q: G.safehouse, t: 'safe' }, { q: G.fence, t: 'fence' }, { q: G.market, t: 'market' }, { q: G.hq, t: 'hq' });
+  for (const k of Object.keys(DRUGS)) L.push({ q: G.farms[k].a, t: FARM_ICON[k], dim: !S().biz[k].own });
+  if (Math.hypot(G.stash.x - G.player.pos.x, G.stash.z - G.player.pos.z) < 45) L.push({ q: G.stash, t: 'stash', small: true }, { q: G.office, t: 'office', small: true }, { q: G.garageQ, t: 'garage', small: true });
+  if (G.waypoint) L.push({ q: G.waypoint, t: 'way' });
+  for (const h of G.hides) if (G.wanted > 0 || Math.hypot(h.x - G.player.pos.x, h.z - G.player.pos.z) < 40) L.push({ q: h, t: 'hide', small: true });
+  if (sellable() > 0) for (const b of G.buyers) if (b.leaving <= 0) L.push({ q: b, t: 'buyer' });
+  return L;
+}
+let mapYaw = null, curObj = { at: null };
+const FARM_ICON = { hash: 'farmH', coke: 'farmC', shabu: 'farmS' };
+const RIM = new Set(['way', 'hq', 'safe', 'fence', 'market', 'farmH', 'farmC', 'farmS']);
+const sellable = () => S().goods + carriedDrugs();
+function drawMap(dt) {
+  const size = mapC.width; if (!size) return;
+  if (!mapBase) buildMapBase();
+  const p = G.player, k = size / MAP_SPAN, c = size / 2, g = mapG;
+  // camera forward points up
+  mapYaw = mapYaw === null ? camYaw : angLerp(mapYaw, camYaw, damp(10, dt));
+  const fx = -Math.sin(mapYaw), fz = -Math.cos(mapYaw), rot = -Math.PI / 2 - Math.atan2(fz, fx);
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const M = (x, z) => { const dx = (x - p.pos.x) * k, dz = (z - p.pos.z) * k; return [c + dx * cs - dz * sn, c + dx * sn + dz * cs]; };
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = '#2a2740'; g.fillRect(0, 0, size, size);
+  g.save(); g.translate(c, c); g.rotate(rot); g.translate(-p.pos.x * k, -p.pos.z * k);
+  const bs = (WORLD * k) / mapBase.width;
+  g.drawImage(mapBase, -HALF * k, -HALF * k, mapBase.width * bs, mapBase.height * bs);
+  if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.9)'; g.lineWidth = size / 45; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k))); g.stroke(); }
+  if (G.wanted > 0) { g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = size / 70; g.beginPath(); g.arc(G.lastKnown.x * k, G.lastKnown.y * k, 30 * k, 0, TAU); g.stroke(); }
+  g.restore();
+  const blink = Math.floor(G.time * 4) % 2, d = size / 150;
+  const dot = (x, z, r, col) => { const [X, Y] = M(x, z); g.fillStyle = col; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill(); };
+  // icons (kept upright); far ones are clamped to the rim
+  const o = curObj;
+  for (const it of mapIcons()) {
+    let [X, Y] = M(it.q.x, it.q.z); const dx = X - c, dy = Y - c, r = Math.hypot(dx, dy), rim = c - 11 * d;
+    const isObj = o.at === it.q;
+    if (r > rim) { if (!isObj && !RIM.has(it.t)) continue; X = c + (dx / r) * rim; Y = c + (dy / r) * rim; }
+    const sz = (it.small ? 13 : isObj ? 22 : 17) * d;
+    g.globalAlpha = it.dim ? 0.35 : 1;
+    g.drawImage(icon(it.t, 64), X - sz / 2, Y - sz / 2, sz, sz);
+  }
+  g.globalAlpha = 1;
+  for (const m of G.gang) if (!G.player.car) dot(m.h.g.position.x, m.h.g.position.z, 2.4 * d, '#ff6b6b');
+  for (const cp of G.cops) if (!cp.dead) dot(cp.h.g.position.x, cp.h.g.position.z, 3 * d, cp.state === 'chase' ? (blink ? '#ff4d5e' : '#4da3ff') : '#9fc3ff');
+  for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = blink ? '#ff4d5e' : '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
+  // player arrow, relative to the map rotation
+  g.save(); g.translate(c, c); g.rotate(rot + Math.PI / 2 + Math.atan2(Math.cos(p.yaw), Math.sin(p.yaw)));
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5 * d;
+  g.beginPath(); g.moveTo(0, -8 * d); g.lineTo(6 * d, 6 * d); g.lineTo(0, 3 * d); g.lineTo(-6 * d, 6 * d); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+  // north marker on the rim
+  const [nx, ny] = M(p.pos.x, p.pos.z - 1000), nd = Math.hypot(nx - c, ny - c), rr2 = c - 7 * d;
+  g.fillStyle = '#ffc83d'; g.font = `900 ${11 * d}px Tahoma`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('N', c + ((nx - c) / nd) * rr2, c + ((ny - c) / nd) * rr2);
+}
+
+// GPS: an L-shaped route along the streets from you to the waypoint
+const nearRoad = (v) => roadC(clamp(Math.round((v + HALF - 6) / (WORLD - 12) * NB), 0, NB));
+function routePts() {
+  const p = G.player, w = G.waypoint, px = p.pos.x, pz = p.pos.z;
+  const rxp = nearRoad(px), rzp = nearRoad(pz), rxt = nearRoad(w.x), rzt = nearRoad(w.z);
+  return Math.abs(px - rxp) < Math.abs(pz - rzp)
+    ? [[px, pz], [rxp, pz], [rxp, rzt], [w.x, rzt], [w.x, w.z]]
+    : [[px, pz], [px, rzp], [rxt, rzp], [rxt, w.z], [w.x, w.z]];
+}
+let wayMark = null;
+function setWaypoint(x, z) {
+  if (x === null) { G.waypoint = null; if (wayMark) { wayMark.beam.visible = wayMark.ring.visible = false; } return; }
+  G.waypoint = { x: clamp(x, -HALF + 2, HALF - 2), z: clamp(z, -HALF + 2, HALF - 2) };
+  if (!wayMark) wayMark = marker(scene, 0, 0, 0xffe14a, 1.2);
+  wayMark.beam.position.x = wayMark.ring.position.x = G.waypoint.x; wayMark.beam.position.z = wayMark.ring.position.z = G.waypoint.z;
+  wayMark.beam.visible = wayMark.ring.visible = true;
+}
+// full-screen map: drag to move, pinch / buttons to zoom, tap to put a waypoint
+const bmC = $('bmap'), bmG = bmC.getContext('2d'), BM = { x: 0, z: 0, s: 1, ptrs: new Map(), down: null, pinch: 0 };
+const PLACE_NAME = { hq: 'المقر', safe: 'المخبأ', fence: 'التاجر', market: 'السوق السودة', farmH: 'الحشيش', farmC: 'الكوكايين', farmS: 'معمل الشابو', way: 'العلامة' };
+function bmFit() { const r = Math.min(2, devicePixelRatio || 1); bmC.width = innerWidth * r; bmC.height = innerHeight * r; BM.min = Math.min(bmC.width, bmC.height) / WORLD * 0.9; BM.s = clamp(BM.s, BM.min, BM.min * 8); }
+function openBigMap() {
+  if (G.state !== 'play') return;
+  G.state = 'bigmap'; quiet(); show('bigmap'); bmFit();
+  BM.s = BM.min * 2.2; BM.x = G.player.pos.x; BM.z = G.player.pos.z; drawBigMap();
+}
+const bmToWorld = (sx, sy) => [BM.x + (sx - bmC.width / 2) / BM.s, BM.z + (sy - bmC.height / 2) / BM.s];
+function drawBigMap() {
+  if (!mapBase) buildMapBase();
+  const g = bmG, W = bmC.width, H = bmC.height, s = BM.s, d = Math.min(2, devicePixelRatio || 1);
+  BM.x = clamp(BM.x, -HALF, HALF); BM.z = clamp(BM.z, -HALF, HALF);
+  const M = (x, z) => [W / 2 + (x - BM.x) * s, H / 2 + (z - BM.z) * s];
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1b1930'; g.fillRect(0, 0, W, H);
+  const [ox, oy] = M(-HALF, -HALF); g.imageSmoothingEnabled = true; g.drawImage(mapBase, ox, oy, WORLD * s, WORLD * s);
+  if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.95)'; g.lineWidth = Math.max(4 * d, 3.5 * s); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, z], i) => { const [X, Y] = M(x, z); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
+  if (G.wanted > 0) { const [X, Y] = M(G.lastKnown.x, G.lastKnown.y); g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = 3 * d; g.beginPath(); g.arc(X, Y, 30 * s, 0, TAU); g.stroke(); }
+  const sz = clamp(9 * s, 22 * d, 40 * d);
+  g.font = `900 ${12 * d}px Cairo, Tahoma`; g.textAlign = 'center'; g.textBaseline = 'top';
+  for (const it of mapIcons()) {
+    const [X, Y] = M(it.q.x, it.q.z), z2 = it.small ? sz * 0.7 : sz;
+    if (X < -40 || Y < -40 || X > W + 40 || Y > H + 40) continue;
+    g.globalAlpha = it.dim ? 0.45 : 1; g.drawImage(icon(it.t, 64), X - z2 / 2, Y - z2 / 2, z2, z2);
+    if (PLACE_NAME[it.t]) { g.globalAlpha = 1; g.lineWidth = 3 * d; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(PLACE_NAME[it.t], X, Y + z2 / 2 + 2 * d); g.fillStyle = '#fff'; g.fillText(PLACE_NAME[it.t], X, Y + z2 / 2 + 2 * d); }
+  }
+  g.globalAlpha = 1;
+  for (const car of G.cars) if (car.kind === 'police') { const [X, Y] = M(car.x, car.z); g.fillStyle = '#4da3ff'; g.fillRect(X - 4 * d, Y - 4 * d, 8 * d, 8 * d); }
+  if (G.myCarObj && G.cars.includes(G.myCarObj) && G.player.car !== G.myCarObj) { const [X, Y] = M(G.myCarObj.x, G.myCarObj.z); g.fillStyle = '#ff5a5a'; g.strokeStyle = '#fff'; g.lineWidth = 2 * d; g.beginPath(); g.arc(X, Y, 6 * d, 0, TAU); g.fill(); g.stroke(); }
+  // you: an arrow in the direction you face
+  const p = G.player, [X, Y] = M(p.pos.x, p.pos.z);
+  g.save(); g.translate(X, Y); g.rotate(Math.PI - p.yaw);
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2 * d; const a = 11 * d;
+  g.beginPath(); g.moveTo(0, -a); g.lineTo(a * 0.75, a * 0.75); g.lineTo(0, a * 0.35); g.lineTo(-a * 0.75, a * 0.75); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+  // north
+  g.fillStyle = '#ffc83d'; g.font = `900 ${16 * d}px Tahoma`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N ▲', W - 40 * d, H - 26 * d);
+}
+const bmXY = (e) => { const r = Math.min(2, devicePixelRatio || 1); return [e.clientX * r, e.clientY * r]; };
+bmC.addEventListener('pointerdown', (e) => {
+  bmC.setPointerCapture(e.pointerId); BM.ptrs.set(e.pointerId, bmXY(e));
+  if (BM.ptrs.size === 1) BM.down = { xy: bmXY(e), t: performance.now(), moved: false };
+  else { BM.down = null; const [a, b] = [...BM.ptrs.values()]; BM.pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+});
+bmC.addEventListener('pointermove', (e) => {
+  if (!BM.ptrs.has(e.pointerId)) return;
+  const prev = BM.ptrs.get(e.pointerId), cur = bmXY(e); BM.ptrs.set(e.pointerId, cur);
+  if (BM.ptrs.size === 1) {
+    BM.x -= (cur[0] - prev[0]) / BM.s; BM.z -= (cur[1] - prev[1]) / BM.s;
+    if (BM.down && Math.hypot(cur[0] - BM.down.xy[0], cur[1] - BM.down.xy[1]) > 12) BM.down.moved = true;
+  } else if (BM.ptrs.size === 2) {
+    const [a, b] = [...BM.ptrs.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (BM.pinch > 0) BM.s = clamp(BM.s * dd / BM.pinch, BM.min, BM.min * 8);
+    BM.pinch = dd;
+  }
+  drawBigMap();
+});
+const bmUp = (e) => {
+  if (!BM.ptrs.has(e.pointerId)) return;
+  BM.ptrs.delete(e.pointerId);
+  if (BM.down && !BM.down.moved && performance.now() - BM.down.t < 500) {
+    const [sx, sy] = BM.down.xy, [x, z] = bmToWorld(sx, sy);
+    const w = G.waypoint, d = w ? Math.hypot(w.x - x, w.z - z) * BM.s : 1e9;
+    if (d < 30) { setWaypoint(null); toast('اتمسحت العلامة'); } else { setWaypoint(x, z); Snd.click(); }
+    drawBigMap();
+  }
+  BM.down = null; if (BM.ptrs.size < 2) BM.pinch = 0;
+};
+bmC.addEventListener('pointerup', bmUp); bmC.addEventListener('pointercancel', bmUp);
+bmC.addEventListener('wheel', (e) => { e.preventDefault(); BM.s = clamp(BM.s * (e.deltaY < 0 ? 1.15 : 0.87), BM.min, BM.min * 8); drawBigMap(); }, { passive: false });
+$('mapWrap').addEventListener('click', () => { Snd.init(); openBigMap(); });
+addEventListener('resize', () => { if (G.state === 'bigmap') { bmFit(); drawBigMap(); } });
+
+// objective text + arrow
+function nearestTarget(types) {
+  let best = null, bd = 1e9; const p = G.player;
+  for (const t of G.targets) { if (!types.includes(t.type) || t.cd > 0 || t.tt.tools > S().up.tools) continue; const d = Math.hypot(t.x - p.pos.x, t.z - p.pos.z); if (d < bd) { bd = d; best = t; } }
+  return best;
+}
+function nearestOf(list) { let best = null, bd = 1e9; const p = G.player; for (const q of list) { const d = Math.hypot(q.x - p.pos.x, q.z - p.pos.z); if (d < bd) { bd = d; best = q; } } return best; }
+const cheapestUpgrade = () => Math.min(...UPG.map((u) => (S().up[u.id] < u.costs.length ? u.costs[S().up[u.id]] : 1e9)));
+function objective() {
+  const p = G.player, s = S(), T = s.tut;
+  if (p.hidden) return { text: 'انت مستخبي.. استنى لحد ما <b>النجوم</b> تخلص', at: null };
+  if (G.wanted > 0) {
+    if (p.car) return { text: 'اهرب بالعربية! ابعد عن البوليس', at: null };
+    const h = nearestOf(G.hides);
+    return { text: 'اهرب! اركب عربية أو <b>استخبى</b> في صندوق زبالة واقلع القناع', at: h && Math.hypot(h.x - p.pos.x, h.z - p.pos.z) < 60 ? h : null };
+  }
+  if (G.waypoint) return { text: 'روح <b>للعلامة</b> اللي حطيتها · ' + Math.round(Math.hypot(G.waypoint.x - p.pos.x, G.waypoint.z - p.pos.z)) + ' م', at: G.waypoint };
+  if (T === 0) return { text: 'البس القناع واسرق <b>الكشك</b> (العلامة الصفرا)', at: nearestTarget(['kiosk']) };
+  if (T <= 2 && p.loot > 0) return { text: (p.masked ? 'اقلع القناع وروح ' : 'روح ') + '<b>للتاجر</b> وبيع الغنيمة (العلامة الخضرا)', at: G.fence };
+  if (T <= 3 && s.cash >= cheapestUpgrade()) return { text: 'روح <b>المخبأ</b> واشتري أول تطوير (العلامة الزرقا)', at: G.safehouse };
+  if (p.loot >= capNow() * 0.75) return { text: 'الشنطة قربت تتملي، روح <b>للتاجر</b>', at: G.fence };
+  if (s.income >= 200 && G.time % 40 < 12) return { text: 'المقر جاب دخل ' + fmt(s.income) + '، روح <b>المقر</b> خده', at: G.hq };
+  for (const k of Object.keys(DRUGS)) {
+    const b = s.biz[k]; if (!b.own) continue;
+    if (b.field === 'ready' && G.time % 30 < 12) return { text: DRUGS[k].farm + ': المحصول جاهز، روح <b>' + DRUGS[k].b + '</b>', at: G.farms[k].a };
+    if (b.done > 0 && G.time % 30 < 12) return { text: DRUGS[k].farm + ': البضاعة اتجهزت، روح <b>خدها</b>', at: G.farms[k].b };
+  }
+  if (sellable() > 0 && p.loot === 0) { const b = nearestOf(G.buyers.filter((q) => q.leaving <= 0)); if (b) return { text: 'بيع <b>البضاعة</b> للزبون (العلامة البنفسجي)', at: b }; }
+  if (s.base === 0 && s.cash >= BASE[0].price && p.loot === 0 && G.time % 50 < 14) return { text: 'معاك فلوس تشتري <b>مقر للعصابة</b> (العلم الأحمر)', at: G.hq };
+  if (s.base > 0 && s.crew < BASE[s.base - 1].slots && s.cash >= RECRUIT_PRICE + 500 && p.loot === 0 && G.time % 50 < 12) return { text: 'جنّد رجالة جداد من <b>المقر</b>', at: G.hq };
+  const noGun = !Object.values(s.guns).some(Boolean);
+  if (noGun && s.cash >= WEAPONS.pistol.price && p.loot === 0 && G.time % 50 < 14) return { text: 'معاك فلوس تشتري سلاح من <b>السوق السودة</b> (العلامة البرتقالي)', at: G.market };
+  if (p.loot === 0 && s.cash >= cheapestUpgrade() && T >= 4 && G.time % 60 < 12) return { text: 'معاك فلوس، طوّر عدّتك في <b>المخبأ</b>', at: G.safehouse };
+  const types = s.up.tools >= 2 ? ['bank', 'jewel'] : s.up.tools >= 1 ? ['jewel', 'atm'] : ['atm', 'kiosk'];
+  const t = nearestTarget(types) || nearestTarget(['bank', 'jewel', 'atm', 'kiosk']);
+  if (!t) return { text: 'كل المحلات اتسرقت. استنى شوية أو بيع اللي معاك', at: p.loot > 0 ? G.fence : null };
+  return { text: 'اسرق <b>' + t.tt.name + '</b> (' + t.name + ')', at: t };
+}
+const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0xffc83d, fog: false, depthTest: false, transparent: true }));
+arrow.geometry.rotateX(Math.PI / 2); arrow.renderOrder = 10; scene.add(arrow);
+
+// ---------------------------------------------------------------- input
+const touchL = $('touch'), I = G.input;
+let joyId = null, joyO = [0, 0], lookId = null, lookP = [0, 0];
+touchL.addEventListener('pointerdown', (e) => {
+  Snd.init();
+  if (G.state !== 'play') return;
+  if (e.pointerType === 'mouse' && e.button === 0 && G.player.weapon) I.fire = true;
+  if (e.clientX < innerWidth * 0.45 && joyId === null && e.pointerType !== 'mouse') {
+    joyId = e.pointerId; joyO = [e.clientX, e.clientY];
+    ui.joy.style.left = e.clientX + 'px'; ui.joy.style.top = e.clientY + 'px'; ui.joy.classList.add('on'); ui.joyHint.classList.add('hidden');
+  } else if (lookId === null) { lookId = e.pointerId; lookP = [e.clientX, e.clientY]; }
+  try { touchL.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+});
+touchL.addEventListener('pointermove', (e) => {
+  if (e.pointerId === joyId) {
+    let dx = e.clientX - joyO[0], dy = e.clientY - joyO[1]; const d = Math.hypot(dx, dy), m = 55;
+    if (d > m) { dx *= m / d; dy *= m / d; }
+    I.jx = dx / m; I.jy = dy / m; ui.knob.style.transform = `translate(${dx}px,${dy}px)`;
+  } else if (e.pointerId === lookId) {
+    camYaw -= (e.clientX - lookP[0]) * 0.0065; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.004, 0.02, 0.9);
+    lookP = [e.clientX, e.clientY];
+  }
+});
+function endPointer(e) {
+  if (e.pointerType === 'mouse') I.fire = false;
+  if (e.pointerId === joyId) { joyId = null; I.jx = I.jy = 0; ui.knob.style.transform = ''; ui.joy.classList.remove('on'); }
+  if (e.pointerId === lookId) lookId = null;
+}
+touchL.addEventListener('pointerup', endPointer); touchL.addEventListener('pointercancel', endPointer);
+touchL.addEventListener('contextmenu', (e) => e.preventDefault());
+function holdBtn(el, on, off) {
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Snd.init(); try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ } on(); });
+  const up = (e) => { e.preventDefault(); off(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+holdBtn(ui.act, () => { I.action = true; I.actionEdge = true; }, () => { I.action = false; });
+holdBtn(ui.sprint, () => { I.sprint = true; }, () => { I.sprint = false; });
+holdBtn(ui.fire, () => { I.fire = true; }, () => { I.fire = false; });
+holdBtn(ui.mask, () => toggleMask(), () => {});
+holdBtn(ui.weapon, () => cycleWeapon(), () => {});
+holdBtn(ui.reload, () => startReload(), () => {});
+holdBtn(ui.nitro, () => { I.nitro = true; }, () => { I.nitro = false; });
+holdBtn($('bGas'), () => { I.gas = true; }, () => { I.gas = false; });
+holdBtn($('bBrake'), () => { I.brake = true; }, () => { I.brake = false; });
+holdBtn($('bLeft'), () => { I.left = true; }, () => { I.left = false; });
+holdBtn($('bRight'), () => { I.right = true; }, () => { I.right = false; });
+$('pauseBtn').addEventListener('click', () => { if (G.state === 'play') openPause(); });
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase(); Snd.init();
+  if (I.keys[k]) return; I.keys[k] = true;
+  if (G.state !== 'play') { if ((k === 'escape' && G.state === 'pause') || ((k === 'm' || k === 'escape') && G.state === 'bigmap')) startPlay(); return; }
+  if (k === 'e') { I.action = true; I.actionEdge = true; }
+  if (k === 'q') toggleMask();
+  if (k === 'f') I.fire = true;
+  if (k === 'r') startReload();
+  if (k === 'c') cycleWeapon();
+  if (k === 'escape' || k === 'p') openPause();
+  if (k === 'm') openBigMap();
+});
+addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); I.keys[k] = false; if (k === 'e') I.action = false; if (k === 'f') I.fire = false; });
+addEventListener('blur', () => { I.keys = {}; I.action = I.sprint = I.fire = false; if (G.state === 'play') openPause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') openPause(); });
+
+function toggleMask() {
+  if (G.state !== 'play') return;
+  const p = G.player; p.masked = !p.masked; Snd.click(); p.mask.visible = p.masked;
+  if (p.masked) toast('لبست القناع، خلي بالك من العيون');
+}
+function cycleWeapon() {
+  if (G.state !== 'play' || G.player.car) return;
+  const owned = [null, ...Object.keys(WEAPONS).filter((k) => S().guns[k])];
+  const p = G.player, i = owned.indexOf(p.weapon);
+  p.weapon = owned[(i + 1) % owned.length]; Snd.reload();
+  toast(p.weapon ? 'مسكت ' + WEAPONS[p.weapon].name : 'شلت السلاح');
+}
+
+// ---------------------------------------------------------------- player on foot
+function updatePlayer(dt) {
+  const p = G.player, K = I.keys;
+  let jx = I.jx, jy = I.jy;
+  if (K.w || K.arrowup) jy -= 1; if (K.s || K.arrowdown) jy += 1; if (K.a || K.arrowleft) jx -= 1; if (K.d || K.arrowright) jx += 1;
+  let mag = Math.hypot(jx, jy); if (mag > 1) { jx /= mag; jy /= mag; mag = 1; }
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+  const mx = fx * -jy + rx * jx, mz = fz * -jy + rz * jx;
+  const wantSprint = (I.sprint || K.shift) && mag > 0.2;
+  p.sprinting = wantSprint && p.stamina > 1 && p.h.down <= 0;
+  if (p.sprinting) p.stamina = Math.max(0, p.stamina - 22 * dt);
+  else p.stamina = Math.min(maxStamina(), p.stamina + (mag > 0.2 ? 10 : 18) * dt);
+  let sp = 5.0 * (1 + 0.07 * S().up.speed) * (p.sprinting ? 1.6 : 1) * (1 - 0.2 * (p.loot / capNow()));
+  if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
+  if (p.weapon && I.fire) sp *= 0.6;
+  const a = damp(12, dt);
+  p.vel.x = lerp(p.vel.x, mx * sp, a); p.vel.z = lerp(p.vel.z, mz * sp, a);
+  p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
+  collide(p.pos, 0.4);
+  p.pos.y = lerp(p.pos.y, groundY(p.pos.x, p.pos.z), damp(20, dt));
+  const spd = Math.hypot(p.vel.x, p.vel.z);
+  if (spd > 0.3 && !(p.weapon && I.fire)) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(14, dt));
+  p.h.g.position.copy(p.pos); p.h.g.rotation.y = p.yaw;
+  const step = animHuman(p.h, spd, dt, !!p.weapon && p.aimT > 0);
+  if (step) Snd.step(p.pos.x, p.pos.z, p.sprinting, groundY(p.pos.x, p.pos.z) > 0);
+  if (p.robTarget || p.pickCar) { p.h.armL.rotation.x = -1.3 + Math.sin(G.time * 18) * 0.2; p.h.armR.rotation.x = -1.3 - Math.sin(G.time * 18) * 0.2; }
+  p.bag.visible = p.loot > 0;
+  const f = 0.7 + 0.6 * (p.loot / capNow()); p.bag.scale.set(0.4 * f, 0.42 * f, 0.2 * f);
+}
+
+// ---------------------------------------------------------------- interaction
+let interact = null;
+const gangNear = () => G.gang.filter((m) => !G.player.car && Math.hypot(m.h.g.position.x - G.player.pos.x, m.h.g.position.z - G.player.pos.z) < 8).length;
+const robTime = (t) => t.tt.time * (1 - 0.15 * S().up.tools) * (G.player.weapon ? 0.65 : 1) * (1 - 0.08 * Math.min(4, gangNear()));
+function updateInteract(dt) {
+  const p = G.player, px = p.pos.x, pz = p.pos.z;
+  interact = null;
+  let label = 'اسرق', off = true, prog = 0;
+  if (p.downed) {
+    label = 'واقع'; off = true;
+  } else if (p.hidden) {
+    interact = { kind: 'unhide' }; label = 'اطلع'; off = false;
+    if (I.actionEdge) unhide(false);
+  } else if (p.car) {
+    interact = { kind: 'exit' }; label = 'انزل'; off = false;
+    if (I.actionEdge) { if (Math.abs(p.car.fwd) < 7) exitCar(); else toast('هدّي السرعة الأول'); }
+  } else {
+    for (const t of G.targets) if (Math.hypot(t.x - px, t.z - pz) < 2.4) { interact = { kind: 'target', t }; break; }
+    if (!interact && Math.hypot(G.fence.x - px, G.fence.z - pz) < 3) interact = { kind: 'fence' };
+    if (!interact && Math.hypot(G.safehouse.x - px, G.safehouse.z - pz) < 3) interact = { kind: 'safe' };
+    if (!interact && Math.hypot(G.market.x - px, G.market.z - pz) < 3) interact = { kind: 'market' };
+    if (!interact && Math.hypot(G.hq.x - px, G.hq.z - pz) < 3) interact = { kind: 'hq' };
+    if (!interact && Math.hypot(G.stash.x - px, G.stash.z - pz) < 2.2) interact = { kind: 'stash' };
+    if (!interact && Math.hypot(G.office.x - px, G.office.z - pz) < 2.2) interact = { kind: 'office' };
+    if (!interact) for (const k of Object.keys(DRUGS)) { const F = G.farms[k]; if (Math.hypot(F.a.x - px, F.a.z - pz) < 3 || Math.hypot(F.b.x - px, F.b.z - pz) < 3) { interact = { kind: 'farm', k }; break; } }
+    if (!interact) for (const b of G.buyers) if (b.leaving <= 0 && Math.hypot(b.x - px, b.z - pz) < 2.6) { interact = { kind: 'buyer', b }; break; }
+    if (!interact) for (const h of G.hides) if (Math.hypot(h.x - px, h.z - pz) < 1.9) { interact = { kind: 'hide', h }; break; }
+    if (!interact) { const c = nearestCar(px, pz); if (c) interact = { kind: 'car', c }; }
+    // police have you at gunpoint: give up?
+    if (G.standoff) interact = { kind: 'surrender' };
+    if (interact) {
+      const k = interact.kind;
+      if (k === 'target') {
+        const t = interact.t;
+        off = !p.masked || t.cd > 0 || t.tt.tools > S().up.tools || p.loot >= capNow();
+        label = t.cd > 0 ? 'اتسرق' : 'اسرق';
+        if (I.actionEdge) {
+          if (!p.masked) toast('البس القناع الأول!', 'bad');
+          else if (t.cd > 0) toast('اتسرق من شوية.. استنى ' + Math.ceil(t.cd) + ' ثانية');
+          else if (t.tt.tools > S().up.tools) toast('محتاج عدّة فتح مستوى ' + t.tt.tools + ' من المخبأ', 'bad');
+          else if (p.loot >= capNow()) toast('الشنطة مليانة! روح بيع', 'bad');
+        }
+        if (t.type !== 'kiosk') {
+          if (p.crack && p.crack.t === t) { label = 'دوس!'; off = false; prog = p.crack.hits / p.crack.need; if (I.actionEdge) crackTap(); }
+          else if (I.actionEdge && !off) startCrack(t);
+        } else if (I.action && !off) { robTick(t, dt); prog = p.robTarget ? p.robT / robTime(t) : 0; } else stopRob();
+      } else if (k === 'fence') { label = 'بيع'; off = p.loot <= 0; if (I.actionEdge) sell(); }
+      else if (k === 'safe') { label = 'ادخل'; off = false; if (I.actionEdge) enterSafe(); }
+      else if (k === 'market') { label = 'اشتري'; off = false; if (I.actionEdge) openMarket(); }
+      else if (k === 'hq') { label = 'المقر'; off = false; if (I.actionEdge) openBase(); }
+      else if (k === 'stash') { label = 'المخزن'; off = S().base === 0; if (I.actionEdge) { if (S().base === 0) toast('اشتري المقر الأول'); else openBase('stash'); } }
+      else if (k === 'office') { label = 'المكتب'; off = S().base === 0; if (I.actionEdge) { if (S().base === 0) toast('اشتري المقر الأول'); else openBase('office'); } }
+      else if (k === 'farm') { label = S().biz[interact.k].own ? 'المزرعة' : 'اشتري'; if (interact.k === 'shabu') label = S().biz.shabu.own ? 'المعمل' : 'اشتري'; off = false; if (I.actionEdge) openBase('farm:' + interact.k); }
+      else if (k === 'buyer') { label = 'بيع'; off = S().goods <= 0; if (I.actionEdge) sellGoods(interact.b); }
+      else if (k === 'surrender') { label = 'سلّم'; off = false; if (I.actionEdge) endRun('busted', 'surrender'); }
+      else if (k === 'hide') { label = 'استخبى'; off = false; if (I.actionEdge) hide(interact.h); }
+      else if (k === 'car') {
+        const c = interact.c;
+        off = false;
+        if (c.kind === 'wreck' || c.hp <= 0) { label = 'بايظة'; off = true; }
+        else if (c.kind === 'parked' && c.locked) { label = 'اكسر'; if (I.action) prog = pickTick(c, dt); else p.pickCar = null; }
+        else { label = c.kind === 'traffic' ? 'اخطف' : 'اركب'; if (I.actionEdge) enterCar(c); }
+      }
+    }
+    if (!interact || interact.kind !== 'target') stopRob();
+    if (p.crack && (!interact || interact.t !== p.crack.t)) stopCrack();
+    if (!interact || interact.kind !== 'car') p.pickCar = null;
+  }
+  I.actionEdge = false;
+  setText(ui.actLbl, 'lbl', label);
+  ui.act.classList.toggle('off', off);
+  const pv = (clamp(prog, 0, 1) * 100).toFixed(1) + '%';
+  if (last.prog !== pv) { last.prog = pv; ui.act.style.setProperty('--p', pv); }
+}
+function startAlarm(t) {
+  const p = G.player;
+  if (t.alarmed) return;
+  t.alarmed = true; G.lastKnown.set(p.pos.x, p.pos.z);
+  Snd.glass(t.x, t.z); Snd.bellOn(t.x, t.z);
+  setWanted(Math.max(G.wanted + (G.wanted > 0 ? 1 : 0), t.tt.stars), p.weapon ? 'إيدك فوق! جرس الإنذار ضرب' : 'جرس الإنذار ضرب! البوليس جاي', 32 - 5 * t.tt.stars);
+}
+function finishRob(t, bonus = 1, note = '') {
+  const p = G.player;
+  const amt = Math.round(rr(t.tt.loot[0], t.tt.loot[1]) * bonus / 10) * 10, take = Math.min(amt, capNow() - p.loot);
+  p.loot += take; t.cd = t.tt.cd;
+  S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); persist();
+  Snd.register(); Snd.coin(); toast('+' + fmt(take) + (take < amt ? ' (الشنطة اتملت)' : '') + note, 'money');
+  if (S().tut === 0) setTut(1);
+  p.robTarget = null; p.robT = 0;
+}
+// the kiosk: hold the button while the cashier fills your bag
+function robTick(t, dt) {
+  const p = G.player;
+  if (p.robTarget !== t) { p.robTarget = t; p.robT = 0; startAlarm(t); }
+  p.robT += dt;
+  p.yaw = Math.atan2(t.x - p.pos.x, t.z - p.pos.z);
+  if (p.robT >= robTime(t)) finishRob(t);
+}
+// ATM / jewellery / bank: a timing lock. A needle sweeps round the dial; tap while it is in the green
+const CRACK = { atm: { need: 2, sp: 2.6, w: 0.75, title: 'اخترق الصراف' }, jewel: { need: 3, sp: 3.0, w: 0.65, title: 'اكسر الفاترينات' }, bank: { need: 4, sp: 3.3, w: 0.55, title: 'افتح الخزنة' } };
+const crackC = $('crack'), crackG = crackC.getContext('2d');
+function startCrack(t) {
+  const C = CRACK[t.type], tools = S().up.tools, gang = Math.min(3, gangNear());
+  G.player.crack = { t, hits: 0, miss: 0, need: C.need, ang: 0, sp: C.sp * (1 - 0.08 * tools), w: C.w * (1 + 0.1 * tools + 0.08 * gang), zone: rr(1.5, 5) };
+  startAlarm(t); Snd.lockpick(t.x, t.z);
+  crackC.classList.remove('hidden');
+}
+function stopCrack() { G.player.crack = null; crackC.classList.add('hidden'); }
+function crackTap() {
+  const k = G.player.crack, t = k.t;
+  const d = Math.abs(Math.atan2(Math.sin(k.ang - k.zone), Math.cos(k.ang - k.zone)));
+  if (d < k.w / 2) {
+    k.hits++; Snd.lockpick(t.x, t.z); Snd.coin(); k.flash = 0.25; k.good = true;
+    if (k.hits >= k.need) { const clean = k.miss === 0; stopCrack(); finishRob(t, clean ? 1.25 : 1, clean ? ' · شغل نضيف +25%' : ''); return; }
+    k.zone = k.ang + rr(1.6, 4.6); k.sp *= -1.12; // next lock turns the other way, a bit faster
+  } else {
+    k.miss++; k.flash = 0.3; k.good = false; shakeT = Math.max(shakeT, 0.2); Snd.empty();
+    G.policeETA = Math.max(0, G.policeETA - 4);
+    toast('غلطت! البوليس هيوصل أسرع', 'bad');
+  }
+}
+function drawCrack(dt) {
+  const k = G.player.crack; if (!k) return;
+  k.ang += k.sp * dt; k.flash = Math.max(0, (k.flash || 0) - dt);
+  const s = crackC.width, c = s / 2, R0 = s * 0.36, g = crackG;
+  g.clearRect(0, 0, s, s);
+  g.fillStyle = 'rgba(15,14,30,.82)'; g.beginPath(); g.arc(c, c, s * 0.47, 0, TAU); g.fill();
+  g.lineWidth = s * 0.07; g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(c, c, R0, 0, TAU); g.stroke();
+  g.strokeStyle = '#3dff8a'; g.beginPath(); g.arc(c, c, R0, k.zone - k.w / 2 - Math.PI / 2, k.zone + k.w / 2 - Math.PI / 2); g.stroke();
+  g.strokeStyle = k.flash > 0 ? (k.good ? '#3dff8a' : '#ff4d5e') : '#ffc83d'; g.lineWidth = s * 0.03; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.sin(k.ang) * R0 * 1.12, c - Math.cos(k.ang) * R0 * 1.12); g.stroke();
+  for (let i = 0; i < k.need; i++) { g.fillStyle = i < k.hits ? '#3dff8a' : 'rgba(255,255,255,.25)'; g.beginPath(); g.arc(c + (i - (k.need - 1) / 2) * s * 0.09, c + s * 0.12, s * 0.028, 0, TAU); g.fill(); }
+  g.fillStyle = '#fff'; g.font = `900 ${s * 0.075}px Cairo, Tahoma`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(CRACK[k.t.type].title, c, c - s * 0.08);
+}
+function stopRob() { const p = G.player; if (p.robTarget) { p.robTarget = null; p.robT = 0; } }
+function sell() {
+  const p = G.player;
+  if (p.loot <= 0) { toast('مفيش حاجة تتباع'); return; }
+  if (G.wanted > 0) { toast('التاجر مش هيتعامل معاك والبوليس وراك!', 'bad'); return; }
+  if (p.masked) { toast('اقلع القناع الأول، التاجر مبيتعاملش مع ملثمين', 'bad'); return; }
+  S().cash += p.loot; S().stats.earned += p.loot; toast('بعت بـ ' + fmt(p.loot), 'money'); Snd.cash(); Snd.register();
+  p.loot = 0; if (S().tut <= 2) setTut(3); persist();
+}
+function enterSafe() {
+  if (G.wanted > 0) { toast('مينفعش تدخل والبوليس وراك، هتكشف المخبأ!', 'bad'); return; }
+  const p = G.player; if (p.masked) { p.masked = false; p.mask.visible = false; }
+  p.hp = 100; openShop();
+}
+
+// shot down: alone you get arrested; with your crew around you lie on the ground while they fight
+function playerDown() {
+  const p = G.player;
+  if (p.car || (!G.gang.length && !guardsNear(p.pos.x, p.pos.z)) || G.wanted === 0) { endRun('busted', 'shot'); return; }
+  p.downed = true; p.downT = 0; p.h.down = 1e9; p.vel.set(0, 0, 0); stopRob(); G.hostile = true;
+  I.fire = false;
+  toast(G.gang.length ? 'اتصبت! رجالتك بيحموك.. لو وقعوا هيقبضوا عليك' : 'اتصبت! حراس المقر بيحموك..', 'bad');
+}
+function updateDowned(dt) {
+  const p = G.player;
+  animHuman(p.h, 0, dt);
+  if (!G.gang.length && !guardsNear(p.pos.x, p.pos.z)) { endRun('busted', 'gangDown'); return; }
+  const copsNear = G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 30);
+  p.downT = (p.downT || 0) + dt;
+  if (!copsNear && p.downT > 2) {
+    p.downed = false; p.downT = 0; p.h.down = 0; p.hp = 40; p.regenT = 4;
+    toast('رجالتك قوّموك! اهربوا بسرعة', 'good'); Snd.cash();
+  }
+}
+
+// hiding inside a dumpster: police can't see you while you're in
+function hide(h) {
+  const p = G.player;
+  if (G.wanted > 0 && (G.cops.some((c) => !c.dead && c.see) || policeCarSees())) { toast('البوليس شايفك! ابعد عن عينهم الأول', 'bad'); return; }
+  stopRob(); p.hidden = h; p.h.g.visible = false; p.vel.set(0, 0, 0);
+  if (p.masked) { p.masked = false; p.mask.visible = false; }
+  p.pos.set(h.x, groundY(h.x, h.z), h.z);
+  Snd.doorShut(h.x, h.z); toast('استخبيت.. محدش شايفك', 'good');
+}
+function unhide(found) {
+  const p = G.player, h = p.hidden; if (!h) return;
+  p.hidden = null; p.h.g.visible = true; p.yaw = h.yaw;
+  Snd.doorOpen(h.x, h.z);
+  if (found) { toast('عسكري فتّش الصندوق ولقاك! اجري!', 'bad'); Snd.alert(); G.seenT = 0; G.lastKnown.set(p.pos.x, p.pos.z); for (const c of G.cops) if (!c.dead) c.state = 'chase'; }
+}
+// selling goods to a customer
+function sellGoods(b) {
+  const s = S(), p = G.player;
+  if (sellable() <= 0) { toast('معكش بضاعة. ازرع في المزارع أو هات من المعلمة'); return; }
+  if (G.wanted > 0) { toast('"البوليس وراك! ابعد عني"', 'bad'); return; }
+  if (p.masked) { toast('اقلع القناع، الزبون خاف منك', 'bad'); return; }
+  const dk = ['coke', 'shabu', 'hash'].find((k) => s.prod[k] > 0);
+  const n = Math.min(dk ? s.prod[dk] : s.goods, b.want * (dk ? 2 : 1)), range = dk ? DRUGS[dk].retail : GOODS.sell;
+  const price = Math.round(rr(range[0], range[1]) / 5) * 5, cash = n * price;
+  if (dk) s.prod[dk] -= n; else s.goods -= n;
+  s.cash += cash; s.stats.earned += cash; persist();
+  Snd.cash(); toast('بعت ' + n + ' ' + (dk ? DRUGS[dk].name : 'بضاعة') + ' بـ ' + fmt(cash), 'money');
+  b.leaving = 6; b.h.g.rotation.y += Math.PI;
+  // a cop who sees the deal calls it in
+  if (G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 24 && los(c.h.g.position.x, c.h.g.position.z, p.pos.x, p.pos.z))) {
+    G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'البوليس شافك وانت بتبيع!', 6);
+  }
+  setTimeout(() => spawnBuyers(), 15000);
+}
+
+// ---------------------------------------------------------------- camera
+const camTarget = new THREE.Vector3(), head = new THREE.Vector3(), lookAhead = new THREE.Vector3();
+let camRoll = 0, camDist = 7.5, bobT = 0;
+// dynamic camera: lags behind, looks ahead in the direction of motion, leans into turns, widens with speed
+function updateCamera(dt) {
+  const p = G.player, car = p.car;
+  if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + 1.7, p.pos.z);
+  const spd = car ? Math.abs(car.fwd) : Math.hypot(p.vel.x, p.vel.z);
+  if (car) {
+    const behind = Math.atan2(-Math.cos(car.h), -Math.sin(car.h));
+    // heading follows with a lag that grows with speed, so you see the car swing in a turn
+    if (lookId === null) camYaw = angLerp(camYaw, behind, damp(Math.abs(car.fwd) > 1 ? 2.2 + Math.min(2, spd * 0.05) : 0.8, dt));
+  } else if (lookId === null && spd > 2 && Math.abs(I.jx) < 0.6 && !p.robTarget && !I.fire && !p.hidden) {
+    camYaw = angLerp(camYaw, p.yaw + Math.PI, damp(p.sprinting ? 1.6 : 0.9, dt));
+  }
+  // look-ahead: aim the camera a little in front of where you are going
+  const la = car ? Math.min(5, spd * 0.16) : Math.min(1.2, spd * 0.15);
+  const vx = car ? car.vx : p.vel.x, vz = car ? car.vz : p.vel.z, vl = Math.hypot(vx, vz) || 1;
+  lookAhead.lerp(camTarget.set((vx / vl) * la, 0, (vz / vl) * la), damp(3, dt));
+  head.add(lookAhead);
+  // distance and height react to speed (pull back and drop lower when going fast)
+  const port = innerHeight > innerWidth ? 1.2 : 1;
+  const wantD = (car ? 8.8 + spd * 0.11 : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port;
+  camDist = lerp(camDist, wantD, damp(car ? 2.5 : 4, dt));
+  if (G.indoors) camDist = lerp(camDist, 7, damp(4, dt));
+  const pitch = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : camPitch;
+  const dx = Math.sin(camYaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = Math.cos(camYaw) * Math.cos(pitch);
+  let dist = camDist;
+  const ex = head.x + dx * camDist, ez = head.z + dz * camDist;
+  for (const b of G.colliders) { if (b.h < head.y + dy * camDist * 0.5) continue; const t = segEntry(head.x, head.z, ex, ez, b, 0); if (t >= 0 && t * camDist < dist) dist = Math.max(1.4, t * camDist - 0.35); }
+  camTarget.set(head.x + dx * dist, head.y + dy * dist + 0.4, head.z + dz * dist);
+  camera.position.lerp(camTarget, damp(car ? 7 : 11, dt));
+  // walking/running bob
+  if (!car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.025 * Math.min(1.5, spd / 4); }
+  if (car && spd > 18) { camera.position.x += rr(-1, 1) * 0.012 * (spd - 18) / 10; camera.position.y += rr(-1, 1) * 0.012 * (spd - 18) / 10; }
+  if (shakeT > 0) { shakeT -= dt; camera.position.x += rr(-1, 1) * shakeT * 0.6; camera.position.y += rr(-1, 1) * shakeT * 0.6; }
+  camera.lookAt(head.x, head.y + 0.1, head.z);
+  // lean into turns
+  const wantRoll = car ? clamp(-car.steer * spd * 0.006 - car.slip * 0.02, -0.09, 0.09) : clamp(-I.jx * spd * 0.006, -0.03, 0.03);
+  camRoll = lerp(camRoll, wantRoll, damp(4, dt));
+  camera.rotateZ(camRoll);
+  const fov = (innerHeight > innerWidth ? 72 : 62) + (car ? Math.min(14, spd * 0.42) + (car.boost ? 8 : 0) : p.sprinting ? 5 : 0);
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, damp(3, dt)); camera.updateProjectionMatrix(); }
+  const L = G.lights.dir;
+  sun.position.set(head.x + L.x * 90, L.y * 90, head.z + L.z * 90); sun.target.position.set(head.x, 0, head.z);
+  Snd.listener.x = head.x; Snd.listener.z = head.z; Snd.listener.yaw = camYaw;
+}
+
+// ---------------------------------------------------------------- game flow overlays
+const OVS = ['menu', 'help', 'pause', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+let helpBack = 'menu';
+function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
+function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
+const clock = new THREE.Clock();
+function startPlay() { hideAll(); $('hud').classList.remove('hidden'); G.state = 'play'; clock.getDelta(); onResize(); }
+function quiet() { Snd.sirenAt(false); Snd.engineSet(false); Snd.screechSet(0); Snd.bellOff(); I.action = I.sprint = I.fire = false; I.jx = I.jy = 0; joyId = lookId = null; ui.joy.classList.remove('on'); }
+function openPause() {
+  G.state = 'pause'; quiet();
+  const st = S().stats;
+  $('pStats').innerHTML = 'سرقت ' + st.heists + ' مرة · كسبت ' + fmt(st.earned) + ' · سرقت ' + st.cars + ' عربية · اتقبض عليك ' + st.busted + ' مرة';
+  syncToggles(); show('pause');
+}
+function openShop() { G.state = 'shop'; quiet(); renderShop(); show('shop'); }
+function renderShop() {
+  $('shopCash').textContent = fmt(S().cash);
+  $('upList').innerHTML = UPG.map((u) => {
+    const l = S().up[u.id], max = l >= u.costs.length, cost = max ? 0 : u.costs[l];
+    const pips = u.costs.map((_, i) => '<i class="' + (i < l ? 'on' : '') + '"></i>').join('');
+    return '<div class="up"><div><h3>' + u.name + '</h3><p>' + u.desc + '</p><div class="pips">' + pips + '</div></div><button data-u="' + u.id + '"' + (max || S().cash < cost ? ' disabled' : '') + '>' + (max ? 'كامل' : fmt(cost)) + '</button></div>';
+  }).join('');
+}
+$('upList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-u]'); if (!b || b.disabled) return;
+  const u = UPG.find((x) => x.id === b.dataset.u), l = S().up[u.id];
+  if (l >= u.costs.length || S().cash < u.costs[l]) return;
+  S().cash -= u.costs[l]; S().up[u.id]++; if (S().tut <= 3) setTut(4); persist(); Snd.cash(); renderShop();
+});
+const GUN_DESC = { pistol: 'ضربة متوسطة ومظبوطة', shotgun: 'قوي جداً من قريب', smg: 'سريع جداً بس بيطيش' };
+function openMarket() {
+  if (G.wanted > 0) { toast('"امشي من هنا، البوليس وراك!"', 'bad'); return; }
+  G.state = 'market'; quiet(); renderMarket(); show('market');
+}
+function renderMarket() {
+  const s = S();
+  $('mkCash').textContent = fmt(s.cash);
+  $('mkTalk').textContent = pick(['"أهلاً يا حبيبي.. عايز سلاح ولا بضاعة؟ بس بسرعة."', '"المعلمة مبتستناش حد. اختار."', '"البضاعة دي نضيفة، بيعها بعيد عن البوليس."']);
+  const rows = [];
+  for (const [k, w] of Object.entries(WEAPONS)) {
+    const own = s.guns[k];
+    rows.push('<div class="up"><div><h3>' + w.name + '</h3><p>' + (own ? 'معاك · ذخيرة ' + s.ammo[k] : GUN_DESC[k]) + '</p></div>' +
+      (own ? '<button data-m="ammo:' + k + '"' + (s.cash < w.packPrice ? ' disabled' : '') + '>+' + w.pack + ' · ' + fmt(w.packPrice) + '</button>' : '<button data-m="gun:' + k + '"' + (s.cash < w.price ? ' disabled' : '') + '>' + fmt(w.price) + '</button>') + '</div>');
+  }
+  rows.push('<div class="up"><div><h3>بضاعة × ' + GOODS.pack + '</h3><p>تتباع للزباين بـ ' + fmt(GOODS.sell[0]) + '–' + fmt(GOODS.sell[1]) + ' للواحدة · معاك ' + s.goods + ' / ' + GOODS.max + '</p></div><button data-m="goods"' + (s.cash < GOODS.price * GOODS.pack || s.goods + GOODS.pack > GOODS.max ? ' disabled' : '') + '>' + fmt(GOODS.price * GOODS.pack) + '</button></div>');
+  for (const k of Object.keys(DRUGS)) if (s.prod[k] > 0) rows.push('<div class="up"><div><h3>بيع ' + DRUGS[k].name + ' جملة</h3><p>' + s.prod[k] + ' × ' + fmt(wholesale(k)) + ' · أرخص من القطاعي بس مرة واحدة ومن غير بوليس</p></div><button data-m="whole:' + k + '">' + fmt(s.prod[k] * wholesale(k)) + '</button></div>');
+  rows.push('<div class="up"><div><h3>درع واقي</h3><p>بيشيل جزء من الضرب · دلوقتي ' + Math.round(s.armor) + '%</p></div><button data-m="armor"' + (s.cash < ARMOR_PRICE || s.armor >= 100 ? ' disabled' : '') + '>' + fmt(ARMOR_PRICE) + '</button></div>');
+  $('mkList').innerHTML = rows.join('');
+}
+$('mkList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-m]'); if (!b || b.disabled) return;
+  const s = S(), [what, k] = b.dataset.m.split(':');
+  if (what === 'gun') { const w = WEAPONS[k]; if (s.cash < w.price) return; s.cash -= w.price; s.guns[k] = true; s.ammo[k] += w.pack; G.player.weapon = k; }
+  if (what === 'ammo') { const w = WEAPONS[k]; if (s.cash < w.packPrice) return; s.cash -= w.packPrice; s.ammo[k] += w.pack; }
+  if (what === 'whole') { const n = s.prod[k], c = n * wholesale(k); if (n <= 0) return; s.prod[k] = 0; s.cash += c; s.stats.earned += c; toast('المعلمة خدت ' + n + ' ' + DRUGS[k].name + ' بـ ' + fmt(c), 'money'); }
+  if (what === 'armor') { if (s.cash < ARMOR_PRICE) return; s.cash -= ARMOR_PRICE; s.armor = 100; }
+  if (what === 'goods') { const c = GOODS.price * GOODS.pack; if (s.cash < c || s.goods + GOODS.pack > GOODS.max) return; s.cash -= c; s.goods += GOODS.pack; spawnBuyers(); toast('خد البضاعة وبيعها للزباين (العلامة البنفسجي)'); }
+  persist(); Snd.reload(); Snd.cash(); renderMarket();
+});
+let baseMode = 'hq', baseT = 0;
+function openBase(mode = 'hq') {
+  if (mode === 'hq' && G.wanted > 0) { toast('مينفعش تفتح حسابات المقر والبوليس وراك! حارب أو استخبى', 'bad'); return; }
+  const p = G.player; if (p.masked) { p.masked = false; p.mask.visible = false; }
+  if (mode === 'hq') p.hp = 100;
+  baseMode = mode; G.state = 'base'; quiet(); renderBase(); show('base');
+}
+const row = (title, desc, btn, data, dis) => '<div class="up"><div><h3>' + title + '</h3><p>' + desc + '</p></div><button data-b="' + data + '"' + (dis ? ' disabled' : '') + '>' + btn + '</button></div>';
+function renderBase() {
+  const s = S();
+  $('bsCash').textContent = fmt(s.cash);
+  const rows = [];
+  if (baseMode === 'stash') {
+    $('bsTitle').textContent = 'المخزن';
+    $('bsTxt').innerHTML = 'اللي في المخزن في أمان: البوليس مبيقدرش ياخده لو اتقبض عليك. فلوس المخزن: <b style="direction:ltr;display:inline-block">' + fmt(s.stash.cash) + '</b>';
+    rows.push(row('حط فلوس', 'معاك ' + fmt(s.cash), 'حط ' + fmt(Math.min(s.cash, 10000)), 'dep', s.cash < 1));
+    rows.push(row('حط كل الفلوس', 'الغرامات بتتحسب من اللي معاك بس', 'حط الكل', 'depAll', s.cash < 1));
+    rows.push(row('خد فلوس', 'في المخزن ' + fmt(s.stash.cash), 'خد ' + fmt(Math.min(s.stash.cash, 10000)), 'wd', s.stash.cash < 1));
+    rows.push(row('خد كل الفلوس', '', 'خد الكل', 'wdAll', s.stash.cash < 1));
+    for (const [k, w] of Object.entries(WEAPONS)) {
+      if (s.guns[k]) rows.push(row(w.name, 'معاك · ذخيرة ' + s.ammo[k], 'خزّنه', 'gIn:' + k));
+      else if (s.stash.guns[k]) rows.push(row(w.name, 'في المخزن · ذخيرة ' + s.stash.ammo[k], 'خده', 'gOut:' + k));
+    }
+    for (const k of Object.keys(DRUGS)) {
+      if (s.prod[k] > 0) rows.push(row(DRUGS[k].name, 'معاك ' + s.prod[k], 'خزّن', 'dIn:' + k));
+      if (s.stash.prod[k] > 0) rows.push(row(DRUGS[k].name + ' (مخزّن)', 'في المخزن ' + s.stash.prod[k], 'خد', 'dOut:' + k));
+    }
+    $('bsBack').textContent = 'رجوع';
+  } else if (baseMode === 'office') {
+    for (const k of Object.keys(DRUGS)) autoRun(k); distRun();
+    $('bsTitle').textContent = 'المكتب';
+    $('bsBack').textContent = 'رجوع';
+    $('bsTxt').innerHTML = 'من هنا تدير المزارع: حط رجّالة في كل مزرعة وحطلهم فلوس تشغيل، وهما يزرعوا ويحصدوا ويجهّزوا لوحدهم لحد ما الفلوس تخلص. انت تروح المزرعة تاخد البضاعة الجاهزة. ' +
+      'وبعدين يا تبيعها بنفسك، يا تديها <b>للموزّع</b> هنا: بيبيعها قطاعي وياخد ' + Math.round(DIST_CUT * 100) + '% ويسيبلك الباقي.';
+    for (const k of Object.keys(DRUGS)) {
+      const D = DRUGS[k], b = s.biz[k];
+      if (!b.own) { rows.push(row(D.farm, 'لسه مش بتاعتك · اشتريها من عند المزرعة', 'مقفولة', 'x', true)); continue; }
+      const f = farmState(k);
+      const st = b.field === 'grow' ? D.a + ' ' + Math.round(f.growK * 100) + '%' : b.field === 'ready' ? 'المحصول جاهز' : 'الأرض فاضية';
+      const pr = b.proc > 0 ? ' · بيتجهز ' + b.proc + ' (' + Math.round(f.procK * 100) + '%)' : '';
+      rows.push(row(D.farm + ' · رجّالة ' + b.men + '/2', st + pr + ' · جاهز للاستلام: <b>' + (b.done || 0) + '</b>' + (b.men >= 2 ? ' · اتنين بيشتغلوا أسرع' : ''), b.men >= 2 ? 'كامل' : 'شغّل واحد ' + fmt(MANAGER_PRICE), 'men:' + k, b.men >= 2 || s.cash < MANAGER_PRICE));
+      rows.push(row('ميزانية ' + D.name, 'فلوس التشغيل: <b style="direction:ltr;display:inline-block">' + fmt(b.fund) + '</b> · كل دفعة ' + fmt(D.batch) + ' = ' + Math.floor(b.fund / D.batch) + ' دفعات' + (b.men ? '' : ' · محتاج رجّالة الأول'), 'حط ' + fmt(D.batch * 5), 'fund:' + k, s.cash < D.batch * 5));
+      if (b.fund > 0) rows.push(row('اسحب ميزانية ' + D.name, '', 'اسحب ' + fmt(b.fund), 'unfund:' + k));
+    }
+    const left = distLeft();
+    rows.push(row('الموزّع', (left ? 'معاه ' + left + ' لسه بيبيعهم (حوالي ' + Math.ceil(left * DIST_SEC / 60) + ' دقيقة) · ' : 'مستني بضاعة · ') + 'جمعلك: <b style="direction:ltr;display:inline-block">' + fmt(s.dist.cash) + '</b>', 'خد ' + fmt(s.dist.cash), 'distCol', s.dist.cash < 1));
+    for (const k of Object.keys(DRUGS)) if (s.prod[k] > 0) rows.push(row('ادي ' + DRUGS[k].name + ' للموزّع', 'معاك ' + s.prod[k] + ' · هيرجعلك حوالي ' + fmt(Math.round(s.prod[k] * ((DRUGS[k].retail[0] + DRUGS[k].retail[1]) / 2) * (1 - DIST_CUT))), 'اديله ' + s.prod[k], 'dist:' + k));
+  } else if (baseMode.startsWith('farm:')) {
+    const k = baseMode.slice(5), f = farmState(k), b = f.b, D = f.D;
+    $('bsTitle').textContent = D.farm;
+    $('bsBack').textContent = 'رجوع';
+    if (!b.own) {
+      $('bsTxt').innerHTML = 'اشتري ' + D.farm + ' وابدأ: ' + D.a + ' ← ' + D.b + ' ← ' + D.c + ' ← بيع. كل دفعة بـ ' + fmt(D.batch) + ' وبتطلع ' + D.yield + ' ' + D.name + ' تتباع قطاعي بـ ' + fmt(D.retail[0]) + '–' + fmt(D.retail[1]) + ' للواحدة.';
+      rows.push(row('اشتري ' + D.farm, 'الوقت بيعدّي حتى واللعبة مقفولة', fmt(D.price), 'fBuy:' + k, s.cash < D.price));
+    } else {
+      $('bsTxt').innerHTML = (b.men > 0 ? '<b>رجّالتك شغالين في المزرعة لوحدهم</b> (الميزانية ' + fmt(b.fund) + '). ' : '') + '١. ' + D.a + ' (' + D.grow + ' ث) ← ٢. ' + D.b + ' ← ٣. ' + D.c + ' (' + D.proc + ' ث) ← ٤. خد البضاعة وبيعها: جملة للمعلمة أو قطاعي للزباين.';
+      if (b.field === 'empty') rows.push(row('١. ' + D.a, 'دفعة جديدة · ' + D.yield + ' ' + D.name, D.a + ' ' + fmt(D.batch), 'fA:' + k, s.cash < D.batch));
+      else if (b.field === 'grow') rows.push(row('١. ' + D.a, 'شغال.. ' + Math.round(f.growK * 100) + '%', 'فاضل ' + f.growLeft + ' ث', 'x', true));
+      else rows.push(row('٢. ' + D.b, 'المحصول جاهز!', D.b + ' +' + D.yield, 'fB:' + k));
+      if (b.proc > 0) rows.push(row('٣. ' + D.c, 'بيتجهز ' + b.proc + '.. ' + Math.round(f.procK * 100) + '%', 'فاضل ' + f.procLeft + ' ث', 'x', true));
+      else rows.push(row('٣. ' + D.c, 'خام: ' + b.raw, D.c + ' ' + b.raw, 'fC:' + k, b.raw <= 0));
+      rows.push(row('٤. البضاعة الجاهزة', b.done > 0 ? b.done + ' ' + D.name + ' مستنياك' : 'لسه مفيش', 'خد ' + (b.done || 0), 'fD:' + k, !(b.done > 0)));
+    }
+  } else {
+    const lv = s.base, B = lv > 0 ? BASE[lv - 1] : null;
+    $('bsTitle').textContent = 'مقر العصابة';
+    $('bsBack').textContent = 'اطلع';
+    $('bsTxt').innerHTML = lv === 0 ? 'المكان ده فاضي. اشتريه: بوابة بتفتح لوحدها، جراج، بيت بمخزن، حراس، ورجالة بيمشوا معاك.' :
+      B.name + ' · رجالتك ' + s.crew + ' من ' + B.slots + ' · حراس ' + s.guards + ' من ' + B.slots + (B.income ? ' · دخل ' + fmt(B.income) + ' كل ساعة في اللعبة' : '') + '<br>لما يتقبض عليك هتطلع من جوه البيت، وعربيتك هتستناك في الجراج.';
+    if (lv < BASE.length) { const nb = BASE[lv]; rows.push(row(lv === 0 ? 'اشتري المقر' : 'كبّر المقر', nb.name + ' · ' + nb.slots + ' رجالة و' + nb.slots + ' حراس' + (nb.income ? ' · دخل ' + fmt(nb.income) + '/ساعة' : ''), fmt(nb.price), 'up', s.cash < nb.price)); }
+    if (lv > 0) {
+      rows.push(row('جنّد واحد', 'بيمشي وراك بمسدس، وبيضرب البوليس لما الضرب يبدأ', s.crew >= B.slots ? 'مليان' : fmt(RECRUIT_PRICE), 'rec', s.cash < RECRUIT_PRICE || s.crew >= B.slots));
+      rows.push(row('حارس للمقر', 'واقف في المقر بشوتجن أو رشاش، بيضرب أي بوليس يقرب لما تبقى مطلوب', s.guards >= B.slots ? 'مليان' : fmt(GUARD_PRICE), 'guard', s.cash < GUARD_PRICE || s.guards >= B.slots));
+      for (const c of MY_CARS) {
+        const mine = s.myCar === c.body;
+        rows.push(row('عربية ' + c.name, mine ? 'دي عربيتك · بتستناك في الجراج كل مرة' : 'عربيتك الخاصة: مفتوحة، أقوى، وبترجع الجراج لو باظت', mine ? 'هاتها الجراج' : fmt(c.price), (mine ? 'carHome:' : 'car:') + c.body, !mine && s.cash < c.price));
+      }
+      if (B.income) rows.push(row('الدخل', 'اللي اتجمع من البزنس', 'خد ' + fmt(s.income), 'col', s.income < 1));
+    }
+  }
+  $('bsList').innerHTML = rows.join('');
+}
+$('bsList').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-b]'); if (!b || b.disabled) return;
+  const s = S(), [w, k] = b.dataset.b.split(':'), p = G.player;
+  if (w === 'up') { const nb = BASE[s.base]; if (!nb || s.cash < nb.price) return; s.cash -= nb.price; s.base++; toast(s.base === 1 ? 'المقر بقى بتاعك!' : 'المقر كبر!', 'good'); }
+  if (w === 'rec') { if (s.cash < RECRUIT_PRICE || s.crew >= BASE[s.base - 1].slots) return; s.cash -= RECRUIT_PRICE; s.crew++; syncGang(); }
+  if (w === 'guard') { if (s.cash < GUARD_PRICE || s.guards >= BASE[s.base - 1].slots) return; s.cash -= GUARD_PRICE; s.guards++; syncGuards(); toast('حارس جديد في المقر', 'good'); }
+  if (w === 'car') { const c = MY_CARS.find((x) => x.body === k); if (!c || s.cash < c.price) return; s.cash -= c.price; s.myCar = c.body; persist(); ensureMyCar(true); toast('عربيتك الجديدة في الجراج!', 'good'); }
+  if (w === 'carHome') { ensureMyCar(true); toast('عربيتك رجعت الجراج', 'good'); }
+  if (w === 'col') { s.cash += Math.floor(s.income); s.stats.earned += Math.floor(s.income); s.income = 0; }
+  // stash
+  if (w === 'dep') { const n = Math.min(s.cash, 10000); s.cash -= n; s.stash.cash += n; }
+  if (w === 'depAll') { s.stash.cash += s.cash; s.cash = 0; }
+  if (w === 'wd') { const n = Math.min(s.stash.cash, 10000); s.stash.cash -= n; s.cash += n; }
+  if (w === 'wdAll') { s.cash += s.stash.cash; s.stash.cash = 0; }
+  if (w === 'gIn') { s.stash.guns[k] = true; s.stash.ammo[k] += s.ammo[k]; s.guns[k] = false; s.ammo[k] = 0; if (p.weapon === k) p.weapon = null; }
+  if (w === 'gOut') { s.guns[k] = true; s.ammo[k] += s.stash.ammo[k]; s.stash.guns[k] = false; s.stash.ammo[k] = 0; if (!p.weapon) p.weapon = k; }
+  if (w === 'dIn') { s.stash.prod[k] += s.prod[k]; s.prod[k] = 0; }
+  if (w === 'dOut') { s.prod[k] += s.stash.prod[k]; s.stash.prod[k] = 0; }
+  // office
+  if (w === 'men' && DRUGS[k]) { const bz = s.biz[k]; if (!bz.own || bz.men >= 2 || s.cash < MANAGER_PRICE) return; s.cash -= MANAGER_PRICE; bz.men++; bz.fundAt = now(); toast('حطيت راجل في ' + DRUGS[k].farm, 'good'); }
+  if (w === 'fund' && DRUGS[k]) { const bz = s.biz[k], n = DRUGS[k].batch * 5; if (s.cash < n) return; s.cash -= n; autoRun(k); if (bz.field === 'empty' && bz.fund < DRUGS[k].batch) bz.fundAt = now(); bz.fund += n; autoRun(k); toast('حطيت ' + fmt(n) + ' ميزانية لـ' + DRUGS[k].farm, 'good'); }
+  if (w === 'unfund' && DRUGS[k]) { const bz = s.biz[k]; s.cash += bz.fund; bz.fund = 0; }
+  if (w === 'dist' && DRUGS[k]) { const n = s.prod[k]; if (n <= 0) return; distRun(); if (distLeft() === 0) s.dist.t = now(); s.dist[k] += n; s.prod[k] = 0; toast('الموزّع خد ' + n + ' ' + DRUGS[k].name + ' وهيبيعهم', 'good'); }
+  if (w === 'distCol') { const c = s.dist.cash; s.cash += c; s.stats.earned += c; s.dist.cash = 0; toast('خدت ربحك من الموزّع ' + fmt(c), 'money'); }
+  // farms
+  if (k && DRUGS[k] && w.startsWith('f')) {
+    const bz = s.biz[k], D = DRUGS[k];
+    if (w === 'fBuy') { if (s.cash < D.price || bz.own) return; s.cash -= D.price; bz.own = true; toast(D.farm + ' بقت بتاعتك!', 'good'); }
+    if (w === 'fA') { if (s.cash < D.batch || bz.field !== 'empty') return; s.cash -= D.batch; bz.field = 'grow'; bz.t0 = now(); toast(D.a + '.. ارجع بعد ' + D.grow + ' ثانية', 'good'); }
+    if (w === 'fB') { if (bz.field !== 'ready') return; bz.field = 'empty'; bz.raw += D.yield; toast(D.b + ': +' + D.yield + ' خام', 'good'); }
+    if (w === 'fC') { if (bz.raw <= 0 || bz.proc > 0) return; bz.proc = bz.raw; bz.raw = 0; bz.t1 = now(); toast(D.c + '.. هيخلص بعد ' + D.proc + ' ثانية', 'good'); }
+    if (w === 'fD') { if (!(bz.done > 0)) return; s.prod[k] += bz.done; toast('خدت ' + bz.done + ' ' + D.name + '. بيعها للمعلمة جملة أو للزباين قطاعي', 'money'); bz.done = 0; spawnBuyers(); }
+  }
+  persist(); Snd.cash(); renderBase();
+});
+function syncToggles() {
+  const s = 'الصوت: ' + (S().sound ? 'شغال' : 'مقفول');
+  $('mSound').textContent = s; $('pSound').textContent = s;
+  $('pQual').textContent = 'الجودة: ' + (S().hq ? 'عالية' : 'خفيفة');
+  $('pDrive').textContent = 'سواقة العربية: ' + (S().drive === 'btn' ? 'زراير' : 'جويستيك');
+}
+function menuStats() {
+  const s = S();
+  $('menuStats').innerHTML = s.stats.heists > 0 ? '<span>الفلوس <b style="direction:ltr;display:inline-block">' + fmt(s.cash) + '</b></span><span>السرقات <b>' + s.stats.heists + '</b></span><span>أكبر سرقة <b style="direction:ltr;display:inline-block">' + fmt(s.stats.best) + '</b></span>' : '<span>مدينة على النيل، محلات مليانة فلوس، وبوليس صاحي.</span>';
+}
+function openMenu() { G.state = 'menu'; quiet(); menuStats(); syncToggles(); show('menu'); $('hud').classList.add('hidden'); }
+function penalty(kind, why) {
+  const p = G.player, s = S();
+  const soft = why === 'surrender';
+  const fine = Math.floor(s.cash * (kind === 'wasted' ? 0.15 : soft ? 0.05 : 0.1)), lost = p.loot;
+  s.cash -= fine;
+  let gunsLost = 0;
+  if (kind === 'busted') { s.stats.busted++; if (!soft) for (const k of Object.keys(WEAPONS)) if (s.guns[k]) { gunsLost++; s.guns[k] = false; s.ammo[k] = 0; } if (gunsLost) p.weapon = null; }
+  persist();
+  const money = (v) => '<b style="color:#fff;direction:ltr;display:inline-block">' + fmt(v) + '</b>';
+  return (lost > 0 ? (kind === 'busted' ? 'البوليس صادر الغنيمة اللي معاك: ' : 'الغنيمة ضاعت: ') + money(lost) + '<br>' : '') +
+    (fine > 0 ? (kind === 'busted' ? 'ودفعت غرامة ' : 'ودفعت للمستشفى ') + money(fine) + '.' : 'المرة الجاية خليك أسرع، أو اقلع القناع وانت بعيد عن عينهم.') +
+    (gunsLost ? '<br>والبوليس صادر سلاحك (خزّنه في مخزن المقر عشان يبقى في أمان).' : '') + lostMember(kind) + lostGoods(kind);
+}
+function lostMember(kind) {
+  const s = S(); if (s.crew <= 0 || R() > 0.5) return '';
+  s.crew--; persist(); syncGang();
+  return '<br>' + (kind === 'busted' ? 'واتقبض على واحد من رجالتك.' : 'وواحد من رجالتك اتصاب ومشي.');
+}
+function lostGoods(kind) { const s = S(), n = s.goods + carriedDrugs(); if (kind !== 'busted' || n <= 0) return ''; s.goods = 0; for (const k of Object.keys(s.prod)) s.prod[k] = 0; persist(); return '<br>والبوليس صادر البضاعة اللي معاك (' + n + ').'; }
+const WHY = {
+  surrender: 'سلّمت نفسك من غير مقاومة، فالغرامة أخف وسابولك الذخيرة.<br>',
+  shot: 'اتصبت ومكانش معاك حد يحميك، فالبوليس قبض عليك.<br>',
+  gangDown: 'رجالتك وقعوا وانت مصاب على الأرض، فالبوليس قبض عليك.<br>',
+};
+function endRun(kind, why) {
+  if (G.state !== 'play') return;
+  G.state = kind; quiet(); Snd.bust();
+  $(kind === 'busted' ? 'bustTxt' : 'wastedTxt').innerHTML = (WHY[why] || '') + penalty(kind, why);
+  if (G.player.car) exitCar();
+  if (G.player.hidden) { G.player.hidden = null; G.player.h.g.visible = true; }
+  if (G.player.downed) { G.player.downed = false; G.player.h.down = 0; }
+  G.player.loot = 0; if (kind === 'wasted') { S().armor = 0; persist(); }
+  stopRob(); show(kind); $('hud').classList.add('hidden');
+}
+function respawn() {
+  const p = G.player;
+  const home = S().base > 0 ? G.hqSpawn : G.safehouse;
+  p.pos.set(home.x, 0.22, home.z + 1.5); p.vel.set(0, 0, 0); p.yaw = 0; camYaw = Math.PI; p.hidden = null;
+  G.policeETA = 0; G.hostile = false; p.downed = false; p.h.down = 0;
+  for (const m of G.gang) { m.h.g.position.set(home.x + rr(-2, 2), 0.22, home.z + rr(1, 3)); m.h.down = 0; }
+  p.masked = false; p.mask.visible = false; p.stamina = maxStamina(); p.hp = 100; p.h.down = 0; p.h.g.visible = true;
+  G.wanted = 0; G.seenT = 0; last.w = -1;
+  for (const c of G.cops.slice()) removeCop(c);
+  for (const c of G.cars.slice()) if (c.kind === 'police') { G.scene.remove(c.g); G.cars.splice(G.cars.indexOf(c), 1); }
+  for (const t of G.targets) t.alarmed = false;
+  ensureMyCar(true); syncGuards();
+}
+const click = (id, fn) => $(id).addEventListener('click', () => { Snd.init(); Snd.click(); fn(); });
+click('mPlay', () => startPlay());
+click('mHelp', () => { helpBack = 'menu'; show('help'); });
+click('hBack', () => show(helpBack));
+click('mSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
+click('pSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
+click('pQual', () => { S().hq = !S().hq; persist(); applyQuality(); syncToggles(); });
+click('pResume', () => startPlay());
+click('pDrive', () => { S().drive = S().drive === 'btn' ? 'joy' : 'btn'; persist(); syncToggles(); });
+click('pHelp', () => { helpBack = 'pause'; show('help'); });
+click('pMenu', () => openMenu());
+click('pReset', () => show('confirm'));
+// test money (temporary, for trying everything)
+click('pMoney', () => { S().cash += 1000000; persist(); Snd.cash(); toast('+$1,000,000 للتجربة', 'money'); openPause(); });
+click('cNo', () => show('pause'));
+click('cYes', () => { const snd = S().sound, hq = S().hq; G.save = defSave(); G.save.sound = snd; G.save.hq = hq; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
+click('sBack', () => startPlay());
+click('mkBack', () => startPlay());
+click('bsBack', () => startPlay());
+click('bmBack', () => startPlay());
+click('bmClear', () => { setWaypoint(null); drawBigMap(); });
+click('bmIn', () => { BM.s = clamp(BM.s * 1.4, BM.min, BM.min * 8); drawBigMap(); });
+click('bmOut', () => { BM.s = clamp(BM.s / 1.4, BM.min, BM.min * 8); drawBigMap(); });
+click('bmMe', () => { BM.x = G.player.pos.x; BM.z = G.player.pos.z; drawBigMap(); });
+click('bOk', () => { respawn(); startPlay(); });
+click('wOk', () => { respawn(); startPlay(); });
+
+G.hooks = {
+  toast, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
+  busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
+  shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
+  carSees: policeCarSees, memberShot, unhide, guardDown, flame,
+  recoil: (k) => { camPitch = clamp(camPitch + k, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2); },
+  hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; if (kind === 'kill') toast('وقّعته!', 'good'); else if (kind === 'crit') toast('في الراس!', 'good'); },
+};
+
+// marker beams fade out when the camera is close so they do not wash the screen
+const near = (q) => clamp((Math.hypot(q.x - camera.position.x, q.z - camera.position.z) - 6) / 14, 0, 1);
+
+// pictogram signs floating over places (sprites)
+const signs = [];
+const signMat = {};
+function addSignSprite(q, t, y, range, scale = 1.6, extra = {}) {
+  if (!signMat[t]) { const tx = new THREE.CanvasTexture(icon(t, 128)); tx.colorSpace = THREE.SRGBColorSpace; signMat[t] = tx; }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: signMat[t], transparent: true, depthWrite: false, fog: false }));
+  s.scale.set(scale, scale, 1); s.position.set(q.x, y, q.z); s.renderOrder = 9; scene.add(s);
+  signs.push(Object.assign({ s, q, y, range }, extra));
+}
+function makeSigns() {
+  for (const t of G.targets) addSignSprite(t, t.type, 5.6, 70, 1.7);
+  addSignSprite(G.safehouse, 'safe', 6.4, 90, 2); addSignSprite(G.fence, 'fence', 5.6, 90, 2);
+  addSignSprite(G.market, 'market', 5.2, 90, 2); addSignSprite(G.hq, 'hq', 7, 110, 2.4);
+  for (const h of G.hides) addSignSprite(h, 'hide', 2.4, 22, 0.9);
+  for (const k of Object.keys(DRUGS)) addSignSprite(G.farms[k].a, FARM_ICON[k], 4.5, 110, 2.2);
+  addSignSprite(G.stash, 'stash', 2.6, 12, 0.8); addSignSprite(G.office, 'office', 2.6, 12, 0.8); addSignSprite(G.garageQ, 'garage', 4.4, 40, 1.3);
+  for (let i = 0; i < 3; i++) addSignSprite({ x: 0, z: 0, leaving: 1 }, 'buyer', 2.75, 60, 0.9, { buyer: i });
+}
+
+// ---------------------------------------------------------------- main loop
+let toonT = 0, menuAng = 0, mapT = 0, fpsT = 0, fpsN = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (G.state === 'loading') return;
+  G.time += dt;
+  const playing = G.state === 'play', p = G.player;
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); idleDealer(dt); updateBuyers(dt); }
+  if (playing) {
+    for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
+    p.hurtT -= dt;
+    if (p.downed) { updateDowned(dt); if (G.state !== 'play') return; }
+    else if (p.hidden) { p.vel.set(0, 0, 0); }
+    else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
+    updateHQ(dt); updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
+    // gang HQ business income: per game hour (25 s)
+    if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
+    p.regenT = (p.regenT || 0) - dt;
+    if (p.regenT <= 0 && p.hp < 100 && !p.downed) p.hp = Math.min(100, p.hp + (G.wanted ? 2 : 6) * dt);
+    if (!p.robTarget) Snd.bellOff();
+    if (G.wanted > 0) {
+      let sx = 0, sz = 0, sd = 1e9;
+      const pc = G.nearestPolice; if (pc) { sx = pc.x; sz = pc.z; sd = Math.hypot(pc.x - p.pos.x, pc.z - p.pos.z); }
+      for (const c of G.cops) if (!c.dead && c.state === 'chase') { const d = Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z); if (d < sd * 0.7) { sd = d; sx = c.h.g.position.x; sz = c.h.g.position.z; } }
+      Snd.sirenAt(sd < 150, sx, sz);
+    } else Snd.sirenAt(false);
+    Snd.ambience(dt, G.night);
+    if (G.state === 'play') {
+      updateCamera(dt); updateHUD(dt);
+      if (S().tut === 1 && G.wanted === 0) setTut(2);
+      drawMap(dt); drawCrack(dt);
+      if (G.waypoint && Math.hypot(G.waypoint.x - p.pos.x, G.waypoint.z - p.pos.z) < 7) { setWaypoint(null); toast('وصلت للعلامة', 'good'); }
+      if (wayMark && wayMark.beam.visible) wayMark.beam.material.opacity = 0.3 * near(G.waypoint);
+      const o = objective(), key = o.text + (o.at ? 1 : 0); curObj = o;
+      if (last.obj !== key) { last.obj = key; ui.obj.innerHTML = o.text; }
+      if (o.at && Math.hypot(o.at.x - p.pos.x, o.at.z - p.pos.z) > 5) {
+        arrow.visible = true; const ay = (p.car ? 2.6 : p.pos.y + 2.75) + Math.sin(G.time * 4) * 0.08;
+        arrow.position.set(p.pos.x, ay, p.pos.z); arrow.lookAt(o.at.x, ay, o.at.z);
+      } else arrow.visible = false;
+      if (S().hq && !S().autoQ) {
+        fpsT += dt; fpsN++;
+        if (fpsT > 6) { const fps = fpsN / fpsT; S().autoQ = true; if (fps < 30) { S().hq = false; applyQuality(); toast('خففت الجودة عشان اللعبة تبقى أنعم'); } persist(); }
+      }
+    }
+  } else if (G.state === 'base' && (baseMode.startsWith('farm:') || baseMode === 'office')) {
+    baseT -= dt; if (baseT <= 0) { baseT = 1; renderBase(); }
+  } else if (G.state === 'menu') {
+    arrow.visible = false;
+    menuAng += dt * 0.05;
+    camera.position.set(Math.cos(menuAng) * 95, 46, Math.sin(menuAng) * 95); camera.lookAt(0, 6, 0);
+    const L = G.lights.dir; sun.position.set(L.x * 90, L.y * 90, L.z * 90); sun.target.position.set(0, 0, 0);
+    Snd.listener.x = camera.position.x; Snd.listener.z = camera.position.z;
+  }
+  updateFX(dt);
+  toonT -= dt; if (toonT <= 0) { toonT = 0.5; toonify(scene); }
+  const pulse = 0.18 + Math.sin(G.time * 3) * 0.06;
+  for (const t of G.targets) {
+    const avail = t.cd <= 0, locked = t.tt.tools > S().up.tools;
+    t.beam.visible = avail && !locked; t.beam.material.opacity = pulse * near(t);
+    t.ring.material.opacity = avail ? (locked ? 0.25 : 0.85) : 0.15;
+    if (t.sign) { const v = 0.85 + G.night * 1.4 + (t.alarmed && avail ? (Math.floor(G.time * 8) % 2) * 0.8 : 0); t.sign.material.color.setScalar(v); }
+    t.front.material.emissiveIntensity = t.alarmed && avail ? (Math.floor(G.time * 8) % 2 ? 2 : 0.1) : 0.25 + G.night * 0.45;
+  }
+  for (const q of [G.safehouse, G.fence, G.market, G.hq]) q.beam.material.opacity = (pulse + 0.05) * near(q);
+  // floating pictograms over places
+  for (const sp of signs) {
+    if (sp.buyer !== undefined) { const b = G.buyers[sp.buyer]; sp.q = b ? b : { x: 0, z: 0, leaving: 1 }; if (b) sp.s.position.set(b.x, sp.y, b.z); }
+    const q = sp.q, d = Math.hypot(q.x - camera.position.x, q.z - camera.position.z);
+    let vis = d < sp.range;
+    if (q.tt) vis = vis && q.cd <= 0;
+    if (sp.buyer !== undefined) vis = vis && sellable() > 0 && q.leaving <= 0;
+    sp.s.visible = vis && G.state === 'play';
+    if (vis) { sp.s.position.y = sp.y + Math.sin(G.time * 2 + q.x) * 0.15; sp.s.material.opacity = clamp((d - 4) / 6, 0, 1); }
+  }
+  if (S().hq) composer.render(); else renderer.render(scene, camera);
+}
+
+// ---------------------------------------------------------------- boot
+async function boot() {
+  const bar = $('loadBar'), step = (v) => { bar.style.width = v + '%'; return new Promise((r) => setTimeout(r, 20)); };
+  try { await Promise.race([Promise.all([document.fonts.load('900 54px Cairo', 'كشك'), document.fonts.load('900 54px Cairo', 'ATM')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* ignore */ }
+  await step(15);
+  buildWorld(scene, renderer); await step(55);
+  for (const q of [G.safehouse, G.fence, G.market, G.hq]) Object.assign(q, marker(scene, q.x, q.z, q.color));
+  Object.assign(G.stash, marker(scene, G.stash.x, G.stash.z, G.stash.color, 0.6)); G.stash.beam.visible = false;
+  Object.assign(G.office, marker(scene, G.office.x, G.office.z, G.office.color, 0.6)); G.office.beam.visible = false;
+  spawnOfficeNPC();
+  for (const k of Object.keys(DRUGS)) for (const q of [G.farms[k].a, G.farms[k].b]) Object.assign(q, marker(scene, q.x, q.z, q.color, 0.7));
+  G.garageQ = { x: G.garage.px, z: G.garage.pz };
+  buildNav(); await step(70);
+  makePlayer(); spawnCivs(32); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
+  respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
+  respawn();
+  applyQuality();
+  toonify(scene);
+  renderer.compile(scene, camera);
+  await step(100);
+  openMenu();
+}
+frame();
+boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
+
+// hooks for automated tests
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

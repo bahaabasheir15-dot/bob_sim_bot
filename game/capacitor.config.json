@@ -1,0 +1,6 @@
+{
+  "appId": "com.nileheist.game",
+  "appName": "سطو النيل",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#14122a" }
+}
