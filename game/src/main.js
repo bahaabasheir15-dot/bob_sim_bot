@@ -154,6 +154,7 @@ function buildMapBase() {
   const size = 640, s = size / WORLD, c = document.createElement('canvas'); c.width = size; c.height = Math.round((WORLD + FD) * s);
   const g = c.getContext('2d');
   g.fillStyle = '#2a5a86'; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#3a3654'; g.fillRect(0, FD * s, size, size); // city streets
   // forest (north): dark green, roads and village
   g.fillStyle = '#2f5a2e'; g.fillRect(0, 0, size, FD * s);
   g.fillStyle = '#6a6470'; g.fillRect((HALF - 5) * s, (-258 - FZ0) * s, 10 * s, (FD - 258 + HALF + 166) * s);
@@ -319,6 +320,7 @@ function drawBigMap() {
   const M = (x, z) => [W / 2 + (x - BM.x) * s, H / 2 + (z - BM.z) * s];
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#2a5a86'; g.fillRect(0, 0, W, H);
   const [ox, oy] = M(-HALF, FZ0); g.imageSmoothingEnabled = true; g.drawImage(mapBase, ox, oy, WORLD * s, (WORLD + FD) * s);
+  if (G.bridge) { const [bx, by] = M(HALF, G.bridge.z - 5); g.fillStyle = '#7a3a3a'; g.fillRect(bx, by, 132 * s, 10 * s); }
   if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.95)'; g.lineWidth = Math.max(4 * d, 3.5 * s); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, z], i) => { const [X, Y] = M(x, z); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
   if (G.wanted > 0) { const [X, Y] = M(G.lastKnown.x, G.lastKnown.y); g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = 3 * d; g.beginPath(); g.arc(X, Y, 30 * s, 0, TAU); g.stroke(); }
   const sz = clamp(9 * s, 22 * d, 40 * d);
