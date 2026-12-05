@@ -141,7 +141,7 @@ export function copShot(c, hit) {
   Snd.gun('pistol', g.position.x, g.position.z);
   if (hit) {
     tracer(mx, my, mz, p.pos.x, p.pos.y + 1.2, p.pos.z);
-    if (p.car) { p.car.hp -= 6; Snd.hit(p.pos.x, p.pos.z); if (p.car.hp < 25) damagePlayer(5, 'gun'); }
+    if (p.car) { p.car.hp -= 3; Snd.hit(p.pos.x, p.pos.z); if (p.car.hp < 25) damagePlayer(5, 'gun'); }
     else damagePlayer(rr(8, 13), 'gun');
   } else {
     const ox = rr(-2, 2), oz = rr(-2, 2);

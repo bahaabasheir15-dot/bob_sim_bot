@@ -214,6 +214,7 @@ export function spawnCop(x, z, state = 'patrol') {
   G.scene.add(h.g); G.cops.push(c);
   return c;
 }
+const SIDE = ROAD / 2 + 1.2; // distance from the road centre line to the middle of the sidewalk
 export function nearestNode(x, z) { return [clamp(Math.round((x + HALF - ROAD / 2) / P), 0, NB), clamp(Math.round((z + HALF - ROAD / 2) / P), 0, NB)]; }
 export function removeCop(c) { G.scene.remove(c.h.g); const i = G.cops.indexOf(c); if (i >= 0) G.cops.splice(i, 1); }
 export function hurtCop(c, dmg) {
@@ -243,7 +244,7 @@ export function updateCops(dt) {
   else if (alive.length < desiredCops()) {
     for (let tries = 0; tries < 6; tries++) {
       const i = ri(0, NB), j = ri(0, NB), x = roadC(i), z = roadC(j), d = Math.hypot(x - p.pos.x, z - p.pos.z);
-      if (d > 45 && d < 120 && !los(x, z, p.pos.x, p.pos.z)) { spawnCop(x, z, G.wanted > 0 ? 'chase' : 'patrol'); break; }
+      if (d > 45 && d < 120 && !los(x, z, p.pos.x, p.pos.z)) { const qx = i === NB ? -1 : 1, qz = j === NB ? -1 : 1; const c = spawnCop(x + qx * SIDE, z + qz * SIDE, G.wanted > 0 ? 'chase' : 'patrol'); c.node = [i, j]; c.q = [qx, qz]; break; }
     }
   } else if (alive.length > desiredCops() && G.wanted === 0) {
     const c = alive.find((c) => c.state === 'patrol' && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) > 60);
@@ -303,16 +304,18 @@ export function updateCops(dt) {
           G.hooks.copShot(c, R() < hitChance);
         }
       }
-    } else if (c.state === 'return') {
-      const f = fieldDir(pos.x, pos.z, NAV.road);
-      if (f && f[2] > 0) { dirx = f[0]; dirz = f[1]; }
-      else { c.state = 'patrol'; c.node = nearestNode(pos.x, pos.z); c.prev = null; }
     } else {
-      const tx = roadC(c.node[0]) + 1.2, tz = roadC(c.node[1]) + 1.2, dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
+      // patrol along the sidewalks: walk from corner to corner of the blocks, crossing only at the crossings
+      if (c.state === 'return' || !c.q) { c.state = 'patrol'; c.node = nearestNode(pos.x, pos.z); c.q = [pos.x >= roadC(c.node[0]) ? 1 : -1, pos.z >= roadC(c.node[1]) ? 1 : -1]; }
+      const tx = roadC(c.node[0]) + c.q[0] * SIDE, tz = roadC(c.node[1]) + c.q[1] * SIDE, dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz);
       if (d < 1.2) {
-        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [c.node[0] + a, c.node[1] + b]).filter(([a, b]) => a >= 0 && b >= 0 && a <= NB && b <= NB && !(c.prev && c.prev[0] === a && c.prev[1] === b));
-        c.prev = c.node; c.node = pick(opts);
-      } else { dirx = dx / d; dirz = dz / d; }
+        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => { const x = c.node[0] + a, z = c.node[1] + b; return x >= 0 && z >= 0 && x <= NB && z <= NB && !(c.prev && c.prev[0] === x && c.prev[1] === z); });
+        const [a, b] = pick(opts);
+        c.prev = c.node; c.node = [c.node[0] + a, c.node[1] + b];
+        // arrive at the near corner of the next crossing, staying on the same side of the street
+        if (a) c.q[0] = -a; if (b) c.q[1] = -b;
+        c.q = c.q.map((q, k) => (c.node[k] === 0 ? 1 : c.node[k] === NB ? -1 : q));
+      } else { dirx = dx / d; dirz = dz / d; sp = 1.9; }
     }
     for (const o of G.cops) { if (o === c || o.dead) continue; const sx = pos.x - o.h.g.position.x, sz = pos.z - o.h.g.position.z, sd = sx * sx + sz * sz; if (sd < 1.4 && sd > 1e-4) { dirx += (sx / sd) * 0.4; dirz += (sz / sd) * 0.4; } }
     let vl = Math.hypot(dirx, dirz); if (vl > 1) { dirx /= vl; dirz /= vl; vl = 1; }

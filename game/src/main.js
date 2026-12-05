@@ -137,7 +137,7 @@ function hurtFlash() { ui.hurt.classList.add('on'); setTimeout(() => ui.hurt.cla
 let mapBase = null;
 const MAP_SPAN = 150; // metres across the minimap
 function buildMapBase() {
-  const size = 1024, c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), s = size / WORLD;
+  const size = 640, c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), s = size / WORLD;
   g.fillStyle = '#3a3654'; g.fillRect(0, 0, size, size);
   for (const b of G.blocks) { g.fillStyle = b.type === 'city' ? '#8c84a0' : b.type === 'market' ? '#7a6248' : b.type === 'hq' ? '#7a4a48' : '#5f9a48'; g.fillRect((b.x0 + HALF) * s, (b.z0 + HALF) * s, BLOCK * s, BLOCK * s); }
   g.fillStyle = '#c4bcd6';
@@ -152,12 +152,14 @@ function mapIcons() {
   if (S().goods > 0) for (const b of G.buyers) if (b.leaving <= 0) L.push({ q: b, t: 'buyer' });
   return L;
 }
-function drawMap() {
+let mapYaw = null, curObj = { at: null };
+function drawMap(dt) {
   const size = mapC.width; if (!size) return;
   if (!mapBase) buildMapBase();
   const p = G.player, k = size / MAP_SPAN, c = size / 2, g = mapG;
   // camera forward points up
-  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rot = -Math.PI / 2 - Math.atan2(fz, fx);
+  mapYaw = mapYaw === null ? camYaw : angLerp(mapYaw, camYaw, damp(10, dt));
+  const fx = -Math.sin(mapYaw), fz = -Math.cos(mapYaw), rot = -Math.PI / 2 - Math.atan2(fz, fx);
   const cs = Math.cos(rot), sn = Math.sin(rot);
   const M = (x, z) => { const dx = (x - p.pos.x) * k, dz = (z - p.pos.z) * k; return [c + dx * cs - dz * sn, c + dx * sn + dz * cs]; };
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -170,7 +172,7 @@ function drawMap() {
   const blink = Math.floor(G.time * 4) % 2, d = size / 150;
   const dot = (x, z, r, col) => { const [X, Y] = M(x, z); g.fillStyle = col; g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fill(); };
   // icons (kept upright); far ones are clamped to the rim
-  const o = objective();
+  const o = curObj;
   for (const it of mapIcons()) {
     let [X, Y] = M(it.q.x, it.q.z); const dx = X - c, dy = Y - c, r = Math.hypot(dx, dy), rim = c - 11 * d;
     const isObj = o.at === it.q;
@@ -708,8 +710,8 @@ function frame() {
     if (G.state === 'play') {
       updateCamera(dt); updateHUD(dt);
       if (S().tut === 1 && G.wanted === 0) setTut(2);
-      mapT -= dt; if (mapT <= 0) { mapT = 0.1; drawMap(); }
-      const o = objective(), key = o.text + (o.at ? 1 : 0);
+      drawMap(dt);
+      const o = objective(), key = o.text + (o.at ? 1 : 0); curObj = o;
       if (last.obj !== key) { last.obj = key; ui.obj.innerHTML = o.text; }
       if (o.at && Math.hypot(o.at.x - p.pos.x, o.at.z - p.pos.z) > 5) {
         arrow.visible = true; const ay = (p.car ? 2.6 : p.pos.y + 2.75) + Math.sin(G.time * 4) * 0.08;

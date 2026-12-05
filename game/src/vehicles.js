@@ -281,7 +281,7 @@ function updatePlayerCar(c, dt) {
   const hb = I.sprint || K[' '] || K.shift;
   drive(c, thr, st, hb, dt);
   const imp = wallHit(c);
-  if (imp > 3) { Snd.crash(c.x, c.z, imp / 14); c.hp -= imp * 2.2; G.hooks.shake(Math.min(1, imp / 15)); }
+  if (imp > 3) { Snd.crash(c.x, c.z, imp / 14); c.hp -= Math.max(0, imp - 5) * 0.9; G.hooks.shake(Math.min(1, imp / 15)); }
   // the engine and the tyres
   const sp = Math.abs(c.fwd), gear = sp < 8 ? sp / 8 : sp < 16 ? (sp - 8) / 8 : sp < 24 ? (sp - 16) / 8 : (sp - 24) / 8;
   Snd.engineSet(c.hp > 0, 0.25 + gear * 0.75 + Math.min(1, sp / 30) * 0.4, Math.abs(thr));
@@ -413,7 +413,7 @@ export function updateCars(dt) {
     for (const b of G.cars) {
       if (a === b) continue;
       const imp = carCar(a, b);
-      if (imp > 3) { Snd.crash((a.x + b.x) / 2, (a.z + b.z) / 2, imp / 14); a.hp -= imp * 1.6; b.hp -= imp * 1.6; if (a.kind === 'player') G.hooks.shake(Math.min(1, imp / 14)); if (a.kind === 'player' && b.kind === 'police') G.hooks.crime(Math.max(2, G.wanted), 'خبطت عربية البوليس!', true); }
+      if (imp > 3) { Snd.crash((a.x + b.x) / 2, (a.z + b.z) / 2, imp / 14); a.hp -= imp * (a.kind === 'player' ? 0.6 : 1.6); b.hp -= imp * (b.kind === 'player' ? 0.6 : 1.6); if (a.kind === 'player') G.hooks.shake(Math.min(1, imp / 14)); if (a.kind === 'player' && b.kind === 'police') G.hooks.crime(Math.max(2, G.wanted), 'خبطت عربية البوليس!', true); }
     }
   }
   // the player on foot is pushed by cars
