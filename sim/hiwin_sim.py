@@ -62,6 +62,7 @@ DEFAULTS = dict(
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_block_leg=0,
+    use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
     use_usd=False, usd_start_min=930, usd_len_min=15, usd_rr=2.0, usd_sl_mult=1.0, usd_close_h=19, usd_cpi=True, usd_risk_pct=0.25, usd_max_minlot_risk=2.0, usd_min_rng=0.0,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
@@ -620,6 +621,8 @@ class Sim:
             self.manage_nr7(bid, ask, t)
         if P['use_usd']:
             self.manage_usd(bid, ask, t)
+        if P['use_bigrev']:
+            self.manage_bigrev(bid, ask, t)
         if self.pos:
             # ---- emergency
             if P['emergency_float_pct'] > 0:
@@ -643,7 +646,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -747,7 +750,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -935,7 +938,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1231,6 +1234,40 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_bigrev(self, bid, ask, t):
+        """ENGINE BR: yesterday moved (|close-open|) >= br_min x D1 ATR -> fade it at br_entry_h, stop/target in D1 ATR."""
+        P = self.p
+        day = t // 86400
+        h = (t % 86400) // 3600
+        for x in list(self.pos):
+            if x.tag == 'BR' and (h >= P['br_close_h'] or x.t_open // 86400 != day):
+                self.close_pos(x, bid if x.buy else ask, t, 'br_time')
+        if getattr(self, 'br_day', -1) == day or h < P['br_entry_h'] or h >= P['br_entry_h'] + 1:
+            return
+        self.br_day = day
+        if self.locked or (day + 3) % 7 >= 5:
+            return
+        j = int(np.searchsorted(self.d1t, t, side='right') - 1)
+        if j < 2 or self.d1t[j] // 86400 != day:
+            return
+        a = self.d1atr[j - 2]
+        mv = self.d1c[j - 1] - self.d1o[j - 1]
+        if a <= 0 or abs(mv) < P['br_min'] * a:
+            return
+        d = -1 if mv > 0 else 1
+        if P['br_with']:
+            d = -d
+        entry = ask if d == 1 else bid
+        sld = self.d1atr[j - 1] * P['br_sl']
+        eq = self.equity(bid, ask)
+        lot = eq * P['br_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['br_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('BR', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * self.d1atr[j - 1] * P['br_tp'], 2), t, sld)
 
     def manage_usd(self, bid, ask, t):
         """ENGINE UD: US data-release drift. On NFP (1st Friday) / CPI-heuristic days, read the first
