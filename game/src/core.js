@@ -26,6 +26,8 @@ export const damp = (k, dt) => 1 - Math.exp(-k * dt);
 // ---------------------------------------------------------------- world dimensions
 export const NB = 8, BLOCK = 28, ROAD = 12, P = BLOCK + ROAD, WORLD = NB * P + ROAD, HALF = WORLD / 2, SW = 2.6;
 export const roadC = (i) => -HALF + ROAD / 2 + i * P;
+// the forest north of the city (the second area, with the drug farms)
+export const FD = 170, FZ0 = -HALF - FD;
 export function groundY(x, z) {
   const lx = x + HALF - ROAD, lz = z + HALF - ROAD;
   if (lx < 0 || lz < 0 || lx >= NB * P || lz >= NB * P) return 0;
@@ -144,8 +146,8 @@ export function collideList(p, r, list) {
 export function collide(p, r) {
   const n = collideList(p, r, G.colliders);
   const lim = HALF - 0.8;
-  if (p.x < -lim || p.x > lim || p.z < -lim || p.z > lim) {
-    const ox = p.x, oz = p.z; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim);
+  if (p.x < -lim || p.x > lim || p.z < FZ0 + 0.8 || p.z > lim) {
+    const ox = p.x, oz = p.z; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, FZ0 + 0.8, lim);
     return [(n ? n[0] : 0) + Math.sign(p.x - ox), (n ? n[1] : 0) + Math.sign(p.z - oz)];
   }
   return n;

@@ -235,7 +235,7 @@ export function copsSeePlayer() { return G.cops.some((c) => !c.dead && c.see); }
 
 export function updateCops(dt) {
   const p = G.player;
-  const alive = G.cops.filter((c) => !c.dead);
+  const alive = G.cops.filter((c) => !c.dead && !c.post);
   // reinforcements are on their way: nobody new spawns until they "arrive"
   if (G.policeETA > 0 && G.wanted > 0) {
     G.policeETA -= dt;
@@ -325,6 +325,10 @@ export function updateCops(dt) {
           }
         }
       }
+    } else if (c.state === 'post') {
+      // standing at a checkpoint, facing the road
+      c.gun.visible = true;
+      g.rotation.y = angLerp(g.rotation.y, c.face, damp(4, dt));
     } else {
       // patrol along the sidewalks: walk from corner to corner of the blocks, crossing only at the crossings
       if (c.state === 'return' || !c.q) { c.state = 'patrol'; c.node = nearestNode(pos.x, pos.z); c.q = [pos.x >= roadC(c.node[0]) ? 1 : -1, pos.z >= roadC(c.node[1]) ? 1 : -1]; }

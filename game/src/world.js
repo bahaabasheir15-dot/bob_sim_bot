@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { icon } from './icons.js';
-import { G, R, rr, ri, pick, lerp, clamp, TAU, shuffle, NB, BLOCK, ROAD, P, WORLD, HALF, SW, roadC, groundY, TT, DRUGS } from './core.js';
+import { G, R, rr, ri, pick, lerp, clamp, TAU, shuffle, NB, BLOCK, ROAD, P, WORLD, HALF, SW, roadC, groundY, TT, DRUGS, FD, FZ0 } from './core.js';
 
 // ---------------------------------------------------------------- material helpers
 const matCache = new Map();
@@ -148,7 +148,7 @@ const skyMat = new THREE.ShaderMaterial({
 let pmrem = null, envRT = null, envScene = null, envT = 0, envNight = -1;
 
 // ---------------------------------------------------------------- build
-const props = { tanks: [], acs: [], dishes: [], palms: [], lights: [], dashes: [], zebra: [], balc: [], shops: [], awn: [] };
+const props = { trees: [], pines: [], tlights: [], tanks: [], acs: [], dishes: [], palms: [], lights: [], dashes: [], zebra: [], balc: [], shops: [], awn: [] };
 const dyn = {}; // dynamic materials updated by the day/night cycle
 export const W = dyn;
 
@@ -162,7 +162,7 @@ export function buildWorld(scene, renderer) {
   dyn.facades = facades;
   const walls = [new Geo(), new Geo()], stone = new Geo(), walk = new Geo();
   const palette = ['#f2d08f', '#e8b878', '#e0976a', '#f5e6c8', '#d9b48a', '#cf8a62', '#f0c2b0', '#e6d6b8', '#d99a86', '#f4dca8', '#bcd6cf', '#e8a2a0', '#a9c7e0'];
-  const PARKS = { '1,1': 'safe', '6,5': 'fence', '4,0': 'park', '3,6': 'park', '0,5': 'market', '3,3': 'hq', '7,1': 'farmH', '0,7': 'farmC', '7,7': 'farmS' };
+  const PARKS = { '1,1': 'safe', '6,5': 'fence', '4,0': 'park', '3,6': 'park', '0,5': 'market', '3,3': 'hq', '7,1': 'park', '0,7': 'park', '7,7': 'park' };
   for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
     const x0 = -HALF + ROAD + i * P, z0 = -HALF + ROAD + j * P;
     const b = { i, j, x0, z0, x1: x0 + BLOCK, z1: z0 + BLOCK, type: PARKS[i + ',' + j] || 'city' };
@@ -244,7 +244,7 @@ export function buildWorld(scene, renderer) {
   const desert = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ map: sandMap, roughness: 1 }));
   desert.rotation.x = -Math.PI / 2; desert.position.y = -0.06; scene.add(desert);
   const edge = new Geo(), E = HALF + 2, ec = col('#a8907a');
-  edge.box(-E, 0, -E - 1, E, 1.1, -E, ec); edge.box(-E, 0, E, E, 1.1, E + 1, ec); edge.box(-E - 1, 0, -E, -E, 1.1, E, ec); edge.box(E, 0, -E, E + 1, 1.1, E, ec);
+  edge.box(-E, 0, FZ0 - 3, E, 1.6, FZ0 - 2, ec); edge.box(-E - 1, 0, FZ0 - 2, -E, 1.1, -E, ec); edge.box(E, 0, FZ0 - 2, E + 1, 1.1, -E, ec); edge.box(-E, 0, E, E, 1.1, E + 1, ec); edge.box(-E - 1, 0, -E, -E, 1.1, E, ec); edge.box(E, 0, -E, E + 1, 1.1, E, ec);
   scene.add(edge.mesh(plain));
 
   // the Nile with moving normal map (reflects the sky)
@@ -285,6 +285,7 @@ export function buildWorld(scene, renderer) {
   buildPlaces(scene, plain);
   placeTargets(scene);
   placeHides(scene, plain);
+  addTrafficLights();
   buildInstances(scene);
   updateDayNight(0, true);
 }
@@ -377,11 +378,21 @@ function buildPlaces(scene, plain) {
     for (let k = 0; k < 4; k++) props.palms.push([rr(mb.x0 + 5, mb.x1 - 5), rr(mb.z0 + 5, cz - 4)]);
   }
   buildHQ(scene, plain, blocks.find((b) => b.type === 'hq'));
-  buildFarm(scene, plain, 'hash', blocks.find((b) => b.type === 'farmH'));
-  buildFarm(scene, plain, 'coke', blocks.find((b) => b.type === 'farmC'));
-  buildFarm(scene, plain, 'shabu', blocks.find((b) => b.type === 'farmS'));
+  buildForest(scene, plain);
   for (const b of blocks.filter((b) => b.type === 'park')) {
-    for (let k = 0; k < 12; k++) props.palms.push([rr(b.x0 + 4, b.x1 - 4), rr(b.z0 + 4, b.z1 - 4)]);
+    for (let k = 0; k < 6; k++) props.palms.push([rr(b.x0 + 4, b.x1 - 4), rr(b.z0 + 4, b.z1 - 4)]);
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * TAU, r = rr(7.5, 10); props.trees.push([(b.x0 + b.x1) / 2 + Math.cos(a) * r, (b.z0 + b.z1) / 2 + Math.sin(a) * r, rr(0.8, 1.2), 0]); }
+    const g2 = new Geo(), cx2 = (b.x0 + b.x1) / 2, cz2 = (b.z0 + b.z1) / 2;
+    // paths, flower beds and hedges
+    g2.box(cx2 - 0.9, 0.26, b.z0 + SW, cx2 + 0.9, 0.28, b.z1 - SW, col('#d8c8a8')); g2.box(b.x0 + SW, 0.26, cz2 - 0.9, b.x1 - SW, 0.28, cz2 + 0.9, col('#d8c8a8'));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const fx = cx2 + sx * 6.5, fz = cz2 + sz * 6.5;
+      g2.box(fx - 1.6, 0.26, fz - 1.6, fx + 1.6, 0.45, fz + 1.6, col('#7a4a2a'));
+      for (let q = 0; q < 9; q++) g2.box(fx - 1.3 + (q % 3) * 1, 0.45, fz - 1.3 + Math.floor(q / 3) * 1, fx - 0.9 + (q % 3) * 1, 0.75, fz - 0.9 + Math.floor(q / 3) * 1, col(pick(['#ff5a7a', '#ffd23d', '#ff8a3d', '#c77dff', '#ffffff'])));
+      g2.box(cx2 + sx * 2.2 - 0.9, 0.26, cz2 + sz * 4 - 0.25, cx2 + sx * 2.2 + 0.9, 0.7, cz2 + sz * 4 + 0.25, col('#7a5a3a'));
+    }
+    for (const sz of [-1, 1]) g2.box(b.x0 + SW + 0.2, 0.26, (sz < 0 ? b.z0 + SW : b.z1 - SW - 0.7), cx2 - 1.2, 1.0, (sz < 0 ? b.z0 + SW + 0.7 : b.z1 - SW), col('#3f7a32'));
+    const m2 = g2.mesh(plain); m2.receiveShadow = true; m2.castShadow = true; scene.add(m2);
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
     const fnt = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.3, 0.7, 24), mat('#cdbfa8')); fnt.position.set(cx, 0.55, cz); fnt.castShadow = true; scene.add(fnt);
     const wtr = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 0.1, 24), new THREE.MeshStandardMaterial({ color: 0x2f7fa4, roughness: 0.05, metalness: 0.3 })); wtr.position.set(cx, 0.88, cz); scene.add(wtr);
@@ -637,6 +648,35 @@ function buildInstances(scene) {
   const setPalm = (p) => { dummy.position.set(p[0], 0.24, p[1]); dummy.scale.setScalar(p[2]); dummy.rotation.set(p[4], p[3], 0); };
   inst(trunk, mat('#7b5b3d'), pl, setPalm, true);
   inst(crown, mat('#3f7a35', { side: THREE.DoubleSide }), pl, setPalm, true);
+  // street trees on the sidewalks, clear of doors, hiding spots and lamps
+  const keepClear = G.targets.concat([G.safehouse, G.fence, G.market, G.hq], G.hides);
+  for (const b of G.blocks) {
+    if (b.type !== 'city') continue;
+    for (const f of [0.5]) for (const [x, z] of [[lerp(b.x0, b.x1, f), b.z0 + 1.1], [lerp(b.x0, b.x1, f), b.z1 - 1.1], [b.x0 + 1.1, lerp(b.z0, b.z1, f)], [b.x1 - 1.1, lerp(b.z0, b.z1, f)]]) {
+      if (keepClear.some((t) => Math.hypot(t.x - x, t.z - z) < 4)) continue;
+      props.trees.push([x, z, rr(0.75, 0.95), 1]);
+    }
+  }
+  const tTrunk = new THREE.CylinderGeometry(0.14, 0.22, 2.6, 7); tTrunk.translate(0, 1.3, 0);
+  const tTop = new THREE.IcosahedronGeometry(1.7, 1); tTop.scale(1, 0.85, 1); tTop.translate(0, 3.4, 0);
+  const setT = (t) => { dummy.position.set(t[0], t[3] ? 0.22 : 0.24, t[1]); dummy.scale.setScalar(t[2]); dummy.rotation.y = t[0] * 1.3; };
+  inst(tTrunk, mat('#6b4a2e'), props.trees, setT, true);
+  inst(tTop, mat('#ffffff', { flatShading: true }), props.trees, setT, true, () => col(pick(['#3f8f3a', '#4fa246', '#2f7a36', '#5aa83e', '#6bb04a'])));
+  // forest pines
+  const pT = new THREE.CylinderGeometry(0.18, 0.3, 3, 6); pT.translate(0, 1.5, 0);
+  const cones = []; for (let k = 0; k < 3; k++) { const c = new THREE.ConeGeometry(2.2 - k * 0.55, 3 - k * 0.4, 8); c.translate(0, 3 + k * 1.7, 0); cones.push(c); }
+  const pTop = mergeGeometries(cones);
+  const setP = (t) => { dummy.position.set(t[0], 0, t[1]); dummy.scale.setScalar(t[2]); dummy.rotation.y = t[0]; };
+  inst(pT, mat('#5a3e26'), props.pines, setP, true);
+  inst(pTop, mat('#ffffff', { flatShading: true }), props.pines, setP, true, () => col(pick(['#24603a', '#2d6e3c', '#1f5530', '#357a40'])));
+  // traffic lights: pole, head, and one lamp that shows the colour for its direction
+  const tp = new THREE.CylinderGeometry(0.09, 0.11, 3.6, 6); tp.translate(0, 1.8, 0);
+  const th = new THREE.BoxGeometry(0.42, 1.1, 0.42); th.translate(0, 3.9, 0);
+  const setTL = (t) => dummy.position.set(t[0], 0.22, t[1]);
+  inst(mergeGeometries([tp, th]), mat('#2a2c33', { roughness: 0.5 }), props.tlights, setTL, true);
+  const lamp = new THREE.SphereGeometry(0.26, 10, 8); lamp.translate(0, 3.9, 0);
+  dyn.tl = inst(lamp, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), props.tlights, setTL, false, () => col('#ff2a2a'));
+  dyn.tlList = props.tlights;
   // street lights (keep them clear of doors and markers)
   const spots = G.targets.concat([G.safehouse, G.fence, G.market, G.hq], G.hides);
   props.lights = props.lights.filter((l) => !G.blocks.some((b) => b.type !== 'city' && b.type !== 'park' && b.type !== 'safe' && b.type !== 'fence' && l[0] > b.x0 + 1 && l[0] < b.x1 - 1 && l[1] > b.z0 + 1 && l[1] < b.z1 - 1));
@@ -713,3 +753,109 @@ export function updateDayNight(dt, force = false) {
   if (dyn.waterNrm) dyn.waterNrm.offset.y = (G.time * 0.004) % 1;
 }
 const tmpV = new THREE.Vector3();
+
+// ---------------------------------------------------------------- traffic lights
+// every inner crossing runs a 20 s cycle: east-west green 8 s, amber 2 s, then north-south the same
+export function lightState(i, j, axis) {
+  const t = (G.time + ((i * 7 + j * 13) % 20)) % 20;
+  if (axis === 'x') return t < 8 ? 'g' : t < 10 ? 'y' : 'r';
+  return t >= 10 && t < 18 ? 'g' : t >= 18 ? 'y' : 'r';
+}
+export const hasLight = (i, j) => i >= 1 && j >= 1 && i <= NB - 1 && j <= NB - 1;
+function addTrafficLights() {
+  for (let i = 1; i < NB; i++) for (let j = 1; j < NB; j++) {
+    const x = roadC(i), z = roadC(j), o = ROAD / 2 + 0.9;
+    props.tlights.push([x - o, z + o, i, j, 'x'], [x + o, z - o, i, j, 'x'], [x - o, z - o, i, j, 'z'], [x + o, z + o, i, j, 'z']);
+  }
+}
+const TLC = { g: col('#2aff6a'), y: col('#ffc12a'), r: col('#ff2a2a') };
+export function updateLights() {
+  const im = dyn.tl; if (!im) return;
+  let ch = false;
+  dyn.tlList.forEach((t, k) => { const st = lightState(t[2], t[3], t[4]); if (t[5] !== st) { t[5] = st; im.setColorAt(k, TLC[st]); ch = true; } });
+  if (ch) im.instanceColor.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- the forest: a second area north of the city with a village and the farms
+const FARM_SPOT = { hash: [-110, -282], coke: [82, -282], shabu: [-14, -282] };
+function buildForest(scene, plain) {
+  const g = new Geo(), z0 = FZ0, z1 = -HALF;
+  const gm = rep(canvasTex(256, 256, (c) => noisePaint(c, 256, 256, '#4f7a34', 45, 12000, 3)));
+  gm.repeat.set(WORLD / 12, FD / 12);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD + 4, FD), new THREE.MeshStandardMaterial({ map: gm, roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(0, 0.01, (z0 + z1) / 2 - 2); ground.receiveShadow = true; scene.add(ground);
+  const road = col('#3d3c42'), dirt = col('#8a6a48');
+  // main road from the city into the forest, then a cross road to the three farms
+  g.box(-5, 0.0, -258, 5, 0.03, z1 + 6, road);
+  for (let z = -255; z < z1; z += 6) g.box(-0.15, 0.03, z, 0.15, 0.04, z + 3, col('#f2e6cc'));
+  g.box(-116, 0.0, -258, 116, 0.03, -246, dirt);
+  // village around the entrance: wooden houses with pitched roofs
+  const houses = [[-40, -205], [-62, -228], [-30, -232], [32, -206], [56, -224], [24, -230], [-64, -196], [66, -198]];
+  G.village = houses.map(([x, z]) => ({ x, z }));
+  for (const [x, z] of houses) {
+    const w = rr(7, 9), d = rr(6, 7.5), wc = col(pick(['#b07a4a', '#9a6a40', '#c48a58', '#d8c09a'])), rc = col(pick(['#8a2f2a', '#5a3a2a', '#3a4a5a']));
+    g.box(x - w / 2, 0, z - d / 2, x + w / 2, 3, z + d / 2, wc);
+    for (let k = 0; k < 6; k++) { const t = k / 6; g.box(x - w / 2 - 0.3, 3 + t * 2, z - d / 2 - 0.3 + t * d / 2, x + w / 2 + 0.3, 3.3 + t * 2, z + d / 2 + 0.3 - t * d / 2, rc); }
+    g.box(x - 0.6, 0, z + d / 2, x + 0.6, 2.1, z + d / 2 + 0.05, col('#3a2414'));
+    for (const sx of [-1, 1]) g.box(x + sx * w / 4 - 0.5, 1.2, z + d / 2, x + sx * w / 4 + 0.5, 2.1, z + d / 2 + 0.05, col('#ffe2a0'));
+    G.colliders.push({ x0: x - w / 2, z0: z - d / 2, x1: x + w / 2, z1: z + d / 2, h: 4 });
+  }
+  const m = g.mesh(plain); m.receiveShadow = true; m.castShadow = true; scene.add(m);
+  addSign(scene, 'غابة النيل', '#2f5a2a', '#fff', 8, 3.2, z1 - 4, 0, 4);
+  // farms in clearings
+  for (const k of ['hash', 'coke', 'shabu']) { const [x, z] = FARM_SPOT[k]; buildFarm(scene, plain, k, { x0: x, z0: z, x1: x + BLOCK, z1: z + BLOCK }); }
+  // trees everywhere else
+  const clear = (x, z) => {
+    if (z > z1 - 5) return false;
+    if (Math.abs(x) < 9 && z > -262) return false;
+    if (Math.abs(z + 252) < 10 && Math.abs(x) < 122) return false;
+    for (const [fx, fz] of Object.values(FARM_SPOT)) if (x > fx - 5 && x < fx + BLOCK + 5 && z > fz - 5 && z < fz + BLOCK + 5) return false;
+    for (const h of houses) if (Math.abs(x - h[0]) < 9 && Math.abs(z - h[1]) < 8) return false;
+    if (Math.abs(x - 8) < 4 && Math.abs(z - (z1 - 4)) < 3) return false;
+    return true;
+  };
+  for (let n = 0, tries = 0; n < 520 && tries < 6000; tries++) {
+    const x = rr(-HALF + 2, HALF - 2), z = rr(z0 + 2, z1 - 6);
+    if (!clear(x, z)) continue;
+    if (R() < 0.75) props.pines.push([x, z, rr(0.85, 1.35)]); else props.trees.push([x, z, rr(1, 1.4), 0]);
+    G.colliders.push({ x0: x - 0.35, z0: z - 0.35, x1: x + 0.35, z1: z + 0.35, h: 6 });
+    n++;
+  }
+}
+
+// ---------------------------------------------------------------- police checkpoints (كماين)
+export function buildCheckpoints(scene, carModel) {
+  G.posts = [];
+  const spots = [];
+  const used = new Set();
+  while (spots.length < 3) {
+    const j = ri(1, NB - 1), i = ri(0, NB - 1), key = i + ',' + j; if (used.has(key)) continue; used.add(key);
+    spots.push({ x: (roadC(i) + roadC(i + 1)) / 2, z: roadC(j), axis: 'x' });
+  }
+  spots.push({ x: 0, z: -HALF - 26, axis: 'z' });
+  const g = new Geo();
+  for (const s of spots) {
+    const ax = s.axis === 'x';
+    // striped barriers on both edges of the road, lanes left open
+    for (const side of [-1, 1]) {
+      const o = side * (ROAD / 2 - 0.7);
+      for (let k = 0; k < 4; k++) {
+        const along = -1.8 + k * 0.9, cc = k % 2 ? col('#ffffff') : col('#e02a2a');
+        if (ax) g.box(s.x + along, 0.6, s.z + o - 0.1, s.x + along + 0.9, 0.95, s.z + o + 0.1, cc);
+        else g.box(s.x + o - 0.1, 0.6, s.z + along, s.x + o + 0.1, 0.95, s.z + along + 0.9, cc);
+      }
+      for (const along of [-1.6, 1.6]) { if (ax) g.box(s.x + along - 0.06, 0, s.z + o - 0.06, s.x + along + 0.06, 0.95, s.z + o + 0.06, col('#555')); else g.box(s.x + o - 0.06, 0, s.z + along - 0.06, s.x + o + 0.06, 0.95, s.z + along + 0.06, col('#555')); }
+      if (ax) G.colliders.push({ x0: s.x - 1.8, z0: s.z + o - 0.15, x1: s.x + 1.8, z1: s.z + o + 0.15, h: 1 });
+      else G.colliders.push({ x0: s.x + o - 0.15, z0: s.z - 1.8, x1: s.x + o + 0.15, z1: s.z + 1.8, h: 1 });
+    }
+    // cones leading in
+    for (let k = 1; k <= 3; k++) for (const d of [-1, 1]) { const cx = ax ? s.x + d * (2.5 + k * 2) : s.x + (ROAD / 2 - 1.6 - k * 0.3), cz = ax ? s.z + (ROAD / 2 - 1.6 - k * 0.3) : s.z + d * (2.5 + k * 2); const cn = new THREE.Mesh(CONE, CONE_M); cn.position.set(cx, 0.35, cz); scene.add(cn); }
+    // a parked police car next to it
+    const car = carModel(); const cx = ax ? s.x + 7 : s.x - (ROAD / 2 - 1.4), cz = ax ? s.z - (ROAD / 2 - 1.4) : s.z + 7;
+    car.position.set(cx, 0, cz); car.rotation.y = ax ? 0 : -Math.PI / 2; scene.add(car);
+    G.colliders.push(ax ? { x0: cx - 2.3, z0: cz - 1, x1: cx + 2.3, z1: cz + 1, h: 1.5 } : { x0: cx - 1, z0: cz - 2.3, x1: cx + 1, z1: cz + 2.3, h: 1.5 });
+    G.posts.push({ x: s.x, z: s.z, axis: s.axis, cops: [], checked: false, carG: car });
+  }
+  scene.add(g.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })));
+}
+const CONE = new THREE.ConeGeometry(0.25, 0.7, 10), CONE_M = new THREE.MeshStandardMaterial({ color: 0xff6a1a });

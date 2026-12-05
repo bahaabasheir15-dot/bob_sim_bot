@@ -1,8 +1,8 @@
 // Cars: models, traffic, parked cars, player driving, police cars.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G, R, rr, ri, pick, clamp, lerp, TAU, angDiff, damp, NB, HALF, ROAD, P, BLOCK, roadC, collide, los, NAV, fieldDir } from './core.js';
-import { mat, canvasTex, glowTex } from './world.js';
+import { G, R, rr, ri, pick, clamp, lerp, TAU, angDiff, damp, NB, HALF, ROAD, P, BLOCK, roadC, collide, los, NAV, fieldDir, FZ0 } from './core.js';
+import { mat, canvasTex, glowTex, lightState, hasLight } from './world.js';
 import { Snd } from './audio.js';
 import { knock, hurtCop, spawnCop, makeHuman, animHuman } from './actors.js';
 
@@ -131,7 +131,7 @@ function spawnTraffic(far = false) {
     if (G.cars.some((o) => Math.hypot(o.x - x, o.z - z) < 9)) continue;
     const h = axis === 'x' ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     const car = newCar('traffic', x, z, h, R() < 0.35 ? 'taxi' : null);
-    Object.assign(car, { axis, dir, lane, vmax: rr(8, 12), v: 0 });
+    Object.assign(car, { axis, dir, lane, road, vmax: rr(8, 12), v: 0 });
     return car;
   }
   return null;
@@ -399,16 +399,27 @@ function updateTraffic(c, dt) {
   if (!block) for (const o of G.cars) { if (o !== c && check(o.x, o.z)) { block = true; break; } }
   if (!block) for (const k of G.civs) if (k.h.down <= 0 && check(k.h.g.position.x, k.h.g.position.z)) { block = true; break; }
   if (!block) for (const k of G.cops) if (!k.dead && check(k.h.g.position.x, k.h.g.position.z)) { block = true; break; }
-  if (block) { c.wait += dt; if (c.wait > 3 && !pBlock) block = false; if (pBlock && c.wait > 1.2 && c.honkT <= 0) { Snd.honk(c.x, c.z); c.honkT = 4; } }
+  // traffic lights: stop at the line on red (and on amber if there is room)
+  let red = false;
+  if (!block && c.road >= 1 && c.road <= NB - 1) {
+    const s0 = c.axis === 'x' ? c.x : c.z, u = (s0 + HALF - ROAD / 2) / P;
+    const kn = c.dir > 0 ? Math.floor(u) + 1 : Math.ceil(u) - 1;
+    const stop = roadC(kn) - c.dir * (ROAD / 2 + 1.4), dist = (stop - s0) * c.dir;
+    if (dist > -0.5 && dist < 8) {
+      const i = c.axis === 'x' ? kn : c.road, j = c.axis === 'x' ? c.road : kn;
+      if (hasLight(i, j)) { const st = lightState(i, j, c.axis); if (st === 'r' || (st === 'y' && dist > 2.5)) { block = true; red = true; } }
+    }
+  }
+  if (block) { c.wait += dt; if (c.wait > 3 && !pBlock && !red) block = false; if (pBlock && c.wait > 1.2 && c.honkT <= 0) { Snd.honk(c.x, c.z); c.honkT = 4; } }
   else c.wait = 0;
   c.honkT -= dt;
   c.v = lerp(c.v, block ? 0 : c.vmax, damp(block ? 6 : 1.5, dt));
   c.braking = block && c.v > 0.5;
   if (c.axis === 'x') c.x += c.dir * c.v * dt; else c.z += c.dir * c.v * dt;
   const s = c.axis === 'x' ? c.x : c.z;
-  if (s > HALF + 25 || s < -HALF - 25) {
+  if (s > HALF + 25 || s < (c.axis === 'z' ? -HALF - 3 : -HALF - 25)) {
     // leave the map and come back from the other edge
-    if (c.axis === 'x') c.x = -c.dir * (HALF + 24); else c.z = -c.dir * (HALF + 24);
+    if (c.axis === 'x') c.x = -c.dir * (HALF + 24); else c.z = c.dir > 0 ? -HALF - 2 : HALF + 24;
   }
 }
 
@@ -462,7 +473,7 @@ export function updateCars(dt) {
   const n = G.night, blink = Math.floor(G.time * 7) % 2;
   let nearestPolice = null, npd = 1e9;
   for (const c of G.cars) {
-    if (c.kind !== 'traffic') { c.x = clamp(c.x, -HALF - 30, HALF + 30); c.z = clamp(c.z, -HALF - 30, HALF + 30); }
+    if (c.kind !== 'traffic') { c.x = clamp(c.x, -HALF - 30, HALF + 30); c.z = clamp(c.z, FZ0 - 2, HALF + 30); }
     place(c);
     const parts = c.g.userData.parts;
     const lit = c.kind === 'traffic' || c.kind === 'player' || c.kind === 'police';

@@ -7,12 +7,12 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
-import { buildWorld, updateDayNight, marker } from './world.js';
-import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember } from './actors.js';
-import { spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
+import { buildWorld, updateDayNight, marker, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
+import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop } from './actors.js';
+import { makeCarModel, spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
 import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
 import { updateFX } from './weapons.js';
 
@@ -151,11 +151,20 @@ function hurtFlash() { ui.hurt.classList.add('on'); setTimeout(() => ui.hurt.cla
 let mapBase = null;
 const MAP_SPAN = 150; // metres across the minimap
 function buildMapBase() {
-  const size = 640, c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), s = size / WORLD;
-  g.fillStyle = '#3a3654'; g.fillRect(0, 0, size, size);
+  const size = 640, s = size / WORLD, c = document.createElement('canvas'); c.width = size; c.height = Math.round((WORLD + FD) * s);
+  const g = c.getContext('2d');
+  g.fillStyle = '#3a3654'; g.fillRect(0, 0, c.width, c.height);
+  // forest (north): dark green, roads and village
+  g.fillStyle = '#2f5a2e'; g.fillRect(0, 0, size, FD * s);
+  g.fillStyle = '#6a6470'; g.fillRect((HALF - 5) * s, (-258 - FZ0) * s, 10 * s, (FD - 258 + HALF + 166) * s);
+  g.fillStyle = '#8a6a48'; g.fillRect((HALF - 116) * s, (-258 - FZ0) * s, 232 * s, 12 * s);
+  g.fillStyle = '#b08a5a'; for (const v of G.village || []) g.fillRect((v.x + HALF - 4) * s, (v.z - FZ0 - 3.5) * s, 8 * s, 7 * s);
+  for (const k of Object.keys(G.farms)) { const b = G.farms[k].block; g.fillStyle = k === 'shabu' ? '#6a6a78' : '#4f8a2a'; g.fillRect((b.x0 + HALF) * s, (b.z0 - FZ0) * s, BLOCK * s, BLOCK * s); }
+  g.save(); g.translate(0, FD * s);
   for (const b of G.blocks) { g.fillStyle = b.type === 'city' ? '#8c84a0' : b.type === 'market' ? '#7a6248' : b.type === 'hq' ? '#7a4a48' : b.type === 'farmS' ? '#6a6a78' : b.type === 'farmH' || b.type === 'farmC' ? '#4f7a2a' : '#5f9a48'; g.fillRect((b.x0 + HALF) * s, (b.z0 + HALF) * s, BLOCK * s, BLOCK * s); }
   g.fillStyle = '#c4bcd6';
   for (const b of G.buildings) g.fillRect((b.x0 + HALF) * s + 1, (b.z0 + HALF) * s + 1, (b.x1 - b.x0) * s - 2, (b.z1 - b.z0) * s - 2);
+  g.restore();
   mapBase = c;
 }
 function mapIcons() {
@@ -165,6 +174,7 @@ function mapIcons() {
   for (const k of Object.keys(DRUGS)) L.push({ q: G.farms[k].a, t: FARM_ICON[k], dim: !S().biz[k].own });
   if (Math.hypot(G.stash.x - G.player.pos.x, G.stash.z - G.player.pos.z) < 45) L.push({ q: G.stash, t: 'stash', small: true }, { q: G.office, t: 'office', small: true }, { q: G.garageQ, t: 'garage', small: true });
   if (G.waypoint) L.push({ q: G.waypoint, t: 'way' });
+  for (const q of G.posts || []) L.push({ q, t: 'post' });
   for (const h of G.hides) if (G.wanted > 0 || Math.hypot(h.x - G.player.pos.x, h.z - G.player.pos.z) < 40) L.push({ q: h, t: 'hide', small: true });
   if (sellable() > 0) for (const b of G.buyers) if (b.leaving <= 0) L.push({ q: b, t: 'buyer' });
   return L;
@@ -186,7 +196,7 @@ function drawMap(dt) {
   g.fillStyle = '#2a2740'; g.fillRect(0, 0, size, size);
   g.save(); g.translate(c, c); g.rotate(rot); g.translate(-p.pos.x * k, -p.pos.z * k);
   const bs = (WORLD * k) / mapBase.width;
-  g.drawImage(mapBase, -HALF * k, -HALF * k, mapBase.width * bs, mapBase.height * bs);
+  g.drawImage(mapBase, -HALF * k, FZ0 * k, mapBase.width * bs, mapBase.height * bs);
   if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.9)'; g.lineWidth = size / 45; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k))); g.stroke(); }
   if (G.wanted > 0) { g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = size / 70; g.beginPath(); g.arc(G.lastKnown.x * k, G.lastKnown.y * k, 30 * k, 0, TAU); g.stroke(); }
   g.restore();
@@ -217,6 +227,61 @@ function drawMap(dt) {
   g.fillText('N', c + ((nx - c) / nd) * rr2, c + ((ny - c) / nd) * rr2);
 }
 
+// ---------------------------------------------------------------- checkpoints: cops stop you and look in the car
+function updatePosts(dt) {
+  const p = G.player, s = S();
+  for (const q of G.posts) {
+    q.cops = q.cops.filter((c) => G.cops.includes(c) && !c.dead);
+    const d = Math.hypot(q.x - p.pos.x, q.z - p.pos.z);
+    // man the post again when you are away and calm
+    if (q.cops.length < 2 && G.wanted === 0 && (d > 70 || !q.init)) {
+      q.init = true;
+      for (const side of [-1, 1]) {
+        if (q.cops.length >= 2) break;
+        const o = side * (ROAD / 2 - 1.6), x = q.axis === 'x' ? q.x + side * 1.2 : q.x + o, z = q.axis === 'x' ? q.z + o : q.z + side * 1.2;
+        const c = spawnCop(x, z, 'post'); c.post = q; c.face = q.axis === 'x' ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2); q.cops.push(c);
+      }
+    }
+    if (d > 26) { q.checked = false; continue; }
+    if (q.checked || G.wanted > 0 || !q.cops.some((c) => c.state === 'post')) continue;
+    if (d > (p.car ? 8 : 3.5)) continue;
+    q.checked = true;
+    const hot = s.goods + carriedDrugs() > 0, guns = Object.values(s.guns).some(Boolean) && p.weapon;
+    if (p.car) {
+      const sp = Math.abs(p.car.fwd) * 3.6;
+      if (sp > 35) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(2, 'كسرت الكمين! البوليس وراك', 4); continue; }
+      toast('كمين! العسكري بيبص في العربية...', 'bad');
+      setTimeout(() => {
+        if (G.state !== 'play' || G.wanted > 0) return;
+        if (hot && R() < 0.6) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(2, 'لقوا البضاعة في العربية!', 3); }
+        else if (p.loot > 0 && R() < 0.35) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'لقوا فلوس مسروقة في الشنطة!', 3); }
+        else toast('"عدّي يا باشا"', 'good');
+      }, 1300);
+    } else {
+      if (hot && R() < 0.4) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'العسكري فتّشك ولقى البضاعة!', 3); }
+      else if (guns && R() < 0.5) { G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'العسكري شاف السلاح معاك!', 3); }
+      else toast('العسكري بصلك وسابك تعدّي', 'good');
+    }
+  }
+}
+// running a red light in front of the police
+let inCross = null;
+function checkRedLight() {
+  const p = G.player, c = p.car; if (!c) { inCross = null; return; }
+  const i = Math.round((c.x + HALF - ROAD / 2) / P), j = Math.round((c.z + HALF - ROAD / 2) / P);
+  const inside = Math.abs(c.x - roadC(i)) < ROAD / 2 && Math.abs(c.z - roadC(j)) < ROAD / 2 && hasLight(i, j);
+  const key = inside ? i + ',' + j : null;
+  if (key && key !== inCross && Math.abs(c.fwd) > 6) {
+    const axis = Math.abs(c.vx) > Math.abs(c.vz) ? 'x' : 'z';
+    if (lightState(i, j, axis) === 'r') {
+      const seen = G.cops.some((k) => !k.dead && Math.hypot(k.h.g.position.x - c.x, k.h.g.position.z - c.z) < 35 && los(k.h.g.position.x, k.h.g.position.z, c.x, c.z)) || G.cars.some((o) => o.kind === 'police' && Math.hypot(o.x - c.x, o.z - c.z) < 50);
+      if (seen && G.wanted === 0) { G.lastKnown.set(c.x, c.z); setWanted(1, 'قطعت الإشارة قدام البوليس!', 5); }
+      else if (!seen) toast('قطعت الإشارة الحمرا!');
+    }
+  }
+  inCross = key;
+}
+
 // GPS: an L-shaped route along the streets from you to the waypoint
 const nearRoad = (v) => roadC(clamp(Math.round((v + HALF - 6) / (WORLD - 12) * NB), 0, NB));
 function routePts() {
@@ -229,14 +294,14 @@ function routePts() {
 let wayMark = null;
 function setWaypoint(x, z) {
   if (x === null) { G.waypoint = null; if (wayMark) { wayMark.beam.visible = wayMark.ring.visible = false; } return; }
-  G.waypoint = { x: clamp(x, -HALF + 2, HALF - 2), z: clamp(z, -HALF + 2, HALF - 2) };
+  G.waypoint = { x: clamp(x, -HALF + 2, HALF - 2), z: clamp(z, FZ0 + 2, HALF - 2) };
   if (!wayMark) wayMark = marker(scene, 0, 0, 0xffe14a, 1.2);
   wayMark.beam.position.x = wayMark.ring.position.x = G.waypoint.x; wayMark.beam.position.z = wayMark.ring.position.z = G.waypoint.z;
   wayMark.beam.visible = wayMark.ring.visible = true;
 }
 // full-screen map: drag to move, pinch / buttons to zoom, tap to put a waypoint
 const bmC = $('bmap'), bmG = bmC.getContext('2d'), BM = { x: 0, z: 0, s: 1, ptrs: new Map(), down: null, pinch: 0 };
-const PLACE_NAME = { hq: 'المقر', safe: 'المخبأ', fence: 'التاجر', market: 'السوق السودة', farmH: 'الحشيش', farmC: 'الكوكايين', farmS: 'معمل الشابو', way: 'العلامة' };
+const PLACE_NAME = { forest: 'غابة النيل', post: 'كمين', hq: 'المقر', safe: 'المخبأ', fence: 'التاجر', market: 'السوق السودة', farmH: 'الحشيش', farmC: 'الكوكايين', farmS: 'معمل الشابو', way: 'العلامة' };
 function bmFit() { const r = Math.min(2, devicePixelRatio || 1); bmC.width = innerWidth * r; bmC.height = innerHeight * r; BM.min = Math.min(bmC.width, bmC.height) / WORLD * 0.9; BM.s = clamp(BM.s, BM.min, BM.min * 8); }
 function openBigMap() {
   if (G.state !== 'play') return;
@@ -247,10 +312,10 @@ const bmToWorld = (sx, sy) => [BM.x + (sx - bmC.width / 2) / BM.s, BM.z + (sy - 
 function drawBigMap() {
   if (!mapBase) buildMapBase();
   const g = bmG, W = bmC.width, H = bmC.height, s = BM.s, d = Math.min(2, devicePixelRatio || 1);
-  BM.x = clamp(BM.x, -HALF, HALF); BM.z = clamp(BM.z, -HALF, HALF);
+  BM.x = clamp(BM.x, -HALF, HALF); BM.z = clamp(BM.z, FZ0, HALF);
   const M = (x, z) => [W / 2 + (x - BM.x) * s, H / 2 + (z - BM.z) * s];
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1b1930'; g.fillRect(0, 0, W, H);
-  const [ox, oy] = M(-HALF, -HALF); g.imageSmoothingEnabled = true; g.drawImage(mapBase, ox, oy, WORLD * s, WORLD * s);
+  const [ox, oy] = M(-HALF, FZ0); g.imageSmoothingEnabled = true; g.drawImage(mapBase, ox, oy, WORLD * s, (WORLD + FD) * s);
   if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.95)'; g.lineWidth = Math.max(4 * d, 3.5 * s); g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); pts.forEach(([x, z], i) => { const [X, Y] = M(x, z); i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke(); }
   if (G.wanted > 0) { const [X, Y] = M(G.lastKnown.x, G.lastKnown.y); g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = 3 * d; g.beginPath(); g.arc(X, Y, 30 * s, 0, TAU); g.stroke(); }
   const sz = clamp(9 * s, 22 * d, 40 * d);
@@ -1016,6 +1081,7 @@ function frame() {
     if (p.downed) { updateDowned(dt); if (G.state !== 'play') return; }
     else if (p.hidden) { p.vel.set(0, 0, 0); }
     else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
+    updateLights(); updatePosts(dt); checkRedLight(dt);
     updateHQ(dt); updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
     // gang HQ business income: per game hour (25 s)
     if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
@@ -1091,6 +1157,7 @@ async function boot() {
   spawnOfficeNPC();
   for (const k of Object.keys(DRUGS)) for (const q of [G.farms[k].a, G.farms[k].b]) Object.assign(q, marker(scene, q.x, q.z, q.color, 0.7));
   G.garageQ = { x: G.garage.px, z: G.garage.pz };
+  buildCheckpoints(scene, () => makeCarModel('police', '#f3f3f3'));
   buildNav(); await step(70);
   makePlayer(); spawnCivs(32); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
