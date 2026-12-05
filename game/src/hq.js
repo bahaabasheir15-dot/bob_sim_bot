@@ -1,6 +1,6 @@
 // Gang HQ life: the sliding gate, the walk-in house, garage auto-parking, your own car, paid guards, and the drug farms.
 import { G, R, rr, pick, clamp, lerp, damp, angLerp, los, groundY, collide, persist, MY_CARS, DRUGS, DIST_CUT, DIST_SEC } from './core.js';
-import { makeHuman, holdInHand, makeGun, animHuman } from './actors.js';
+import { makeHuman, holdInHand, makeGun, animHuman, pose } from './actors.js';
 import { spawnOwnedCar, removeOwnedCar } from './vehicles.js';
 import { setFarmGrowth } from './world.js';
 import { Snd } from './audio.js';
@@ -217,13 +217,13 @@ function animWorkers(dt) {
   for (const L of Object.values(workers)) for (const w of L) {
     if (Math.hypot(w.h.g.position.x - G.player.pos.x, w.h.g.position.z - G.player.pos.z) > 70) continue;
     animHuman(w.h, 0, dt); w.t += dt;
-    w.h.spine.rotation.x = 0.5 + Math.sin(w.t * 2) * 0.15; w.h.armR.rotation.x = -0.9 + Math.sin(w.t * 4) * 0.5; w.h.armL.rotation.x = -0.6;
+    pose(w.h, 'work', w.t);
   }
 }
 let distT = 0;
 export function updateHQ(dt) {
   distT -= dt; if (distT <= 0) { distT = 1; if (distRun() > 0) persist(); }
   animWorkers(dt);
-  if (G.officeNPC) { animHuman(G.officeNPC, 0, dt); G.officeNPC.head.rotation.y = Math.sin(G.time * 0.5) * 0.5; }
+  if (G.officeNPC) { animHuman(G.officeNPC, 0, dt); pose(G.officeNPC, 'look', G.time * 0.5); }
   updateGate(dt); updateHouse(); updateGarage(dt); updateGuards(dt); updateFarms(dt);
 }

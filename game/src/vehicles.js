@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { G, R, rr, ri, pick, clamp, lerp, TAU, angDiff, damp, NB, HALF, ROAD, P, BLOCK, roadC, collide, los, NAV, fieldDir, FZ0 } from './core.js';
 import { mat, canvasTex, glowTex, lightState, hasLight } from './world.js';
 import { Snd } from './audio.js';
-import { knock, hurtCop, spawnCop, makeHuman, animHuman } from './actors.js';
+import { knock, hurtCop, spawnCop, makeHuman, animHuman, pose } from './actors.js';
 
 // ---------------------------------------------------------------- models
 function shapeGeo(pts, depth, bevel) {
@@ -229,7 +229,7 @@ function updateRunners(dt) {
     const p = r.h.g.position; p.x += (r.ax / d) * sp * dt; p.z += (r.az / d) * sp * dt;
     const o = { x: p.x, z: p.z }; if (collide(o, 0.4)) { const t = r.ax; r.ax = -r.az; r.az = t; } p.x = o.x; p.z = o.z;
     r.h.g.rotation.y = Math.atan2(r.ax, r.az);
-    animHuman(r.h, sp, dt); r.h.armL.rotation.x = -2.6; r.h.armR.rotation.x = -2.6;
+    animHuman(r.h, sp, dt); pose(r.h, 'handsUp');
     if (r.t <= 0) { G.scene.remove(r.h.g); runners.splice(runners.indexOf(r), 1); }
   }
 }

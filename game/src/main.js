@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
+import { loadChars } from './chars.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -17,7 +18,7 @@ import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
-import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop } from './actors.js';
+import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop, pose } from './actors.js';
 import { makeCarModel, spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
 import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
 import { updateFX } from './weapons.js';
@@ -542,7 +543,7 @@ function updatePlayer(dt) {
   p.h.g.position.copy(p.pos); p.h.g.rotation.y = p.yaw;
   const step = animHuman(p.h, spd, dt, !!p.weapon && p.aimT > 0);
   if (step) Snd.step(p.pos.x, p.pos.z, p.sprinting, groundY(p.pos.x, p.pos.z) > 0);
-  if (p.robTarget || p.pickCar) { p.h.armL.rotation.x = -1.3 + Math.sin(G.time * 18) * 0.2; p.h.armR.rotation.x = -1.3 - Math.sin(G.time * 18) * 0.2; }
+  if (p.robTarget || p.pickCar) pose(p.h, 'grab');
   p.bag.visible = p.loot > 0;
   const f = 0.7 + 0.6 * (p.loot / capNow()); p.bag.scale.set(0.4 * f, 0.42 * f, 0.2 * f);
 }
@@ -1608,7 +1609,7 @@ async function boot() {
   const bar = $('loadBar'), step = (v) => { bar.style.width = v + '%'; return new Promise((r) => setTimeout(r, 20)); };
   try { await Promise.race([Promise.all([document.fonts.load('900 54px Cairo', 'كشك'), document.fonts.load('900 54px Cairo', 'ATM')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* ignore */ }
   await step(10);
-  await loadKit(); await step(20);
+  await Promise.all([loadKit(), loadChars()]); await step(20);
   buildWorld(scene, renderer); await step(55);
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) Object.assign(q, marker(scene, q.x, q.z, q.color));
   Object.assign(G.stash, marker(scene, G.stash.x, G.stash.z, G.stash.color, 0.6)); G.stash.beam.visible = false;
@@ -1632,4 +1633,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

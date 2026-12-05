@@ -38,7 +38,7 @@ function inkMat(w) {
   inkCache[w] = m;
   return m;
 }
-function addInk(o, w) {
+export function addInk(o, w) {
   let ink;
   if (o.isSkinnedMesh) { ink = new THREE.SkinnedMesh(o.geometry, inkMat(w)); ink.bind(o.skeleton, o.bindMatrix); }
   else ink = new THREE.Mesh(o.geometry, inkMat(w));

@@ -6,6 +6,7 @@ import { mat, canvasTex } from './world.js';
 import { Snd } from './audio.js';
 import { buildHuman } from './humans.js';
 import { outfitOpts } from './progress.js';
+import { hasChars, makeCharacter, play, socket, handSocket, armPose, layArms } from './chars.js';
 
 // ---------------------------------------------------------------- people: one skinned mesh per person
 // Every body part is rigidly bound to one bone, so a whole person is a single draw call with real joints
@@ -67,6 +68,7 @@ function partGeo([geo, c, bone, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0]) {
   return g;
 }
 export function makeHuman(o) {
+  if (hasChars()) return makeCharHuman(o);
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   if (o.socks && !o.legs) { o.legs = o.socks; o.hem = 0.45; }
   const { mesh, bones } = buildHuman(o);
@@ -74,9 +76,82 @@ export function makeHuman(o) {
   bones[2].scale.setScalar(1.22); // cartoon proportions: a bigger head
   return { g, body, mesh, bones, spine: bones[1], head: bones[2], legL: bones[3], legR: bones[4], kneeL: bones[5], kneeR: bones[6], armL: bones[7], armR: bones[8], elbowL: bones[9], elbowR: bones[10], phase: R() * TAU, robe: !!(o.robe || o.skirt), down: 0, stepT: 0 };
 }
+
+// ---- the same person made of the Quaternius character (skinned body + animation clips)
+const HAIR_M = ['Hair_Buzzed', 'Hair_SimpleParted', 'Hair_SimpleParted'], HAIR_F = ['Hair_Long', 'Hair_Buns', 'Hair_BuzzedFemale'];
+function makeCharHuman(o) {
+  const female = !!o.female;
+  let hair = female ? (o.longHair ? 'Hair_Long' : pick(HAIR_F)) : pick(HAIR_M), hairColor = o.hair || '#1b130d';
+  if (o.scarf) { hair = 'Hair_Long'; hairColor = o.scarf; } // a head scarf: the long hair in the scarf's colour
+  if (o.kufi || o.cap || o.police) hair = female ? hair : 'Hair_Buzzed';
+  const c = makeCharacter({
+    female, skin: o.skin, shirt: o.robe || o.jacket || o.shirt, pants: o.skirt || o.pants || o.legs, shoes: o.shoes,
+    sleeves: !o.shortSleeve || !!o.robe || !!o.jacket, shorts: false, robe: !!(o.robe || o.skirt), hair, hairColor,
+    beard: !female && !!(o.beard || o.stubble || o.mustache), shadow: o.shadow,
+  });
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.add(c.root);
+  // sockets in the old people's spaces: head (bone at the neck, 1.22 scale), chest (0.2 above the hips), hand
+  const head = socket(c, 'Head', [0, -0.06, 0.01], 0.95), spine = socket(c, 'spine_03', [0, -0.15, 0]), hand = handSocket(c);
+  const dummy = () => new THREE.Object3D();
+  const cap = o.cap || (o.police ? '#14161f' : null);
+  if (cap) {
+    const ct = new THREE.Mesh(GEO.capTop, mat(cap, { roughness: 0.8 })); ct.position.set(0, 0.245, -0.005); ct.scale.set(1.02, 0.75, 1.1); head.add(ct);
+    const br = new THREE.Mesh(GEO.brim, mat(cap, { roughness: 0.8 })); br.position.set(0, 0.225, 0.13); head.add(br);
+    if (o.police) { const bd = new THREE.Mesh(GEO.box, mat('#e8c14a', { metalness: 0.6, roughness: 0.4 })); bd.scale.set(0.05, 0.04, 0.02); bd.position.set(0, 0.27, 0.125); head.add(bd); }
+  } else if (o.kufi) { const k = new THREE.Mesh(GEO.capTop, mat(o.kufi, { roughness: 0.9 })); k.position.set(0, 0.25, -0.01); k.scale.set(0.98, 0.9, 1.05); head.add(k); }
+  if (o.badge) { const bd = new THREE.Mesh(GEO.box, mat(o.badge, { metalness: 0.6, roughness: 0.4 })); bd.scale.set(0.06, 0.07, 0.02); bd.position.set(-0.09, 0.17, 0.13); spine.add(bd); }
+  return { g, body, char: c, mesh: c.mesh, bones: c.bones, spine, head, handR: hand, elbowR: hand, elbowL: hand, armL: dummy(), armR: dummy(), legL: dummy(), legR: dummy(), kneeL: dummy(), kneeR: dummy(),
+    phase: R() * TAU, robe: !!(o.robe || o.skirt), down: 0, stepT: 0, aimW: 0, poseClip: null, far: 0 };
+}
+// named poses for people standing still or busy (old procedural people bend their arms instead)
+export function pose(h, kind, t = G.time) {
+  if (h.char) {
+    const clip = { handsUp: null, guard: 'Pistol_Idle_Loop', dealer: 'Pistol_Idle_Loop', talk: 'Idle_Talking_Loop', work: 'PickUp_Table', grab: 'Interact' }[kind];
+    if (clip) { h.poseClip = clip; play(h.char, clip, 0.3); }
+    return;
+  }
+  if (kind === 'handsUp') { h.armL.rotation.x = -2.6; h.armR.rotation.x = -2.6; }
+  else if (kind === 'dealer') { h.armL.rotation.x = -0.5; h.elbowL.rotation.x = -0.9; h.armR.rotation.x = -0.3; h.elbowR.rotation.x = -1.6; h.armR.rotation.z = -0.5; h.head.rotation.y = Math.sin(h.phase * 0.4) * 0.5; }
+  else if (kind === 'guard') { h.armR.rotation.x = -0.7; h.elbowR.rotation.x = -0.9; h.armL.rotation.x = -0.6; h.elbowL.rotation.x = -1.2; }
+  else if (kind === 'talk') { h.armL.rotation.x = -0.3; h.elbowL.rotation.x = -1.4; h.armR.rotation.x = -0.3; h.elbowR.rotation.x = -1.4; h.head.rotation.y = Math.sin(t) * 0.7; }
+  else if (kind === 'work') { h.spine.rotation.x = 0.5 + Math.sin(t * 2) * 0.15; h.armR.rotation.x = -0.9 + Math.sin(t * 4) * 0.5; h.armL.rotation.x = -0.6; }
+  else if (kind === 'grab') { h.armL.rotation.x = -1.3 + Math.sin(t * 18) * 0.2; h.armR.rotation.x = -1.3 - Math.sin(t * 18) * 0.2; }
+  else if (kind === 'look') h.head.rotation.y = Math.sin(t) * 0.5;
+}
 // attach an object to the hand (objects are modelled relative to the shoulder, hand ~0.62 below it)
-export function holdInHand(h, obj, left = false) { (left ? h.elbowL : h.elbowR).add(obj); obj.position.y += 0.4; }
+export function holdInHand(h, obj, left = false) {
+  if (h.char) { h.handR.add(obj); obj.position.y += 0.66; return; } // the new people hold everything in the right hand
+  (left ? h.elbowL : h.elbowR).add(obj); obj.position.y += 0.4;
+}
+function animChar(h, speed, dt, aim) {
+  const c = h.char;
+  // far people move their joints less often
+  const d = G.player ? Math.hypot(h.g.position.x - G.player.pos.x, h.g.position.z - G.player.pos.z) : 0;
+  h.far += dt;
+  const every = d > 70 ? 0.2 : d > 35 ? 0.066 : 0;
+  if (h.down > 0) {
+    h.down -= dt;
+    if (c.curName !== 'Death01') play(c, 'Death01', 0.15, true);
+  } else {
+    const armed = h.handR.children.some((x) => x.visible);
+    let name, ts = 1;
+    if (h.poseClip) { name = h.poseClip; h.poseClip = null; }
+    else if (speed < 0.3) name = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : 'Idle_Loop';
+    else if (speed < 2.4) { name = 'Walk_Loop'; ts = speed / 1.45; }
+    else if (speed < 4.8) { name = 'Jog_Fwd_Loop'; ts = speed / 3.6; }
+    else { name = 'Sprint_Loop'; ts = speed / 6.2; }
+    play(c, name, 0.22, false, clamp(ts, 0.6, 1.5));
+  }
+  h.aimW = clamp(h.aimW + (aim && h.down <= 0 && speed >= 0.3 ? dt : -dt) * 8, 0, 1);
+  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); }
+  if (h.down > 0 || speed <= 0.6) return false;
+  h.phase += dt * (2.2 + speed * 1.55);
+  const ph = Math.floor(h.phase / Math.PI);
+  if (ph !== h.stepT) { h.stepT = ph; return true; }
+  return false;
+}
 export function animHuman(h, speed, dt, aim = false) {
+  if (h.char) return animChar(h, speed, dt, aim);
   if (h.down > 0) {
     h.down -= dt;
     h.body.rotation.x = Math.max(-Math.PI / 2, h.body.rotation.x - dt * 8);
@@ -149,11 +224,11 @@ export function makePlayer() {
 export function dressPlayer(id) {
   const p = G.player, old = p.h, nh = makeHuman(outfitOpts(id));
   const move = (a, b) => { for (const c of [...a.children]) if (!c.isBone) b.add(c); };
-  move(old.head, nh.head); move(old.spine, nh.spine); move(old.elbowR, nh.elbowR); move(old.elbowL, nh.elbowL);
+  move(old.head, nh.head); move(old.spine, nh.spine); move(old.elbowR, nh.elbowR); if (old.elbowL !== old.elbowR) move(old.elbowL, nh.elbowL);
   nh.g.position.copy(old.g.position); nh.g.rotation.copy(old.g.rotation); nh.g.visible = old.g.visible;
   nh.down = old.down; nh.body.rotation.copy(old.body.rotation); nh.body.position.copy(old.body.position);
   G.scene.remove(old.g); G.scene.add(nh.g); p.h = nh;
-  old.mesh.geometry.dispose();
+  if (!old.char) old.mesh.geometry.dispose();
 }
 
 // ---------------------------------------------------------------- civilians
@@ -204,7 +279,7 @@ export function updateCivs(dt, playing) {
     g.position.set(x, 0.22, z);
     g.rotation.y = Math.atan2(ddx * c.dir, ddz * c.dir);
     animHuman(c.h, sp, dt);
-    if (c.panic > 0) { c.h.armL.rotation.x = -2.6; c.h.armR.rotation.x = -2.6; }
+    if (c.panic > 0) pose(c.h, 'handsUp');
     // witnesses
     c.cool -= dt;
     let seeing = false;
@@ -397,11 +472,10 @@ export function idleDealer(dt) {
   const m = G.market, h = m.h; if (!h) return;
   h.phase += dt;
   animHuman(h, 0, dt);
-  h.armL.rotation.x = -0.5; h.elbowL.rotation.x = -0.9; h.armR.rotation.x = -0.3; h.elbowR.rotation.x = -1.6; h.armR.rotation.z = -0.5;
-  h.head.rotation.y = Math.sin(h.phase * 0.4) * 0.5;
+  pose(h, 'dealer');
   const p = G.player;
   if (p && p.pos) { const d = Math.hypot(p.pos.x - h.g.position.x, p.pos.z - h.g.position.z); if (d < 9) h.g.rotation.y = angLerp(h.g.rotation.y, Math.atan2(p.pos.x - h.g.position.x, p.pos.z - h.g.position.z), damp(3, dt)); }
-  for (const gh of m.guards) { animHuman(gh, 0, dt); gh.armR.rotation.x = -0.7; gh.elbowR.rotation.x = -0.9; gh.armL.rotation.x = -0.6; gh.elbowL.rotation.x = -1.2; }
+  for (const gh of m.guards) { animHuman(gh, 0, dt); pose(gh, 'guard'); }
 }
 
 // ---------------------------------------------------------------- gang members
@@ -513,7 +587,6 @@ export function updateBuyers(dt) {
       continue;
     }
     animHuman(b.h, 0, dt);
-    b.h.armL.rotation.x = -0.3; b.h.elbowL.rotation.x = -1.4; b.h.armR.rotation.x = -0.3; b.h.elbowR.rotation.x = -1.4;
-    b.h.head.rotation.y = Math.sin(G.time * 0.7 + b.x) * 0.7;
+    pose(b.h, 'talk', G.time * 0.7 + b.x);
   }
 }
