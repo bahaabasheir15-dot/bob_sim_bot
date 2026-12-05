@@ -62,6 +62,7 @@ DEFAULTS = dict(
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_block_leg=0,
+    use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
     use_usd=False, usd_start_min=930, usd_len_min=15, usd_rr=2.0, usd_sl_mult=1.0, usd_close_h=19, usd_cpi=True, usd_risk_pct=0.25, usd_max_minlot_risk=2.0, usd_min_rng=0.0,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
@@ -623,6 +624,8 @@ class Sim:
             self.manage_usd(bid, ask, t)
         if P['use_bigrev']:
             self.manage_bigrev(bid, ask, t)
+        if P['use_wkr']:
+            self.manage_wkr(bid, ask, t)
         if self.pos:
             # ---- emergency
             if P['emergency_float_pct'] > 0:
@@ -646,7 +649,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -750,7 +753,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -938,7 +941,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1234,6 +1237,46 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_wkr(self, bid, ask, t):
+        """ENGINE WR: Monday 00:00-wk_end_h range; Tuesday-Thursday the first break of each side is traded
+        (stop wk_sl x range, target wk_tp x range), everything closed Friday wk_close_h."""
+        P = self.p
+        day = t // 86400
+        wd = (day + 3) % 7
+        h = (t % 86400) // 3600
+        for x in list(self.pos):
+            if x.tag == 'WR' and ((wd == 4 and h >= P['wk_close_h']) or wd >= 5 or wd == 0):
+                self.close_pos(x, bid if x.buy else ask, t, 'wr_time')
+        wk = (day + 3) // 7
+        st = getattr(self, 'wr_st', None)
+        if st is None or st[0] != wk:
+            st = self.wr_st = [wk, -1e18, 1e18, 0]
+        if wd == 0:
+            if h < P['wk_end_h']:
+                st[1] = max(st[1], bid); st[2] = min(st[2], bid)
+            return
+        if wd < 1 or wd > P['wk_last_wd'] or not st[1] > st[2] or self.locked:
+            return
+        rg = st[1] - st[2]
+        buf = P['wk_buf'] * rg
+        d = 1 if ask >= st[1] + buf else -1 if bid <= st[2] - buf else 0
+        if d == 0:
+            return
+        bit = 1 if d == 1 else 2
+        if st[3] & bit or (P['wk_one'] and st[3]):
+            return
+        st[3] |= bit
+        entry = ask if d == 1 else bid
+        sld = rg * P['wk_sl']
+        eq = self.equity(bid, ask)
+        lot = eq * P['wk_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['wk_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('WR', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * rg * P['wk_tp'], 2), t, sld)
 
     def manage_bigrev(self, bid, ask, t):
         """ENGINE BR: yesterday moved (|close-open|) >= br_min x D1 ATR -> fade it at br_entry_h, stop/target in D1 ATR."""

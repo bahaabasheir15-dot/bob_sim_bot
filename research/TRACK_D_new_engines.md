@@ -29,7 +29,7 @@ How to judge an engine (on top of the PROTOCOL rules):
    trade in the direction of that 15-minute candle, stop = its range, target 2R, close 19:00.
 6. REJECTED (2026-12-05, vs V461: 2 ATR = only 24 trades in 4 years (+343) and 2025 4,512 vs 4,633; 1.5 ATR 60 trades but 2024/2025 lower; 1.2 ATR +117; entry 14:00 -77; trading WITH the move -261) — Big-day reversal: after a day that moved >= 2 daily ATRs, fade at the next day's 10:00 with stop 1 ATR,
    target 1 ATR, close 21:00 (the opposite of the night engine's continuation; check that it does not cancel N1).
-7. IN PROGRESS (2026-12-05 12:25 UTC, baseline V461) — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
+7. REJECTED (2026-12-05, vs V461, PROMISING: stop 1 range = 920/1,604/5,026/8,344 = 15,895 every year better but year DDs higher; neighbours stop 0.75/1.25, tp 0.75, buf 0.1, Monday-to-12h fail, only one/week, tp 1.5, Tue-Wed pass; $2k 1,342,735 DD 14.4 -> 12.2% but worst month -4.5 -> -6.8%; $5k 2,002,822 DD 13.6 -> 10.9%; see idea 19) — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
    side, stop = half the range, target = range, close Friday 20:00.
 8. TODO — Second X1 channel as a separate engine on a FASTER channel (48 H4 bars) with half risk and NO overlap with
    X1 in the same direction (X2 = second Beaver set with a 0.5% TP was rejected; this one keeps the 3% TP).
@@ -57,3 +57,4 @@ Added 2026-12-03 from an internet review (papers on gold intraday timing; Quantp
 Record exactly as PROTOCOL.md says (track letter D, heading `## [د] <date> — <idea>`), one line in results.jsonl
 with the flat schema (date, track, idea, decision, y2023..y2026, total, dd, win_pct, acc5k_final, acc5k_dd,
 acc2k_final, acc2k_dd, note).
+19. TODO — Follow-up of 7 (Monday range breakout WR, sim `use_wkr`): find why the $2k worst month gets worse (-6.8% vs -4.5%) and test WR at 0.15% risk and with one trade per week (`wk_one`) + Tue-Wed only (`wk_last_wd=2`); accept only if worst month <= baseline + 0.5 pt and 3 of 5 neighbours pass.
