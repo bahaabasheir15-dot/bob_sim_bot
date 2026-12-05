@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
+import { toonify } from './toon.js';
 import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS } from './core.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now } from './hq.js';
 import { Snd } from './audio.js';
@@ -18,7 +19,7 @@ import { setupFX, updateFX, updatePlayerGun, copShot, damagePlayer, smoke, membe
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -910,7 +911,7 @@ function makeSigns() {
 }
 
 // ---------------------------------------------------------------- main loop
-let menuAng = 0, mapT = 0, fpsT = 0, fpsN = 0;
+let toonT = 0, menuAng = 0, mapT = 0, fpsT = 0, fpsN = 0;
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -964,6 +965,7 @@ function frame() {
     Snd.listener.x = camera.position.x; Snd.listener.z = camera.position.z;
   }
   updateFX(dt);
+  toonT -= dt; if (toonT <= 0) { toonT = 0.5; toonify(scene); }
   const pulse = 0.18 + Math.sin(G.time * 3) * 0.06;
   for (const t of G.targets) {
     const avail = t.cd <= 0, locked = t.tt.tools > S().up.tools;
@@ -1000,6 +1002,7 @@ async function boot() {
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
   respawn();
   applyQuality();
+  toonify(scene);
   renderer.compile(scene, camera);
   await step(100);
   openMenu();

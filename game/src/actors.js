@@ -70,6 +70,7 @@ export function makeHuman(o) {
   if (o.socks && !o.legs) { o.legs = o.socks; o.hem = 0.45; }
   const { mesh, bones } = buildHuman(o);
   body.add(mesh);
+  bones[2].scale.setScalar(1.22); // cartoon proportions: a bigger head
   return { g, body, mesh, bones, spine: bones[1], head: bones[2], legL: bones[3], legR: bones[4], kneeL: bones[5], kneeR: bones[6], armL: bones[7], armR: bones[8], elbowL: bones[9], elbowR: bones[10], phase: R() * TAU, robe: !!(o.robe || o.skirt), down: 0, stepT: 0 };
 }
 // attach an object to the hand (objects are modelled relative to the shoulder, hand ~0.62 below it)
