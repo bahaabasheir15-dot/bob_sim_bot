@@ -7,7 +7,9 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { icon } from './icons.js';
 import { toonify } from './toon.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
+import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
 import { buildWorld, updateDayNight, marker, updateLights, lightState, hasLight, buildCheckpoints } from './world.js';
@@ -790,7 +792,7 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['menu', 'help', 'pause', 'settings', 'profiles', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['menu', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -798,7 +800,7 @@ const clock = new THREE.Clock();
 function startPlay() { hideAll(); $('hud').classList.remove('hidden'); G.state = 'play'; clock.getDelta(); onResize(); }
 function quiet() { Snd.sirenAt(false); Snd.engineSet(false); Snd.screechSet(0); Snd.bellOff(); I.action = I.sprint = I.fire = false; I.jx = I.jy = 0; joyId = lookId = null; ui.joy.classList.remove('on'); }
 function openPause() {
-  G.state = 'pause'; quiet();
+  G.state = 'pause'; quiet(); flushCloud(false);
   const st = S().stats;
   $('pStats').innerHTML = 'سرقت ' + st.heists + ' مرة · كسبت ' + fmt(st.earned) + ' · سرقت ' + st.cars + ' عربية · اتقبض عليك ' + st.busted + ' مرة';
   syncToggles(); show('pause');
@@ -978,7 +980,8 @@ function syncToggles() {
 }
 function profName() { const P = getProfiles(); return (P.list.find((x) => x.id === P.cur) || P.list[0]).name; }
 function menuStats() {
-  $('mProf').textContent = 'اللاعب: ' + profName() + ' · غيّر';
+  $('mProf').textContent = 'اللاعب: ' + profName();
+  renderAccountBits();
   const s = S();
   $('menuStats').innerHTML = s.stats.heists > 0 ? '<span>الفلوس <b style="direction:ltr;display:inline-block">' + fmt(s.cash) + '</b></span><span>السرقات <b>' + s.stats.heists + '</b></span><span>أكبر سرقة <b style="direction:ltr;display:inline-block">' + fmt(s.stats.best) + '</b></span>' : '<span>مدينة على النيل، محلات مليانة فلوس، وبوليس صاحي.</span>';
 }
@@ -1196,7 +1199,7 @@ function renderProfiles() {
     const info = 'الفلوس ' + fmt(sv.cash || 0) + ' · سرقات ' + (st.heists || 0) + (sv.base ? ' · المقر مستوى ' + sv.base : '');
     const cur = x.id === P.cur;
     return '<div class="prow' + (cur ? ' cur' : '') + '"><div><b></b><small style="direction:rtl">' + info + '</small></div>' +
-      (cur ? '<button data-rn="' + x.id + '">غيّر الاسم</button><span style="color:var(--gold)">بتلعب دلوقتي</span>' :
+      (x.uid ? '<span title="متوصل بحساب أونلاين">☁</span>' : '') + (cur ? '<button data-rn="' + x.id + '">غيّر الاسم</button><span style="color:var(--gold)">بتلعب دلوقتي</span>' :
         '<button class="go" data-go="' + x.id + '">العب</button><button class="del" data-del="' + x.id + '">امسح</button>') + '</div>';
   }).join('');
   // names go in as text, never as markup
@@ -1213,6 +1216,7 @@ $('prList').addEventListener('click', (e) => {
     renderProfiles(); return;
   }
   if (b.dataset.rn) {
+    if (P.list.find((q) => q.id === b.dataset.rn).uid) { openAccount('profiles'); return; }
     const typed = $('prName').value.trim().slice(0, 16);
     let name = typed;
     if (!name) { try { name = (prompt('اسم اللاعب', profName()) || '').trim().slice(0, 16); } catch (er) { name = ''; } }
@@ -1220,6 +1224,167 @@ $('prList').addEventListener('click', (e) => {
     const x = P.list.find((q) => q.id === b.dataset.rn); x.name = name; setProfiles(P); $('prName').value = ''; renderProfiles();
   }
 });
+
+// ---------------------------------------------------------------- online account
+let acMode = 'in', acBack = 'menu', acting = false, pendingAv = randomAvatar();
+let cloudDirty = false, cloudBusy = false;
+const myStats = () => { const s = S(); return { earned: s.stats.earned || 0, heists: s.stats.heists || 0, best: s.stats.best || 0, base: s.base || 0 }; };
+const meProf = () => { const P = getProfiles(); return P.list.find((x) => x.id === P.cur); };
+const linkedHere = () => { const m = meProf(); return !!(online.user && online.player && m && m.uid === online.user.uid); };
+G.onPersist = () => { if (linkedHere()) cloudDirty = true; };
+async function flushCloud(force) {
+  if (!linkedHere() || cloudBusy || (!cloudDirty && !force)) return;
+  cloudBusy = true; cloudDirty = false;
+  try { await cloudSave(G.save); await pushStats(myStats()); G.cloudOk = Date.now(); } catch (e) { cloudDirty = true; }
+  cloudBusy = false;
+}
+setInterval(() => flushCloud(false), 20000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushCloud(false); });
+const keepSettings = (d) => { const o = S(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) d[k] = o[k]; return d; };
+const writeSave = (id, sv) => { try { localStorage.setItem(profKey(id), JSON.stringify(sv)); } catch (e) { /* ignore */ } };
+function onUser(u) {
+  renderAccountBits(); if (G.state === 'account') renderAccount();
+  if (!u || acting || !linkedHere()) return;
+  // signed in on this device already: take the cloud copy if it is newer (played on another phone), else upload ours
+  cloudLoad().then((c) => {
+    if (c && c.t > (S().savedAt || 0) + 2000 && (G.state === 'menu' || G.state === 'loading')) { writeSave(curProfile(), Object.assign(c.save, { savedAt: c.t })); location.reload(); return; }
+    flushCloud(true);
+  }).catch(() => {});
+}
+// make the open profile this account's (or start a fresh profile when it already belongs to another account)
+function linkProfile() {
+  const P = getProfiles(), uid = online.user.uid; let me = P.list.find((x) => x.id === P.cur);
+  if (me.uid && me.uid !== uid) { me = { id: 'p' + Date.now().toString(36), name: '', t: Date.now() }; P.list.push(me); P.cur = me.id; writeSave(me.id, keepSettings(defSave())); }
+  me.uid = uid; me.name = online.player ? online.player.name : me.name; setProfiles(P);
+  return me;
+}
+function renderAccountBits() {
+  const t = $('mAccT'), c = $('mAv');
+  c.classList.toggle('hidden', !online.player);
+  if (!online.on) t.textContent = 'حسابي أونلاين';
+  else if (!online.user) t.textContent = 'سجّل دخول واحفظ أونلاين';
+  else if (!online.player) t.textContent = 'كمّل حسابك: اختار اسم';
+  else { t.textContent = online.player.name + (linkedHere() ? ' · محفوظ أونلاين' : ' · الملف ده مش بتاع حسابك'); drawAvatar(c.getContext('2d'), online.player.avatar, c.width); }
+}
+function openAccount(from) { acBack = from || 'menu'; G.state = 'account'; quiet(); show('account'); $('acErr').textContent = $('acErr2').textContent = ''; renderAccount(); }
+function renderAccount() {
+  const on = online.on, u = online.user;
+  $('acOff').classList.toggle('hidden', on);
+  $('acOut').classList.toggle('hidden', !on || !!u);
+  $('acIn').classList.toggle('hidden', !on || !u);
+  if (!on) return;
+  if (!u) {
+    const nw = acMode === 'new';
+    $('acNewBox').classList.toggle('hidden', !nw); $('acForgot').classList.toggle('hidden', nw);
+    $('acTabIn').classList.toggle('on', !nw); $('acTabNew').classList.toggle('on', nw);
+    $('acGo').textContent = nw ? 'اعمل الحساب' : 'ادخل';
+    $('acPass').autocomplete = nw ? 'new-password' : 'current-password';
+    drawAvatar($('acAv').getContext('2d'), pendingAv, 168);
+  } else {
+    const p = online.player;
+    drawAvatar($('acMeAv').getContext('2d'), p ? p.avatar : pendingAv, 168);
+    $('acMeName').textContent = p ? p.name : 'اختار اسم للاعب بتاعك';
+    $('acMeInfo').textContent = !p ? 'الاسم لازم يبقى مش متكرر' : (linkedHere() ? 'تقدمك متوصل بالحساب وبيتحفظ أونلاين' : 'الملف المفتوح دلوقتي مش بتاع الحساب ده') + (G.cloudOk ? ' · آخر حفظ ' + new Date(G.cloudOk).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : '');
+    $('acRename').textContent = p ? 'غيّر الاسم' : 'احجز الاسم';
+    $('acAvEdit2').disabled = !p; $('acSync').disabled = !p;
+  }
+}
+const busy = (el, on, txt) => { el.disabled = on; if (on) { el.dataset.t = el.textContent; el.textContent = txt || 'استنى…'; } else if (el.dataset.t) el.textContent = el.dataset.t; };
+click('mAcc', () => openAccount('menu'));
+click('acBack', () => { if (acBack === 'profiles') openProfiles(); else openMenu(); });
+click('acTabIn', () => { acMode = 'in'; $('acErr').textContent = ''; renderAccount(); });
+click('acTabNew', () => { acMode = 'new'; $('acErr').textContent = ''; renderAccount(); });
+click('acForgot', async () => {
+  const e = $('acEmail').value.trim(); if (!e) { $('acErr').textContent = 'اكتب الإيميل الأول'; return; }
+  try { await resetPass(e); $('acErr').textContent = 'بعتنالك رسالة على الإيميل تغيّر بيها الباسورد'; } catch (er) { $('acErr').textContent = errText(er); }
+});
+click('acGo', async () => {
+  const email = $('acEmail').value.trim(), pass = $('acPass').value, err = $('acErr'), btn = $('acGo');
+  err.textContent = '';
+  if (!email || !pass) { err.textContent = 'اكتب الإيميل والباسورد'; return; }
+  if (acMode === 'new') { const ne = nameError($('acName').value); if (ne) { err.textContent = ne; return; } }
+  busy(btn, true); acting = true;
+  try {
+    if (acMode === 'new') {
+      await register(email, pass, $('acName').value, pendingAv, myStats());
+      linkProfile(); persist(); await cloudSave(G.save);
+    } else {
+      await login(email, pass);
+      const c = await cloudLoad(), P = getProfiles();
+      let me = P.list.find((x) => x.uid === online.user.uid);
+      if (!me) { me = { id: 'p' + Date.now().toString(36), name: online.player ? online.player.name : 'لاعب', t: Date.now(), uid: online.user.uid }; P.list.push(me); }
+      if (online.player) me.name = online.player.name;
+      P.cur = me.id; setProfiles(P);
+      const local = peekSave(me.id);
+      if (c && (!local || c.t > (local.savedAt || 0))) writeSave(me.id, Object.assign(c.save, { savedAt: c.t }));
+      else if (!local) writeSave(me.id, keepSettings(defSave()));
+    }
+    location.reload();
+  } catch (e) { err.textContent = errText(e); acting = false; busy(btn, false); }
+});
+click('acRename', async () => {
+  const n = $('acNewName').value, err = $('acErr2'), btn = $('acRename'); err.textContent = '';
+  const ne = nameError(n); if (ne) { err.textContent = ne; return; }
+  busy(btn, true);
+  try {
+    const first = !online.player;
+    await claimName(n, online.player ? online.player.avatar : pendingAv, myStats());
+    const P = getProfiles();
+    if (first) linkProfile(); else { const me = P.list.find((x) => x.uid === online.user.uid); if (me) { me.name = online.player.name; setProfiles(P); } }
+    $('acNewName').value = ''; flushCloud(true);
+  } catch (e) { err.textContent = errText(e); }
+  busy(btn, false); renderAccount(); renderAccountBits();
+});
+click('acSync', async () => { const b = $('acSync'); busy(b, true); await flushCloud(true); busy(b, false); $('acErr2').textContent = G.cloudOk ? 'اتحفظ أونلاين ✓' : 'مفيش نت'; renderAccount(); });
+click('acOutBtn', async () => {
+  acting = true; await flushCloud(true);
+  try { await logout(); } catch (e) { /* ignore */ }
+  const P = getProfiles(); let loc = P.list.find((x) => !x.uid);
+  if (!loc) { loc = { id: 'p' + Date.now().toString(36), name: 'لاعب', t: Date.now() }; P.list.push(loc); writeSave(loc.id, keepSettings(defSave())); }
+  P.cur = loc.id; setProfiles(P); location.reload();
+});
+
+// picture maker
+let avWork = null, avDone = null;
+const AVK = Object.keys(AV);
+$('avRows').innerHTML = AVK.map((k) => '<div class="avr"><span>' + AV_LABEL[k] + '</span><button data-k="' + k + '" data-d="-1">◀</button><em id="avv_' + k + '"></em><button data-k="' + k + '" data-d="1">▶</button></div>').join('');
+function renderAv() {
+  drawAvatar($('avC').getContext('2d'), avWork, 300);
+  for (const k of AVK) { const e = $('avv_' + k); if (AV_NAMES[k]) e.textContent = AV_NAMES[k][avWork[k]]; else e.innerHTML = '<i style="background:' + AV[k][avWork[k]] + '"></i>'; }
+}
+function openAvatar(cur, done) { avWork = cleanAvatar(cur); avDone = done; G.state = 'avatar'; show('avatar'); renderAv(); }
+$('avRows').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Snd.click(); const k = b.dataset.k, n = AV[k].length; avWork[k] = (avWork[k] + Number(b.dataset.d) + n) % n; renderAv(); });
+click('avRand', () => { avWork = randomAvatar(); renderAv(); });
+click('avOk', () => avDone(avWork));
+click('acAvEdit', () => openAvatar(pendingAv, (a) => { pendingAv = a; G.state = 'account'; show('account'); renderAccount(); }));
+click('acAvEdit2', () => openAvatar(online.player.avatar, async (a) => {
+  G.state = 'account'; show('account');
+  try { await setAvatar(a); $('acErr2').textContent = 'الصورة اتغيرت ✓'; } catch (e) { $('acErr2').textContent = errText(e); }
+  renderAccount(); renderAccountBits();
+}));
+
+// ranking: every player's name and picture
+async function openRanks() {
+  G.state = 'ranks'; quiet(); show('ranks');
+  const list = $('rkList'), txt = $('rkTxt'); list.innerHTML = '';
+  if (!online.on) { txt.textContent = 'الترتيب محتاج الحسابات الأونلاين تبقى متوصلة بالسيرفر.'; return; }
+  txt.textContent = 'بيحمّل…';
+  try {
+    const L = await topPlayers(50);
+    txt.textContent = L.length ? 'أكتر اللاعبين كسبوا فلوس' : 'لسه مفيش لاعبين، كن الأول!';
+    L.forEach((p, i) => {
+      const row = document.createElement('div'); row.className = 'rk' + (online.user && p.uid === online.user.uid ? ' me' : '');
+      const n = document.createElement('b'); n.textContent = String(i + 1);
+      const c = document.createElement('canvas'); c.width = c.height = 92; drawAvatar(c.getContext('2d'), p.avatar, 92);
+      const d = document.createElement('div'), st = document.createElement('strong'), sm = document.createElement('small');
+      st.textContent = String(p.name || '').slice(0, 16);
+      sm.textContent = 'كسب ' + fmt(Number(p.earned) || 0) + ' · سرقات ' + (Number(p.heists) || 0) + (p.base ? ' · مقر مستوى ' + Number(p.base) : '');
+      d.append(st, sm); row.append(n, c, d); list.append(row);
+    });
+  } catch (e) { txt.textContent = errText(e); }
+}
+click('mRank', () => openRanks());
+click('rkBack', () => openMenu());
 
 function frame() {
   requestAnimationFrame(frame);
@@ -1318,6 +1483,7 @@ async function boot() {
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
   respawn();
   applyQuality(); applyLayout();
+  initOnline(onUser);
   toonify(scene);
   renderer.compile(scene, camera);
   await step(100);
@@ -1327,4 +1493,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, applyLayout, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, applyLayout, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

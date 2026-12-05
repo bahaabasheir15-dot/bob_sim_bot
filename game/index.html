@@ -128,6 +128,29 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 body.laying #hud .rb{outline:2px dashed rgba(255,255,255,.7);outline-offset:2px}
 body.laying #hud .rb.sel{outline:3px solid var(--gold)}
 body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
+/* online account, picture maker, ranking */
+.card input.inp{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:17px;padding:0 12px;user-select:text;-webkit-user-select:text}
+.card input.inp[type=email],.card input.inp[type=password]{direction:ltr;text-align:left}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px}
+.tabs button{min-height:42px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:16px}
+.tabs button.on{background:var(--gold);color:#1b1400}
+.avrow{display:flex;gap:12px;align-items:center;margin-top:10px}.avrow>div{flex:1}
+.avrow canvas{width:84px;height:84px;flex:none}.avrow b{display:block;font-size:22px;color:var(--gold)}.avrow small{display:block;opacity:.8;font-size:13px}
+.err{color:var(--red);min-height:1em;margin:8px 0 0;font-size:14px}
+.hint{font-size:13px;opacity:.75;margin:8px 0 0}
+.linkbtn{background:none;color:var(--sand);text-decoration:underline;margin-top:10px;font-size:14px;display:block;width:100%}
+#mAcc{display:flex;align-items:center;justify-content:center;gap:10px}#mAv{width:38px;height:38px}
+.avedit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center}
+.avedit canvas{width:150px;height:150px}
+#avRows{flex:1;min-width:230px}
+.avr{display:grid;grid-template-columns:84px 40px 1fr 40px;gap:6px;align-items:center;margin:5px 0}
+.avr button{height:36px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:900}
+.avr em{font-style:normal;text-align:center;font-size:14px;display:flex;justify-content:center}
+.avr em i{display:block;width:26px;height:26px;border-radius:50%;border:2px solid #fff}
+.rk{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:6px 0;border-radius:14px;background:rgba(255,255,255,.06)}
+.rk.me{background:rgba(255,200,61,.15);border:1px solid var(--gold)}
+.rk>b{width:30px;text-align:center;color:var(--gold);font-size:18px}.rk canvas{width:46px;height:46px}
+.rk div{flex:1}.rk strong{display:block}.rk small{opacity:.75;font-size:13px}
 /* overlays */
 .ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(180deg,rgba(20,18,42,.35),rgba(20,18,42,.88));overflow:auto}
 .card{width:min(560px,100%);background:rgba(28,24,60,.92);border:1px solid rgba(255,200,61,.35);border-radius:22px;padding:22px clamp(16px,4vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
@@ -210,7 +233,8 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div class="sub">NILE HEIST</div>
   <div class="stats" id="menuStats"></div>
   <button class="bigbtn" id="mPlay">العب</button>
-  <button class="bigbtn alt" id="mProf">اللاعب: …</button>
+  <button class="bigbtn alt" id="mAcc"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
+  <div class="row2"><button class="bigbtn alt" id="mProf">اللاعب: …</button><button class="bigbtn alt" id="mRank">ترتيب اللاعبين</button></div>
   <div class="row2"><button class="bigbtn alt" id="mHelp">إزاي تلعب</button><button class="bigbtn alt" id="mSet">الإعدادات</button></div>
   <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
 </div></div>
@@ -244,6 +268,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
     <li><b>البوليس</b> لما يوصلك بيوجّه السلاح ويطلب منك تسلّم (زرار <b>سلّم</b> = غرامة أخف). مش بيضرب نار غير لو انت أو رجالتك ضربتوا الأول. لو اتصبت وانت لوحدك هيقبضوا عليك، ولو رجالتك معاك هتفضل واقع لحد ما يخلّصوا على البوليس ويقوّموك، ولو وقعوا كلهم هيتقبض عليك.</li>
     <li><b>صناديق الزبالة الخضرا</b> (العين المقفولة على الخريطة): ادخل استخبى فيها لما محدش من البوليس شايفك، والنجوم هتنزل أسرع.</li>
     <li><b>الإعدادات</b> (من القائمة أو الإيقاف): حساسية الكاميرا، عكس فوق/تحت، بعد الكاميرا، الكاميرا تلف ورا اللاعب ولا لأ، الاهتزاز، حجم الزراير. و<b>غيّر أماكن التحكم</b>: اسحب أي زرار لمكانه، واختاره ودوس + أو − عشان تكبّره أو تصغّره، وبعدين <b>حفظ</b>.</li>
+    <li><b>حسابي أونلاين</b>: اعمل حساب بالإيميل والباسورد واختار اسم (مينفعش اتنين بنفس الاسم) واعمل صورتك. تقدمك بيتحفظ على السيرفر، فلو غيرت الموبايل ادخل بنفس الحساب وكمّل. اسمك وصورتك بيظهروا لكل اللاعبين في <b>ترتيب اللاعبين</b>.</li>
     <li><b>اللاعبين</b>: من القائمة دوس <b>اللاعب</b> وتقدر تعمل ملف لكل واحد بيلعب على الموبايل ده. كل ملف ليه فلوسه ومقره ومزارعه وإعداداته لوحده.</li>
     <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تعمير، <b>C</b> تبديل السلاح، <b>N</b> نيترو، <b>M</b> الخريطة، <b>Esc</b> إيقاف.</li>
   </ul>
@@ -278,6 +303,44 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="prList"></div>
   <div class="newp"><input id="prName" maxlength="16" placeholder="اسم اللاعب الجديد"><button class="bigbtn" id="prAdd">+ لاعب جديد</button></div>
   <button class="bigbtn alt" id="prBack">رجوع</button>
+</div></div>
+
+<div id="account" class="ov hidden"><div class="card">
+  <h2>حسابي أونلاين</h2>
+  <p id="acOff" class="hidden">الحسابات الأونلاين لسه مش متوصلة بالسيرفر. اللعبة شغالة عادي والحفظ على الجهاز.</p>
+  <div id="acOut" class="hidden">
+    <div class="tabs"><button id="acTabIn" class="on">دخول</button><button id="acTabNew">حساب جديد</button></div>
+    <input class="inp" id="acEmail" type="email" placeholder="الإيميل" autocomplete="email">
+    <input class="inp" id="acPass" type="password" placeholder="الباسورد (6 حروف على الأقل)" autocomplete="current-password">
+    <div id="acNewBox" class="hidden">
+      <div class="avrow"><canvas id="acAv" width="168" height="168"></canvas><div><input class="inp" id="acName" maxlength="16" placeholder="اسم اللاعب (مينفعش يتكرر)" style="margin-top:0"><button class="bigbtn alt" id="acAvEdit">اعمل صورتك</button></div></div>
+      <p class="hint">تقدمك الحالي في اللعبة هيتنقل للحساب الجديد، وصورتك واسمك هيبانوا لكل اللاعبين في الترتيب.</p>
+    </div>
+    <p id="acErr" class="err"></p>
+    <button class="bigbtn" id="acGo">ادخل</button>
+    <button class="linkbtn" id="acForgot">نسيت الباسورد؟</button>
+  </div>
+  <div id="acIn" class="hidden">
+    <div class="avrow"><canvas id="acMeAv" width="168" height="168"></canvas><div><b id="acMeName"></b><small id="acMeInfo"></small></div></div>
+    <div class="newp"><input id="acNewName" maxlength="16" placeholder="اسم جديد"><button class="bigbtn" id="acRename">غيّر الاسم</button></div>
+    <p id="acErr2" class="err"></p>
+    <div class="row2"><button class="bigbtn alt" id="acAvEdit2">غيّر الصورة</button><button class="bigbtn alt" id="acSync">احفظ دلوقتي</button></div>
+    <button class="bigbtn danger" id="acOutBtn">خروج من الحساب</button>
+  </div>
+  <button class="bigbtn alt" id="acBack">رجوع</button>
+</div></div>
+
+<div id="avatar" class="ov hidden"><div class="card">
+  <h2>اعمل صورتك</h2>
+  <div class="avedit"><canvas id="avC" width="300" height="300"></canvas><div id="avRows"></div></div>
+  <div class="row2"><button class="bigbtn alt" id="avRand">عشوائي</button><button class="bigbtn" id="avOk">تمام</button></div>
+</div></div>
+
+<div id="ranks" class="ov hidden"><div class="card">
+  <h2>ترتيب اللاعبين</h2>
+  <p id="rkTxt"></p>
+  <div id="rkList"></div>
+  <button class="bigbtn alt" id="rkBack">رجوع</button>
 </div></div>
 
 <div id="layBar" class="hidden"><span>اسحب أي زرار لمكانه</span><button id="lMinus">−</button><button id="lPlus">+</button><button id="lReset">الأصلي</button><button id="lDone">حفظ ✓</button></div>

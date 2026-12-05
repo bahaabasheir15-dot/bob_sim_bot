@@ -77,7 +77,8 @@ export function loadSave() {
   } catch (e) { /* storage unavailable */ }
   return save;
 }
-export function persist() { try { localStorage.setItem(profKey(CUR), JSON.stringify(G.save)); } catch (e) { /* ignore */ } }
+export function persist() { G.save.savedAt = Date.now(); try { localStorage.setItem(profKey(CUR), JSON.stringify(G.save)); } catch (e) { /* ignore */ } if (G.onPersist) G.onPersist(); }
+export const curProfile = () => CUR;
 
 // ---------------------------------------------------------------- the shared game object
 export const G = {
