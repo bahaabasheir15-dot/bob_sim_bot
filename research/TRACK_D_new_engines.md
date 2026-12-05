@@ -27,7 +27,7 @@ How to judge an engine (on top of the PROTOCOL rules):
    Accept only if positive in every year and adds without raising DD.
 5. REJECTED (2026-12-04, vs V461: engine negative in all 7 settings (-101 to -331 per 0.01, win 35-49%); NFP-only -134; total 14,718-14,948 vs 15,049) — US data-release drift: on NFP / CPI days (heuristic dates), after the first 15 minutes from 15:30 server,
    trade in the direction of that 15-minute candle, stop = its range, target 2R, close 19:00.
-6. TODO — Big-day reversal: after a day that moved >= 2 daily ATRs, fade at the next day's 10:00 with stop 1 ATR,
+6. IN PROGRESS (2026-12-05 08:25 UTC, baseline V461) — Big-day reversal: after a day that moved >= 2 daily ATRs, fade at the next day's 10:00 with stop 1 ATR,
    target 1 ATR, close 21:00 (the opposite of the night engine's continuation; check that it does not cancel N1).
 7. TODO — Weekly range: Monday's H4 high/low (00:00-16:00 server) broken Tuesday-Thursday -> trade the break once per
    side, stop = half the range, target = range, close Friday 20:00.
