@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14122a">
+<title>DASH GRAB</title>
+<style>
+@font-face{font-family:Cairo;font-weight:800;font-display:swap;src:url(fonts/cairo-arabic-800.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Cairo;font-weight:900;font-display:swap;src:url(fonts/cairo-arabic-900.woff2) format("woff2");unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:Cairo;font-weight:800;font-display:swap;src:url(fonts/cairo-latin-800.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+2605}
+@font-face{font-family:Cairo;font-weight:900;font-display:swap;src:url(fonts/cairo-latin-900.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F,U+2605}
+/*
+VOICE: night-time heist thriller, playful but tense.
+IDEA: a Cairo-like city at sunset seen over the thief's shoulder; the HUD is a street sign set in gold.
+PICTURE: the 3D city itself fills the screen; panels float like brass plaques.
+COLOUR and TYPE: deep indigo night #14122a, sand gold #ffc83d, siren red #ff4d5e and blue #4da3ff; Cairo 800/900.
+LAYOUT: thumb zones: joystick bottom-left, actions bottom-right, money top-left, wanted top-centre, map top-right.
+*/
+:root{--night:#14122a;--night2:#221d45;--gold:#ffc83d;--sand:#f6e2bb;--red:#ff4d5e;--blue:#4da3ff;--green:#3dff8a;
+  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:#fff;font-weight:800;font-family:Cairo,"Segoe UI",Tahoma,sans-serif;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#touch{position:fixed;inset:0;z-index:1}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit}
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none}
+#hud>*{pointer-events:none}#hud>.rb{pointer-events:auto}
+#tmHint{display:none;font:700 12px Cairo,Tahoma;color:#ffc83d;margin-top:4px}#team.solo #tmHint{display:block}#team.solo #tmPing,#team.solo #tmGo,#team.solo #tmLeave{display:none}#team.solo{border-color:rgba(255,255,255,.3)}
+#invBox{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);pointer-events:auto!important;background:rgba(20,18,42,.95);border:2px solid #7fe0ff;border-radius:16px;padding:14px 18px;direction:rtl;text-align:center;z-index:6;min-width:min(320px,86vw)}#invTxt{font:900 18px Cairo,Tahoma;color:#fff;margin-bottom:10px}#invBox .crow{display:flex;gap:10px;justify-content:center}#invBox button{font:900 16px Cairo,Tahoma;padding:8px 22px;border-radius:12px;border:0;background:#2fae6a;color:#fff;min-height:44px}#invBox #invNo{background:rgba(255,255,255,.2)}
+#team{position:absolute;top:calc(158px + var(--st));left:calc(12px + var(--sl));width:min(230px,44vw);pointer-events:auto!important;background:rgba(20,18,42,.72);border:1px solid rgba(127,224,255,.45);border-radius:12px;padding:6px 8px;direction:rtl}
+#tmInfo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#7fe0ff;font-size:14px}#tmInfo b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tmDist{color:#fff;opacity:.8;font-size:12px}
+#tmHp{width:100%;height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}#tmHp i{display:block;height:100%;width:100%;background:#4fd47f;transition:width .2s}#tmHp.down i{background:#ff4d5e}
+#tmBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:5px}#tmBtns button{font:900 11px Cairo,Tahoma;padding:4px 2px;border-radius:8px;border:0;background:rgba(127,224,255,.18);color:#fff;min-height:30px}#tmBtns button.on{background:#2fae6a}
+#chatLog{position:absolute;top:calc(300px + var(--st));left:calc(12px + var(--sl));width:min(300px,50vw);direction:rtl;display:grid;gap:3px;font:700 14px Cairo,Tahoma;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.9)}#chatLog div{background:rgba(10,10,20,.45);border-radius:8px;padding:2px 8px;transition:opacity 1s}#chatLog b{color:#7fe0ff}#chatLog .me b{color:#ffc83d}
+#chatBox{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);width:min(560px,94vw);pointer-events:auto!important;background:rgba(20,18,42,.94);border:1px solid rgba(127,224,255,.5);border-radius:14px;padding:8px;direction:rtl;z-index:5}
+#chatQuick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}#chatQuick button{font:900 13px Cairo,Tahoma;padding:6px 10px;border-radius:16px;border:0;background:rgba(127,224,255,.2);color:#fff}
+#chatBox .crow{display:flex;gap:6px}#chatIn{flex:1;font:16px Cairo,Tahoma;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:#0e0c1e;color:#fff}#chatBox .crow button{font:900 14px Cairo,Tahoma;padding:0 14px;border-radius:10px;border:0;background:#ffc83d;color:#1a1430}#chatBox .crow button#chatX{background:rgba(255,255,255,.18);color:#fff}
+#tl{position:absolute;top:calc(10px + var(--st));left:calc(12px + var(--sl));direction:ltr;display:grid;gap:6px;width:min(220px,42vw)}
+.plate{background:rgba(20,18,42,.72);border:1px solid rgba(255,200,61,.35);border-radius:12px;padding:4px 12px;backdrop-filter:blur(4px)}
+#cash{font-size:26px;font-weight:900;color:var(--gold);line-height:1.25;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+#lootRow{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:800;direction:rtl}
+#lootRow b{color:#fff;font-size:17px;direction:ltr}#lootRow i{font-style:normal;opacity:.6;direction:ltr;font-size:13px}
+#bagBar,#stam{height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+#bagBar>i,#stam>i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#stam>i{background:#7ee0ff;transition:none}
+#stars{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:3px;direction:ltr;font-size:26px;line-height:1}
+#stars span{color:rgba(255,255,255,.22);text-shadow:0 2px 2px rgba(0,0,0,.5)}
+#stars span.on{color:var(--gold);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.18)}}
+#obj{position:absolute;top:calc(70px + var(--st));left:50%;transform:translateX(-50%);max-width:min(520px,56vw);text-align:center;font-size:15px;font-weight:800;padding:5px 14px;border-radius:20px;background:rgba(20,18,42,.7);border:1px solid rgba(255,255,255,.15);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#obj b{color:var(--gold)}
+#mapWrap{position:absolute;top:calc(10px + var(--st));right:calc(12px + var(--sr));width:min(150px,26vw);aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid rgba(255,200,61,.7);box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#eta{position:absolute;top:calc(40px + var(--st));left:50%;transform:translateX(-50%);font-size:14px;font-weight:900;padding:3px 12px;border-radius:14px;background:rgba(255,77,94,.85);direction:rtl;white-space:nowrap}
+#hidHint{position:absolute;bottom:calc(24px + var(--sb));left:50%;transform:translateX(-50%);font-size:15px;font-weight:900;padding:6px 16px;border-radius:16px;background:rgba(20,18,42,.8);border:1px solid rgba(255,255,255,.2)}
+#goodsRow{font-size:12px;color:#d8b4ff;font-weight:800}
+#north{position:absolute;top:2px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000}
+#map{width:100%;height:100%;display:block}
+#mapWrap{pointer-events:auto;cursor:pointer}
+#bigmap{padding:0;display:block;background:#1b1930}
+#bmap{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#bmTop{position:absolute;top:calc(10px + var(--st));left:calc(12px + var(--sl));right:calc(12px + var(--sr));display:flex;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
+#bmTop>*{pointer-events:auto}
+#bmTop .tb{background:rgba(20,18,42,.85);border:1px solid rgba(255,200,61,.5);color:#fff;border-radius:12px;padding:9px 14px;font-weight:900;font-size:14px}
+#bmHint{background:rgba(20,18,42,.75);border-radius:12px;padding:8px 12px;font-size:13px;color:#ffe9a8;text-align:center;flex:1}
+#bmZoom{position:absolute;bottom:calc(14px + var(--sb));left:calc(12px + var(--sl));display:flex;flex-direction:column;gap:8px}
+#bmZoom button{width:46px;height:46px;border-radius:12px;background:rgba(20,18,42,.85);border:1px solid rgba(255,200,61,.5);color:#fff;font-size:24px;font-weight:900}
+#pauseBtn{position:absolute;top:calc(10px + var(--st));right:calc(min(150px,26vw) + 22px + var(--sr));width:44px;height:44px;border-radius:12px;background:rgba(20,18,42,.72);border:1px solid rgba(255,255,255,.2);font-size:16px;font-weight:900;pointer-events:auto;direction:ltr}
+#btns{position:absolute;right:calc(18px + var(--sr));bottom:calc(18px + var(--sb));width:250px;height:190px;direction:ltr}
+.rb{position:absolute;border-radius:50%;pointer-events:auto;font-weight:900;display:grid;place-items:center;text-shadow:0 2px 0 rgba(0,0,0,.4);box-shadow:0 6px 14px rgba(0,0,0,.45),inset 0 -4px 0 rgba(0,0,0,.25);touch-action:none}
+#bAct{right:0;bottom:0;width:104px;height:104px;font-size:19px;color:#1b1400;background:conic-gradient(#fff var(--p,0%),transparent 0) ,var(--gold);padding:6px;background-origin:border-box}
+#bAct span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--gold);line-height:1.1;text-align:center;font-size:17px}
+#bAct.off{filter:grayscale(1) brightness(.6)}
+#bMask{right:104px;bottom:104px;width:66px;height:66px;font-size:15px;background:#2b2550;border:2px solid rgba(255,255,255,.3)}
+#bMask.on{background:#111;border-color:var(--red);color:var(--red)}
+#bSprint{right:14px;bottom:114px;width:72px;height:72px;font-size:15px;background:#1d4a6e;border:2px solid rgba(255,255,255,.3)}
+#bSprint.on{background:#2d79b5}
+.bars{display:grid;grid-template-columns:2fr 1fr;gap:4px;margin:5px 0 3px;direction:ltr}
+#hpBar,#arBar{height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
+#hpBar>i,#arBar>i{display:block;height:100%;width:100%;background:#4fd67a;transition:width .15s}
+#arBar>i{background:#6fb6ff}
+#hpBar.low>i{background:var(--red)}
+#clock{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;font-size:12px;font-weight:900;background:rgba(20,18,42,.75);padding:0 6px;border-radius:6px;direction:ltr}
+#speed{position:absolute;left:50%;bottom:calc(14px + var(--sb));transform:translateX(-50%);text-align:center;direction:ltr;line-height:1;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+#speed b{display:block;font-size:42px;font-weight:900;color:#fff}#speed span{font-size:13px;color:var(--sand)}
+#hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(220,20,40,.0);transition:box-shadow .3s}
+#hurt.on{box-shadow:inset 0 0 120px 30px rgba(220,20,40,.65);transition:none}
+#bFire{right:116px;bottom:0;width:92px;height:92px;font-size:20px;background:#b8283a;border:3px solid rgba(255,255,255,.35)}
+#bFire.on{background:#ff3d52}
+#bWeapon{right:184px;bottom:104px;width:64px;height:64px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#crack{position:absolute;left:50%;top:30%;transform:translateX(-50%);width:min(210px,44vh);aspect-ratio:1}
+#hitm{position:absolute;left:50%;top:44%;width:34px;height:34px;margin:-17px 0 0 -17px;opacity:0}
+#hitm:before,#hitm:after{content:'';position:absolute;left:50%;top:0;width:4px;height:100%;margin-left:-2px;background:#fff;border-radius:2px;transform:rotate(45deg);box-shadow:0 0 4px #000}
+#hitm:after{transform:rotate(-45deg)}
+#hitm.on{animation:hm .28s ease-out}#hitm.crit:before,#hitm.crit:after{background:#ffc83d}#hitm.kill:before,#hitm.kill:after{background:#ff3d52}
+#hitm.kill{animation:hm .5s ease-out}
+@keyframes hm{0%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(.9)}}
+#bReload{right:214px;bottom:6px;width:58px;height:58px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:24px}
+#bReload.on{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+#bNitro{right:104px;bottom:104px;width:66px;height:66px;font-size:13px;background:#1d5e8e;border:2px solid rgba(120,200,255,.6);overflow:hidden}
+#bNitro i{position:absolute;left:0;bottom:0;height:5px;width:100%;background:rgba(0,0,0,.4)}#nitroBar{display:block;height:100%;width:100%;background:#5ad8ff}
+#bGas{right:112px;bottom:0;width:84px;height:116px;border-radius:20px!important;background:#2f8a3e;border:3px solid rgba(255,255,255,.35);font-size:17px}
+#bBrake{right:206px;bottom:0;width:78px;height:84px;border-radius:20px!important;background:#8a2f3a;border:3px solid rgba(255,255,255,.35);font-size:15px}
+#steer{position:absolute;left:calc(18px + var(--sl));bottom:calc(18px + var(--sb));width:200px;height:96px;direction:ltr}
+#bLeft{left:0;bottom:0;width:92px;height:92px;background:#2b2550;border:2px solid rgba(255,255,255,.3);font-size:34px}
+#bRight{left:104px;bottom:0;width:92px;height:92px;background:#2b2550;border:2px solid rgba(255,255,255,.3);font-size:34px}
+#bGas:active,#bBrake:active,#bLeft:active,#bRight:active{filter:brightness(1.35)}
+#bWeapon b{font-size:13px}#bWeapon i{font-style:normal;font-size:12px;color:var(--gold);direction:ltr}
+#joy{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,18,42,.35);opacity:0;transition:opacity .15s}
+#joy.on{opacity:1}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+#joyHint{position:absolute;left:calc(40px + var(--sl));bottom:calc(40px + var(--sb));width:110px;height:110px;border-radius:50%;border:2px dashed rgba(255,255,255,.3);display:grid;place-items:center;font-size:13px;font-weight:800;opacity:.75}
+#flash{position:absolute;inset:0;box-shadow:inset 0 0 0 0 transparent}
+#flash.on{animation:siren 1s infinite}
+@keyframes siren{0%,100%{box-shadow:inset 0 0 70px 6px rgba(255,40,60,.55)}50%{box-shadow:inset 0 0 70px 6px rgba(40,110,255,.55)}}
+/* settings, profiles, layout editor */
+.set{display:grid;grid-template-columns:auto 1fr 44px;gap:12px;align-items:center;margin:12px 0}
+.set em{font-style:normal;color:var(--gold);direction:ltr;text-align:center}
+.sl{position:relative;height:34px;direction:ltr;touch-action:none;cursor:pointer}
+.sl:before{content:'';position:absolute;left:0;right:0;top:14px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+.sl i{position:absolute;left:0;top:14px;height:6px;border-radius:3px;background:var(--gold)}
+.sl b{position:absolute;top:5px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.prow{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.prow.cur{border-color:var(--gold);background:rgba(255,200,61,.12)}
+.prow div{flex:1}.prow small{display:block;opacity:.7;font-size:13px}
+.prow button{border-radius:10px;padding:8px 12px;font-weight:900;background:rgba(255,255,255,.12);color:#fff}
+.prow button.go{background:var(--gold);color:#1b1400}.prow button.del{color:var(--red)}
+.newp{display:flex;gap:8px;margin-top:10px}.newp .bigbtn{margin-top:0;width:auto;padding:0 16px}
+.newp input{flex:1;min-height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:17px;padding:0 12px;user-select:text;-webkit-user-select:text}
+#layBar{position:fixed;z-index:6;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:rgba(20,18,42,.9);border:1px solid var(--gold);border-radius:14px;padding:6px 8px;white-space:nowrap}
+#layBar span{font-size:13px;padding:0 6px}
+#layBar button{min-width:42px;height:40px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:900;font-size:15px;padding:0 10px}
+#layBar #lDone{background:var(--gold);color:#1b1400}
+body.laying #hud .rb{outline:2px dashed rgba(255,255,255,.7);outline-offset:2px}
+body.laying #hud .rb.sel{outline:3px solid var(--gold)}
+body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
+/* online account, picture maker, ranking */
+.card input.inp{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:17px;padding:0 12px;user-select:text;-webkit-user-select:text}
+.card input.inp[type=email],.card input.inp[type=password]{direction:ltr;text-align:left}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px}
+.tabs button{min-height:42px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:16px}
+.tabs button.on{background:var(--gold);color:#1b1400}
+.avrow{display:flex;gap:12px;align-items:center;margin-top:10px}.avrow>div{flex:1}
+.avrow canvas{width:84px;height:84px;flex:none}.avrow b{display:block;font-size:22px;color:var(--gold)}.avrow small{display:block;opacity:.8;font-size:13px}
+.err{color:var(--red);min-height:1em;margin:8px 0 0;font-size:14px}
+.hint{font-size:13px;opacity:.75;margin:8px 0 0}
+.linkbtn{background:none;color:var(--sand);text-decoration:underline;margin-top:10px;font-size:14px;display:block;width:100%}
+#mAcc{display:flex;align-items:center;justify-content:center;gap:10px}#mAv{width:38px;height:38px}
+.avedit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center}
+.avedit canvas{width:150px;height:150px}
+#avRows{flex:1;min-width:230px}
+.avr{display:grid;grid-template-columns:84px 40px 1fr 40px;gap:6px;align-items:center;margin:5px 0}
+.avr button{height:36px;border-radius:10px;background:rgba(255,255,255,.12);color:#fff;font-weight:900}
+.avr em{font-style:normal;text-align:center;font-size:14px;display:flex;justify-content:center}
+.avr em i{display:block;width:26px;height:26px;border-radius:50%;border:2px solid #fff}
+.rk{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:6px 0;border-radius:14px;background:rgba(255,255,255,.06)}
+.rk.me{background:rgba(255,200,61,.15);border:1px solid var(--gold)}
+.rk>b{width:30px;text-align:center;color:var(--gold);font-size:18px}.rk canvas{width:46px;height:46px}
+.rk div{flex:1}.rk strong{display:block}.rk small{opacity:.75;font-size:13px}
+/* levels, missions, store */
+#lvRow{display:flex;align-items:center;gap:6px;direction:ltr;margin:3px 0 1px}
+#lvB{min-width:30px;height:19px;padding:0 4px;border-radius:6px;background:#b98cff;color:#16102a;font-size:12px;font-weight:900;text-align:center;line-height:19px}
+#xpBar{flex:1;height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}#xpBar>i{display:block;height:100%;width:0;background:#b98cff;transition:width .3s}
+#xpBar.boost>i{background:linear-gradient(90deg,#b98cff,#ffc83d)}
+#cashRow{display:flex;align-items:center;justify-content:space-between;gap:8px}#gemT{font-size:16px;color:#7fe8ff;font-weight:900;white-space:nowrap}
+#msBtn{position:absolute;top:calc(10px + var(--st));right:calc(min(150px,26vw) + 74px + var(--sr));width:44px;height:44px;border-radius:12px;background:rgba(20,18,42,.72);border:1px solid rgba(255,200,61,.5);font-size:13px;font-weight:900;pointer-events:auto;color:var(--gold)}
+#msBtn i,.dotb i{position:absolute;top:-4px;right:-4px;width:13px;height:13px;border-radius:50%;background:var(--red);border:2px solid #fff;display:none}
+#msBtn.on i,.dotb.on i{display:block}.dotb{position:relative}
+.mrow{padding:10px 12px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.mrow.done{border-color:var(--green)}.mrow.got{opacity:.55}
+.mrow b{font-size:16px}.mrow small{grid-column:1;color:var(--sand);font-size:13px}
+.mrow .pb{grid-column:1/-1;height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;direction:ltr}.mrow .pb i{display:block;height:100%;background:var(--gold)}
+.mrow button{grid-row:1/3;grid-column:2;border-radius:10px;padding:8px 14px;font-weight:900;background:rgba(255,255,255,.12);color:#fff;min-width:74px}
+.mrow button.go{background:var(--green);color:#06260f}
+.card h3{margin:14px 0 4px;font-size:17px;color:var(--gold)}.card h3 small{font-size:12px;color:var(--sand);font-weight:800}
+.xpbig{position:relative;height:22px;border-radius:11px;background:rgba(255,255,255,.12);overflow:hidden;direction:ltr;margin-top:8px}
+.xpbig i{display:block;height:100%;background:linear-gradient(90deg,#7a4ac8,#b98cff)}.xpbig span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900}
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;margin-top:10px}
+.tabs3 button{min-height:40px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:15px}.tabs3 button.on{background:var(--gold);color:#1b1400}
+.srow{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.srow.on{border-color:var(--gold);background:rgba(255,200,61,.1)}
+.srow canvas{width:46px;height:70px;flex:none}.srow .gi{width:46px;height:46px;flex:none;display:grid;place-items:center;font-size:26px;border-radius:12px;background:rgba(0,0,0,.25)}
+.srow div{flex:1}.srow b{display:block;font-size:16px}.srow small{display:block;color:var(--sand);font-size:13px}
+.srow button{border-radius:10px;padding:8px 12px;font-weight:900;background:var(--gold);color:#1b1400;min-width:86px;direction:ltr}
+.srow button.alt{background:rgba(255,255,255,.12);color:#fff}.srow button:disabled{opacity:.45}
+.stTop{display:flex;gap:10px;font-size:15px;font-weight:900;direction:ltr}.stTop span:last-child{color:#7fe8ff}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(180deg,rgba(20,18,42,.35),rgba(20,18,42,.88));overflow:auto}
+.card{width:min(560px,100%);background:rgba(28,24,60,.92);border:1px solid rgba(255,200,61,.35);border-radius:22px;padding:22px clamp(16px,4vw,30px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card h2{margin:0 0 6px;font-size:32px;line-height:1.1;color:var(--gold);font-weight:900}
+.card p{margin:4px 0 12px;font-size:16px;line-height:1.6;color:var(--sand)}
+.bigbtn{display:block;width:100%;min-height:52px;margin-top:10px;border-radius:14px;font-size:20px;font-weight:900;background:var(--gold);color:#1b1400;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2)}
+.bigbtn.alt{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.bigbtn.danger{background:rgba(255,77,94,.15);color:var(--red);border:1px solid rgba(255,77,94,.5);box-shadow:none}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row2 .bigbtn{margin-top:10px}
+#menu{background:linear-gradient(180deg,rgba(20,18,42,0) 20%,rgba(20,18,42,.92) 85%)}
+#menu .wrap{width:min(560px,100%);align-self:end;text-align:center}
+#menu h1{margin:0;font-size:clamp(54px,12vw,92px);line-height:1;font-weight:900;color:var(--gold);text-shadow:0 5px 0 #7a3b12,0 10px 30px rgba(0,0,0,.6)}
+#menu .sub{font-size:15px;letter-spacing:.3em;font-weight:800;color:var(--sand);direction:ltr;margin:6px 0 14px}
+#menu .stats{display:flex;justify-content:center;gap:18px;font-size:14px;color:var(--sand);margin-bottom:6px;flex-wrap:wrap}
+#menu .stats b{color:#fff}
+.rot{font-size:13px;opacity:.7;margin-top:10px}
+@media (orientation:landscape){.rot{display:none}}
+.help li{margin:6px 0;font-size:16px;line-height:1.55;color:var(--sand)}.help b{color:var(--gold)}
+.help ul{padding-inline-start:20px;margin:8px 0}
+.up{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
+.up h3{margin:0;font-size:18px;font-weight:900}.up p{margin:0;font-size:14px;color:var(--sand);line-height:1.4}
+.pips{display:flex;gap:4px;margin-top:4px}.pips i{width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.pips i.on{background:var(--gold)}
+.up button{min-width:104px;min-height:46px;border-radius:12px;background:var(--gold);color:#1b1400;font-weight:900;font-size:16px;grid-row:span 2;direction:ltr}
+.up button:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.45)}
+.shopCash{font-size:22px;font-weight:900;color:var(--gold);direction:ltr;text-align:right}
+#loading{z-index:9;background:var(--night)}
+#loading .bar{width:min(320px,70vw);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:14px auto 0}
+#loading .bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#confirm .card{width:min(420px,100%)}
+@media (max-height:430px){#btns{transform:scale(.85);transform-origin:bottom right}#cash{font-size:22px}.card h2{font-size:26px}}
+@media (max-width:600px) and (orientation:portrait){#eta{top:calc(150px + var(--st))}#obj{top:calc(182px + var(--st));max-width:92vw;font-size:14px}#stars{top:calc(118px + var(--st));font-size:24px}#tl{width:46vw}}
+
+/* icons on buttons (src/ui-icons.js) */
+[data-ic]::before{content:'';display:inline-block;flex:none;width:1.1em;height:1.1em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;vertical-align:-.18em;margin-inline-end:.45em}
+[data-ic]:empty::before{margin:0}
+.bigbtn[data-ic]{display:flex;align-items:center;justify-content:center;gap:0}
+.rb[data-ic]{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;font-size:12px!important}
+.rb[data-ic]::before{width:28px;height:28px;margin:0 0 2px}
+.rb[data-ic]:empty::before{width:34px;height:34px;margin:0}
+#bLeft[data-ic]::before,#bRight[data-ic]::before{width:44px;height:44px}
+#bGas[data-ic]::before{width:40px;height:40px}#bBrake[data-ic]::before{width:34px;height:34px}
+#bFire[data-ic]::before{width:38px;height:38px}
+#actLbl[data-ic]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#actLbl[data-ic]::before{width:30px;height:30px;margin:0}
+#pauseBtn[data-ic],#msBtn[data-ic]{display:grid;place-items:center;color:#fff}#msBtn[data-ic]{color:var(--gold)}
+#pauseBtn[data-ic]::before,#msBtn[data-ic]::before{width:22px;height:22px;margin:0}
+.rb{background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%)}
+#bAct{background-image:none}
+/* close button at the top right of every menu */
+.card{position:relative}
+.xbtn{position:sticky;top:0;float:right;z-index:2;width:42px;height:42px;margin:-10px -12px 6px 10px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.xbtn::before{width:20px!important;height:20px!important;margin:0!important}
+.xbtn:active{background:var(--red)}
+/* logo */
+.logo{font-family:Cairo,sans-serif;font-weight:900;letter-spacing:.02em;direction:ltr;color:var(--gold);font-style:italic;text-shadow:0 4px 0 #7a3b12,0 8px 24px rgba(0,0,0,.6)}
+#menu h1.logo{font-size:clamp(48px,11vw,86px);transform:skewX(-6deg)}
+
+#bagBtn{position:absolute;top:calc(10px + var(--st));right:calc(min(150px,26vw) + 126px + var(--sr));width:44px;height:44px;border-radius:12px;background:rgba(20,18,42,.72);border:1px solid rgba(61,255,138,.5);font-size:20px;pointer-events:auto;color:#fff;line-height:1}
+#bagBtn i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:900 10px Cairo,Tahoma;font-style:normal;background:#2fae6a;border-radius:6px;padding:0 4px;white-space:nowrap;direction:ltr}
+#exitBar{position:absolute;bottom:calc(22% + var(--sb));left:50%;transform:translateX(-50%);width:min(300px,60vw);background:rgba(10,14,26,.82);border:1px solid rgba(61,255,138,.6);border-radius:10px;padding:6px 12px 8px;font:900 14px Cairo,Tahoma;color:#fff;direction:rtl;text-align:center;box-shadow:0 0 20px rgba(61,255,138,.3)}#exitBar b{display:block;margin-bottom:5px}#exitBar i{display:block;height:5px;border-radius:3px;background:linear-gradient(90deg,#3dff8a,#b6ffd5);margin-right:0}
+#world{padding:0;background:#071526;display:block}
+.wm{position:relative;width:100%;height:100%;display:flex;flex-direction:column;direction:rtl}
+.wmTop{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 6px calc(16px + var(--sl));gap:10px;z-index:2}
+.wmTop h1{margin:0;font:900 clamp(22px,4vw,34px) Cairo,Tahoma;color:var(--gold);text-shadow:0 3px 0 #000}
+.wmStats{display:flex;gap:8px;flex-wrap:wrap}.wmStats span{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:5px 12px;font-weight:900;color:#fff}.wmStats b{direction:ltr;display:inline-block}
+.wmMap{position:relative;flex:1;min-height:0}
+.wmMap svg{position:absolute;inset:0;width:100%;height:100%}
+.wmNode{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(10,14,30,.82);border:2px solid var(--c,#ffc83d);border-radius:18px;padding:8px 14px 10px;color:#fff;min-width:150px;box-shadow:0 0 0 6px rgba(0,0,0,.25),0 0 34px var(--c,#ffc83d);transition:transform .15s}
+.wmNode:active{transform:translate(-50%,-50%) scale(.96)}
+.wmNode i{font-style:normal;font-size:34px;line-height:1.1}.wmNode b{font:900 18px Cairo,Tahoma}.wmNode small{font-size:12px;opacity:.8;font-weight:700}
+.wmNode.locked{filter:grayscale(.7);opacity:.75;box-shadow:0 0 0 6px rgba(0,0,0,.25)}
+.wmNode .go{margin-top:4px;background:var(--c,#ffc83d);color:#1a1430;border-radius:10px;padding:2px 14px;font:900 14px Cairo,Tahoma}
+.wmNode.locked .go{background:rgba(255,255,255,.25);color:#fff}
+.wmBar{display:flex;gap:10px;justify-content:center;padding:8px 16px calc(12px + var(--sb));z-index:2}
+.wmBar button{font:900 16px Cairo,Tahoma;padding:10px 22px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.2);min-height:46px}
+.wmBar button.main{background:var(--gold);color:#1b1400}
+#wmMsg{position:absolute;top:calc(64px + var(--st));left:50%;transform:translateX(-50%);z-index:3;background:rgba(15,107,58,.94);border:2px solid #3dff8a;border-radius:14px;padding:10px 18px;color:#fff;font-weight:900;text-align:center;max-width:92vw}
+#wmMsg:empty{display:none}
+.bagCard{width:min(720px,100%)}
+.bagHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bagSum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bagSum span{background:rgba(255,255,255,.08);border-radius:10px;padding:4px 10px;font-weight:800;font-size:14px}.bagSum b{direction:ltr;display:inline-block;color:#fff}
+.bagW{height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:8px}.bagW i{display:block;height:100%;background:linear-gradient(90deg,#3dff8a,#ffc83d)}
+.bagGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:46vh;overflow:auto;padding:2px}
+.it{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px;display:grid;grid-template-columns:44px 1fr;gap:2px 8px;align-items:center}
+.it.build{border-color:rgba(255,138,61,.6)}
+.it .e{grid-row:1/4;font-size:32px;text-align:center}.it b{font-size:14px}.it small{font-size:12px;opacity:.75}.it em{font-style:normal;font-size:11px;color:#ffb070;font-weight:800}
+.it button{grid-column:1/3;margin-top:4px;border-radius:9px;padding:5px;background:var(--gold);color:#1b1400;font-weight:900}
+.it button:disabled{opacity:.35}
+.bagEmpty{opacity:.7;text-align:center;padding:24px 0;grid-column:1/-1}
+
+/* ---- notifications: small cards that stack under the objective, never over the action */
+#toast{position:fixed;top:calc(104px + var(--st));left:50%;transform:translateX(-50%);z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;width:min(380px,70vw)}
+.nt{display:flex;align-items:center;gap:8px;max-width:100%;background:linear-gradient(90deg,rgba(14,12,30,.78),rgba(14,12,30,.92));border:1px solid rgba(255,255,255,.12);border-right:4px solid #8fd0ff;border-radius:10px;padding:6px 12px 6px 10px;font:800 14px/1.35 Cairo,Tahoma;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35);animation:ntIn .25s ease-out;direction:rtl;text-align:right}
+.nt i{font-style:normal;flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;background:#8fd0ff;color:#111}
+.nt.money{border-right-color:#ffc83d}.nt.money i{background:#ffc83d}
+.nt.bad{border-right-color:#ff4d5e}.nt.bad i{background:#ff4d5e;color:#fff}
+.nt.good{border-right-color:#3dff8a}.nt.good i{background:#3dff8a}
+.nt.out{animation:ntOut .35s ease-in forwards}
+@keyframes ntIn{from{opacity:0;transform:translateY(-10px) scale(.96)}}
+@keyframes ntOut{to{opacity:0;transform:translateY(-8px)}}
+#obj{font-size:13px!important;padding:4px 14px 4px 12px!important;max-width:min(460px,46vw)!important;background:linear-gradient(90deg,rgba(14,12,30,.55),rgba(14,12,30,.8))!important;border:0!important;border-right:3px solid var(--gold)!important;border-radius:8px!important}
+#obj::before{content:'الهدف';font-size:10px;font-weight:900;color:var(--gold);margin-left:8px;letter-spacing:.5px;opacity:.9}
+/* ---- side panels: the game stays visible, the panel slides in from the right */
+.ov.side{display:block;padding:0;background:linear-gradient(270deg,rgba(8,8,20,.72) 0,rgba(8,8,20,.35) 38%,rgba(8,8,20,.05) 70%)}
+.ov.side>.card{position:absolute;top:0;right:0;bottom:0;width:min(430px,46vw);border-radius:0;border:0;border-left:1px solid rgba(255,200,61,.35);background:linear-gradient(180deg,rgba(22,19,48,.94),rgba(12,10,28,.96));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:-20px 0 50px rgba(0,0,0,.45);overflow-y:auto;padding:calc(14px + var(--st)) calc(16px + var(--sr)) calc(14px + var(--sb)) 16px;animation:sideIn .24s cubic-bezier(.2,.8,.2,1)}
+.ov.side>.card h2{font-size:22px;margin:0 0 6px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.ov.side .bigbtn{min-height:46px;font-size:16px}
+@keyframes sideIn{from{transform:translateX(60px);opacity:0}}
+@media (orientation:portrait){.ov.side{background:linear-gradient(0deg,rgba(8,8,20,.75),rgba(8,8,20,.1) 60%)}.ov.side>.card{top:auto;left:0;width:auto;max-height:74vh;border-radius:20px 20px 0 0;border-left:0;border-top:1px solid rgba(255,200,61,.35);animation:sideUp .24s ease-out}@keyframes sideUp{from{transform:translateY(60px);opacity:0}}}
+/* ---- inventory slots */
+.bagGrid{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))!important;gap:6px!important;max-height:none!important}
+.slot{position:relative;aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.12),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);display:grid;place-items:center;font-size:28px;padding:0;color:#fff}
+.slot.build{border-color:rgba(255,138,61,.55);background:radial-gradient(circle at 50% 35%,rgba(255,138,61,.22),rgba(255,138,61,.04))}
+.slot.sel{outline:2px solid var(--gold);outline-offset:1px}
+.slot b{position:absolute;bottom:2px;left:5px;font:900 12px Cairo,Tahoma;direction:ltr;text-shadow:0 1px 2px #000}
+.slot.empty{opacity:.25}
+#bagDet{margin-top:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;display:grid;grid-template-columns:40px 1fr auto;gap:2px 10px;align-items:center;font-size:13px}
+#bagDet:empty{display:none}
+#bagDet .e{grid-row:1/3;font-size:30px}#bagDet b{font-size:15px}#bagDet small{opacity:.8}#bagDet button{grid-row:1/3;grid-column:3;border-radius:10px;padding:8px 12px;background:var(--gold);color:#1b1400;font-weight:900}
+#bagDet em{grid-column:2;font-style:normal;font-size:11px;color:#ffb070;font-weight:800}
+.bagSum{font-size:12px}.bagSum span{font-size:12px!important;padding:3px 8px!important}
+
+.wmZoom{animation:wmKen 30s ease-in-out infinite alternate;transform-origin:500px 290px}
+@keyframes wmKen{to{transform:scale(1.06) translate(-10px,4px)}}
+.wmFlow{animation:wmDash 2.4s linear infinite}.wmFoam{animation:wmDash 6s linear infinite}
+@keyframes wmDash{to{stroke-dashoffset:-72}}
+.wmWaves path{animation:wmWave 4s ease-in-out infinite alternate}.wmWaves path:nth-child(2n){animation-delay:-2s}
+@keyframes wmWave{to{transform:translateX(18px);opacity:.3}}
+.wmWin{animation:wmBlink 5s steps(1) infinite}.wmWin.d2{animation-delay:-1.3s;animation-duration:7s}.wmWin.d3{animation-delay:-2.7s;animation-duration:4s}.wmWin.d4{animation-delay:-3.9s;animation-duration:9s}
+@keyframes wmBlink{0%{opacity:1}70%{opacity:.25}85%{opacity:1}}
+.wmBeacon{animation:wmBeacon 1.2s ease-in-out infinite}@keyframes wmBeacon{50%{opacity:.15}}
+.wmPolR{animation:wmBeacon .4s steps(1) infinite}.wmPolB{animation:wmBeacon .4s steps(1) infinite;animation-delay:-.2s}
+.wmPulse{animation:wmPulse 3s ease-in-out infinite}@keyframes wmPulse{50%{opacity:.08;transform:scale(1.15)}}
+.wmSearch{animation:wmSearch 6s ease-in-out infinite alternate;transform-origin:36px -94px}@keyframes wmSearch{from{transform:rotate(-25deg)}to{transform:rotate(35deg)}}
+.wmCrane{animation:wmCrane 5s ease-in-out infinite alternate}@keyframes wmCrane{to{transform:rotate(-40deg)}}
+.wmBirds{animation:wmBirds 22s linear infinite}@keyframes wmBirds{from{transform:translate(-60px,140px)}to{transform:translate(1060px,60px)}}
+.wmCloud{animation:wmCloud 60s linear infinite}.wmCloud.c1{animation-duration:70s;animation-delay:-10s}.wmCloud.c2{animation-duration:90s;animation-delay:-55s}.wmCloud.c3{animation-duration:55s;animation-delay:-30s}
+@keyframes wmCloud{from{transform:translate(-160px,120px)}to{transform:translate(1160px,80px)}}
+.wmCloud.c2{animation-name:wmCloud2}.wmCloud.c3{animation-name:wmCloud3}
+@keyframes wmCloud2{from{transform:translate(1160px,400px)}to{transform:translate(-160px,360px)}}
+@keyframes wmCloud3{from{transform:translate(-160px,280px)}to{transform:translate(1160px,250px)}}
+.wmNode{animation:wmFloat 4s ease-in-out infinite}.wmNode:nth-of-type(2){animation-delay:-1.3s}.wmNode:nth-of-type(3){animation-delay:-2.6s}
+@keyframes wmFloat{50%{margin-top:-5px}}
+.wmNode{min-width:0!important;padding:6px 12px 8px!important}.wmNode i{font-size:26px!important}.wmNode b{font-size:15px!important}.wmNode small{font-size:11px!important}
+
+#intro{position:fixed;inset:0;z-index:30;pointer-events:none;direction:rtl}
+#intro .lb{position:absolute;left:0;right:0;height:11vh;background:#000;animation:lbIn .9s ease-out}#intro .lb.t{top:0}#intro .lb.b{bottom:0}
+@keyframes lbIn{from{height:50vh}}
+#inVig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.65) 100%)}
+#inCap{position:absolute;right:calc(7vw + var(--sr));bottom:calc(15vh + var(--sb));color:#fff;opacity:0;text-align:right}
+#inCap b{display:block;font:900 clamp(26px,5vw,48px)/1.1 Cairo,Tahoma;letter-spacing:.5px;text-shadow:0 4px 18px rgba(0,0,0,.8)}
+#inCap span{display:block;font:700 clamp(14px,2.4vw,22px) Cairo,Tahoma;color:var(--gold);margin-top:4px;text-shadow:0 2px 10px #000}
+#inCap.show{animation:capIn 3s ease-out forwards}#inCap.out{opacity:0}
+@keyframes capIn{0%{opacity:0;transform:translateX(-30px);filter:blur(6px)}15%{opacity:1;transform:none;filter:none}80%{opacity:1}100%{opacity:0;transform:translateX(10px)}}
+#inTitle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0}
+#inTitle b{font:900 clamp(54px,12vw,130px)/1 Cairo,Tahoma;color:#fff;letter-spacing:4px;direction:ltr;text-shadow:0 0 30px rgba(255,200,61,.8),0 8px 0 #b8860b,0 14px 30px #000}
+#inTitle i{display:block;width:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:14px 0}
+#inTitle span{font:800 clamp(16px,3vw,26px) Cairo,Tahoma;color:var(--gold);letter-spacing:1px;opacity:0}
+#inTitle.show{opacity:1}#inTitle.show b{animation:slam .5s cubic-bezier(.2,1.6,.4,1)}#inTitle.show i{animation:line 1s .3s ease-out forwards}#inTitle.show span{animation:fadeUp .8s .6s ease-out forwards}
+@keyframes slam{from{transform:scale(2.6);opacity:0;filter:blur(10px)}}
+@keyframes line{to{width:min(520px,70vw)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+#inFade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .7s}#inFade.in{animation:fadeIn 1.4s ease-out}#inFade.out{opacity:1}
+@keyframes fadeIn{from{opacity:1}to{opacity:0}}
+#inSkip{position:absolute;top:calc(11vh + 12px);left:calc(16px + var(--sl));pointer-events:auto;font:800 14px Cairo,Tahoma;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:6px 16px}
+
+#hmBody p{font-size:14px;opacity:.9;margin:6px 0}#hmBody h3{margin:12px 0 4px;color:var(--gold);font-size:17px}
+#hmBody .bigbtn{margin-top:8px}#hmBody .bigbtn:disabled{opacity:.4}
+.needs{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.needs span{font-weight:900;font-size:13px;padding:3px 8px;border-radius:8px;direction:ltr}
+.needs .ok{background:rgba(61,255,138,.15);color:#7dffb0}.needs .no{background:rgba(255,77,94,.15);color:#ff8a96}
+.hmLv{display:flex;justify-content:space-between;align-items:center;background:rgba(61,255,138,.1);border:1px solid rgba(61,255,138,.35);border-radius:12px;padding:8px 12px}.hmLv b{font-size:17px}.hmLv span{font-size:12px;opacity:.8}
+.hmGive{color:#9fe8ff}.hmNote{color:#ffb070}
+.hmBig{display:flex;gap:8px;margin:8px 0}.hmBig span{flex:1;background:rgba(255,255,255,.07);border-radius:12px;padding:8px;text-align:center;font-size:13px}.hmBig b{display:block;font-size:20px;color:#fff;direction:ltr}
+.hmRow{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;margin:6px 0}
+.hmRow>b{font-size:14px}.hmRow>span{font-size:12px;opacity:.8}.hmRow .needs{grid-column:1}.hmRow button{grid-row:1/3;grid-column:2;border-radius:10px;padding:8px 14px;background:var(--gold);color:#1b1400;font-weight:900}.hmRow button:disabled{opacity:.35}
+.hmProg{height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}.hmProg i{display:block;height:100%;background:linear-gradient(90deg,#4f9a3a,#9fe86a)}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+
+<div id="hud" class="hidden">
+  <div id="tl">
+    <div class="plate"><div id="cashRow"><div id="cash">$0</div><span id="gemT">◆ 0</span></div>
+      <div id="lootRow"><span>الشنطة</span><b id="loot">$0</b><i id="cap">/ $600</i></div>
+      <div id="bagBar"><i></i></div>
+      <div id="lvRow"><b id="lvB">1</b><div id="xpBar"><i></i></div></div>
+      <div class="bars"><div id="hpBar"><i></i></div><div id="arBar"><i></i></div></div>
+    </div>
+    <div id="stam"><i></i></div>
+    <div id="goodsRow" class="hidden"></div>
+  </div>
+  <div id="eta" class="hidden"></div>
+  <div id="hidHint" class="hidden">مستخبي.. محدش شايفك. دوس <b>اطلع</b> لما الدنيا تهدى</div>
+  <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+  <div id="obj"></div>
+  <div id="mapWrap"><canvas id="map"></canvas><div id="clock">18:00</div></div>
+  <div id="speed" class="hidden"><b>0</b><span>كم/س</span></div>
+  <div id="hurt"></div>
+  <button id="pauseBtn" data-ic="pause" aria-label="إيقاف مؤقت"></button>
+  <button id="msBtn" data-ic="clip" aria-label="المهمات"><i></i></button>
+  <button id="bagBtn" aria-label="الشنطة">🎒<i id="bagW"></i></button>
+  <div id="exitBar" class="hidden"></div>
+  <div id="team" class="hidden">
+    <div id="tmInfo"><b id="tmName">صاحبك</b><span id="tmDist"></span><div id="tmHp"><i></i></div></div>
+    <div id="tmBtns"><button id="tmChat">شات</button><button id="tmMic">مايك: مقفول</button><button id="tmSpk">صوته: شغال</button><button id="tmPing">علّم مكاني</button><button id="tmGo">روح لصاحبك</button><button id="tmLeave">سيب الفريق</button></div>
+    <div id="tmHint">قف قدامه ودوس <b>ضمه لفريقك</b></div>
+  </div>
+  <div id="chatLog"></div>
+  <div id="invBox" class="hidden"><div id="invTxt"></div><div class="crow"><button id="invYes">موافق</button><button id="invNo">لا</button></div></div>
+  <div id="chatBox" class="hidden">
+    <div id="chatQuick"></div>
+    <div class="crow"><input id="chatIn" maxlength="80" placeholder="اكتب رسالة…" autocomplete="off"><button id="chatSend">ابعت</button><button id="chatX">قفل</button></div>
+  </div>
+  <div id="joyHint">حرّك هنا</div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button class="rb" id="bSprint" data-ic="run">جري</button>
+    <button class="rb" id="bMask" data-ic="mask">قناع</button>
+    <button class="rb hidden" id="bFire" data-ic="aim">نار</button>
+    <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
+    <button class="rb hidden" id="bReload" data-ic="reload"></button>
+    <button class="rb hidden" id="bNitro" data-ic="flame">نيترو<i><b id="nitroBar"></b></i></button>
+    <button class="rb hidden" id="bGas" data-ic="up">بنزين</button>
+    <button class="rb hidden" id="bBrake" data-ic="down">فرامل</button>
+    <button class="rb" id="bAct"><span id="actLbl" data-ic="hand">اسرق</span></button>
+  </div>
+  <div id="steer"><button class="rb hidden" id="bLeft" data-ic="left"></button><button class="rb hidden" id="bRight" data-ic="right"></button></div>
+  <canvas id="crack" class="hidden" width="420" height="420"></canvas>
+  <div id="hitm"></div>
+  <div id="flash"></div>
+</div>
+
+<div id="loading" class="ov"><div style="text-align:center"><div class="logo" style="font-size:44px">DASH GRAB</div><div id="loadTxt" style="color:var(--sand)">بنبني المدينة…</div><div class="bar"><i id="loadBar"></i></div></div></div>
+
+<div id="menu" class="ov hidden"><div class="wrap">
+  <h1 class="logo">DASH GRAB</h1>
+  <div class="sub">اسرق · اجري · اهرب</div>
+  <div class="stats" id="menuStats"></div>
+  <button class="bigbtn" id="mPlay" data-ic="play">العب</button>
+  <button class="bigbtn alt" id="mCoop" data-ic="users">العب مع صاحبك (تجربة)</button>
+  <button class="bigbtn alt" id="mAcc" data-ic="user"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
+  <div class="row2"><button class="bigbtn alt dotb" id="mMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="mStore" data-ic="bag">المتجر</button></div>
+  <div class="row2"><button class="bigbtn alt" id="mProf" data-ic="users">اللاعب: …</button><button class="bigbtn alt" id="mRank" data-ic="trophy">ترتيب اللاعبين</button></div>
+  <div class="row2"><button class="bigbtn alt" id="mHelp" data-ic="help">إزاي تلعب</button><button class="bigbtn alt" id="mSet" data-ic="gear">الإعدادات</button></div>
+  <div class="rot">لف الموبايل بالعرض لتجربة أحسن</div>
+</div></div>
+
+<div id="coop" class="ov hidden"><div class="card">
+  <h2>العب مع صاحبك</h2>
+  <p style="opacity:.85;margin:4px 0 10px">واحد فيكم يعمل أوضة ويبعت الكود للتاني. التاني يكتب الكود ويدوس ادخل. الاتنين لازم يكون معاهم نت، وشغالة من تطبيق الموبايل (APK).</p>
+  <button class="bigbtn" id="cHost" data-ic="plus">اعمل أوضة</button>
+  <div class="newp"><input class="inp" id="cCode" maxlength="4" inputmode="numeric" placeholder="كود الأوضة (4 أرقام)"><button class="bigbtn" id="cJoin" data-ic="play">ادخل</button></div>
+  <div id="coopSt" style="min-height:26px;font-weight:900;color:var(--sand);margin:10px 0;font-size:20px"></div>
+  <button class="bigbtn hidden" id="cGo" data-ic="play">ابدأ اللعب</button>
+  <button class="bigbtn alt" id="cBack">رجوع</button>
+</div></div>
+
+<div id="help" class="ov side hidden"><div class="card help">
+  <h2>إزاي تلعب</h2>
+  <ul>
+    <li><b>حرّك</b> بصباعك في الشمال من الشاشة، و<b>لف الكاميرا</b> بصباعك في اليمين.</li>
+    <li>اتمشى عادي واستكشف. لما تلبس <b>القناع</b> بتبقى حرامي، وأي حد يشوفك ممكن يبلّغ.</li>
+    <li>قف قدام المحل و<b>دوس مع الاستمرار</b> على زرار السرقة لحد ما الدايرة تكمل.</li>
+    <li>السرقة بتضرب جرس الإنذار والبوليس بيجري وراك. النجوم فوق = قد إيه انت مطلوب.</li>
+    <li><b>اهرب</b>: ابعد عن عينهم واستخبى، واقلع القناع عشان ينسوك أسرع.</li>
+    <li>الغنيمة في الشنطة مش فلوسك لسه. <b>بيعها عند التاجر</b> (العلامة الخضراء). لو اتقبض عليك هتخسرها.</li>
+    <li>في <b>المخبأ</b> (العلامة الزرقا) اشتري تطويرات: سرعة، شنطة أكبر، عدّة فتح للمجوهرات والبنوك.</li>
+    <li><b>العربيات</b>: قرّب من أي عربية ودوس <b>اركب</b>. المركونة ممكن تبقى مقفولة فهتحتاج تكسرها، وعربيات الشارع بتخطفها من صاحبها. في العربية: الجويستيك سواقة، وزرار <b>فرامل</b> للتفحيط.</li>
+    <li><b>السلاح</b>: من <b>السوق السودة</b> (العلامة البرتقالي). زرار السلاح يبدّل، وزرار <b>نار</b> يضرب على أقرب هدف قدام الكاميرا. الضرب في الشارع بيجيب البوليس، ومن 3 نجوم البوليس بيضرب عليك.</li>
+    <li><b>المعلمة</b> في السوق السودة بتبيع سلاح و<b>بضاعة</b>. البضاعة بتبيعها للزباين (العلامة البنفسجي على الخريطة) بمكسب، بس لو البوليس شافك هيبقى في مشكلة.</li>
+    <li><b>مقر العصابة</b> (العلم الأحمر): اشتريه وجنّد رجالة بيمشوا وراك ويضربوا البوليس معاك ويسرّعوا السرقة. كل ما تكبّر المقر تجنّد أكتر ويجيلك دخل.</li>
+    <li><b>المقر</b>: البوابة بتفتح لوحدها لما تقرب (ماشي أو بالعربية) وبتقفل وراك. ادخل بالعربية <b>الجراج</b> وهي تركن لوحدها. ادخل <b>البيت</b> وهتلاقي <b>المخزن</b>: حط فيه فلوسك وسلاحك وبضاعتك عشان البوليس مياخدهاش. لو اتقبض عليك من غير ما تسلّم، البوليس بيصادر السلاح اللي معاك.</li>
+    <li><b>حراس المقر</b>: اشتريهم من قايمة المقر. لو البوليس جري وراك اهرب جوه المقر، والحراس هيضربوا أي عسكري يقرب. ولو اتصبت جنبهم هيحموك.</li>
+    <li><b>عربيتك الخاصة</b>: اشتريها من المقر. بتستناك في الجراج كل مرة تطلع من المقر، ولو باظت بترجع جديدة.</li>
+    <li><b>المزارع</b> (حشيش، كوكايين، ومعمل شابو) في أطراف الخريطة: اشتري المزرعة ← ازرع ← احصد ← جهّز ← خد البضاعة ← بيعها <b>جملة للمعلمة</b> (أرخص بس مضمون) أو <b>قطاعي للزباين</b> (أغلى بس البوليس ممكن يشوفك). الوقت بيعدّي حتى واللعبة مقفولة.</li>
+    <li><b>المكتب</b> جوه بيت المقر: شغّل راجل أو اتنين في كل مزرعة وحطلهم <b>ميزانية</b>، وهما يزرعوا ويحصدوا ويجهّزوا لوحدهم لحد ما الفلوس تخلص (اتنين أسرع). روح المزرعة خد البضاعة الجاهزة، وبعدين بيعها بنفسك أو ديها <b>للموزّع</b> في المكتب: بيبيعها قطاعي وياخد 15% وتيجي تاخد ربحك.</li>
+    <li><b>السرقة</b>: الكشك = دوس مع الاستمرار. الصراف والمجوهرات والبنك = قفل: المؤشر بيلف ودوس <b>دوس!</b> لما يبقى في الأخضر. كل غلطة بتقرّب البوليس، ولو خلصت من غير غلط تاخد +25%. عدّة الفتح ورجالتك بيسهّلوا القفل.</li>
+    <li><b>كاميرات المراقبة</b>: فوق كل محل في كاميرا لمبتها حمرا. لو سرقت قدامها وهي شغالة <b>هتتصور</b> وتاخد نجمة زيادة. اضربها طلقة عشان تكسرها.</li>
+    <li><b>لوحة الكهربا</b> (العلبة الرمادي جنب المحل): دوس مع الاستمرار عليها وهتفصل الكهربا شوية. الكاميرا تطفي، والإنذار يبقى <b>ساكت</b>، والبوليس يتأخر.</li>
+    <li><b>الكاشير</b>: صوّب عليه بالسلاح قبل ما تسرق وهيوطي ويرفع إيده: السرقة أسرع ومش هيدوس الإنذار السري. لو سبته هيبلّغ ويزوّد نجمة.</li>
+    <li><b>المخالفات</b>: الحوادث والتكسير وخبط الناس بالعربية بيزوّدوا عداد مخالفات. لو وصل 10 البوليس هيجي وراك. ومن <b>4 نجوم</b> مكانك بيبقى مكشوف لكل البوليس على طول.</li>
+    <li><b>الكاميرا</b>: من الإعدادات تقدر تخليها <b>ورا الكتف</b> (قريبة) أو <b>من فوق</b> زي الأول.</li>
+    <li><b>السلاح</b>: الدايرة على الهدف بتوريك هتضرب مين (حمرا = بوليس). كل سلاح ليه خزنة (الرقم الأول) وباقي الذخيرة (التاني)، وزرار ⟳ للتعمير. ساعات الطلقة بتيجي في الراس وتعمل ضرب مضاعف.</li>
+    <li><b>العربية</b>: زرار <b>نيترو</b> للسرعة (بيتشحن لوحده)، و<b>فرامل</b> اليد للتفحيط. من الإيقاف تقدر تغيّر السواقة لـ <b>زراير</b> (يمين/شمال وبنزين/فرامل) بدل الجويستيك.</li>
+    <li><b>إشارات المرور</b>: العربيات بتقف على الأحمر. لو قطعت الإشارة قدام البوليس هيبقى عليك نجمة.</li>
+    <li><b>الكماين</b> (الحاجز الأزرق على الخريطة): هدّي وعدّي، العسكري هيبص في العربية. لو معاك بضاعة أو فلوس مسروقة ممكن يلاقيها. ولو عدّيت بسرعة يبقى كسرت الكمين والبوليس هيجري وراك. في كمين على مدخل الغابة.</li>
+    <li><b>غابة النيل</b> شمال المدينة: فيها قرية صغيرة والمزارع التلاتة. البوليس قليل هناك.</li>
+    <li><b>البوليس مش بيوصل على طول</b>: بعد جرس الإنذار عندك ثواني (فوق الشاشة) تخلّص وتهرب. لو شافك عسكري قريب هيجري وراك على طول.</li>
+    <li><b>البوليس</b> لما يوصلك بيوجّه السلاح ويطلب منك تسلّم (زرار <b>سلّم</b> = غرامة أخف). مش بيضرب نار غير لو انت أو رجالتك ضربتوا الأول. لو اتصبت وانت لوحدك هيقبضوا عليك، ولو رجالتك معاك هتفضل واقع لحد ما يخلّصوا على البوليس ويقوّموك، ولو وقعوا كلهم هيتقبض عليك.</li>
+    <li><b>صناديق الزبالة الخضرا</b> (العين المقفولة على الخريطة): ادخل استخبى فيها لما محدش من البوليس شايفك، والنجوم هتنزل أسرع.</li>
+    <li><b>الإعدادات</b> (من القائمة أو الإيقاف): حساسية الكاميرا، عكس فوق/تحت، بعد الكاميرا، الكاميرا تلف ورا اللاعب ولا لأ، الاهتزاز، حجم الزراير. و<b>غيّر أماكن التحكم</b>: اسحب أي زرار لمكانه، واختاره ودوس + أو − عشان تكبّره أو تصغّره، وبعدين <b>حفظ</b>.</li>
+    <li><b>المستوى و XP</b>: كل سرقة، بيعة، عربية، هروب من البوليس بتديك XP. لما المستوى يعلى بتاخد فلوس و ◆ جواهر. اللبس الأغلى بيفتح بالمستوى.</li>
+    <li><b>المهمات</b> (زرار <b>مهام</b> فوق، أو من الإيقاف): مهمة أساسية ورا التانية، و3 مهمات كل يوم بتتجدد. لما تخلص مهمة دوس <b>استلم</b> وخد الـ XP والفلوس والجواهر.</li>
+    <li><b>المتجر</b>: <b>لبس</b> بالفلوس أو بالجواهر، و<b>باكيجات</b> فلوس و XP و XP مضاعف بالجواهر. الجواهر بتكسبها من المهمات والمستويات.</li>
+    <li><b>حسابي أونلاين</b>: اعمل حساب بالإيميل والباسورد واختار اسم (مينفعش اتنين بنفس الاسم) واعمل صورتك. تقدمك بيتحفظ على السيرفر، فلو غيرت الموبايل ادخل بنفس الحساب وكمّل. اسمك وصورتك بيظهروا لكل اللاعبين في <b>ترتيب اللاعبين</b>.</li>
+    <li><b>اللاعبين</b>: من القائمة دوس <b>اللاعب</b> وتقدر تعمل ملف لكل واحد بيلعب على الموبايل ده. كل ملف ليه فلوسه ومقره ومزارعه وإعداداته لوحده.</li>
+    <li>على الكمبيوتر: <b>WASD</b> للحركة، <b>Shift</b> جري، <b>Q</b> قناع، <b>E</b> تفاعل/عربية، <b>F</b> أو كليك شمال ضرب نار، <b>R</b> تعمير، <b>C</b> تبديل السلاح، <b>N</b> نيترو، <b>M</b> الخريطة، <b>Esc</b> إيقاف.</li>
+  </ul>
+  <button class="bigbtn" id="hBack" data-ic="check">تمام</button>
+</div></div>
+
+<div id="pause" class="ov side hidden"><div class="card">
+  <h2>واقف شوية</h2>
+  <p id="pStats"></p>
+  <button class="bigbtn" id="pResume" data-ic="play">كمّل</button>
+  <div class="row2"><button class="bigbtn alt dotb" id="pMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="pStore" data-ic="bag">المتجر</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pSound" data-ic="sound">الصوت: شغال</button><button class="bigbtn alt" id="pSet" data-ic="gear">الإعدادات</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pHelp" data-ic="help">إزاي تلعب</button><button class="bigbtn alt" id="pMenu" data-ic="home">القائمة</button></div>
+  <button class="bigbtn alt" id="pMoney" data-ic="cash" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
+  <button class="bigbtn danger" id="pReset" data-ic="trash">ابدأ من الأول</button>
+</div></div>
+
+<div id="settings" class="ov side hidden"><div class="card">
+  <h2>الإعدادات</h2>
+  <div class="set"><span>حساسية الكاميرا</span><div class="sl" id="sSens"><i></i><b></b></div><em id="sSensV">1.0</em></div>
+  <div class="set"><span>حجم الزراير</span><div class="sl" id="sSize"><i></i><b></b></div><em id="sSizeV">100%</em></div>
+  <div class="row2"><button class="bigbtn alt" id="sStyle">زاوية الكاميرا: ورا الكتف</button></div>
+  <div class="row2"><button class="bigbtn alt" id="sFar">بعد الكاميرا: عادي</button><button class="bigbtn alt" id="sInv">فوق/تحت: عادي</button></div>
+  <div class="row2"><button class="bigbtn alt" id="sAuto">الكاميرا تلف ورايا: أيوه</button><button class="bigbtn alt" id="sShake">اهتزاز الكاميرا: شغال</button></div>
+  <div class="row2"><button class="bigbtn alt" id="pDrive">سواقة العربية: جويستيك</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
+  <button class="bigbtn alt" id="mSound" data-ic="sound">الصوت: شغال</button>
+  <button class="bigbtn alt" id="sLayout" data-ic="move">غيّر أماكن التحكم</button>
+  <button class="bigbtn" id="setBack">رجوع</button>
+</div></div>
+
+<div id="profiles" class="ov side hidden"><div class="card">
+  <h2>اللاعبين</h2>
+  <p>كل لاعب ليه ملف لوحده بيتحفظ فيه تقدمه كله (الفلوس، المقر، المزارع، الإعدادات) على الجهاز ده.</p>
+  <div id="prList"></div>
+  <div class="newp"><input id="prName" maxlength="16" placeholder="اسم اللاعب الجديد"><button class="bigbtn" id="prAdd" data-ic="plus">+ لاعب جديد</button></div>
+  <button class="bigbtn alt" id="prBack">رجوع</button>
+</div></div>
+
+<div id="account" class="ov hidden"><div class="card">
+  <h2>حسابي أونلاين</h2>
+  <p id="acOff" class="hidden">الحسابات الأونلاين لسه مش متوصلة بالسيرفر. اللعبة شغالة عادي والحفظ على الجهاز.</p>
+  <div id="acOut" class="hidden">
+    <div class="tabs"><button id="acTabIn" class="on">دخول</button><button id="acTabNew">حساب جديد</button></div>
+    <input class="inp" id="acEmail" type="email" placeholder="الإيميل" autocomplete="email">
+    <input class="inp" id="acPass" type="password" placeholder="الباسورد (6 حروف على الأقل)" autocomplete="current-password">
+    <div id="acNewBox" class="hidden">
+      <div class="avrow"><canvas id="acAv" width="168" height="168"></canvas><div><input class="inp" id="acName" maxlength="16" placeholder="اسم اللاعب (مينفعش يتكرر)" style="margin-top:0"><button class="bigbtn alt" id="acAvEdit">اعمل صورتك</button></div></div>
+      <p class="hint">تقدمك الحالي في اللعبة هيتنقل للحساب الجديد، وصورتك واسمك هيبانوا لكل اللاعبين في الترتيب.</p>
+    </div>
+    <p id="acErr" class="err"></p>
+    <button class="bigbtn" id="acGo" data-ic="user">ادخل</button>
+    <button class="linkbtn" id="acForgot">نسيت الباسورد؟</button>
+  </div>
+  <div id="acIn" class="hidden">
+    <div class="avrow"><canvas id="acMeAv" width="168" height="168"></canvas><div><b id="acMeName"></b><small id="acMeInfo"></small></div></div>
+    <div class="newp"><input id="acNewName" maxlength="16" placeholder="اسم جديد"><button class="bigbtn" id="acRename">غيّر الاسم</button></div>
+    <p id="acErr2" class="err"></p>
+    <div class="row2"><button class="bigbtn alt" id="acAvEdit2">غيّر الصورة</button><button class="bigbtn alt" id="acSync" data-ic="check">احفظ دلوقتي</button></div>
+    <button class="bigbtn danger" id="acOutBtn">خروج من الحساب</button>
+  </div>
+  <button class="bigbtn alt" id="acBack">رجوع</button>
+</div></div>
+
+<div id="avatar" class="ov hidden"><div class="card">
+  <h2>اعمل صورتك</h2>
+  <div class="avedit"><canvas id="avC" width="300" height="300"></canvas><div id="avRows"></div></div>
+  <div class="row2"><button class="bigbtn alt" id="avRand">عشوائي</button><button class="bigbtn" id="avOk" data-ic="check">تمام</button></div>
+</div></div>
+
+<div id="ranks" class="ov side hidden"><div class="card">
+  <h2>ترتيب اللاعبين</h2>
+  <p id="rkTxt"></p>
+  <div id="rkList"></div>
+  <button class="bigbtn alt" id="rkBack">رجوع</button>
+</div></div>
+
+<div id="missions" class="ov side hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المهمات</h2><div class="shopCash" id="msLv">مستوى 1</div></div>
+  <div class="xpbig"><i id="msXpI"></i><span id="msXpT"></span></div>
+  <p class="hint" id="msBoost"></p>
+  <h3>المهمة الأساسية</h3><div id="msMain"></div>
+  <h3>مهمات النهارده <small id="msReset"></small></h3><div id="msDaily"></div>
+  <button class="bigbtn" id="msBack">رجوع</button>
+</div></div>
+
+<div id="store" class="ov side hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المتجر</h2><div class="stTop"><span id="stCash">$0</span><span id="stGems">◆ 0</span></div></div>
+  <div class="tabs3" id="stTabs"><button data-t="wear" class="on">لبس</button><button data-t="packs">باكيجات</button><button data-t="gems">جواهر ◆</button></div>
+  <p class="hint" id="stHint"></p>
+  <div id="stList"></div>
+  <button class="bigbtn" id="stBack">رجوع</button>
+</div></div>
+
+<div id="layBar" class="hidden"><span>اسحب أي زرار لمكانه</span><button id="lMinus">−</button><button id="lPlus">+</button><button id="lReset">الأصلي</button><button id="lDone">حفظ ✓</button></div>
+
+<div id="shop" class="ov side hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المخبأ</h2><div class="shopCash" id="shopCash">$0</div></div>
+  <p>هنا محدش يقدر يوصلك. طوّر عدّتك قبل العملية الجاية.</p>
+  <div id="upList"></div>
+  <button class="bigbtn" id="sBack" data-ic="back">اطلع للشارع</button>
+</div></div>
+
+<div id="market" class="ov side hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:#ff9a4a">المعلمة · السوق السودة</h2><div class="shopCash" id="mkCash">$0</div></div>
+  <p id="mkTalk">"عايز إيه؟ بس بسرعة، المكان ده مش آمن."</p>
+  <div id="mkList"></div>
+  <button class="bigbtn" id="mkBack" data-ic="back">امشي</button>
+</div></div>
+
+<div id="bigmap" class="ov hidden">
+  <canvas id="bmap"></canvas>
+  <div id="bmTop"><button class="tb" id="bmBack" data-ic="close">رجوع</button><div id="bmHint">دوس على أي مكان في الخريطة عشان تحط علامة ويظهرلك الطريق</div><button class="tb" id="bmClear">امسح العلامة</button></div>
+  <div id="bmZoom"><button id="bmIn" data-ic="plus"></button><button id="bmOut" data-ic="minus"></button><button id="bmMe" data-ic="target"></button></div>
+</div>
+<div id="base" class="ov side hidden"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="color:#ff5a5a" id="bsTitle">مقر العصابة</h2><div class="shopCash" id="bsCash">$0</div></div>
+  <p id="bsTxt"></p>
+  <div id="bsList"></div>
+  <button class="bigbtn" id="bsBack" data-ic="back">اطلع للشارع</button>
+</div></div>
+
+
+<div id="intro" class="hidden"><div class="lb t"></div><div class="lb b"></div><div id="inVig"></div><div id="inCap"></div><div id="inTitle"><b>DASH GRAB</b><i></i><span>اسرق · اهرب · ابني إمبراطوريتك</span></div><div id="inFade"></div><button id="inSkip">تخطي ‹</button></div>
+<div id="world" class="ov hidden"><div class="wm">
+  <div class="wmTop"><h1>خريطة العالم</h1><div class="wmStats"><span>💰 <b id="wmCash">$0</b></span><span>📦 <b id="wmStash">0</b></span><span>⭐ <b id="wmLv">1</b></span></div></div>
+  <div class="wmMap">
+    <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" id="wmSvg">
+      <defs>
+        <radialGradient id="wmSea" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#16486f"/><stop offset="1" stop-color="#05111f"/></radialGradient>
+        <linearGradient id="wmLand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#628d4c"/><stop offset="1" stop-color="#3a6433"/></linearGradient>
+        <linearGradient id="wmSand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcc48e"/><stop offset="1" stop-color="#b3935a"/></linearGradient>
+        <pattern id="wmGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(255,255,255,.045)"/></pattern>
+        <filter id="wmGlow"><feGaussianBlur stdDeviation="6"/></filter>
+        <filter id="wmSoft"><feGaussianBlur stdDeviation="3"/></filter>
+        <path id="rd1" d="M380 260 C480 230 600 200 690 205"/>
+        <path id="rd2" d="M370 300 C450 360 540 410 600 420"/>
+        <path id="rd3" d="M150 300 C220 290 260 275 300 268"/>
+        <path id="rv" d="M520 95 C540 200 500 300 560 380 C600 430 590 480 610 540"/>
+      </defs>
+      <rect width="1000" height="560" fill="url(#wmSea)"/><rect width="1000" height="560" fill="url(#wmGrid)"/>
+      <g class="wmWaves" fill="none" stroke="rgba(160,215,255,.18)" stroke-width="2" stroke-linecap="round">
+        <path d="M30 60 q20 -8 40 0 t40 0"/><path d="M880 520 q20 -8 40 0 t40 0"/><path d="M60 520 q20 -8 40 0 t40 0"/><path d="M820 40 q20 -8 40 0 t40 0"/><path d="M940 300 q15 -6 30 0 t30 0"/>
+      </g>
+      <g class="wmZoom">
+        <path d="M90 140 C170 60 360 50 470 90 C560 120 640 70 760 80 C880 92 950 170 930 260 C910 350 960 430 860 490 C760 545 600 520 500 500 C400 480 300 530 200 490 C100 450 40 360 60 270 C70 220 50 190 90 140Z" fill="url(#wmSand)"/>
+        <path class="wmFoam" d="M90 140 C170 60 360 50 470 90 C560 120 640 70 760 80 C880 92 950 170 930 260 C910 350 960 430 860 490 C760 545 600 520 500 500 C400 480 300 530 200 490 C100 450 40 360 60 270 C70 220 50 190 90 140Z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-dasharray="6 14"/>
+        <path d="M120 170 C190 100 360 95 460 130 C550 160 640 110 750 120 C860 132 910 190 895 265 C880 340 920 410 840 455 C750 500 610 480 510 465 C410 450 310 495 215 460 C125 425 85 350 100 280 C108 235 92 205 120 170Z" fill="url(#wmLand)"/>
+        <use href="#rv" fill="none" stroke="#2a7ab8" stroke-width="16" stroke-linecap="round"/>
+        <use href="#rv" class="wmFlow" fill="none" stroke="#8fd4ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="14 22" opacity=".7"/>
+        <g fill="#2f5a2a"><circle cx="700" cy="200" r="16"/><circle cx="725" cy="215" r="12"/><circle cx="680" cy="225" r="10"/><circle cx="170" cy="400" r="14"/><circle cx="195" cy="420" r="10"/><circle cx="820" cy="400" r="13"/><circle cx="430" cy="430" r="12"/><circle cx="455" cy="445" r="9"/><circle cx="250" cy="150" r="11"/><circle cx="270" cy="160" r="8"/></g>
+        <g fill="none" stroke="#3a3542" stroke-width="7" stroke-linecap="round" opacity=".85"><use href="#rd1"/><use href="#rd2"/><use href="#rd3"/></g>
+        <g fill="none" stroke="#ffe7b0" stroke-width="1.5" stroke-dasharray="8 8" opacity=".7"><use href="#rd1"/><use href="#rd2"/><use href="#rd3"/></g>
+        <!-- traffic on the roads -->
+        <g><circle r="3.5" fill="#ffe07a"><animateMotion dur="7s" repeatCount="indefinite" rotate="auto"><mpath href="#rd1"/></animateMotion></circle>
+          <circle r="3.5" fill="#ff6b6b"><animateMotion dur="9s" begin="-4s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#rd1"/></animateMotion></circle>
+          <circle r="3.5" fill="#9fe8ff"><animateMotion dur="8s" begin="-2s" repeatCount="indefinite"><mpath href="#rd2"/></animateMotion></circle>
+          <circle r="3.5" fill="#fff"><animateMotion dur="10s" begin="-6s" repeatCount="indefinite" keyPoints="1;0" keyTimes="0;1" calcMode="linear"><mpath href="#rd2"/></animateMotion></circle>
+          <circle r="3.5" fill="#ffe07a"><animateMotion dur="6s" begin="-1s" repeatCount="indefinite"><mpath href="#rd3"/></animateMotion></circle>
+          <g><rect x="-6" y="-3" width="12" height="6" rx="2" fill="#1b2a6a"/><circle class="wmPolR" cx="-2" cy="0" r="2" fill="#ff2a3a"/><circle class="wmPolB" cx="2" cy="0" r="2" fill="#2a6aff"/><animateMotion dur="5s" begin="-3s" repeatCount="indefinite" rotate="auto"><mpath href="#rd3"/></animateMotion></g>
+        </g>
+        <!-- a boat on the Nile -->
+        <g><path d="M-7 0 L7 0 L4 4 L-4 4Z" fill="#f2e6cc"/><path d="M0 -12 L0 0 L8 -2Z" fill="#fff"/><animateMotion dur="26s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear"><mpath href="#rv"/></animateMotion></g>
+        <!-- the heist city -->
+        <g transform="translate(300 255)">
+          <circle r="95" fill="#ffc83d" opacity=".2" filter="url(#wmGlow)" class="wmPulse"/>
+          <g fill="#241f3a" stroke="#ffc83d" stroke-width="1.5"><rect x="-70" y="-30" width="26" height="60"/><rect x="-40" y="-62" width="30" height="92"/><rect x="-6" y="-44" width="24" height="74"/><rect x="22" y="-80" width="28" height="110"/><rect x="54" y="-24" width="22" height="54"/></g>
+          <g fill="#ffe07a"><rect class="wmWin" x="-34" y="-52" width="5" height="5"/><rect class="wmWin d2" x="-22" y="-40" width="5" height="5"/><rect class="wmWin d3" x="28" y="-70" width="5" height="5"/><rect class="wmWin" x="38" y="-50" width="5" height="5"/><rect class="wmWin d2" x="0" y="-30" width="5" height="5"/><rect class="wmWin d3" x="-62" y="-18" width="5" height="5"/><rect class="wmWin d4" x="30" y="-30" width="5" height="5"/><rect class="wmWin d4" x="-30" y="-20" width="5" height="5"/><rect class="wmWin d2" x="60" y="-12" width="5" height="5"/></g>
+          <path d="M36 -80 v-14" stroke="#ffc83d" stroke-width="1.5"/><circle class="wmBeacon" cx="36" cy="-96" r="3" fill="#ff3d3d"/>
+          <g class="wmSearch" opacity=".25"><path d="M36 -94 L-40 -170 L10 -175Z" fill="#fff8d0"/></g>
+        </g>
+        <!-- gang lands: plots, some built -->
+        <g transform="translate(760 210)">
+          <circle r="80" fill="#7fe0ff" opacity=".14" filter="url(#wmGlow)" class="wmPulse"/>
+          <g stroke="#e8dcc0" stroke-width="2" fill="rgba(255,255,255,.06)"><rect x="-70" y="-40" width="40" height="30"/><rect x="-22" y="-40" width="40" height="30"/><rect x="26" y="-40" width="40" height="30"/><rect x="-70" y="0" width="40" height="30"/><rect x="-22" y="0" width="40" height="30"/><rect x="26" y="0" width="40" height="30"/></g>
+          <path d="M-58 -16 l10 -12 l10 12 z" fill="#ff8a3d"/><path d="M38 24 l10 -12 l10 12 z" fill="#ff8a3d"/>
+          <g class="wmCrane" style="transform-origin:-2px -5px"><path d="M-2 -5 v-30 h34" stroke="#ffc83d" stroke-width="2.5" fill="none"/><path d="M30 -35 v10" stroke="#ddd" stroke-width="1"/></g>
+        </g>
+        <!-- the big dealer -->
+        <g transform="translate(640 420)"><circle r="60" fill="#3dff8a" opacity=".14" filter="url(#wmGlow)" class="wmPulse"/><path d="M-30 10 h60 v-24 l-30 -18 l-30 18z" fill="#241f3a" stroke="#3dff8a" stroke-width="2"/><rect class="wmWin d3" x="-6" y="-6" width="12" height="16" fill="#3dff8a"/></g>
+        <!-- birds -->
+        <g class="wmBirds" fill="none" stroke="#1a1a22" stroke-width="1.6" stroke-linecap="round"><path d="M0 0 q4 -4 8 0 q4 -4 8 0"/><path d="M18 10 q3 -3 6 0 q3 -3 6 0"/><path d="M-12 12 q3 -3 6 0 q3 -3 6 0"/></g>
+      </g>
+      <!-- clouds drifting over everything, with their shadows -->
+      <g class="wmCloud c1"><ellipse cx="0" cy="18" rx="90" ry="22" fill="rgba(0,0,0,.14)" filter="url(#wmSoft)"/><g fill="rgba(255,255,255,.55)" filter="url(#wmSoft)"><ellipse cx="0" cy="-30" rx="70" ry="22"/><ellipse cx="-40" cy="-22" rx="40" ry="18"/><ellipse cx="38" cy="-20" rx="44" ry="17"/></g></g>
+      <g class="wmCloud c2"><ellipse cx="0" cy="18" rx="70" ry="18" fill="rgba(0,0,0,.12)" filter="url(#wmSoft)"/><g fill="rgba(255,255,255,.45)" filter="url(#wmSoft)"><ellipse cx="0" cy="-26" rx="55" ry="18"/><ellipse cx="30" cy="-18" rx="36" ry="14"/></g></g>
+      <g class="wmCloud c3"><g fill="rgba(255,255,255,.35)" filter="url(#wmSoft)"><ellipse cx="0" cy="-20" rx="60" ry="16"/><ellipse cx="-30" cy="-14" rx="34" ry="12"/></g></g>
+    </svg>
+    <button class="wmNode" id="wmCity" style="--c:#ffc83d;left:30%;top:74%"><i>🏙️</i><b>مدينة السرقة</b><small>اسرق • اهرب من البوليس • اطلع بالغنيمة</small><span class="go">ادخل</span></button>
+    <button class="wmNode" id="wmLands" style="--c:#7fe0ff;left:77%;top:60%"><i>🏡</i><b>أراضي العصابات</b><small>10 قطع أرض • ابني بيتك</small><span class="go">ادخل</span></button>
+    <button class="wmNode" id="wmMarket" style="--c:#3dff8a;left:50%;top:80%"><i>⚖️</i><b>التاجر الكبير</b><small>بيع اللي في مخزنك</small><span class="go">افتح</span></button>
+    <div id="wmMsg"></div>
+  </div>
+  <div class="wmBar"><button id="wmIntro">🎬 المقدمة</button><button id="wmBag">📦 المخزن</button><button id="wmMenu">القائمة</button></div>
+</div></div>
+
+<div id="home" class="ov side hidden"><div class="card">
+  <h2 id="hmTitle">بيتك</h2>
+  <div id="hmBody"></div>
+  <button class="bigbtn alt" id="hmBack" data-ic="back" style="margin-top:12px">رجوع</button>
+</div></div>
+<div id="bag" class="ov side hidden"><div class="card bagCard">
+  <div class="bagHead"><h2 id="bagTitle" style="margin:0">الشنطة</h2><div class="tabs3" id="bagTabs" style="display:flex;gap:4px"><button data-t="carry">معاك</button><button data-t="stash">المخزن</button></div></div>
+  <div class="bagSum" id="bagSum"></div>
+  <div class="bagW"><i id="bagWBar"></i></div>
+  <div class="bagGrid" id="bagList"></div>
+  <div id="bagDet"></div>
+  <p id="bagNote" style="font-size:13px;opacity:.8;margin:8px 0 0"></p>
+  <div class="row2" style="margin-top:10px"><button class="bigbtn" id="bagSellAll" data-ic="cash">بيع الكل</button><button class="bigbtn alt" id="bagBack" data-ic="back">رجوع</button></div>
+</div></div>
+
+<div id="wasted" class="ov hidden"><div class="card" style="text-align:center">
+  <h2 style="color:var(--red);font-size:44px">اتصبت!</h2>
+  <p id="wastedTxt"></p>
+  <button class="bigbtn" id="wOk" data-ic="back">اخرج من المستشفى</button>
+</div></div>
+
+<div id="busted" class="ov hidden"><div class="card" style="text-align:center">
+  <h2 style="color:var(--red);font-size:44px">اتقبض عليك!</h2>
+  <p id="bustTxt"></p>
+  <button class="bigbtn" id="bOk" data-ic="back">اخرج من القسم</button>
+</div></div>
+
+<div id="confirm" class="ov hidden"><div class="card">
+  <h2>متأكد؟</h2>
+  <p>هتخسر كل الفلوس والتطويرات وتبدأ من الأول.</p>
+  <div class="row2"><button class="bigbtn danger" id="cYes" data-ic="trash">أيوه امسح</button><button class="bigbtn alt" id="cNo">لأ</button></div>
+</div></div>
+
+<script src="game.js"></script>
+</body>
+</html>
