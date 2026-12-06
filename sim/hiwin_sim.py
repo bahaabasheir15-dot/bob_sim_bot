@@ -62,6 +62,7 @@ DEFAULTS = dict(
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_block_leg=0, day_keep_pct=0.0, day_keep_mult=0.5,
+    use_dch=False, dc_n=20, dc_atr_k=3.0, dc_risk_pct=0.25, dc_max_minlot_risk=2.0, dc_both=True, dc_no_x1=False,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
     use_usd=False, usd_start_min=930, usd_len_min=15, usd_rr=2.0, usd_sl_mult=1.0, usd_close_h=19, usd_cpi=True, usd_risk_pct=0.25, usd_max_minlot_risk=2.0, usd_min_rng=0.0,
@@ -626,6 +627,8 @@ class Sim:
             self.manage_bigrev(bid, ask, t)
         if P['use_wkr']:
             self.manage_wkr(bid, ask, t)
+        if P['use_dch']:
+            self.manage_dch(bid, ask, t)
         if self.pos:
             # ---- emergency
             if P['emergency_float_pct'] > 0:
@@ -649,7 +652,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -753,7 +756,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -941,7 +944,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1247,6 +1250,55 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_dch(self, bid, ask, t):
+        """ENGINE DC: daily Donchian trend. Yesterday's D1 close beyond the prior dc_n-day high/low -> enter at
+        the first tick of today; chandelier stop dc_atr_k x D1 ATR from the best price, moved once a day."""
+        P = self.p
+        day = t // 86400
+        for x in self.pos:
+            if x.tag == 'DC':
+                if x.buy:
+                    x.dc_best = max(getattr(x, 'dc_best', x.op), bid)
+                else:
+                    x.dc_best = min(getattr(x, 'dc_best', x.op), ask)
+        if getattr(self, 'dc_day', -1) == day:
+            return
+        self.dc_day = day
+        j = int(np.searchsorted(self.d1t, t, side='right') - 1)
+        n = int(P['dc_n'])
+        if j < n + 2 or self.d1t[j] // 86400 != day:
+            return
+        a = self.d1atr[j - 1]
+        if a <= 0:
+            return
+        for x in self.pos:
+            if x.tag == 'DC':
+                d = 1 if x.buy else -1
+                ns = round(x.dc_best - d * P['dc_atr_k'] * a, 2)
+                if (ns - x.sl) * d > 0:
+                    x.sl = ns
+        if any(x.tag == 'DC' for x in self.pos) or self.locked:
+            return
+        c1 = self.d1c[j - 1]
+        hi = self.d1h[j - 1 - n:j - 1].max(); lo = self.d1l[j - 1 - n:j - 1].min()
+        d = 1 if c1 > hi else (-1 if (c1 < lo and P['dc_both']) else 0)
+        if d == 0:
+            return
+        if P['dc_no_x1'] and any(x.tag == 'X1' and (1 if x.buy else -1) == d for x in self.pos):
+            return
+        entry = ask if d == 1 else bid
+        sld = P['dc_atr_k'] * a
+        eq = self.equity(bid, ask)
+        lot = eq * P['dc_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['dc_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        xo = self.open_pos('DC', d == 1, lot, entry, round(entry - d * sld, 2), 0.0, t, sld)
+        if xo is not None:
+            xo.dc_best = entry
 
     def manage_wkr(self, bid, ask, t):
         """ENGINE WR: Monday 00:00-wk_end_h range; Tuesday-Thursday the first break of each side is traded

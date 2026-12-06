@@ -33,7 +33,7 @@ How to judge an engine (on top of the PROTOCOL rules):
    side, stop = half the range, target = range, close Friday 20:00.
 8. ACCEPTED (2026-12-05, vs V461: X3 192 H1 + no same-direction X1/X3, risk 0.15%; fixed 15,049 -> 15,957 every year better but DD 391 -> 492; neighbours 240/tp2/sl0.6 pass, 144 fails; $2k 1,326,213 DD 14.4 -> 12.2% worst -4.5 -> -4.1%; $5k 2,008,233 DD 13.6 -> 12.8%; $5k max lot 50 DD 18.0 -> 23.6%; candidate ea/XAU_HiWin_EA_v46_3.mq5 NOT compiled/tested) — Second X1 channel as a separate engine on a FASTER channel (48 H4 bars) with half risk and NO overlap with
    X1 in the same direction (X2 = second Beaver set with a 0.5% TP was rejected; this one keeps the 3% TP).
-9. IN PROGRESS (2026-12-06 08:25 UTC, baseline V462) — Daily Donchian 20/55 trend engine (enter on a D1 close beyond the 20-day channel, chandelier exit 3 ATR,
+9. REJECTED (2026-12-06, vs V462: only 15-40 trades in 4 years (below 60), DD 378 -> 520-762; 2023 lower with 55-day / 2-ATR / 4-ATR; with no same-direction X1 the engine is -140 (= its gain is X1's trends); 10-day test held one trade for years) — Daily Donchian 20/55 trend engine (enter on a D1 close beyond the 20-day channel, chandelier exit 3 ATR,
    0.25% risk); compare with X1 so it is not the same trades.
 10. TODO — If none of 1-9 pass: write 5 new engine ideas from gold-specific behaviour seen in the trade logs
     (times of day where v46.1 does NOT trade, regimes where it loses) and test them.
