@@ -52,7 +52,7 @@ Added 2026-12-03 from an internet review (papers on gold intraday timing; Quantp
 16. REJECTED (log 90 screen: pivots R1/S1 -897) — Daily pivot points (classic P/R1/S1): fade the first touch of R1/S1 in the London/NY session with a stop
     beyond R2/S2; compare with the scalper (no overlap).
 17. REJECTED (log 90 screen: Keltner M5 pullback -681) — Keltner/volatility-channel pullback on M5 (public "pullback window" XAUUSD strategy, PF ~1.6 self-reported).
-18. IN PROGRESS (2026-12-06 12:25 UTC, baseline V462) — TD Sequential 9/13 exhaustion as an EXIT for X1 / London (not entry).
+18. REJECTED (2026-12-06, vs V462: TD setup count on H4 as X1 exit cuts the big winners: X1 net 5,289 -> 2,361-5,091, total 12,368-14,999 vs 15,197 for counts 8/9/11/13; 2023 and 2025 lower in all) — TD Sequential 9/13 exhaustion as an EXIT for X1 / London (not entry).
 
 Record exactly as PROTOCOL.md says (track letter D, heading `## [د] <date> — <idea>`), one line in results.jsonl
 with the flat schema (date, track, idea, decision, y2023..y2026, total, dd, win_pct, acc5k_final, acc5k_dd,

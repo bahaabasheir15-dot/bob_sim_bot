@@ -68,7 +68,7 @@ DEFAULTS = dict(
     use_usd=False, usd_start_min=930, usd_len_min=15, usd_rr=2.0, usd_sl_mult=1.0, usd_close_h=19, usd_cpi=True, usd_risk_pct=0.25, usd_max_minlot_risk=2.0, usd_min_rng=0.0,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
-    use_x3=False, x3_n=120, x3_buf=0.2, x3_sl_pct=0.45, x3_tp_pct=3.0, x3_be_pct=0.3, x3_be_lock_pct=0.02, x3_risk_pct=0.25, x3_max_minlot_risk=2.0, x3_no_x1=False, sw_stale_h4=0, sw_stale_loss=0.0,
+    use_x3=False, x3_n=120, x3_buf=0.2, x3_sl_pct=0.45, x3_tp_pct=3.0, x3_be_pct=0.3, x3_be_lock_pct=0.02, x3_risk_pct=0.25, x3_max_minlot_risk=2.0, x3_no_x1=False, sw_stale_h4=0, sw_stale_loss=0.0, sw_td_n=0, sw_td_profit=True,
     use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
@@ -199,6 +199,10 @@ class Sim:
         h4 = resample(m1, 240)
         self.h4t, self.h4h, self.h4l = h4['t'], h4['h'], h4['l']
         self.h4e50 = ind.ema(h4['c'], 50); self.h4e200 = ind.ema(h4['c'], 200); self.h4c = h4['c']
+        _c = h4['c']; self.td_up = np.zeros(len(_c), int); self.td_dn = np.zeros(len(_c), int)
+        for _i in range(4, len(_c)):
+            self.td_up[_i] = self.td_up[_i - 1] + 1 if _c[_i] > _c[_i - 4] else 0
+            self.td_dn[_i] = self.td_dn[_i - 1] + 1 if _c[_i] < _c[_i - 4] else 0
         h1 = resample(m1, 60)
         self.h1 = h1
         self.h1t = h1['t']
@@ -1230,6 +1234,18 @@ class Sim:
                     if xo is not None:
                         xo.rearmed = True
                         xo.nlots = xo.lots / P['sw_rearm_mult']
+        if P['sw_td_n'] > 0 and not second and self.sw_k >= 1:
+            kk = self.sw_k - 1
+            for x in list(self.pos):
+                if x.tag != 'X1':
+                    continue
+                cnt = self.td_up[kk] if x.buy else self.td_dn[kk]
+                if cnt < P['sw_td_n']:
+                    continue
+                px = bid if x.buy else ask
+                if P['sw_td_profit'] and ((px - x.op) if x.buy else (x.op - px)) <= 0:
+                    continue
+                self.close_pos(x, px, t, 'x1_td')
         if P['sw_stale_h4'] > 0 and not second:
             for x in list(self.pos):
                 if x.tag != 'X1' or t - x.t_open < P['sw_stale_h4'] * 14400:
