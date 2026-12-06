@@ -12,6 +12,7 @@ import { loadProps } from './props.js';
 import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear, fuseTick, fuseReset } from './heist.js';
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
+import { startIntro, updateIntro, stopIntro } from './intro.js';
 import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
@@ -139,7 +140,18 @@ const ui = {
   pedals: [$('bGas'), $('bBrake'), $('bLeft'), $('bRight')],
 };
 let toastT = 0;
-function toast(text, cls = '') { ui.toast.textContent = text; ui.toast.className = 'show ' + cls; toastT = 2.4; }
+// notifications: a short stack of small cards; the same text twice in a row just refreshes the card
+const NT_IC = { money: '$', bad: '!', good: '✓', '': 'i' };
+function toast(text, cls = '') {
+  const box = ui.toast, top = box.lastElementChild;
+  if (top && top.dataset.t === text && !top.classList.contains('out')) { clearTimeout(top._t); top._t = setTimeout(() => ntGone(top), 3200); return; }
+  const d = document.createElement('div'); d.className = 'nt ' + cls; d.dataset.t = text;
+  const i = document.createElement('i'); i.textContent = NT_IC[cls] || 'i'; const sp = document.createElement('span'); sp.textContent = text;
+  d.append(i, sp); box.append(d);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  d._t = setTimeout(() => ntGone(d), cls === 'bad' ? 3600 : 3000);
+}
+function ntGone(d) { d.classList.add('out'); setTimeout(() => d.remove(), 360); }
 function setText(el, key, v) { if (last[key] !== v) { last[key] = v; el.textContent = v; } }
 function setW(el, key, pct) { const v = clamp(pct, 0, 100).toFixed(1) + '%'; if (last[key] !== v) { last[key] = v; el.style.width = v; } }
 let msT = 0;
@@ -181,7 +193,6 @@ function updateHUD(dt) {
   const dr = Object.keys(DRUGS).filter((k) => s.prod[k] > 0).map((k) => DRUGS[k].name + ' ' + s.prod[k]).join(' · ');
   ui.goods.classList.toggle('hidden', s.goods <= 0 && s.crew <= 0 && !dr);
   setText(ui.goods, 'gd', (s.goods > 0 ? 'بضاعة: ' + s.goods + '  ' : '') + (dr ? dr + '  ' : '') + (s.crew > 0 ? 'رجالتك: ' + s.crew : ''));
-  if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toast.className = ''; }
 }
 function hurtFlash() { ui.hurt.classList.add('on'); setTimeout(() => ui.hurt.classList.remove('on'), 80); shakeT = Math.max(shakeT, 0.25); }
 
@@ -882,14 +893,16 @@ function updateCamera(dt) {
 
 // ---------------------------------------------------------------- the world map, ways out of the city, and the bag
 const nearestExit = () => { const p = G.player; let b = null, bd = 1e9; for (const e of G.exits || []) { const d = Math.hypot(e.x - p.pos.x, e.z - p.pos.z); if (d < bd) { bd = d; b = e; } } return b; };
-let exitT = 0, cityEntry = 0;
+let exitT = 0, cityEntry = 0, exitArmed = false;
 function updateExits(dt) {
   const p = G.player, e = nearestExit(), bar = $('exitBar');
   const x = p.car ? p.car.x : p.pos.x, z = p.car ? p.car.z : p.pos.z;
-  const inZone = e && !p.downed && !p.hidden && !p.ride && Math.hypot(e.x - x, e.z - z) < 7;
+  const de = e ? Math.hypot(e.x - x, e.z - z) : 1e9;
+  if (de > 11) exitArmed = true; // you have to walk away from the gate once before it lets you out
+  const inZone = exitArmed && !p.downed && !p.hidden && !p.ride && de < 7;
   if (!inZone) { if (exitT > 0) bar.classList.add('hidden'); exitT = 0; return; }
   exitT += dt; bar.classList.remove('hidden');
-  bar.textContent = 'خارج من المدينة… ' + Math.max(0, 2 - exitT).toFixed(1);
+  bar.innerHTML = '<b>خارج من المدينة</b><i style="width:' + Math.min(100, (exitT / 2) * 100).toFixed(0) + '%"></i>';
   if (exitT >= 2) { exitT = 0; bar.classList.add('hidden'); leaveCity(e); }
 }
 function leaveCity(e) {
@@ -916,17 +929,19 @@ function enterCity() {
   const e = (G.exits || [])[cityEntry] || G.exits[0], p = G.player;
   respawn();
   // come in through the gate you left from, a few steps inside the city
-  const ix = e.x === G.bridge.x - 6 ? e.x - 6 : e.x + Math.sign(-e.x) * (Math.abs(e.x) > Math.abs(e.z) ? 6 : 0), iz = e.z + (Math.abs(e.z) > Math.abs(e.x) ? Math.sign(-e.z) * 6 : 0);
+  const ix = e.x + (Math.abs(e.x) > Math.abs(e.z) ? Math.sign(-e.x) * 14 : 0), iz = e.z + (Math.abs(e.z) > Math.abs(e.x) ? Math.sign(-e.z) * 14 : 0);
+  exitArmed = false;
   p.pos.set(ix, 0.22, iz); camYaw = Math.atan2(-ix, -iz) + Math.PI;
   for (const m of G.gang) m.h.g.position.set(ix + rr(-2, 2), 0.22, iz + rr(-2, 2));
   startPlay();
   toast('دخلت مدينة السرقة.. البس القناع واسرق، واطلع من أي بوابة خروج بالغنيمة');
 }
-let bagMode = 'carry', bagFrom = 'play';
+let bagMode = 'carry', bagFrom = 'play', bagSel = null;
 function openBag(tab, from) {
   bagFrom = from || (G.state === 'world' ? 'world' : 'play'); bagMode = tab || (bagFrom === 'play' ? 'carry' : 'stash');
   if (bagFrom === 'play') { G.state = 'bag'; quiet(); }
   renderBag(); show('bag');
+  if (bagFrom !== 'play') $('world').classList.remove('hidden'); // the panel slides over the world map
 }
 function renderBag() {
   const p = G.player, it = bagMode === 'carry' ? carry() : stash();
@@ -940,8 +955,14 @@ function renderBag() {
   $('bagWBar').style.width = (bagMode === 'carry' ? Math.min(100, (w / capW()) * 100) : 0) + '%';
   $('bagWBar').parentElement.style.display = bagMode === 'carry' ? '' : 'none';
   const keys = Object.keys(it).filter((k) => it[k] > 0 && ITEMS[k]);
-  $('bagList').innerHTML = keys.length ? keys.map((k) => { const I2 = ITEMS[k]; return `<div class="it${I2.build ? ' build' : ''}"><span class="e">${I2.ic}</span><b>${I2.name} × ${it[k]}</b><small>${fmt(I2.v)} للواحدة • ${I2.w} كيلو</small>${I2.build ? '<em>مواد بنا — خليها لبيتك</em>' : '<em></em>'}${market && bagMode === 'stash' ? `<button data-sell="${k}">بيع بـ ${fmt(I2.v * it[k])}</button>` : ''}</div>`; }).join('')
-    : `<div class="bagEmpty">${bagMode === 'carry' ? 'الشنطة فاضية.. اسرق المحلات عشان تملاها' : 'المخزن فاضي.. الحاجات اللي بتطلع بيها من المدينة بتتحط هنا'}</div>`;
+  if (!keys.includes(bagSel)) bagSel = keys[0] || null;
+  const slots = Math.max(12, Math.ceil(keys.length / 6) * 6);
+  let h = keys.map((k) => `<button class="slot${ITEMS[k].build ? ' build' : ''}${k === bagSel ? ' sel' : ''}" data-k="${k}" title="${ITEMS[k].name}">${ITEMS[k].ic}<b>${it[k]}</b></button>`).join('');
+  for (let i = keys.length; i < slots; i++) h += '<div class="slot empty"></div>';
+  $('bagList').innerHTML = h;
+  const k = bagSel, I2 = k && ITEMS[k];
+  $('bagDet').innerHTML = I2 ? `<span class="e">${I2.ic}</span><b>${I2.name} × ${it[k]}</b>${market && bagMode === 'stash' ? `<button data-sell="${k}">بيع ${fmt(I2.v * it[k])}</button>` : '<span></span>'}<small>${fmt(I2.v)} للواحدة • ${I2.w} كيلو</small>${I2.build ? '<em>مواد بنا — خليها لبيتك</em>' : ''}`
+    : `<span class="e">${bagMode === 'carry' ? '🎒' : '📦'}</span><b>${bagMode === 'carry' ? 'الشنطة فاضية' : 'المخزن فاضي'}</b><span></span><small>${bagMode === 'carry' ? 'اسرق المحلات عشان تملاها' : 'اللي بتطلع بيه من المدينة بيتحط هنا'}</small>`;
   $('bagNote').textContent = market ? 'مواد البنا (الخشب والأسمنت والطوب والحديد) هتحتاجها لما أراضي العصابات تفتح، فكّر قبل ما تبيعها'
     : bagMode === 'carry' ? 'الحاجات اللي معاك بتتحفظ في المخزن لما تطلع من بوابة الخروج. لو اتقبض عليك أو اتصبت بتضيع'
     : 'تقدر تبيع اللي في المخزن عند التاجر الكبير في خريطة العالم';
@@ -954,11 +975,12 @@ function sellStash(k) {
   S().cash += cash; S().stats.earned += cash; EV('earn', cash); XP(Math.round(cash / 40)); Snd.cash(); persist();
   toast('بعت بـ ' + fmt(cash), 'money'); renderBag();
 }
-$('bagList').addEventListener('click', (e) => { const b = e.target.closest('[data-sell]'); if (b) { Snd.click(); sellStash(b.dataset.sell); } });
+$('bagList').addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { Snd.click(); bagSel = b.dataset.k; renderBag(); } });
+$('bagDet').addEventListener('click', (e) => { const b = e.target.closest('[data-sell]'); if (b) { Snd.click(); sellStash(b.dataset.sell); } });
 $('bagTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Snd.click(); bagMode = b.dataset.t; renderBag(); });
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['world', 'bag', 'menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['intro', 'world', 'bag', 'menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -1202,7 +1224,12 @@ function respawn() {
   ensureMyCar(true); syncGuards();
 }
 const click = (id, fn) => $(id).addEventListener('click', () => { Snd.init(); Snd.click(); fn(); });
-click('mPlay', () => openWorld());
+let introSeen = false;
+function playIntro() { introSeen = true; G.state = 'intro'; quiet(); hideAll(); $('hud').classList.add('hidden'); updateDayNight(0, true); startIntro(); show('intro'); }
+function endIntro() { stopIntro(); updateDayNight(0, true); openWorld(); }
+click('mPlay', () => (introSeen ? openWorld() : playIntro()));
+click('inSkip', () => { if (G.state === 'intro') endIntro(); });
+click('wmIntro', () => playIntro());
 click('wmCity', () => enterCity());
 click('wmLands', () => toast('أراضي العصابات جاية في التحديث الجاي: 10 قطع أرض، تشتري وتبني بيتك وتخزّن وتزرع وتصنّع سلاح'));
 click('wmMarket', () => openBag('stash', 'market'));
@@ -1726,7 +1753,7 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateShared(dt); updateTeamHud(dt); if (playing) updateExits(dt); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu' || G.state === 'intro') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateShared(dt); updateTeamHud(dt); if (playing) updateExits(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     G.viol = Math.max(0, (G.viol || 0) - dt * 0.08); if (G.viol < 4) G.violWarn = false;
@@ -1772,7 +1799,10 @@ function frame() {
   } else if (G.state === 'base' && (baseMode.startsWith('farm:') || baseMode === 'office')) {
     baseT -= dt; if (baseT <= 0) { baseT = 1; renderBase(); }
   } else if (G.state === 'layout') {
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0) ui.toast.className = ''; }
+    } else if (G.state === 'intro') {
+    arrow.visible = false;
+    if (!updateIntro(dt, camera)) endIntro();
+    const L = G.lights.dir; sun.position.set(camera.position.x + L.x * 90, L.y * 90, camera.position.z + L.z * 90); sun.target.position.set(camera.position.x, 0, camera.position.z);
   } else if (G.state === 'menu') {
     arrow.visible = false;
     menuAng += dt * 0.05;
