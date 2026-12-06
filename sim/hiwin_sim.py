@@ -61,7 +61,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
-    sc_block_leg=0,
+    sc_block_leg=0, day_keep_pct=0.0, day_keep_mult=0.5,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
     use_usd=False, usd_start_min=930, usd_len_min=15, usd_rr=2.0, usd_sl_mult=1.0, usd_close_h=19, usd_cpi=True, usd_risk_pct=0.25, usd_max_minlot_risk=2.0, usd_min_rng=0.0,
@@ -1820,6 +1820,8 @@ class Sim:
         lot = self.calc_lot(px, sld, bid, ask)
         if P['wk_keep_pct'] > 0 and lot > 0 and self.balance - self.wk_start >= self.wk_start * P['wk_keep_pct'] / 100.0:
             lot = max(0.01, math.floor(lot * P['wk_keep_mult'] / 0.01 + 1e-9) * 0.01)   # week already up X%: smaller scalps
+        if P['day_keep_pct'] > 0 and lot > 0 and self.balance - self.day_start >= self.day_start * P['day_keep_pct'] / 100.0:
+            lot = max(0.01, math.floor(lot * P['day_keep_mult'] / 0.01 + 1e-9) * 0.01)   # day already up X%: smaller scalps
         if lot <= 0:
             return
         if P['max_open_risk_pct'] > 0:
