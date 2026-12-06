@@ -61,7 +61,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
-    sc_block_leg=0, day_keep_pct=0.0, day_keep_mult=0.5,
+    sc_block_leg=0, limit_atr_after_sl=0.0, day_keep_pct=0.0, day_keep_mult=0.5,
     use_dch=False, dc_n=20, dc_atr_k=3.0, dc_risk_pct=0.25, dc_max_minlot_risk=2.0, dc_both=True, dc_no_x1=False,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
@@ -401,7 +401,7 @@ class Sim:
         self.pos.remove(x)
         self.peak = max(self.peak, self.balance)
         if why == 'sl' and x.tag in ('S1', 'S4', 'S5', 'S6', 'R'):
-            self.sc_sl_day = int(t) // 86400
+            self.sc_stop_day = int(t) // 86400
         if x.tag == 'AF' and g < 0:
             self.af_loss_day = int(t) // 86400
         if why == 'sl' and x.tag != 'H':
@@ -1580,7 +1580,7 @@ class Sim:
             return
         if P['af_need_flat'] and any(x.tag in ('S1', 'S4', 'S5', 'S6', 'R') for x in self.pos):
             return
-        if P['af_skip_sc_sl'] and getattr(self, 'sc_sl_day', -1) == day:
+        if P['af_skip_sc_sl'] and getattr(self, 'sc_stop_day', -1) == day:
             return
         if P['af_loss_stop'] and getattr(self, 'af_loss_day', -1) == day:
             return
@@ -1882,7 +1882,10 @@ class Sim:
             return
         sld = max(a * (P['s6_sl_atr'] if tag == 'S6' and P['s6_sl_atr'] > 0 else P['sl_atr']), spread + 0.01)
         tpd = max(a * (P['s6_tp_atr'] if tag == 'S6' and P['s6_tp_atr'] > 0 else P['tp_atr']), spread + 0.01)
-        px = round(bid - P['limit_atr'] * a if d == 1 else ask + P['limit_atr'] * a, 2)
+        la = P['limit_atr']
+        if P['limit_atr_after_sl'] > 0 and getattr(self, 'sc_stop_day', -1) == int(t) // 86400:
+            la = P['limit_atr_after_sl']          # a scalp basket was stopped today: wait for a better price
+        px = round(bid - la * a if d == 1 else ask + la * a, 2)
         sl = round(px - sld if d == 1 else px + sld, 2)
         tp = round(px + tpd if d == 1 else px - tpd, 2)
         lot = self.calc_lot(px, sld, bid, ask)
