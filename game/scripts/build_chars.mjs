@@ -1,6 +1,6 @@
 // Pack Quaternius "Universal Base Characters" + "Universal Animation Library" (both CC0) for the game.
 // usage (needs @gltf-transform/core, /extensions, /functions and meshoptimizer installed next to this script):
-//   node build_chars.mjs "<Universal Base Characters[Standard] dir>" "<UAL1_Standard.glb>" "<out dir>"
+//   node build_chars.mjs "<Universal Base Characters[Standard] dir>" "<UAL1_Standard.glb>" "<out dir>" ["<UAL2_Standard.glb>"]
 // writes chars.json: { body_m, body_f, hair, anims } each a base64 .glb, textures down to 512 px, bodies simplified.
 import fs from 'fs';
 import path from 'path';
@@ -10,7 +10,7 @@ import { prune, dedup, simplify, weld, resample } from '@gltf-transform/function
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { execFileSync } from 'child_process';
 
-const [BASE, UAL, OUT] = process.argv.slice(2);
+const [BASE, UAL, OUT, UAL2] = process.argv.slice(2);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await MeshoptSimplifier.ready;
 
@@ -71,10 +71,14 @@ async function hair() {
 // format: { name: { d: duration, t: [[bone, 'q'|'p', base64 int16 values, base64 uint16 frame numbers (30 fps)]] } }
 const CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Pistol_Idle_Loop', 'Pistol_Aim_Neutral', 'Pistol_Shoot', 'Pistol_Reload',
   'Punch_Cross', 'Punch_Jab', 'Hit_Chest', 'Death01', 'Driving_Loop', 'Interact', 'PickUp_Table', 'Idle_Talking_Loop', 'Spell_Simple_Idle_Loop', 'Crouch_Idle_Loop', 'Sitting_Idle_Loop', 'Roll',
-  'Dance_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Crouch_Fwd_Loop', 'Hit_Head', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Sitting_Talking_Loop', 'Sword_Idle', 'Spell_Simple_Shoot'];
+  'Dance_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Crouch_Fwd_Loop', 'Hit_Head', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Sitting_Talking_Loop', 'Sword_Idle', 'Spell_Simple_Shoot',
+  // from Universal Animation Library 2 (same rig, CC0): pass its .glb as a 4th argument
+  'Slide_Start', 'Slide_Loop', 'Slide_Exit', 'NinjaJump_Start', 'NinjaJump_Idle_Loop', 'NinjaJump_Land', 'Hit_Knockback', 'Idle_FoldArms_Loop',
+  'Idle_TalkingPhone_Loop', 'Yes', 'Idle_No_Loop', 'Melee_Hook', 'Walk_Carry_Loop'];
 async function anims() {
-  const doc = await io.read(UAL);
   const out = {};
+  for (const file of [UAL, UAL2].filter(Boolean)) {
+  const doc = await io.read(file);
   const b64 = (ta) => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
   for (const a of doc.getRoot().listAnimations()) {
     if (!CLIPS.includes(a.getName())) continue;
@@ -99,6 +103,7 @@ async function anims() {
       tracks.push([n, w === 4 ? 'q' : 'p', b64(q), b64(fr)]);
     }
     out[a.getName()] = { d: dur, t: tracks };
+  }
   }
   console.log('anims', Object.keys(out).length, (JSON.stringify(out).length / 1024).toFixed(0), 'KB');
   return out;

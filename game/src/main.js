@@ -201,7 +201,7 @@ function updateHUD(dt) {
   ui.goods.classList.toggle('hidden', s.goods <= 0 && s.crew <= 0 && !dr);
   setText(ui.goods, 'gd', (s.goods > 0 ? 'بضاعة: ' + s.goods + '  ' : '') + (dr ? dr + '  ' : '') + (s.crew > 0 ? 'رجالتك: ' + s.crew : ''));
 }
-function hurtFlash() { ui.hurt.classList.add('on'); setTimeout(() => ui.hurt.classList.remove('on'), 80); shakeT = Math.max(shakeT, 0.25); }
+function hurtFlash() { if (G.player && !G.player.car) G.player.hitT = 0.3; ui.hurt.classList.add('on'); setTimeout(() => ui.hurt.classList.remove('on'), 80); shakeT = Math.max(shakeT, 0.25); }
 
 // minimap: heading-up (turns with the camera), zoomed around the player, pictogram icons
 let mapBase = null;
@@ -578,7 +578,7 @@ function toggleAds() { const p = G.player; if (G.state !== 'play' || !p.weapon |
 function toggleCrouch() {
   const p = G.player; if (G.state !== 'play' || p.car) return;
   // crouch while sprinting = a forward roll
-  if (p.sprinting && !p.air && !(p.rollT > 0)) { p.rollT = 0.75; p.crouch = false; Snd.step(p.pos.x, p.pos.z, true, false); return; }
+  if (p.sprinting && !p.air && !(p.slideT > 0)) { p.slideT = 0.95; p.slideV = Math.max(8.5, Math.hypot(p.vel.x, p.vel.z) * 1.15); p.crouch = false; Snd.step(p.pos.x, p.pos.z, true, false); return; }
   p.crouch = !p.crouch;
 }
 // ---------------------------------------------------------------- emotes
@@ -603,7 +603,7 @@ function openEmotes() {
   $('emoName').textContent = 'اختار رقصة.. الرقصات المقفولة في المتجر وباس الشهر';
   $('emoWheel').classList.remove('hidden');
 }
-const EMO_IC = { wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
+const EMO_IC = { yes: '👍', no: '🙅', cool: '😎', phone: '📱', wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
 function closeEmotes() { $('emoWheel').classList.add('hidden'); }
 $('emoRing').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const E = emoteById(b.dataset.e); if (!emoteOwned(E)) { $('emoName').textContent = E.name + ': ' + (E.pass ? 'من باس الشهر' : '◆ ' + E.gems + ' في المتجر'); return; } closeEmotes(); playEmote(E.id); });
 $('emoWheel').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target.id === 'emoWheel') closeEmotes(); });
@@ -657,28 +657,45 @@ function updatePlayer(dt) {
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
   if (p.weapon && I.fire) sp *= 0.6;
   if (p.crouch) sp *= 0.5; if (p.ads) sp *= 0.6;
-  // jump
-  if (I.jumpEdge) {
-    I.jumpEdge = false;
-    if (!p.air && p.h.down <= 0 && !p.robTarget && !p.pickCar && p.stamina > 4) { p.air = true; p.vy = 6.2; p.crouch = false; p.stamina -= 4; Snd.step(p.pos.x, p.pos.z, true, false); }
+  // jump: pressed a moment before landing still counts (buffer), and so does a moment after walking off a kerb (coyote time)
+  if (I.jumpEdge) { I.jumpEdge = false; p.jumpBuf = 0.15; }
+  p.jumpBuf = Math.max(0, (p.jumpBuf || 0) - dt);
+  p.coyote = p.air ? Math.max(0, (p.coyote || 0) - dt) : 0.12;
+  if (p.jumpBuf > 0 && p.coyote > 0 && !(p.air && p.vy > 0) && p.h.down <= 0 && !p.robTarget && !p.pickCar && p.stamina > 4 && !(p.slideT > 0)) {
+    p.jumpBuf = 0; p.coyote = 0; p.air = true; p.airT = 0; p.vy = p.sprinting ? 6.6 : 6.2; p.crouch = false; p.stamina -= 4; Snd.step(p.pos.x, p.pos.z, true, false);
   }
-  // roll: a short dash forward
-  if (p.rollT > 0) { p.rollT -= dt; const ry = p.yaw; sp = 0; p.vel.x = Math.sin(ry) * 8.5; p.vel.z = Math.cos(ry) * 8.5; }
-  const a = damp(p.air ? 3 : 12, dt);
-  if (!(p.rollT > 0)) { p.vel.x = lerp(p.vel.x, mx * sp, a); p.vel.z = lerp(p.vel.z, mz * sp, a); }
+  // slide: sprint + crouch; keeps the run's speed and loses it to friction, ends crouched
+  if (p.slideT > 0) {
+    p.slideT -= dt; sp = 0; p.slideV = Math.max(2.5, p.slideV - 6.5 * dt);
+    const ry = p.yaw; p.vel.x = Math.sin(ry) * p.slideV; p.vel.z = Math.cos(ry) * p.slideV;
+    if (p.slideT <= 0) p.crouch = true;
+  }
+  // weight: speeding up takes a moment (longer into a sprint), stopping is a little quicker, and little control in the air
+  const wantV = Math.hypot(mx * sp, mz * sp), curV = Math.hypot(p.vel.x, p.vel.z);
+  const a = damp(p.air ? 2.2 : wantV < curV ? 11 : p.sprinting ? 5.5 : 8.5, dt);
+  if (!(p.slideT > 0)) { p.vel.x = lerp(p.vel.x, mx * sp, a); p.vel.z = lerp(p.vel.z, mz * sp, a); }
   p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
   collide(p.pos, 0.4);
   const gy = groundY(p.pos.x, p.pos.z);
   if (p.air) {
-    p.vy -= 19 * dt; p.pos.y += p.vy * dt;
-    if (p.pos.y <= gy && p.vy < 0) { p.pos.y = gy; p.air = false; p.landT = 0.28; Snd.step(p.pos.x, p.pos.z, true, gy > 0); }
-  } else p.pos.y = lerp(p.pos.y, gy, damp(20, dt));
+    p.airT = (p.airT || 0) + dt;
+    p.vy -= (p.vy > 0 ? 17 : 24) * dt; p.pos.y += p.vy * dt; // falls faster than it rises: a heavier, less floaty jump
+    if (p.pos.y <= gy && p.vy < 0) { p.pos.y = gy; p.air = false; p.landT = p.airT > 0.9 ? 0.45 : 0.25; if (p.airT > 0.9) shakeT = Math.max(shakeT, 0.12); Snd.step(p.pos.x, p.pos.z, true, gy > 0); }
+  } else if (p.pos.y - gy > 0.6) { p.air = true; p.airT = 0; p.vy = 0; } // walked off something high
+  else p.pos.y = lerp(p.pos.y, gy, damp(20, dt));
+  if (p.landT > 0) { p.vel.x *= 1 - Math.min(1, dt * 5); p.vel.z *= 1 - Math.min(1, dt * 5); }
   p.landT = Math.max(0, (p.landT || 0) - dt);
   const spd = Math.hypot(p.vel.x, p.vel.z);
-  if (p.ads && p.weapon && !(p.rollT > 0)) p.yaw = angLerp(p.yaw, camYaw + Math.PI, damp(16, dt)); // aiming: face where the camera looks
-  else if (spd > 0.3 && !(p.weapon && I.fire)) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(14, dt));
+  if (p.ads && p.weapon && !(p.slideT > 0)) p.yaw = angLerp(p.yaw, camYaw + Math.PI, damp(16, dt)); // aiming: face where the camera looks
+  else if (spd > 0.3 && !(p.weapon && I.fire) && !(p.slideT > 0)) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(p.sprinting ? 7 : p.air ? 4 : 11, dt));
+  // standing still for a while without a gun: fold the arms
+  p.idleT = spd < 0.2 && !p.weapon && !p.crouch && !p.h.em && !p.robTarget ? (p.idleT || 0) + dt : 0;
+  p.hitT = Math.max(0, (p.hitT || 0) - dt);
   // which whole-body clip plays (also sent to the teammate)
-  p.pc = p.rollT > 0 ? 'Roll' : p.air ? 'Jump_Loop' : p.landT > 0.1 ? 'Jump_Land' : p.crouch ? (spd > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : null;
+  p.pc = p.slideT > 0 ? (p.slideT > 0.72 ? 'Slide_Start' : p.slideT < 0.18 ? 'Slide_Exit' : 'Slide_Loop')
+    : p.air ? (p.airT < 0.18 && p.vy > 0 ? 'Jump_Start' : 'NinjaJump_Idle_Loop') : p.landT > 0.08 ? 'Jump_Land'
+    : p.hitT > 0 && spd < 2 ? 'Hit_Chest'
+    : p.crouch ? (spd > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : p.idleT > 7 ? 'Idle_FoldArms_Loop' : null;
   p.h.poseClip = p.pc;
   p.h.g.position.copy(p.pos); p.h.g.rotation.y = p.yaw;
   const step = animHuman(p.h, spd, dt, !!p.weapon && (p.aimT > 0 || p.ads)) && !p.air;
