@@ -1,7 +1,7 @@
 // Pictogram icons drawn on canvas: used on the minimap and as floating signs in the world.
 const cache = {};
 const COL = {
-  kiosk: '#ffc83d', atm: '#39c6ff', jewel: '#ff5fa2', bank: '#b98cff', fence: '#3dff8a', safe: '#4da3ff',
+  kiosk: '#ffc83d', hardware: '#ff8a3d', exit: '#3dff8a', atm: '#39c6ff', jewel: '#ff5fa2', bank: '#b98cff', fence: '#3dff8a', safe: '#4da3ff',
   market: '#ff7a1a', hq: '#ff3d3d', buyer: '#c77dff', hide: '#9aa3ad',
   way: '#ffe14a', post: '#4da3ff', office: '#6ad1ff', farmH: '#7be05a', farmC: '#e8f0f0', farmS: '#5ad8ff', stash: '#e8c14a', garage: '#d0d4dc', mate: '#7fe0ff',
 };
@@ -25,6 +25,12 @@ function draw(g, t, s) {
     g.beginPath(); g.arc(32 * k, 24 * k, 8 * k, 0, Math.PI * 2); g.fill();
     g.beginPath(); g.ellipse(32 * k, 46 * k, 15 * k, 10 * k, 0, Math.PI, 0); g.fill();
     g.fillStyle = '#ffc83d'; P([[46, 12], [48, 17], [53, 17], [49, 20], [51, 25], [46, 22], [41, 25], [43, 20], [39, 17], [44, 17]]);
+  } else if (t === 'hardware') { // a brick wall and a hammer
+    g.fillStyle = COL[t]; for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) R(13 + i * 12 + (r % 2 ? 6 : 0) - (r % 2 && i === 2 ? 6 : 0), 34 + r * 6, 10, 4.5);
+    R(30, 14, 5, 18); R(22, 12, 20, 7);
+  } else if (t === 'exit') { // an arrow out through a door
+    g.lineWidth = 4 * k; g.strokeRect(14 * k, 16 * k, 18 * k, 32 * k);
+    R(26, 29, 18, 6); P([[42, 22], [54, 32], [42, 42]]);
   } else if (t === 'kiosk') { // stall with striped awning
     P([[14, 28], [50, 28], [46, 18], [18, 18]]);
     g.fillStyle = '#1b1830'; for (let i = 0; i < 4; i++) R(20 + i * 8, 19, 3.5, 8);

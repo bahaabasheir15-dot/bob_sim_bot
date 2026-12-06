@@ -244,6 +244,39 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 /* logo */
 .logo{font-family:Cairo,sans-serif;font-weight:900;letter-spacing:.02em;direction:ltr;color:var(--gold);font-style:italic;text-shadow:0 4px 0 #7a3b12,0 8px 24px rgba(0,0,0,.6)}
 #menu h1.logo{font-size:clamp(48px,11vw,86px);transform:skewX(-6deg)}
+
+#bagBtn{position:absolute;top:calc(10px + var(--st));right:calc(min(150px,26vw) + 126px + var(--sr));width:44px;height:44px;border-radius:12px;background:rgba(20,18,42,.72);border:1px solid rgba(61,255,138,.5);font-size:20px;pointer-events:auto;color:#fff;line-height:1}
+#bagBtn i{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:900 10px Cairo,Tahoma;font-style:normal;background:#2fae6a;border-radius:6px;padding:0 4px;white-space:nowrap;direction:ltr}
+#exitBar{position:absolute;top:28%;left:50%;transform:translateX(-50%);background:rgba(15,107,58,.92);border:2px solid #3dff8a;border-radius:14px;padding:10px 22px;font:900 20px Cairo,Tahoma;color:#fff;direction:rtl;text-align:center;box-shadow:0 0 30px rgba(61,255,138,.5)}
+#world{padding:0;background:#071526;display:block}
+.wm{position:relative;width:100%;height:100%;display:flex;flex-direction:column;direction:rtl}
+.wmTop{display:flex;justify-content:space-between;align-items:center;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 6px calc(16px + var(--sl));gap:10px;z-index:2}
+.wmTop h1{margin:0;font:900 clamp(22px,4vw,34px) Cairo,Tahoma;color:var(--gold);text-shadow:0 3px 0 #000}
+.wmStats{display:flex;gap:8px;flex-wrap:wrap}.wmStats span{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:5px 12px;font-weight:900;color:#fff}.wmStats b{direction:ltr;display:inline-block}
+.wmMap{position:relative;flex:1;min-height:0}
+.wmMap svg{position:absolute;inset:0;width:100%;height:100%}
+.wmNode{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;background:rgba(10,14,30,.82);border:2px solid var(--c,#ffc83d);border-radius:18px;padding:8px 14px 10px;color:#fff;min-width:150px;box-shadow:0 0 0 6px rgba(0,0,0,.25),0 0 34px var(--c,#ffc83d);transition:transform .15s}
+.wmNode:active{transform:translate(-50%,-50%) scale(.96)}
+.wmNode i{font-style:normal;font-size:34px;line-height:1.1}.wmNode b{font:900 18px Cairo,Tahoma}.wmNode small{font-size:12px;opacity:.8;font-weight:700}
+.wmNode.locked{filter:grayscale(.7);opacity:.75;box-shadow:0 0 0 6px rgba(0,0,0,.25)}
+.wmNode .go{margin-top:4px;background:var(--c,#ffc83d);color:#1a1430;border-radius:10px;padding:2px 14px;font:900 14px Cairo,Tahoma}
+.wmNode.locked .go{background:rgba(255,255,255,.25);color:#fff}
+.wmBar{display:flex;gap:10px;justify-content:center;padding:8px 16px calc(12px + var(--sb));z-index:2}
+.wmBar button{font:900 16px Cairo,Tahoma;padding:10px 22px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.2);min-height:46px}
+.wmBar button.main{background:var(--gold);color:#1b1400}
+#wmMsg{position:absolute;top:calc(64px + var(--st));left:50%;transform:translateX(-50%);z-index:3;background:rgba(15,107,58,.94);border:2px solid #3dff8a;border-radius:14px;padding:10px 18px;color:#fff;font-weight:900;text-align:center;max-width:92vw}
+#wmMsg:empty{display:none}
+.bagCard{width:min(720px,100%)}
+.bagHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bagSum{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bagSum span{background:rgba(255,255,255,.08);border-radius:10px;padding:4px 10px;font-weight:800;font-size:14px}.bagSum b{direction:ltr;display:inline-block;color:#fff}
+.bagW{height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-bottom:8px}.bagW i{display:block;height:100%;background:linear-gradient(90deg,#3dff8a,#ffc83d)}
+.bagGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;max-height:46vh;overflow:auto;padding:2px}
+.it{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px;display:grid;grid-template-columns:44px 1fr;gap:2px 8px;align-items:center}
+.it.build{border-color:rgba(255,138,61,.6)}
+.it .e{grid-row:1/4;font-size:32px;text-align:center}.it b{font-size:14px}.it small{font-size:12px;opacity:.75}.it em{font-style:normal;font-size:11px;color:#ffb070;font-weight:800}
+.it button{grid-column:1/3;margin-top:4px;border-radius:9px;padding:5px;background:var(--gold);color:#1b1400;font-weight:900}
+.it button:disabled{opacity:.35}
+.bagEmpty{opacity:.7;text-align:center;padding:24px 0;grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -270,6 +303,8 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="hurt"></div>
   <button id="pauseBtn" data-ic="pause" aria-label="إيقاف مؤقت"></button>
   <button id="msBtn" data-ic="clip" aria-label="المهمات"><i></i></button>
+  <button id="bagBtn" aria-label="الشنطة">🎒<i id="bagW"></i></button>
+  <div id="exitBar" class="hidden"></div>
   <div id="toast"></div>
   <div id="team" class="hidden">
     <div id="tmInfo"><b id="tmName">صاحبك</b><span id="tmDist"></span><div id="tmHp"><i></i></div></div>
@@ -483,6 +518,54 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <p id="bsTxt"></p>
   <div id="bsList"></div>
   <button class="bigbtn" id="bsBack" data-ic="back">اطلع للشارع</button>
+</div></div>
+
+
+<div id="world" class="ov hidden"><div class="wm">
+  <div class="wmTop"><h1>خريطة العالم</h1><div class="wmStats"><span>💰 <b id="wmCash">$0</b></span><span>📦 <b id="wmStash">0</b></span><span>⭐ <b id="wmLv">1</b></span></div></div>
+  <div class="wmMap">
+    <svg viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="wmSea" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#14406a"/><stop offset="1" stop-color="#061528"/></radialGradient>
+        <linearGradient id="wmLand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f8a4a"/><stop offset="1" stop-color="#3f6a36"/></linearGradient>
+        <linearGradient id="wmSand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8c08a"/><stop offset="1" stop-color="#b8985e"/></linearGradient>
+        <pattern id="wmGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(255,255,255,.05)"/></pattern>
+        <filter id="wmGlow"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <rect width="1000" height="560" fill="url(#wmSea)"/><rect width="1000" height="560" fill="url(#wmGrid)"/>
+      <path d="M90 140 C170 60 360 50 470 90 C560 120 640 70 760 80 C880 92 950 170 930 260 C910 350 960 430 860 490 C760 545 600 520 500 500 C400 480 300 530 200 490 C100 450 40 360 60 270 C70 220 50 190 90 140Z" fill="url(#wmSand)" opacity=".95"/>
+      <path d="M120 170 C190 100 360 95 460 130 C550 160 640 110 750 120 C860 132 910 190 895 265 C880 340 920 410 840 455 C750 500 610 480 510 465 C410 450 310 495 215 460 C125 425 85 350 100 280 C108 235 92 205 120 170Z" fill="url(#wmLand)"/>
+      <path d="M520 95 C540 200 500 300 560 380 C600 430 590 480 610 540" fill="none" stroke="#2a7ab8" stroke-width="16" stroke-linecap="round" opacity=".9"/>
+      <path d="M520 95 C540 200 500 300 560 380 C600 430 590 480 610 540" fill="none" stroke="#6fc0ff" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+      <g fill="#2f5a2a" opacity=".8"><circle cx="700" cy="200" r="16"/><circle cx="725" cy="215" r="12"/><circle cx="680" cy="225" r="10"/><circle cx="170" cy="400" r="14"/><circle cx="195" cy="420" r="10"/><circle cx="820" cy="400" r="13"/><circle cx="430" cy="430" r="12"/></g>
+      <g id="wmCityArt" transform="translate(300 255)">
+        <circle r="95" fill="#ffc83d" opacity=".18" filter="url(#wmGlow)"/>
+        <g fill="#2a2440" stroke="#ffc83d" stroke-width="1.5"><rect x="-70" y="-30" width="26" height="60"/><rect x="-40" y="-62" width="30" height="92"/><rect x="-6" y="-44" width="24" height="74"/><rect x="22" y="-80" width="28" height="110"/><rect x="54" y="-24" width="22" height="54"/></g>
+        <g fill="#ffe07a" opacity=".9"><rect x="-34" y="-52" width="5" height="5"/><rect x="-22" y="-40" width="5" height="5"/><rect x="28" y="-70" width="5" height="5"/><rect x="38" y="-50" width="5" height="5"/><rect x="0" y="-30" width="5" height="5"/><rect x="-62" y="-18" width="5" height="5"/></g>
+      </g>
+      <g transform="translate(760 210)">
+        <circle r="80" fill="#7fe0ff" opacity=".12" filter="url(#wmGlow)"/>
+        <g stroke="#e8dcc0" stroke-width="2" fill="rgba(255,255,255,.06)"><rect x="-70" y="-40" width="40" height="30"/><rect x="-22" y="-40" width="40" height="30"/><rect x="26" y="-40" width="40" height="30"/><rect x="-70" y="0" width="40" height="30"/><rect x="-22" y="0" width="40" height="30"/><rect x="26" y="0" width="40" height="30"/></g>
+        <path d="M-58 -16 l10 -12 l10 12 z" fill="#ff8a3d"/><path d="M38 24 l10 -12 l10 12 z" fill="#ff8a3d"/>
+      </g>
+      <g transform="translate(640 420)"><circle r="60" fill="#3dff8a" opacity=".12" filter="url(#wmGlow)"/><path d="M-30 10 h60 v-24 l-30 -18 l-30 18z" fill="#2a2440" stroke="#3dff8a" stroke-width="2"/></g>
+      <g fill="none" stroke="#ffe7b0" stroke-width="3" stroke-dasharray="10 9" opacity=".7"><path d="M380 260 C480 230 600 200 690 205"/><path d="M370 300 C450 360 540 410 600 420"/></g>
+    </svg>
+    <button class="wmNode" id="wmCity" style="--c:#ffc83d;left:30%;top:58%"><i>🏙️</i><b>مدينة السرقة</b><small>اسرق • اهرب من البوليس • اطلع بالغنيمة</small><span class="go">ادخل</span></button>
+    <button class="wmNode locked" id="wmLands" style="--c:#7fe0ff;left:76%;top:30%"><i>🏡</i><b>أراضي العصابات</b><small>10 قطع أرض • ابني بيتك</small><span class="go">قريباً</span></button>
+    <button class="wmNode" id="wmMarket" style="--c:#3dff8a;left:64%;top:80%"><i>⚖️</i><b>التاجر الكبير</b><small>بيع اللي في مخزنك</small><span class="go">افتح</span></button>
+    <div id="wmMsg"></div>
+  </div>
+  <div class="wmBar"><button id="wmBag">📦 المخزن</button><button id="wmMenu">القائمة</button></div>
+</div></div>
+
+<div id="bag" class="ov hidden"><div class="card bagCard">
+  <div class="bagHead"><h2 id="bagTitle" style="margin:0">الشنطة</h2><div class="tabs3" id="bagTabs" style="display:flex;gap:4px"><button data-t="carry">معاك</button><button data-t="stash">المخزن</button></div></div>
+  <div class="bagSum" id="bagSum"></div>
+  <div class="bagW"><i id="bagWBar"></i></div>
+  <div class="bagGrid" id="bagList"></div>
+  <p id="bagNote" style="font-size:13px;opacity:.8;margin:8px 0 0"></p>
+  <div class="row2" style="margin-top:10px"><button class="bigbtn" id="bagSellAll" data-ic="cash">بيع الكل</button><button class="bigbtn alt" id="bagBack" data-ic="back">رجوع</button></div>
 </div></div>
 
 <div id="wasted" class="ov hidden"><div class="card" style="text-align:center">

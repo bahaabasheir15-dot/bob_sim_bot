@@ -18,7 +18,7 @@ import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
 import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC } from './core.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W } from './core.js';
 import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
@@ -82,6 +82,12 @@ addEventListener('resize', onResize);
 // ---------------------------------------------------------------- state helpers
 const S = () => G.save;
 const capNow = () => BAG[S().up.bag];
+// things in the bag (besides cash): weight in kilos and value
+const itemsW = (it) => Object.entries(it || {}).reduce((a, [k, n]) => a + (ITEMS[k] ? ITEMS[k].w * n : 0), 0);
+const itemsV = (it, sellOnly) => Object.entries(it || {}).reduce((a, [k, n]) => a + (ITEMS[k] && !(sellOnly && ITEMS[k].build) ? ITEMS[k].v * n : 0), 0);
+const capW = () => ITEM_W[S().up.bag];
+const carry = () => G.player.items || (G.player.items = {});
+const stash = () => S().inv || (S().inv = {});
 const maxStamina = () => 100 * (1 + 0.25 * S().up.stamina);
 let camYaw = Math.PI, camPitch = 0.3, shakeT = 0, lookIdle = 0;
 const last = {};
@@ -89,7 +95,7 @@ const last = {};
 const EV = (k, n = 1) => { pEv(k, n); persist(); };
 const XP = (n) => { gainXP(n); persist(); };
 G.ev = EV; G.xp = XP;
-const XP_ROB = { kiosk: 20, atm: 40, jewel: 70, bank: 140 };
+const XP_ROB = { hardware: 30, kiosk: 20, atm: 40, jewel: 70, bank: 140 };
 
 // traffic offences add up (crashes, smashing things, hitting people); at 10 the police come for you
 function violation(n, why) {
@@ -204,6 +210,7 @@ function mapIcons() {
   const L = [];
   for (const t of G.targets) L.push({ q: t, t: t.type, dim: t.cd > 0 || t.tt.tools > S().up.tools });
   L.push({ q: G.safehouse, t: 'safe' }, { q: G.fence, t: 'fence' }, { q: G.market, t: 'market' }, { q: G.hq, t: 'hq' });
+  for (const e of G.exits || []) L.push({ q: e, t: 'exit' });
   for (const k of Object.keys(DRUGS)) L.push({ q: G.farms[k].a, t: FARM_ICON[k], dim: !S().biz[k].own });
   if (Math.hypot(G.stash.x - G.player.pos.x, G.stash.z - G.player.pos.z) < 45) L.push({ q: G.stash, t: 'stash', small: true }, { q: G.office, t: 'office', small: true }, { q: G.garageQ, t: 'garage', small: true });
   if (G.waypoint) L.push({ q: G.waypoint, t: 'way' });
@@ -214,7 +221,7 @@ function mapIcons() {
 }
 let mapYaw = null, curObj = { at: null };
 const FARM_ICON = { hash: 'farmH', coke: 'farmC', shabu: 'farmS' };
-const RIM = new Set(['way', 'hq', 'safe', 'fence', 'market', 'farmH', 'farmC', 'farmS']);
+const RIM = new Set(['exit', 'way', 'hq', 'safe', 'fence', 'market', 'farmH', 'farmC', 'farmS']);
 const sellable = () => S().goods + carriedDrugs();
 function drawMap(dt) {
   const size = mapC.width; if (!size) return;
@@ -303,7 +310,6 @@ let inCross = null;
 let bridgeT = 0;
 function checkRedLight() {
   bridgeT -= 1 / 60;
-  if (G.bridge && bridgeT <= 0 && Math.hypot(G.player.pos.x - G.bridge.x, G.player.pos.z - G.bridge.z) < 9) { bridgeT = 8; toast('الجسر مقفول.. قريب هيتفتح على مدينة جديدة'); }
   const p = G.player, c = p.car; if (!c) { inCross = null; return; }
   const i = Math.round((c.x + HALF - ROAD / 2) / P), j = Math.round((c.z + HALF - ROAD / 2) / P);
   const inside = Math.abs(c.x - roadC(i)) < ROAD / 2 && Math.abs(c.z - roadC(j)) < ROAD / 2 && hasLight(i, j);
@@ -338,7 +344,7 @@ function setWaypoint(x, z) {
 }
 // full-screen map: drag to move, pinch / buttons to zoom, tap to put a waypoint
 const bmC = $('bmap'), bmG = bmC.getContext('2d'), BM = { x: 0, z: 0, s: 1, ptrs: new Map(), down: null, pinch: 0 };
-const PLACE_NAME = { forest: 'غابة النيل', post: 'كمين', hq: 'المقر', safe: 'المخبأ', fence: 'التاجر', market: 'السوق السودة', farmH: 'الحشيش', farmC: 'الكوكايين', farmS: 'معمل الشابو', way: 'العلامة' };
+const PLACE_NAME = { exit: 'خروج', hardware: 'أدوات بناء', forest: 'غابة النيل', post: 'كمين', hq: 'المقر', safe: 'المخبأ', fence: 'التاجر', market: 'السوق السودة', farmH: 'الحشيش', farmC: 'الكوكايين', farmS: 'معمل الشابو', way: 'العلامة' };
 function bmFit() { const r = Math.min(2, devicePixelRatio || 1); bmC.width = innerWidth * r; bmC.height = innerHeight * r; BM.min = Math.min(bmC.width, bmC.height) / WORLD * 0.9; BM.s = clamp(BM.s, BM.min, BM.min * 8); }
 function openBigMap() {
   if (G.state !== 'play') return;
@@ -429,9 +435,9 @@ function objective() {
   }
   if (G.waypoint) return { text: 'روح <b>للعلامة</b> اللي حطيتها · ' + Math.round(Math.hypot(G.waypoint.x - p.pos.x, G.waypoint.z - p.pos.z)) + ' م', at: G.waypoint };
   if (T === 0) return { text: 'البس القناع واسرق <b>الكشك</b> (العلامة الصفرا)', at: nearestTarget(['kiosk']) };
-  if (T <= 2 && p.loot > 0) return { text: (p.masked ? 'اقلع القناع وروح ' : 'روح ') + '<b>للتاجر</b> وبيع الغنيمة (العلامة الخضرا)', at: G.fence };
+  if (T <= 2 && p.loot > 0) return { text: 'اطلع من المدينة من <b>بوابة الخروج</b> (العلامة الخضرا) عشان الغنيمة تتحسبلك', at: nearestExit() };
   if (T <= 3 && s.cash >= cheapestUpgrade()) return { text: 'روح <b>المخبأ</b> واشتري أول تطوير (العلامة الزرقا)', at: G.safehouse };
-  if (p.loot >= capNow() * 0.75) return { text: 'الشنطة قربت تتملي، روح <b>للتاجر</b>', at: G.fence };
+  if (p.loot >= capNow() * 0.75 || itemsW(carry()) >= capW() * 0.8) return { text: 'الشنطة قربت تتملي، اطلع من <b>بوابة الخروج</b>', at: nearestExit() };
   if (s.income >= 200 && G.time % 40 < 12) return { text: 'المقر جاب دخل ' + fmt(s.income) + '، روح <b>المقر</b> خده', at: G.hq };
   for (const k of Object.keys(DRUGS)) {
     const b = s.biz[k]; if (!b.own) continue;
@@ -510,6 +516,7 @@ addEventListener('keydown', (e) => {
   if (G.state !== 'play') { if ((k === 'escape' && G.state === 'pause') || ((k === 'm' || k === 'escape') && G.state === 'bigmap')) startPlay(); return; }
   if (k === 'e') { I.action = true; I.actionEdge = true; }
   if (k === 'q') toggleMask();
+  if (k === 'i' && G.state === 'play') openBag();
   if (k === 'f') I.fire = true;
   if (k === 'r') startReload();
   if (k === 'c') cycleWeapon();
@@ -523,8 +530,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.s
 
 function toggleMask() {
   if (G.state !== 'play') return;
-  const p = G.player; p.masked = !p.masked; Snd.click(); p.mask.visible = p.masked;
-  if (p.masked) toast('لبست القناع، خلي بالك من العيون');
+  const p = G.player;
+  if (p.masked) { toast('القناع مش هيتقلع غير لما تطلع برا المدينة من بوابة الخروج', 'bad'); return; }
+  p.masked = true; Snd.click(); p.mask.visible = true;
+  toast('لبست القناع.. مش هتقدر تقلعه غير لما تطلع برا المدينة');
 }
 function cycleWeapon() {
   if (G.state !== 'play' || G.player.car) return;
@@ -546,7 +555,7 @@ function updatePlayer(dt) {
   p.sprinting = wantSprint && p.stamina > 1 && p.h.down <= 0;
   if (p.sprinting) p.stamina = Math.max(0, p.stamina - 22 * dt);
   else p.stamina = Math.min(maxStamina(), p.stamina + (mag > 0.2 ? 10 : 18) * dt);
-  let sp = 5.0 * (1 + 0.07 * S().up.speed) * (p.sprinting ? 1.6 : 1) * (1 - 0.2 * (p.loot / capNow()));
+  let sp = 5.0 * (1 + 0.07 * S().up.speed) * (p.sprinting ? 1.6 : 1) * (1 - 0.12 * (p.loot / capNow()) - 0.15 * Math.min(1, itemsW(carry()) / capW()));
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
   if (p.weapon && I.fire) sp *= 0.6;
   const a = damp(12, dt);
@@ -611,7 +620,7 @@ function updateInteract(dt) {
           else if (t.tt.tools > S().up.tools) toast('محتاج عدّة فتح مستوى ' + t.tt.tools + ' من المخبأ', 'bad');
           else if (p.loot >= capNow()) toast('الشنطة مليانة! روح بيع', 'bad');
         }
-        if (t.type !== 'kiosk') {
+        if (!t.tt.hold) {
           if (p.crack && p.crack.t === t) { label = 'دوس!'; off = false; prog = p.crack.hits / p.crack.need; if (I.actionEdge) crackTap(); }
           else if (I.actionEdge && !off) startCrack(t);
         } else if (I.action && !off) { robTick(t, dt); prog = p.robTarget ? p.robT / robTime(t) : 0; } else stopRob();
@@ -671,6 +680,15 @@ function finishRob(t, bonus = 1, note = '') {
   const half = mpShop('d', t, take);
   if (half > 0) { take -= half; note += ' — نص الفلوس لصاحبك ($' + half + ')'; }
   p.loot += take; t.cd = t.tt.cd;
+  // the goods on the shelves: as much as the bag still holds
+  const got = [];
+  for (const [k, a, b] of DROPS[t.type] || []) {
+    let n = Math.round(rr(a - 0.49, b + 0.49) * Math.max(1, bonus)); const w = ITEMS[k].w;
+    n = Math.min(n, Math.floor((capW() - itemsW(carry())) / w + 1e-6));
+    if (n > 0) { carry()[k] = (carry()[k] || 0) + n; got.push(ITEMS[k].ic + ' ' + n); }
+  }
+  if (got.length) note += ' + ' + got.join('  ');
+  else if ((DROPS[t.type] || []).length) note += ' (الشنطة مليانة حاجات)';
   S().stats.heists++; S().stats.best = Math.max(S().stats.best, take); EV('rob_' + t.type); XP(XP_ROB[t.type] || 20);
   Snd.register(); Snd.coin(); toast('+' + fmt(take) + (take < amt ? ' (الشنطة اتملت)' : '') + note, 'money');
   if (S().tut === 0) setTut(1);
@@ -724,17 +742,18 @@ function drawCrack(dt) {
 function stopRob() { const p = G.player; if (p.robTarget) { p.robTarget = null; p.robT = 0; } }
 function sell() {
   const p = G.player;
-  if (p.loot <= 0) { toast('مفيش حاجة تتباع'); return; }
+  const iv = itemsV(carry(), true);
+  if (p.loot <= 0 && iv <= 0) { toast('مفيش حاجة تتباع'); return; }
   if (G.wanted > 0) { toast('التاجر مش هيتعامل معاك والبوليس وراك!', 'bad'); return; }
-  if (p.masked) { toast('اقلع القناع الأول، التاجر مبيتعاملش مع ملثمين', 'bad'); return; }
+  if (p.masked) { toast('التاجر مبيتعاملش مع ملثمين.. اطلع برا المدينة وبيع عند التاجر الكبير', 'bad'); return; }
+  if (iv > 0) { for (const k of Object.keys(carry())) if (!ITEMS[k].build) delete carry()[k]; p.loot += iv; }
   EV('fence'); EV('earn', p.loot); XP(Math.round(p.loot / 40));
   S().cash += p.loot; S().stats.earned += p.loot; toast('بعت بـ ' + fmt(p.loot), 'money'); Snd.cash(); Snd.register();
   p.loot = 0; if (S().tut <= 2) setTut(3); persist();
 }
 function enterSafe() {
   if (G.wanted > 0) { toast('مينفعش تدخل والبوليس وراك، هتكشف المخبأ!', 'bad'); return; }
-  const p = G.player; if (p.masked) { p.masked = false; p.mask.visible = false; }
-  p.hp = 100; openShop();
+  G.player.hp = 100; openShop();
 }
 
 // shot down: alone you get arrested; with your crew around you lie on the ground while they fight
@@ -765,7 +784,6 @@ function hide(h) {
   const p = G.player;
   if (G.wanted > 0 && (G.cops.some((c) => !c.dead && c.see) || policeCarSees())) { toast('البوليس شايفك! ابعد عن عينهم الأول', 'bad'); return; }
   stopRob(); p.hidden = h; p.h.g.visible = false; p.vel.set(0, 0, 0);
-  if (p.masked) { p.masked = false; p.mask.visible = false; }
   p.pos.set(h.x, groundY(h.x, h.z), h.z);
   Snd.doorShut(h.x, h.z); toast('استخبيت.. محدش شايفك', 'good');
 }
@@ -780,7 +798,7 @@ function sellGoods(b) {
   const s = S(), p = G.player;
   if (sellable() <= 0) { toast('معكش بضاعة. ازرع في المزارع أو هات من المعلمة'); return; }
   if (G.wanted > 0) { toast('"البوليس وراك! ابعد عني"', 'bad'); return; }
-  if (p.masked) { toast('اقلع القناع، الزبون خاف منك', 'bad'); return; }
+  if (p.masked) { toast('الزبون خاف منك وانت ملثم', 'bad'); return; }
   const dk = ['coke', 'shabu', 'hash'].find((k) => s.prod[k] > 0);
   const n = Math.min(dk ? s.prod[dk] : s.goods, b.want * (dk ? 2 : 1)), range = dk ? DRUGS[dk].retail : GOODS.sell;
   const price = Math.round(rr(range[0], range[1]) / 5) * 5, cash = n * price;
@@ -862,8 +880,85 @@ function updateCamera(dt) {
   Snd.listener.x = head.x; Snd.listener.z = head.z; Snd.listener.yaw = camYaw;
 }
 
+// ---------------------------------------------------------------- the world map, ways out of the city, and the bag
+const nearestExit = () => { const p = G.player; let b = null, bd = 1e9; for (const e of G.exits || []) { const d = Math.hypot(e.x - p.pos.x, e.z - p.pos.z); if (d < bd) { bd = d; b = e; } } return b; };
+let exitT = 0, cityEntry = 0;
+function updateExits(dt) {
+  const p = G.player, e = nearestExit(), bar = $('exitBar');
+  const x = p.car ? p.car.x : p.pos.x, z = p.car ? p.car.z : p.pos.z;
+  const inZone = e && !p.downed && !p.hidden && !p.ride && Math.hypot(e.x - x, e.z - z) < 7;
+  if (!inZone) { if (exitT > 0) bar.classList.add('hidden'); exitT = 0; return; }
+  exitT += dt; bar.classList.remove('hidden');
+  bar.textContent = 'خارج من المدينة… ' + Math.max(0, 2 - exitT).toFixed(1);
+  if (exitT >= 2) { exitT = 0; bar.classList.add('hidden'); leaveCity(e); }
+}
+function leaveCity(e) {
+  const p = G.player, s = S();
+  const cash = p.loot, it = carry(), n = Object.values(it).reduce((a, b) => a + b, 0);
+  const lines = [];
+  if (cash > 0) { s.cash += cash; s.stats.earned += cash; EV('earn', cash); XP(Math.round(cash / 40)); lines.push('الفلوس اللي في الشنطة اتحسبت: +' + fmt(cash)); }
+  if (n > 0) { for (const [k, v] of Object.entries(it)) stash()[k] = (stash()[k] || 0) + v; lines.push('اتحط في مخزنك ' + n + ' حاجة: ' + Object.entries(it).map(([k, v]) => ITEMS[k].ic + v).join(' ')); }
+  if (G.wanted > 0) { const pk = Math.max(G.peak || 0, G.wanted); EV('escape'); if (pk >= 3) EV('escape3'); if (pk >= 5) EV('escape5'); XP(25 * pk); lines.push('هربت من البوليس برا المدينة!'); }
+  p.loot = 0; p.items = {};
+  if (p.car) exitCar();
+  cityEntry = Math.max(0, G.exits.indexOf(e));
+  respawn(); Snd.cash(); persist();
+  openWorld(lines.length ? lines.join('<br>') : 'طلعت من المدينة');
+}
+function openWorld(msg) {
+  G.state = 'world'; quiet(); flushCloud(false); $('hud').classList.add('hidden');
+  const s = S(), n = Object.values(stash()).reduce((a, b) => a + b, 0);
+  $('wmCash').textContent = fmt(s.cash); $('wmStash').textContent = n + ' حاجة'; $('wmLv').textContent = 'ليفل ' + pg().lv;
+  $('wmMsg').innerHTML = msg || '';
+  show('world');
+}
+function enterCity() {
+  const e = (G.exits || [])[cityEntry] || G.exits[0], p = G.player;
+  respawn();
+  // come in through the gate you left from, a few steps inside the city
+  const ix = e.x === G.bridge.x - 6 ? e.x - 6 : e.x + Math.sign(-e.x) * (Math.abs(e.x) > Math.abs(e.z) ? 6 : 0), iz = e.z + (Math.abs(e.z) > Math.abs(e.x) ? Math.sign(-e.z) * 6 : 0);
+  p.pos.set(ix, 0.22, iz); camYaw = Math.atan2(-ix, -iz) + Math.PI;
+  for (const m of G.gang) m.h.g.position.set(ix + rr(-2, 2), 0.22, iz + rr(-2, 2));
+  startPlay();
+  toast('دخلت مدينة السرقة.. البس القناع واسرق، واطلع من أي بوابة خروج بالغنيمة');
+}
+let bagMode = 'carry', bagFrom = 'play';
+function openBag(tab, from) {
+  bagFrom = from || (G.state === 'world' ? 'world' : 'play'); bagMode = tab || (bagFrom === 'play' ? 'carry' : 'stash');
+  if (bagFrom === 'play') { G.state = 'bag'; quiet(); }
+  renderBag(); show('bag');
+}
+function renderBag() {
+  const p = G.player, it = bagMode === 'carry' ? carry() : stash();
+  const market = bagFrom === 'market';
+  for (const b of $('bagTabs').children) b.classList.toggle('on', b.dataset.t === bagMode);
+  $('bagTitle').textContent = market ? 'التاجر الكبير' : bagMode === 'carry' ? 'الشنطة' : 'المخزن';
+  const w = itemsW(carry());
+  $('bagSum').innerHTML = bagMode === 'carry'
+    ? `<span>فلوس مسروقة <b>${fmt(p.loot)}</b> / <b>${fmt(capNow())}</b></span><span>الوزن <b>${w.toFixed(1)}</b> / <b>${capW()}</b> كيلو</span><span>قيمة الحاجات <b>${fmt(itemsV(it))}</b></span>`
+    : `<span>فلوسك <b>${fmt(S().cash)}</b></span><span>قيمة المخزن <b>${fmt(itemsV(it))}</b></span>`;
+  $('bagWBar').style.width = (bagMode === 'carry' ? Math.min(100, (w / capW()) * 100) : 0) + '%';
+  $('bagWBar').parentElement.style.display = bagMode === 'carry' ? '' : 'none';
+  const keys = Object.keys(it).filter((k) => it[k] > 0 && ITEMS[k]);
+  $('bagList').innerHTML = keys.length ? keys.map((k) => { const I2 = ITEMS[k]; return `<div class="it${I2.build ? ' build' : ''}"><span class="e">${I2.ic}</span><b>${I2.name} × ${it[k]}</b><small>${fmt(I2.v)} للواحدة • ${I2.w} كيلو</small>${I2.build ? '<em>مواد بنا — خليها لبيتك</em>' : '<em></em>'}${market && bagMode === 'stash' ? `<button data-sell="${k}">بيع بـ ${fmt(I2.v * it[k])}</button>` : ''}</div>`; }).join('')
+    : `<div class="bagEmpty">${bagMode === 'carry' ? 'الشنطة فاضية.. اسرق المحلات عشان تملاها' : 'المخزن فاضي.. الحاجات اللي بتطلع بيها من المدينة بتتحط هنا'}</div>`;
+  $('bagNote').textContent = market ? 'مواد البنا (الخشب والأسمنت والطوب والحديد) هتحتاجها لما أراضي العصابات تفتح، فكّر قبل ما تبيعها'
+    : bagMode === 'carry' ? 'الحاجات اللي معاك بتتحفظ في المخزن لما تطلع من بوابة الخروج. لو اتقبض عليك أو اتصبت بتضيع'
+    : 'تقدر تبيع اللي في المخزن عند التاجر الكبير في خريطة العالم';
+  $('bagSellAll').classList.toggle('hidden', !(market && bagMode === 'stash'));
+}
+function sellStash(k) {
+  const st = stash(), keys = k ? [k] : Object.keys(st).filter((q) => ITEMS[q] && !ITEMS[q].build);
+  let cash = 0; for (const q of keys) { if (!ITEMS[q]) continue; cash += ITEMS[q].v * (st[q] || 0); delete st[q]; }
+  if (cash <= 0) { toast('مفيش حاجة تتباع'); return; }
+  S().cash += cash; S().stats.earned += cash; EV('earn', cash); XP(Math.round(cash / 40)); Snd.cash(); persist();
+  toast('بعت بـ ' + fmt(cash), 'money'); renderBag();
+}
+$('bagList').addEventListener('click', (e) => { const b = e.target.closest('[data-sell]'); if (b) { Snd.click(); sellStash(b.dataset.sell); } });
+$('bagTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Snd.click(); bagMode = b.dataset.t; renderBag(); });
+
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['world', 'bag', 'menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -924,7 +1019,7 @@ $('mkList').addEventListener('click', (e) => {
 let baseMode = 'hq', baseT = 0;
 function openBase(mode = 'hq') {
   if (mode === 'hq' && G.wanted > 0) { toast('مينفعش تفتح حسابات المقر والبوليس وراك! حارب أو استخبى', 'bad'); return; }
-  const p = G.player; if (p.masked) { p.masked = false; p.mask.visible = false; }
+  const p = G.player;
   if (mode === 'hq') p.hp = 100;
   baseMode = mode; G.state = 'base'; quiet(); renderBase(); show('base');
 }
@@ -1090,7 +1185,7 @@ function endRun(kind, why) {
   if (G.player.car) exitCar();
   if (G.player.hidden) { G.player.hidden = null; G.player.h.g.visible = true; }
   if (G.player.downed) { G.player.downed = false; G.player.h.down = 0; }
-  G.player.loot = 0; if (kind === 'wasted') { S().armor = 0; persist(); }
+  G.player.loot = 0; G.player.items = {}; if (kind === 'wasted') { S().armor = 0; persist(); }
   stopRob(); show(kind); $('hud').classList.add('hidden');
 }
 function respawn() {
@@ -1107,7 +1202,15 @@ function respawn() {
   ensureMyCar(true); syncGuards();
 }
 const click = (id, fn) => $(id).addEventListener('click', () => { Snd.init(); Snd.click(); fn(); });
-click('mPlay', () => startPlay());
+click('mPlay', () => openWorld());
+click('wmCity', () => enterCity());
+click('wmLands', () => toast('أراضي العصابات جاية في التحديث الجاي: 10 قطع أرض، تشتري وتبني بيتك وتخزّن وتزرع وتصنّع سلاح'));
+click('wmMarket', () => openBag('stash', 'market'));
+click('wmBag', () => openBag('stash', 'world'));
+click('wmMenu', () => openMenu());
+click('bagBtn', () => { if (G.state === 'play') openBag(); });
+click('bagBack', () => { if (bagFrom === 'play') startPlay(); else openWorld(); });
+click('bagSellAll', () => sellStash());
 click('mHelp', () => { helpBack = 'menu'; show('help'); });
 // two-player test
 const mpName = () => (online.player && online.player.name) || (meProf() && meProf().name) || 'لاعب';
@@ -1115,7 +1218,7 @@ MP.onStatus = (s) => { $('coopSt').textContent = s; $('cGo').classList.toggle('h
 click('mCoop', () => { show('coop'); MP.onStatus(MP.status); });
 click('cHost', () => mpHost(mpName()));
 click('cJoin', () => { const c = $('cCode').value.replace(/\D/g, ''); if (c.length !== 4) { $('coopSt').textContent = 'اكتب الكود 4 أرقام'; return; } mpJoin(mpName(), c); });
-click('cGo', () => startPlay());
+click('cGo', () => openWorld());
 click('cBack', () => { if (!mpOn()) mpLeave(); openMenu(); });
 // team panel, chat and voice in the game
 const QUICK = ['تعالى هنا', 'ساعدني!', 'البوليس ورايا!', 'يلا نسرق', 'استناني', 'تمام', 'ركّبني معاك', 'اهرب!'];
@@ -1201,8 +1304,8 @@ click('bmClear', () => { setWaypoint(null); drawBigMap(); });
 click('bmIn', () => { BM.s = clamp(BM.s * 1.4, BM.min, BM.min * 8); drawBigMap(); });
 click('bmOut', () => { BM.s = clamp(BM.s / 1.4, BM.min, BM.min * 8); drawBigMap(); });
 click('bmMe', () => { BM.x = G.player.pos.x; BM.z = G.player.pos.z; drawBigMap(); });
-click('bOk', () => { respawn(); startPlay(); });
-click('wOk', () => { respawn(); startPlay(); });
+click('bOk', () => { respawn(); openWorld('اتقبض عليك وخرجت برا المدينة. الشنطة راحت'); });
+click('wOk', () => { respawn(); openWorld('خرجت من المستشفى. الشنطة راحت'); });
 
 G.hooks = {
   mpShot, setWaypoint, toast, mpShop, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpIsGuest: isGuest,
@@ -1623,7 +1726,7 @@ function frame() {
   if (G.state === 'loading') return;
   G.time += dt;
   const playing = G.state === 'play', p = G.player;
-  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateShared(dt); updateTeamHud(dt); idleDealer(dt); updateBuyers(dt); }
+  if (playing || G.state === 'menu') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateShared(dt); updateTeamHud(dt); if (playing) updateExits(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
     for (const t of G.targets) if (t.cd > 0) t.cd = Math.max(0, t.cd - dt);
     G.viol = Math.max(0, (G.viol || 0) - dt * 0.08); if (G.viol < 4) G.violWarn = false;

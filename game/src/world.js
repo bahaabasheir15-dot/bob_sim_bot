@@ -432,12 +432,12 @@ export function cutRect(A, C) {
   return out.filter((q) => q.x1 - q.x0 > 0.01 && q.z1 - q.z0 > 0.01);
 }
 // walk-in shop rooms: width along the street (whole 2 m kit modules) and depth into the building
-const ROOM = { kiosk: { w: 4, d: 3.2 }, jewel: { w: 6, d: 4.5 }, bank: { w: 8, d: 5.5 } };
+const ROOM = { kiosk: { w: 6, d: 4.2 }, jewel: { w: 8, d: 5.5 }, bank: { w: 10, d: 7 }, hardware: { w: 8, d: 5.6 } };
 // position in the room's own frame: x along the shop front, z out of it (inside the room z < 0)
 export function roomLocal(t, x, z) { const r = t.room, dx = x - r.cx, dz = z - r.cz; return [dx * r.nz - dz * r.nx, dx * r.nx + dz * r.nz]; }
 export function inRoom(t, x, z, m = 0) { if (!t.room) return false; const [lx, lz] = roomLocal(t, x, z); return Math.abs(lx) < t.room.H - m && lz < -m && lz > -t.room.D + m; }
 function placeTargets(scene) {
-  const want = [['bank', 4], ['jewel', 7], ['atm', 9], ['kiosk', 12]];
+  const want = [['bank', 4], ['jewel', 7], ['hardware', 6], ['atm', 9], ['kiosk', 12]];
   const pool = shuffle(G.buildings.slice());
   const avoid = [G.safehouse, G.fence, G.market, G.hq, G.farms.hash.a, G.farms.coke.a, G.farms.shabu.a];
   for (const [type, n] of want) {
@@ -478,6 +478,7 @@ function placeTargets(scene) {
 }
 const SHOP_NAMES = {
   kiosk: ['كشك أبو علي', 'كشك الحاج سيد', 'كشك النيل', 'كشك الأمانة', 'كشك عم صابر'],
+  hardware: ['أدوات بناء الأمل', 'مخزن الحديد والأسمنت', 'خشب وحديد الصعيدي', 'مواد بناء النصر'],
   atm: ['صراف آلي', 'ATM 24', 'صراف سريع'],
   jewel: ['مجوهرات الفيروز', 'مجوهرات اللؤلؤة', 'ذهب كليوباترا', 'مجوهرات الصفا'],
   bank: ['بنك النيل', 'بنك القاهرة الوطني', 'بنك الأهرام'],
@@ -519,7 +520,7 @@ function plant(grp, x, z, s = 1) {
 // returns merged geometry, colliders [x0,z0,x1,z1,h], customer spots [x,z,faceX,faceZ,kind] and moving bits
 function shopInterior(grp, type, H, D) {
   const g = new Geo(), C = [], gems = [], spots = [], fans = [], screens = [], lampM = glowW.clone();
-  const floorC = col(type === 'bank' ? '#d8d2c6' : type === 'jewel' ? '#2b2530' : '#bfb4a2'), wallC = col(type === 'bank' ? '#e9e2d2' : type === 'jewel' ? '#efe2c8' : '#e6dcc4');
+  const floorC = col(type === 'bank' ? '#d8d2c6' : type === 'jewel' ? '#2b2530' : type === 'hardware' ? '#8a8680' : '#bfb4a2'), wallC = col(type === 'bank' ? '#e9e2d2' : type === 'jewel' ? '#efe2c8' : '#e6dcc4');
   const wood = col(type === 'kiosk' ? '#b08850' : '#6a4a32'), dark = col('#2a2a30'), T = 0.12;
   g.box(-H, 0, -D, H, 0.02, 0, floorC, { tu: 0.5 });
   // floor tiles: a checker of slightly different squares
@@ -618,7 +619,7 @@ function shopInterior(grp, type, H, D) {
     poster(grp, 'jewel_gold', -H + T + 0.02, 2.65, -D / 2, Math.PI / 2, 1.2, 0.35, txt('#1a1420', [['ذهب عيار 21', '#e2b84a', 0.6, 0.52]]), true);
     poster(grp, 'jewel_sale', H - T - 0.02, 2.65, -D / 2, -Math.PI / 2, 1.2, 0.35, txt('#1a1420', [['خصم على المصنعية', '#ff9fd0', 0.5, 0.52]]), true);
     spots.push([-1.6, -1.3, -1, 0, 'look'], [1.6, -1.0, 1, 0, 'look'], [-1.1, cz1 + 0.75, 0, -1, 'talk'], [1.1, cz1 + 0.75, 0, -1, 'talk']);
-  } else {
+  } else if (type === 'bank') {
     // bank: marble lobby, teller counter with a glass screen, the vault door behind
     g.box(-H + T, 0.02, -D + T, H - T, 0.03, cz0, col('#b8b0a2'));
     box(-H + T, 0, cz0, H - T - 1.1, 1.1, cz1, col('#8a7a66')); g.box(-H + T, 1.1, cz0 - 0.05, H - T - 1.05, 1.16, cz1 + 0.05, col('#e8e2d6'));
@@ -650,6 +651,41 @@ function shopInterior(grp, type, H, D) {
     poster(grp, 'bank_queue', -0.4, 2.75, -D + T + 0.01, 0, 1.1, 0.3, txt('#120808', [['رقم 047 ← شباك 2', '#ff4a3a', 0.6, 0.52]]), true);
     poster(grp, 'bank_loan', H - T - 0.02, 1.8, -2.2, -Math.PI / 2, 0.9, 1.2, txt('#2a3550', [['قرض', '#ffe07a', 0.2, 0.3], ['بفايدة', '#fff', 0.12, 0.52], ['مناسبة', '#fff', 0.12, 0.68]]));
     spots.push([-H + 0.95, -2.6, -1, 0, 'grab'], [wins[0], cz1 + 0.4, 0, -1, 'talk'], [wins[wins.length - 1], cz1 + 0.4, 0, -1, 'talk'], [2.6, -3.0, 0, -1, 'look'], [2.6, -2.2, 0, -1, 'look'], [-H + 0.45, -1.05, 1, 0, 'sit']);
+  } else if (type === 'hardware') {
+    // building supplies: paint and tools on the back wall, wood rack, cement and bricks on pallets, steel bars, a counter
+    const steelC = col('#7a7e86'), pallet = col('#a07a4a');
+    box(-H + 0.15, 0, -D + T, H - 0.15, 2.4, -D + 0.5, col('#5a4a3a'));
+    for (let r = 0; r < 4; r++) {
+      const yy = 0.35 + r * 0.52; g.box(-H + 0.15, yy - 0.03, -D + T, H - 0.15, yy, -D + 0.55, col('#c8c0b0'));
+      for (let x = -H + 0.3; x < H - 0.35; x += 0.26) {
+        if (r < 2) { const c = col(pick(['#d23b3b', '#3a8fd2', '#f2c230', '#3fae5a', '#e8e2d0', '#f07a2a'])); g.box(x, yy, -D + 0.2, x + 0.2, yy + 0.24, -D + 0.42, c); g.box(x + 0.02, yy + 0.08, -D + 0.42, x + 0.18, yy + 0.16, -D + 0.425, col('#fff')); } // paint cans
+        else { g.box(x, yy, -D + 0.25, x + 0.2, yy + rr(0.1, 0.3), -D + 0.45, col(pick(['#2a2a30', '#b8423a', '#f2c230', '#5a5e66']))); } // tool boxes
+      }
+    }
+    // wood planks leaning on a rack along the left wall
+    box(-H + T, 0, cz1 + 0.4, -H + 0.9, 2.5, -0.6, col('#6a4a32'));
+    for (let z = cz1 + 0.5; z < -0.7; z += 0.16) g.box(-H + 0.92, 0, z, -H + 1.0, rr(2.0, 2.6), z + 0.12, col(pick(['#c8a070', '#b08850', '#d8b888'])));
+    // pallets of cement bags and of bricks in the middle
+    const pal = (x0, z0, x1, z1) => { box(x0, 0, z0, x1, 0.15, z1, pallet); };
+    const cx = 0.2, czm = (cz1 + 0.6 - 0.8) / 2;
+    pal(cx - 1.4, czm - 0.55, cx - 0.2, czm + 0.55);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 2; k++) g.box(cx - 1.36 + k * 0.58, 0.15 + r * 0.2, czm - 0.5, cx - 0.82 + k * 0.58, 0.33 + r * 0.2, czm + 0.5, col(r % 2 ? '#d8d0c0' : '#c8c0b0'));
+    C.push([cx - 1.4, czm - 0.55, cx - 0.2, czm + 0.55, 1.0]);
+    pal(cx + 0.3, czm - 0.55, cx + 1.5, czm + 0.55);
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 4; k++) g.box(cx + 0.34 + k * 0.29, 0.15 + r * 0.14, czm - 0.5, cx + 0.6 + k * 0.29, 0.27 + r * 0.14, czm + 0.5, col(pick(['#b8523a', '#a8482f', '#c25a40'])));
+    C.push([cx + 0.3, czm - 0.55, cx + 1.5, czm + 0.55, 0.9]);
+    // steel bars on the right wall
+    box(H - 0.7, 0, cz1 + 0.4, H - T, 0.4, -0.6, steelC);
+    for (let k = 0; k < 9; k++) g.box(H - 0.66 + (k % 3) * 0.16, 0.4 + Math.floor(k / 3) * 0.08, cz1 + 0.45, H - 0.6 + (k % 3) * 0.16, 0.46 + Math.floor(k / 3) * 0.08, -0.65, col('#5a5e66'));
+    // counter with the till and a scale
+    box(-H + 0.5, 0, cz0, H - 1.0, 1.0, cz1, wood); g.box(-H + 0.45, 1.0, cz0 - 0.05, H - 0.95, 1.05, cz1 + 0.05, col('#d8c8a8'));
+    g.box(-H + 0.75, 1.05, cz0 + 0.1, -H + 1.15, 1.3, cz0 + 0.45, dark); g.box(-H + 0.8, 1.3, cz0 + 0.12, -H + 1.1, 1.5, cz0 + 0.16, col('#7fdcff'));
+    g.box(0.6, 1.05, cz0 + 0.1, 1.0, 1.1, cz0 + 0.45, col('#c8c8cc'));
+    poster(grp, 'hw_sale', 0, 2.72, -D + T + 0.01, 0, 2.2, 0.32, txt('#1a1a1a', [['أسمنت • حديد • خشب • دهانات', '#ffb070', 0.55, 0.52]]), true);
+    poster(grp, 'hw_off', -H + T + 0.02, 1.9, -1.5, Math.PI / 2, 0.8, 0.6, txt('#f07a2a', [['خصم', '#fff', 0.36, 0.34], ['10%', '#1a1a1a', 0.36, 0.74]]));
+    plant(grp, H - 0.45, -0.45);
+    C.push([H - 0.65, -0.65, H - 0.25, -0.25, 1.2]);
+    spots.push([cx - 0.8, czm + 0.85, 0, -1, 'look'], [cx + 0.9, czm + 0.85, 0, -1, 'grab'], [-H + 1.5, -1.2, -1, 0, 'look'], [0.2, cz1 + 0.4, 0, -1, 'talk']);
   }
   return { g, C, gems, spots, fans, screens, lamp: lampM };
 }
@@ -1173,6 +1209,24 @@ function buildBridge(scene, plain) {
   gb.box(gx - 0.2, 3.4, z - W - 0.4, gx + 0.2, 3.8, z + W + 0.4, col('#3a3a40'));
   scene.add(gb.mesh(plain));
   G.colliders.push({ x0: gx - 0.5, z0: z - W - 1, x1: gx + 0.5, z1: z + W + 1, h: 3 });
-  addSign(scene, 'الجسر مقفول · قريباً', '#8f1d24', '#fff', gx - 0.35, 2.6, z, -Math.PI / 2, 5);
+  addSign(scene, 'خروج من المدينة', '#0f6b3a', '#fff', gx - 0.35, 2.6, z, -Math.PI / 2, 5);
   G.bridge = { x: gx - 4, z };
+  buildExits(scene, plain, gx, z);
+}
+// ---------------------------------------------------------------- the ways out of the heist city (back to the world map)
+function buildExits(scene, plain, bx, bz) {
+  const W = ROAD / 2, steel = col('#2a2d33'), neon = new THREE.MeshBasicMaterial({ color: 0x3dff8a, toneMapped: false });
+  G.exits = [{ x: bx - 6, z: bz, name: 'بوابة الجسر' }];
+  // south and west: an arch over the end of the middle road
+  const gates = [{ x: roadC(4), z: HALF - 1.2, ax: 'x', name: 'البوابة القبلية', ry: Math.PI }, { x: -HALF + 1.2, z: roadC(4), ax: 'z', name: 'البوابة الغربية', ry: Math.PI / 2 }];
+  for (const q of gates) {
+    const g = new Geo();
+    for (const s of [-1, 1]) { const px = q.ax === 'x' ? q.x + s * (W + 0.6) : q.x, pz = q.ax === 'x' ? q.z : q.z + s * (W + 0.6); g.box(px - 0.5, 0, pz - 0.5, px + 0.5, 6, pz + 0.5, steel); }
+    if (q.ax === 'x') g.box(q.x - W - 1.1, 5.4, q.z - 0.4, q.x + W + 1.1, 6.4, q.z + 0.4, steel); else g.box(q.x - 0.4, 5.4, q.z - W - 1.1, q.x + 0.4, 6.4, q.z + W + 1.1, steel);
+    scene.add(g.mesh(plain));
+    const bar = new THREE.Mesh(q.ax === 'x' ? new THREE.BoxGeometry(2 * W + 2.2, 0.12, 0.85) : new THREE.BoxGeometry(0.85, 0.12, 2 * W + 2.2), neon); bar.position.set(q.x, 5.35, q.z); scene.add(bar);
+    addSign(scene, 'خروج من المدينة', '#0f6b3a', '#fff', q.x + (q.ax === 'z' ? 0.45 : 0), 4.2, q.z - (q.ax === 'x' ? 0.45 : 0), q.ry, 5);
+    G.exits.push({ x: q.ax === 'x' ? q.x : q.x + 5, z: q.ax === 'x' ? q.z - 5 : q.z, name: q.name });
+  }
+  for (const e of G.exits) Object.assign(e, marker(scene, e.x, e.z, 0x3dff8a, 2.2));
 }

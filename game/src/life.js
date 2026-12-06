@@ -6,7 +6,7 @@ import { G, R, rr, pick, angLerp, damp } from './core.js';
 import { makeHuman, animHuman, pose, civLook, makeGun, holdInHand } from './actors.js';
 import { inRoom } from './world.js';
 
-const POOL = 7, SITTERS = 6, WANT = { kiosk: 2, jewel: 2, bank: 3 };
+const POOL = 7, SITTERS = 6, WANT = { kiosk: 2, jewel: 2, bank: 3, hardware: 2 };
 const L = { cust: [], sit: [], staff: [], vend: [], tick: 0 };
 const toW = (r, lx, lz) => [r.cx + r.nz * lx + r.nx * lz, r.cz - r.nx * lx + r.nz * lz];
 const yawOf = (dx, dz) => Math.atan2(dx, dz);

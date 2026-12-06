@@ -106,11 +106,39 @@ export const UPG = [
 ];
 export const BAG = [600, 1500, 4000, 10000, 25000];
 export const TT = {
-  kiosk: { name: 'الكشك', sign: 'كشك', color: 0xffc83d, css: '#ffc83d', loot: [120, 200], time: 2.5, stars: 1, cd: 90, tools: 0 },
+  kiosk: { name: 'الكشك', sign: 'كشك', color: 0xffc83d, css: '#ffc83d', loot: [120, 200], time: 2.5, stars: 1, cd: 90, tools: 0, hold: true },
+  hardware: { name: 'محل أدوات البناء', sign: 'أدوات بناء', color: 0xff8a3d, css: '#ff8a3d', loot: [100, 220], time: 4, stars: 1, cd: 150, tools: 0, hold: true },
   atm: { name: 'الصراف', sign: 'ATM', color: 0x39c6ff, css: '#39c6ff', loot: [250, 420], time: 4, stars: 1, cd: 120, tools: 0 },
   jewel: { name: 'محل المجوهرات', sign: 'مجوهرات', color: 0xff5fa2, css: '#ff5fa2', loot: [800, 1300], time: 6, stars: 2, cd: 180, tools: 1 },
   bank: { name: 'البنك', sign: 'بنك', color: 0xb98cff, css: '#b98cff', loot: [2600, 4200], time: 10, stars: 3, cd: 300, tools: 2 },
 };
+// things you carry out of the shops besides cash: sold to the dealer, or kept to build your house later
+export const ITEMS = {
+  cig: { name: 'كرتونة سجاير', ic: '🚬', v: 40, w: 1 },
+  cards: { name: 'كروت شحن', ic: '📱', v: 30, w: 0.5 },
+  snacks: { name: 'مشروبات وشيبسي', ic: '🥤', v: 15, w: 1 },
+  chain: { name: 'سلسلة دهب', ic: '📿', v: 180, w: 0.5 },
+  watch: { name: 'ساعة غالية', ic: '⌚', v: 260, w: 0.5 },
+  diamond: { name: 'ألماظة', ic: '💎', v: 450, w: 0.2 },
+  goldbar: { name: 'سبيكة دهب', ic: '🥇', v: 700, w: 2 },
+  usd: { name: 'رزمة دولارات', ic: '💵', v: 350, w: 0.5 },
+  wood: { name: 'خشب', ic: '🪵', v: 35, w: 2, build: true },
+  cement: { name: 'شكارة أسمنت', ic: '🪨', v: 45, w: 3, build: true },
+  bricks: { name: 'طوب', ic: '🧱', v: 30, w: 2.5, build: true },
+  steel: { name: 'حديد تسليح', ic: '🔩', v: 60, w: 2, build: true },
+  glass: { name: 'لوح إزاز', ic: '🪟', v: 50, w: 2, build: true },
+  tools: { name: 'عدّة', ic: '🧰', v: 120, w: 2, build: true },
+};
+// what each shop can give: [item, min, max]
+export const DROPS = {
+  kiosk: [['cig', 1, 3], ['cards', 1, 3], ['snacks', 1, 4]],
+  atm: [],
+  jewel: [['chain', 1, 3], ['watch', 1, 2], ['diamond', 0, 2]],
+  bank: [['goldbar', 1, 2], ['usd', 1, 3]],
+  hardware: [['wood', 2, 4], ['cement', 1, 3], ['bricks', 2, 4], ['steel', 1, 3], ['glass', 0, 2], ['tools', 0, 1]],
+};
+// how many kilos of things the bag holds, per bag upgrade
+export const ITEM_W = [40, 60, 90, 130, 180];
 export const WEAPONS = {
   pistol: { name: 'مسدس', price: 1500, pack: 24, packPrice: 120, dmg: 34, rate: 0.32, range: 30, acc: 0.85, auto: false, pellets: 1, mag: 12, reload: 1.3, kick: 0.025 },
   shotgun: { name: 'خرطوش', price: 4000, pack: 10, packPrice: 200, dmg: 30, rate: 0.95, range: 15, acc: 0.95, auto: false, pellets: 5, mag: 6, reload: 2.2, kick: 0.06 },
