@@ -31,3 +31,12 @@ for d, px in sizes.items():
         im.save(os.path.join(folder, name))
 shutil.rmtree(os.path.join(app, 'res', 'mipmap-anydpi-v26'), ignore_errors=True)
 print('patched')
+
+# ---- one fixed signing key for every build, so a new APK installs over the old one (no uninstall)
+gp = os.path.join(root, 'app', 'build.gradle')
+g = open(gp, encoding='utf-8').read()
+key = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android-keys', 'debug.keystore')).replace('\\', '/')
+if 'dashGrabKey' not in g:
+    g = re.sub(r'(\n    buildTypes \{)', '\n    signingConfigs {\n        dashGrabKey {\n            storeFile file("' + key + '")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\\1\n        debug {\n            signingConfig signingConfigs.dashGrabKey\n        }', g, count=1)
+    open(gp, 'w', encoding='utf-8').write(g)
+    print('signing config added')
