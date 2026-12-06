@@ -9,7 +9,9 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 let TPL = null, RIG = null, loading = null;
 export function loadSoldier() {
   if (!loading) {
-    loading = Promise.all([new GLTFLoader().loadAsync('soldier/Soldier.glb'), fetch('soldier/rig.json').then((r) => r.json())])
+    // one file: the .glb as base64 next to the baked rig (made by build.sh)
+    loading = fetch('soldier/soldier.json').then((r) => r.json())
+      .then(async (j) => { const b = atob(j.glb), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return [await new GLTFLoader().parseAsync(u.buffer, ''), j.rig]; })
       .then(([g, r]) => { TPL = g; RIG = r; RIG.Mq = {}; for (const [b, q] of Object.entries(r.M)) RIG.Mq[b] = new THREE.Quaternion(...q); })
       .catch((e) => { console.warn('soldier not loaded', e); });
   }
