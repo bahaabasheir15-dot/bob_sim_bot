@@ -4,7 +4,7 @@
 // Far blocks hide their kit mesh: a plain textured box (built in world.js) stands in for them.
 import * as THREE from 'three';
 import { G, R, pick } from './core.js';
-import { ramp } from './toon.js';
+import { ramp , REAL } from './toon.js';
 
 let KIT = null;
 export const hasKit = () => !!KIT;
@@ -46,7 +46,7 @@ export async function loadKit(base = 'city/') {
 const U = { kitTex: { value: null }, kitNight: { value: 0 } };
 function makeMat(tex) {
   U.kitTex.value = tex;
-  const m = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: ramp });
+  const m = REAL ? new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0 }) : new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: ramp });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.kitTex = U.kitTex; sh.uniforms.kitNight = U.kitNight;
     sh.vertexShader = sh.vertexShader

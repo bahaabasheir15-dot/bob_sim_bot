@@ -1002,7 +1002,7 @@ function updateCamera(dt) {
   G.inShop = shop || null;
   camera.position.lerp(camTarget, damp(car ? 7 : 11, dt));
   // walking/running bob
-  if (shk && !car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.025 * Math.min(1.5, spd / 4); }
+  if (shk && !car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.012 * Math.min(1.5, spd / 4); }
   if (shk && car && spd > 18) { camera.position.x += rr(-1, 1) * 0.012 * (spd - 18) / 10; camera.position.y += rr(-1, 1) * 0.012 * (spd - 18) / 10; }
   if (shakeT > 0) { shakeT -= dt; if (shk) camera.position.x += rr(-1, 1) * shakeT * 0.6; camera.position.y += rr(-1, 1) * shakeT * 0.6; }
   camera.lookAt(head.x, head.y + (car ? 0.1 : tps ? 0.12 : 0.3), head.z);

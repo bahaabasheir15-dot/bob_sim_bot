@@ -88,7 +88,7 @@ function makeCharHuman(o) {
   if (o.kufi || o.cap || o.police) hair = female ? hair : 'Hair_Buzzed';
   const c = makeCharacter({
     female, skin: o.skin, shirt: o.robe || o.jacket || o.shirt, pants: o.skirt || o.pants || o.legs, shoes: o.shoes,
-    sleeves: !o.shortSleeve || !!o.robe || !!o.jacket, shorts: false, robe: !!(o.robe || o.skirt), hair, hairColor,
+    jeans: !!o.jeans || (o.pants || '').toLowerCase() === '#2b4a7a', leatherTop: !!o.jacket && /^#(3a2418|5a4632|4a3a2a|15151a)$/i.test(o.jacket), sleeves: !o.shortSleeve || !!o.robe || !!o.jacket, shorts: false, robe: !!(o.robe || o.skirt), hair, hairColor,
     beard: !female && !!(o.beard || o.stubble || o.mustache), shadow: o.shadow,
   });
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.add(c.root);
@@ -168,7 +168,7 @@ function animChar(h, speed, dt, aim) {
   if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : spdK;
   let ws = 0;
   for (const [n, e] of Object.entries(h.sp)) {
-    e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : 0.25), 0, 1);
+    e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : 0.32), 0, 1);
     if (e.w <= 0 && n !== want) { e.a.stop(); delete h.sp[n]; continue; }
     ws += e.w;
   }
@@ -176,7 +176,7 @@ function animChar(h, speed, dt, aim) {
   for (const e of Object.values(h.sp)) e.a.setEffectiveWeight(ws > 1 ? e.w / ws : e.w);
   // legs: weights follow the speed (smoothed), the step phase follows the distance
   const tw = locoWeights(h.down > 0 ? 0 : speed);
-  for (let i = 0; i < 4; i++) h.lw[i] += (tw[i] - h.lw[i]) * damp(8, dt);
+  for (let i = 0; i < 4; i++) h.lw[i] += (tw[i] - h.lw[i]) * damp(5.5, dt); // gentle hand-over between idle, walk, jog and sprint
   let dist = 0, wm = 0;
   for (let i = 1; i < 4; i++) { dist += loco[i].dist * h.lw[i]; wm += h.lw[i]; }
   dist = wm > 0.01 ? dist / wm : loco[1].dist;
@@ -185,7 +185,7 @@ function animChar(h, speed, dt, aim) {
   for (let i = 0; i < 4; i++) { const L = loco[i]; L.a.setEffectiveWeight(h.lw[i] * k); if (!L.idle) L.a.time = h.ph * L.d; }
   // lean into turns
   let dy = h.g.rotation.y - h.lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); h.lastYaw = h.g.rotation.y;
-  h.bank += (clamp((-dy / Math.max(dt, 1e-3)) * speed * 0.018, -0.2, 0.2) - h.bank) * damp(6, dt);
+  h.bank += (clamp((-dy / Math.max(dt, 1e-3)) * speed * 0.012, -0.12, 0.12) - h.bank) * damp(4, dt);
   h.body.rotation.z = h.down > 0 ? 0 : h.bank;
   // far people move their joints less often
   h.far += dt;

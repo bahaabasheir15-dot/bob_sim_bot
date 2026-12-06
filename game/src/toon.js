@@ -1,4 +1,6 @@
-// Cartoon look: flat banded (cel) shading for everything lit, and a dark ink outline around people and cars.
+// The game now uses a realistic look (REAL = true): lit materials keep their physical shading and nothing gets an ink outline.
+// With REAL = false it goes back to the old cartoon look: flat banded (cel) shading and a dark ink outline around people and cars.
+export const REAL = true;
 import * as THREE from 'three';
 
 // 3-tone ramp: shadow / mid / light
@@ -50,6 +52,7 @@ export function addInk(o, w) {
 }
 
 export function toonify(root) {
+  if (REAL) return;
   const todo = [];
   root.traverse((o) => { if (o.isMesh && !o.userData.toon) todo.push(o); });
   for (const o of todo) {

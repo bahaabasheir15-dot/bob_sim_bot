@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { ramp } from './toon.js';
+import { ramp, REAL } from './toon.js';
 
 let PACK = null;
 export const hasChars = () => !!PACK;
@@ -83,19 +83,22 @@ function prepBody(scene) {
 }
 
 // ---------------------------------------------------------------- materials
-const BODY_KEY = 'charbody1';
+const BODY_KEY = 'charbody2';
 function bodyMat(T, o) {
-  const m = new THREE.MeshToonMaterial({ map: T.map, gradientMap: ramp });
+  const m = REAL ? new THREE.MeshStandardMaterial({ map: T.map, roughness: 0.8, metalness: 0 }) : new THREE.MeshToonMaterial({ map: T.map, gradientMap: ramp });
   const U = {
     rgnMap: { value: T.rgn }, skinRef: { value: T.skinRef }, cShirt: { value: new THREE.Color(o.shirt || '#3d6fb0') }, cPants: { value: new THREE.Color(o.pants || '#2b2b33') },
     cShoes: { value: new THREE.Color(o.shoes || '#222') }, cSkin: { value: new THREE.Color(o.skin || '#c99673') },
+    jeans: { value: o.jeans ? 1 : 0 }, leather: { value: o.leatherTop ? 1 : 0 },
     sleeves: { value: o.sleeves ? 1 : 0 }, longPants: { value: o.shorts ? 0 : 1 }, robe: { value: o.robe ? 1 : 0 },
   };
   m.userData.U = U;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D rgnMap; uniform vec3 skinRef, cShirt, cPants, cShoes, cSkin; uniform float sleeves, longPants, robe;')
+      .replace('#include <common>', `#include <common>\nuniform sampler2D rgnMap; uniform vec3 skinRef, cShirt, cPants, cShoes, cSkin; uniform float sleeves, longPants, robe, jeans, leather;
+float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + 1.0), f.x), f.y); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float rid = floor(texture2D(rgnMap, vMapUv).r * 255.0 / 36.0 + 0.5);
         float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), ref = dot(skinRef, vec3(0.3, 0.59, 0.11));
@@ -104,7 +107,27 @@ function bodyMat(T, o) {
         if (shirt) diffuseColor.rgb = cShirt * sh;
         else if ((rid > 3.5 && rid < 4.5) || (rid > 4.5 && rid < 5.5 && longPants > 0.5)) diffuseColor.rgb = cPants * sh;
         else if (rid > 5.5) diffuseColor.rgb = cShoes * sh;
-        else diffuseColor.rgb = min(diffuseColor.rgb / max(skinRef, vec3(0.02)) * cSkin, vec3(1.0));`);
+        else diffuseColor.rgb = min(diffuseColor.rgb / max(skinRef, vec3(0.02)) * cSkin, vec3(1.0));
+        // cloth: a fine weave, soft folds and a little wear, so the clothes read as fabric and not flat paint
+        float cloth = rid > 0.5 ? 1.0 : 0.0;
+        if (cloth > 0.5) {
+          vec2 fu = vMapUv * 1400.0;
+          float weave = sin(fu.x) * sin(fu.y);
+          bool isPants = !shirt && rid > 3.5 && rid < 5.5;
+          float twill = sin((fu.x + fu.y) * 0.7);
+          float tex = isPants && jeans > 0.5 ? twill * 0.07 : weave * 0.035;
+          float folds = vnz(vMapUv * 40.0) * 0.6 + vnz(vMapUv * 95.0) * 0.4;
+          float wear = vnz(vMapUv * 18.0);
+          diffuseColor.rgb *= (1.0 + tex) * (0.86 + folds * 0.24);
+          if (isPants && jeans > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.3, 1.35), smoothstep(0.55, 0.9, wear) * 0.5);
+          if (rid > 5.5) diffuseColor.rgb *= 0.92 + vnz(vMapUv * 300.0) * 0.12;
+        } else {
+          // skin: tiny tone variation instead of one flat colour
+          diffuseColor.rgb *= 0.95 + vnz(vMapUv * 220.0) * 0.07;
+        }
+        `)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = cloth < 0.5 ? 0.52 : rid > 5.5 ? 0.45 : (shirt && leather > 0.5) ? 0.38 : 0.9;`);
   };
   m.customProgramCacheKey = () => BODY_KEY;
   return m;
@@ -112,7 +135,8 @@ function bodyMat(T, o) {
 const hairMats = {};
 function hairMat(src, color) {
   const k = src.uuid + color;
-  if (!hairMats[k]) hairMats[k] = new THREE.MeshToonMaterial({ map: src.map, color: new THREE.Color(color), gradientMap: ramp, alphaTest: src.alphaTest || 0.3, transparent: false, side: THREE.DoubleSide });
+  if (!hairMats[k]) hairMats[k] = REAL ? new THREE.MeshStandardMaterial({ map: src.map, color: new THREE.Color(color), roughness: 0.6, metalness: 0, alphaTest: src.alphaTest || 0.3, transparent: false, side: THREE.DoubleSide })
+    : new THREE.MeshToonMaterial({ map: src.map, color: new THREE.Color(color), gradientMap: ramp, alphaTest: src.alphaTest || 0.3, transparent: false, side: THREE.DoubleSide });
   return hairMats[k];
 }
 
@@ -128,7 +152,7 @@ export function makeCharacter(o) {
     if (n.isSkinnedMesh) {
       n.frustumCulled = false; n.castShadow = o.shadow !== false; n.userData.toon = true;
       if (n.name === T.skinName) { n.material = bm; mesh = n; } else n.material = hairMat(n.material, o.hairColor || '#2a1d14'); // eyes / brows keep their texture, tinted like the hair
-      if (/eye/i.test(n.material.name || '')) n.material = new THREE.MeshToonMaterial({ map: n.material.map, gradientMap: ramp });
+      if (/eye/i.test(n.material.name || '')) n.material = REAL ? new THREE.MeshStandardMaterial({ map: n.material.map, roughness: 0.25 }) : new THREE.MeshToonMaterial({ map: n.material.map, gradientMap: ramp });
     }
   });
   root.updateMatrixWorld(true);
