@@ -57,4 +57,4 @@ Added 2026-12-03 from an internet review (papers on gold intraday timing; Quantp
 Record exactly as PROTOCOL.md says (track letter D, heading `## [د] <date> — <idea>`), one line in results.jsonl
 with the flat schema (date, track, idea, decision, y2023..y2026, total, dd, win_pct, acc5k_final, acc5k_dd,
 acc2k_final, acc2k_dd, note).
-19. TODO — Follow-up of 7 (Monday range breakout WR, sim `use_wkr`): find why the $2k worst month gets worse (-6.8% vs -4.5%) and test WR at 0.15% risk and with one trade per week (`wk_one`) + Tue-Wed only (`wk_last_wd=2`); accept only if worst month <= baseline + 0.5 pt and 3 of 5 neighbours pass.
+19. IN PROGRESS (2026-12-06 19:25 UTC, baseline V462) — Follow-up of 7 (Monday range breakout WR, sim `use_wkr`): find why the $2k worst month gets worse (-6.8% vs -4.5%) and test WR at 0.15% risk and with one trade per week (`wk_one`) + Tue-Wed only (`wk_last_wd=2`); accept only if worst month <= baseline + 0.5 pt and 3 of 5 neighbours pass.
