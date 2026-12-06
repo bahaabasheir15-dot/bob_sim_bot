@@ -1,6 +1,7 @@
 // People: player body, civilians, police on foot.
 import * as THREE from 'three';
-import { emoteById, emoteOverlay } from './emotes.js';
+import { emoteById, emoteOverlay, turn } from './emotes.js';
+const _rq = new THREE.Quaternion();
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
 import { mat, canvasTex } from './world.js';
@@ -187,11 +188,15 @@ function animChar(h, speed, dt, aim) {
   let dy = h.g.rotation.y - h.lastYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); h.lastYaw = h.g.rotation.y;
   h.bank += (clamp((-dy / Math.max(dt, 1e-3)) * speed * 0.012, -0.12, 0.12) - h.bank) * damp(4, dt);
   h.body.rotation.z = h.down > 0 ? 0 : h.bank;
+  // weight: the chest leans forward while speeding up and into a sprint, and back a little when braking
+  const acc = (speed - (h.lastSpd ?? speed)) / Math.max(dt, 1e-3); h.lastSpd = speed;
+  const leanT = h.down > 0 || E || over ? 0 : clamp(acc * 0.012, -0.06, 0.07);
+  h.lean = (h.lean || 0) + (leanT - (h.lean || 0)) * damp(6, dt);
   // far people move their joints less often
   h.far += dt;
   const every = d > 70 ? 0.2 : d > 35 ? 0.066 : 0;
   h.aimW = clamp(h.aimW + (aim && h.down <= 0 && (speed >= 0.3 || over) ? dt : -dt) * 8, 0, 1);
-  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); }
+  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); if (Math.abs(h.lean) > 0.005) { _rq.setFromEuler(h.g.rotation); turn(c, 'spine_01', 1, 0, 0, h.lean * 0.45, _rq); turn(c, 'spine_02', 1, 0, 0, h.lean * 0.55, _rq); } }
   else if (E) h.em.t += dt;
   // a footstep at each half of the cycle
   if (h.down > 0 || speed <= 0.6) return false;

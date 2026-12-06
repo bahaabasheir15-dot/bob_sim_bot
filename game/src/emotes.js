@@ -41,7 +41,7 @@ export const emoteById = (id) => EMOTES.find((e) => e.id === id) || null;
 
 // turn a bone around an axis of the character's frame, on top of the pose the mixer gave it
 const _p = new THREE.Quaternion(), _q = new THREE.Quaternion(), _r = new THREE.Quaternion(), _a = new THREE.Vector3();
-function turn(c, name, ax, ay, az, ang, rootQ) {
+export function turn(c, name, ax, ay, az, ang, rootQ) {
   const b = c.bones[name]; if (!b || !b.parent) return;
   b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(_p);
   _a.set(ax, ay, az).applyQuaternion(rootQ).normalize(); _q.setFromAxisAngle(_a, ang);
