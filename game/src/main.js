@@ -603,7 +603,7 @@ function openEmotes() {
   $('emoName').textContent = 'اختار رقصة.. الرقصات المقفولة في المتجر وباس الشهر';
   $('emoWheel').classList.remove('hidden');
 }
-const EMO_IC = { yes: '👍', no: '🙅', cool: '😎', phone: '📱', wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
+const EMO_IC = { yes: '👍', no: '🙅', cool: '😎', phone: '📱', wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', ball: '⚽', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
 function closeEmotes() { $('emoWheel').classList.add('hidden'); }
 $('emoRing').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const E = emoteById(b.dataset.e); if (!emoteOwned(E)) { $('emoName').textContent = E.name + ': ' + (E.pass ? 'من باس الشهر' : '◆ ' + E.gems + ' في المتجر'); return; } closeEmotes(); playEmote(E.id); });
 $('emoWheel').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target.id === 'emoWheel') closeEmotes(); });
@@ -649,7 +649,8 @@ function updatePlayer(dt) {
   if (wantSprint && p.crouch) p.crouch = false;
   if (!p.weapon) p.ads = false;
   // emotes end as soon as you move, shoot, jump or aim
-  if (p.h.em && (mag > 0.2 || I.fire || I.jumpEdge || p.ads || p.crouch || p.robTarget)) stopEmote();
+  const emE = p.h.em && emoteById(p.h.em.id);
+  if (p.h.em && ((mag > 0.2 && !(emE && emE.move)) || I.fire || I.jumpEdge || p.ads || p.crouch || p.robTarget)) stopEmote();
   p.sprinting = wantSprint && p.stamina > 1 && p.h.down <= 0;
   if (p.sprinting) p.stamina = Math.max(0, p.stamina - 22 * dt);
   else p.stamina = Math.min(maxStamina(), p.stamina + (mag > 0.2 ? 10 : 18) * dt);
@@ -657,6 +658,7 @@ function updatePlayer(dt) {
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
   if (p.weapon && I.fire) sp *= 0.6;
   if (p.crouch) sp *= 0.5; if (p.ads) sp *= 0.6;
+  if (p.h.em && emE && emE.move) sp = Math.min(sp, p.sprinting ? 4.3 : 2.9); // with the ball at your feet: a jog
   // jump: pressed a moment before landing still counts (buffer), and so does a moment after walking off a kerb (coyote time)
   if (I.jumpEdge) { I.jumpEdge = false; p.jumpBuf = 0.15; }
   p.jumpBuf = Math.max(0, (p.jumpBuf || 0) - dt);
@@ -897,13 +899,29 @@ function playerDown() {
   const p = G.player;
   if (p.ride) mpUnride(true);
   if (p.car || (!G.gang.length && !guardsNear(p.pos.x, p.pos.z) && !mpCanRevive()) || G.wanted === 0) { endRun('busted', 'shot'); return; }
-  p.downed = true; p.downT = 0; p.h.down = 1e9; p.vel.set(0, 0, 0); stopRob(); G.hostile = true;
+  p.downed = true; p.downT = 0; p.h.down = 1e9; p.h.crawl = true; p.vel.set(0, 0, 0); stopRob(); stopEmote(); G.hostile = true;
   I.fire = false;
   toast(G.gang.length ? 'اتصبت! رجالتك بيحموك.. لو وقعوا هيقبضوا عليك' : guardsNear(p.pos.x, p.pos.z) ? 'اتصبت! حراس المقر بيحموك..' : 'اتصبت! استنى صاحبك يقوّمك', 'bad');
 }
+// lying on the ground: you can crawl slowly (towards the friend who will lift you up)
+function crawl(dt) {
+  const p = G.player, K = I.keys;
+  let jx = I.jx, jy = I.jy;
+  if (K.w || K.arrowup) jy -= 1; if (K.s || K.arrowdown) jy += 1; if (K.a || K.arrowleft) jx -= 1; if (K.d || K.arrowright) jx += 1;
+  const mag = Math.min(1, Math.hypot(jx, jy)); if (mag > 0) { const m = Math.hypot(jx, jy); jx /= m; jy /= m; }
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+  const sp = mag > 0.2 ? 0.8 * mag : 0, mx = (fx * -jy + rx * jx) * sp, mz = (fz * -jy + rz * jx) * sp;
+  const a = damp(4, dt); p.vel.x = lerp(p.vel.x, mx, a); p.vel.z = lerp(p.vel.z, mz, a);
+  p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt; collide(p.pos, 0.4);
+  p.pos.y = lerp(p.pos.y, groundY(p.pos.x, p.pos.z), damp(20, dt));
+  const spd = Math.hypot(p.vel.x, p.vel.z);
+  if (spd > 0.15) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(2.5, dt)); // turning on the ground is slow
+  p.pc = undefined; p.h.g.position.copy(p.pos); p.h.g.rotation.y = p.yaw;
+  animHuman(p.h, spd, dt);
+}
 function updateDowned(dt) {
   const p = G.player;
-  animHuman(p.h, 0, dt);
+  crawl(dt);
   const helpers = G.gang.length || guardsNear(p.pos.x, p.pos.z);
   if (!helpers && !mpCanRevive()) { endRun('busted', 'gangDown'); return; }
   if (!helpers) { p.downT = (p.downT || 0) + dt; if (p.downT > 45) endRun('busted', 'gangDown'); return; } // only the friend can help: wait for them

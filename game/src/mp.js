@@ -293,7 +293,7 @@ export function updateMP(dt) {
     g.visible = true; g.position.set(r.x, r.y, r.z); g.rotation.y = r.yaw;
     if (r.w && !r.guns[r.w]) { const gun = makeGun(r.w); holdInHand(r.h, gun); r.guns[r.w] = gun; }
     for (const [kk, gun] of Object.entries(r.guns)) gun.visible = kk === r.w;
-    r.h.down = r.down ? 0.5 : 0;
+    r.h.down = r.down ? 0.5 : 0; r.h.crawl = true;
     r.h.poseClip = r.pc || null;
     if (r.em) { if (!r.h.em || r.h.em.id !== r.em) r.h.em = { id: r.em, t: 0 }; } else if (r.h.em) clearEmote(r.h);
     animHuman(r.h, r.spd, dt, r.aim);

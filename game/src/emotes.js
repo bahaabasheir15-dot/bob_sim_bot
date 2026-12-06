@@ -28,6 +28,8 @@ export const EMOTES = [
   { id: 'victory', name: 'فرحة الفوز', gems: 180, clip: 'Idle_Loop', hop: true,
     ov: (t) => { const k = 0.15 * W(t, 8); return [['upperarm_r', 0, 0, 1, -2.6 - k], ['upperarm_l', 0, 0, 1, 2.6 + k], ['Head', 1, 0, 0, -0.25]]; } },
   { id: 'fake', name: 'اتعمل ميت', gems: 100, clip: 'Death01', once: true },
+  // a football at your feet: you can walk and run with it (it does not end when you move)
+  { id: 'ball', name: 'كورة', gems: 80, clip: 'Dribble_Loop', move: true, ball: true },
   // only from the monthly pass
   { id: 'spin', name: 'لفّة النجوم', pass: true, clip: 'Dance_Loop', spin: 5 },
   { id: 'magic', name: 'سحر الشارع', pass: true, clip: 'Spell_Simple_Idle_Loop',
@@ -47,9 +49,35 @@ function turn(c, name, ax, ay, az, ang, rootQ) {
   b.quaternion.premultiply(_r);
 }
 // called by the character animator after the mixer has posed the body
+// the football: black patches on white, drawn once
+let ballGeo = null, ballMat = null;
+function makeBall() {
+  if (!ballGeo) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#1b1b1b';
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) {
+      const cx = (c + (r % 2) * 0.5) * 256 / 6, cy = 16 + r * 32, k = r === 0 || r === 3 ? 0.55 : 1;
+      x.beginPath(); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; x.lineTo(cx + Math.cos(a) * 11 * k * (r === 0 || r === 3 ? 2 : 1), cy + Math.sin(a) * 11); } x.fill();
+    }
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    ballGeo = new THREE.SphereGeometry(0.11, 18, 12); ballMat = new THREE.MeshStandardMaterial({ map: tx, roughness: 0.55 });
+  }
+  const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; return m;
+}
+// where the ball is: kicked ahead by one foot, then the other (4 touches per loop of the clip), rolling
+function placeBall(h, dt) {
+  if (!h.ball) { h.ball = makeBall(); h.g.add(h.ball); }
+  const b = h.ball; b.visible = true;
+  const e = h.sp && h.sp.Dribble_Loop, d = e ? e.a.getClip().duration : 1.73, ft = e ? (e.a.time / d) * 105 : 0;
+  const u = (((ft - 12) / 26.25) % 1 + 1) % 1, n = Math.floor(((ft - 12 + 105) % 105) / 26.25);
+  const z = 0.42 + 0.3 * Math.sin(Math.PI * u), x = (n % 2 ? -0.06 : 0.06) * (1 - u) + (n % 2 ? 0.06 : -0.06) * u;
+  const oz = b.position.z; b.position.set(x, 0.11 + 0.05 * Math.max(0, Math.sin(Math.PI * u * 2)) * (1 - u), z);
+  b.rotation.x += ((b.position.z - oz) + (h.spd || 0) * dt) / 0.11;
+}
 export function emoteOverlay(h, dt) {
   const E = h.em && emoteById(h.em.id); if (!E) return;
   h.em.t += dt; const t = h.em.t;
+  if (E.ball) placeBall(h, dt); else if (h.ball) h.ball.visible = false;
   if (E.spin) h.body.rotation.y = t * E.spin; else h.body.rotation.y = 0;
   if (E.hop) h.body.position.y = Math.abs(s(t * 4.2)) * 0.32; else if (h.body.position.y) h.body.position.y = 0;
   if (!E.ov || !h.char) return;
@@ -59,4 +87,5 @@ export function emoteOverlay(h, dt) {
 export function clearEmote(h) {
   if (!h.em) return;
   h.em = null; h.body.rotation.y = 0; h.body.position.y = 0;
+  if (h.ball) h.ball.visible = false;
 }

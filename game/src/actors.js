@@ -151,8 +151,8 @@ function animChar(h, speed, dt, aim) {
   // the clip that should play over the legs, if any
   const armed = h.handR.children.some((x) => x.visible);
   let want = null, spdK = 1;
-  const E = h.em && h.down <= 0 ? emoteById(h.em.id) : null;
-  if (h.down > 0) { h.down -= dt; want = 'Death01'; }
+  const E = h.em && h.down <= 0 ? emoteById(h.em.id) : null; h.spd = speed;
+  if (h.down > 0) { h.down -= dt; want = h.crawl ? 'Crawl_Loop' : 'Death01'; }
   else if (h.poseClip) want = h.poseClip;
   else if (E && E.clip !== 'Idle_Loop') { want = E.clip; spdK = E.speed || 1; } // Idle_Loop is the legs' own idle action: overlay only
   else if (speed < 0.3) want = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null;
@@ -165,10 +165,10 @@ function animChar(h, speed, dt, aim) {
       h.sp[want] = { a, w: 0 };
     }
   }
-  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : spdK;
+  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : want === 'Crawl_Loop' ? (speed > 0.1 ? clamp(speed / 0.75, 0.5, 1.4) : 0.04) : want === 'Dribble_Loop' ? (speed > 0.3 ? clamp(speed / 2.9, 0.6, 1.5) : 0.7) : spdK;
   let ws = 0;
   for (const [n, e] of Object.entries(h.sp)) {
-    e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : 0.32), 0, 1);
+    e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : n === 'Crawl_Loop' ? 0.45 : 0.32), 0, 1);
     if (e.w <= 0 && n !== want) { e.a.stop(); delete h.sp[n]; continue; }
     ws += e.w;
   }
