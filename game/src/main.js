@@ -101,6 +101,8 @@ const XP_ROB = { hardware: 30, kiosk: 20, atm: 40, jewel: 70, bank: 140 };
 
 // traffic offences add up (crashes, smashing things, hitting people); at 10 the police come for you
 function violation(n, why) {
+  return; // traffic offences (crashes, damage) no longer bring the police or messages
+  // eslint-disable-next-line no-unreachable
   if (G.wanted > 0 || G.state !== 'play') return;
   G.viol = (G.viol || 0) + n;
   if (G.viol >= 10) { G.viol = 0; G.violWarn = false; const p = G.player; G.lastKnown.set(p.pos.x, p.pos.z); setWanted(1, 'مخالفات كتير (' + why + ')! البوليس عايزك', 8); }
@@ -331,16 +333,8 @@ function checkRedLight() {
   const p = G.player, c = p.car; if (!c) { inCross = null; return; }
   const i = Math.round((c.x + HALF - ROAD / 2) / P), j = Math.round((c.z + HALF - ROAD / 2) / P);
   const inside = Math.abs(c.x - roadC(i)) < ROAD / 2 && Math.abs(c.z - roadC(j)) < ROAD / 2 && hasLight(i, j);
-  const key = inside ? i + ',' + j : null;
-  if (key && key !== inCross && Math.abs(c.fwd) > 6) {
-    const axis = Math.abs(c.vx) > Math.abs(c.vz) ? 'x' : 'z';
-    if (lightState(i, j, axis) === 'r') {
-      const seen = G.cops.some((k) => !k.dead && Math.hypot(k.h.g.position.x - c.x, k.h.g.position.z - c.z) < 35 && los(k.h.g.position.x, k.h.g.position.z, c.x, c.z)) || G.cars.some((o) => o.kind === 'police' && Math.hypot(o.x - c.x, o.z - c.z) < 50);
-      if (seen && G.wanted === 0) { G.lastKnown.set(c.x, c.z); setWanted(1, 'قطعت الإشارة قدام البوليس!', 5); }
-      else if (!seen) toast('قطعت الإشارة الحمرا!');
-    }
-  }
-  inCross = key;
+  // running a red light is not punished (no stars, no messages)
+  inCross = inside ? i + ',' + j : null;
 }
 
 // GPS: an L-shaped route along the streets from you to the waypoint
@@ -448,8 +442,8 @@ function objective() {
   const p = G.player, s = S(), T = s.tut;
   if (G.area === 'lands') {
     const h = home(), pl = plots[h.plot], bd = pl && pl.st.find((q) => q.k === 'board');
-    if (h.plot < 0) return { text: s.cash >= PLOT_PRICE ? 'اختار قطعة أرض واشتريها من <b>اللوحة الصفرا</b>' : 'محتاج ' + fmt(PLOT_PRICE) + ' تشتري أرض.. اسرق في <b>المدينة</b> الأول', at: plots[0].st[0] };
-    if (h.lv < 3) { const nx = HOUSE[h.lv + 1]; return { text: needOk(nx.need, nx.cash) ? 'معاك كل اللي محتاجه.. <b>' + (h.lv ? 'طوّر' : 'ابني') + ' بيتك</b> من لوحة الأرض' : 'محتاج مواد بنا أكتر لـ<b>' + nx.name + '</b>.. اسرق محلات أدوات البناء', at: bd }; }
+    if (h.plot < 0) return { text: s.cash >= PLOT_PRICE ? 'اختار بيت واشتريه من <b>اللوحة الصفرا</b>' : 'محتاج ' + fmt(PLOT_PRICE) + ' تشتري بيت.. اسرق في <b>المدينة</b> الأول', at: plots[0].st[0] };
+    if (h.lv < 3) { const nx = HOUSE[h.lv + 1]; return { text: needOk(nx.need, nx.cash) ? 'معاك كل اللي محتاجه.. <b>' + (h.lv ? 'طوّر' : 'ابني') + ' بيتك</b> من لوحة الأرض' : 'بيتك جاهز.. ولما تجمع مواد بنا تقدر تطوّره لـ<b>' + nx.name + '</b>', at: bd }; }
     return { text: 'بيتك جاهز.. خزّن فلوسك وسلاحك واطلع اسرق', at: null };
   }
   if (p.hidden) return { text: 'انت مستخبي.. استنى لحد ما <b>النجوم</b> تخلص', at: null };
@@ -956,7 +950,7 @@ function enterCity() {
   toast('دخلت مدينة السرقة.. البس القناع واسرق، واطلع من أي بوابة خروج بالغنيمة');
 }
 // ---------------------------------------------------------------- the gang lands: your plot and your house
-const home = () => { const s = S(); if (!s.home) s.home = { plot: -1, lv: 0, safe: 0, arm: {}, farm: null }; return s.home; };
+const home = () => { const s = S(); if (!s.home) s.home = { plot: -1, lv: 0, safe: 0, arm: {}, farm: null }; if (s.home.plot >= 0 && s.home.lv < 1) s.home.lv = 1; return s.home; };
 let landsKey = '';
 function syncHome() { const h = home(), k = h.plot + ':' + h.lv; if (k !== landsKey) { landsKey = k; syncLands(h); } }
 function enterLands() {
@@ -991,7 +985,7 @@ function renderHome() {
     t = 'قطعة ' + (st.pl.i + 1);
     if (!mine) {
       if (h.plot >= 0) b = `<p>انت عندك أرض بالفعل: <b>قطعة ${h.plot + 1}</b>. كل لاعب ليه قطعة واحدة.</p>`;
-      else b = `<p>قطعة أرض ${34}×${30} متر على الشارع الرئيسي. تشتريها وتبني عليها بيتك بمواد البنا اللي بتسرقها من محلات أدوات البناء.</p>${needHtml({}, PLOT_PRICE)}<button class="bigbtn" data-a="buy" ${s.cash >= PLOT_PRICE ? '' : 'disabled'}>اشتري القطعة بـ ${fmt(PLOT_PRICE)}</button>`;
+      else b = `<p>قطعة أرض ${34}×${30} متر على الشارع الرئيسي، وعليها بيت جاهز تسكن فيه علطول: خزنة للفلوس، ومخزن سلاح، ومخزن حاجات. بعد كده تطوّر البيت بمواد البنا اللي بتسرقها.</p>${needHtml({}, PLOT_PRICE)}<button class="bigbtn" data-a="buy" ${s.cash >= PLOT_PRICE ? '' : 'disabled'}>اشتري البيت بـ ${fmt(PLOT_PRICE)}</button>`;
     } else {
       b = `<div class="hmLv"><b>${HOUSE[h.lv].name}</b><span>مستوى ${h.lv} من 3</span></div>`;
       const nx = HOUSE[h.lv + 1];
@@ -1021,7 +1015,7 @@ function renderHome() {
 $('hmBody').addEventListener('click', (e) => {
   const bt = e.target.closest('[data-a]'); if (!bt || bt.disabled) return; Snd.click();
   const a = bt.dataset.a, h = home(), s = S();
-  if (a === 'buy') { if (h.plot >= 0 || s.cash < PLOT_PRICE) return; s.cash -= PLOT_PRICE; h.plot = homeSt.pl.i; h.lv = 0; syncHome(); Snd.cash(); toast('اشتريت قطعة ' + (h.plot + 1) + '! ابني بيتك من نفس اللوحة', 'money'); homeSt = plots[h.plot].st.find((q) => q.k === 'board'); }
+  if (a === 'buy') { if (h.plot >= 0 || s.cash < PLOT_PRICE) return; s.cash -= PLOT_PRICE; h.plot = homeSt.pl.i; h.lv = 1; syncHome(); Snd.cash(); toast('اشتريت قطعة ' + (h.plot + 1) + ' وبيتك جاهز! ادخل البيت', 'money'); homeSt = plots[h.plot].st.find((q) => q.k === 'board'); }
   else if (a === 'build') { const nx = HOUSE[h.lv + 1]; if (!nx || !needOk(nx.need, nx.cash)) return; payNeed(nx.need, nx.cash); h.lv++; syncHome(); const pl = plots[h.plot]; for (let k = 0; k < 14; k++) { const [x, z] = pl.toW(rr(-8, 8), rr(14, 28)); smoke(x, rr(0.5, 3), z); } Snd.cash(); Snd.register(); toast('خلصت بنا ' + HOUSE[h.lv].name + '!', 'good'); XP(150 * h.lv); homeSt = pl.st.find((q) => q.k === 'board'); }
   else if (a.startsWith('dep') || a.startsWith('wd')) { const all = a.endsWith('A'); if (a.startsWith('dep')) { const v = all ? s.cash : Math.min(1000, s.cash); s.cash -= v; h.safe += v; } else { const v = all ? h.safe : Math.min(1000, h.safe); h.safe -= v; s.cash += v; } Snd.coin(); }
   else if (a.startsWith('store:')) { const k = a.slice(6); s.guns[k] = false; h.arm[k] = true; if (G.player.weapon === k) G.player.weapon = null; }

@@ -16,7 +16,7 @@ export const LAND_SPAWN = { x: -98, z: 782 };
 export const PLOT_PRICE = 6000;
 export const HOUSE = [
   { name: 'أرض فاضية' },
-  { name: 'بيت صغير', cash: 2000, need: { wood: 12, bricks: 15, cement: 8 }, w: 10, d: 8, h: 3, gives: 'خزنة للفلوس + مخزن سلاح + المخزن' },
+  { name: 'بيت صغير', cash: 0, need: {}, w: 10, d: 8, h: 3, gives: 'خزنة للفلوس + مخزن سلاح + المخزن' },
   { name: 'بيت دورين', cash: 6000, need: { bricks: 30, cement: 20, steel: 12, glass: 6, wood: 10 }, w: 14, d: 10, h: 3.2, gives: 'ورشة تصنيع سلاح + صوبة زراعة + سور عالي' },
   { name: 'فيلا محصّنة', cash: 15000, need: { bricks: 50, cement: 35, steel: 25, glass: 12, tools: 6 }, w: 18, d: 12, h: 3.4, gives: 'سور 3 متر وأبراج + حمام سباحة + أمان أعلى' },
 ];
@@ -118,7 +118,7 @@ export function buildPlot(pl, owner, lv) {
   const bd = boardMesh(2.6, 1.3, (c, w, h) => {
     c.fillStyle = mine ? '#0f3a22' : '#2a1d0a'; c.fillRect(0, 0, w, h); c.strokeStyle = mine ? '#3dff8a' : '#ffc83d'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
     txt(c, 'قطعة ' + (pl.i + 1), w / 2, h * 0.3, 52, '#fff');
-    txt(c, mine ? (lv ? HOUSE[lv].name : 'أرضك') : '$' + PLOT_PRICE.toLocaleString('en') + ' للبيع', w / 2, h * 0.68, 50, mine ? '#3dff8a' : '#ffc83d');
+    txt(c, mine ? (lv ? HOUSE[lv].name : 'أرضك') : 'بيت للبيع $' + PLOT_PRICE.toLocaleString('en'), w / 2, h * 0.68, 50, mine ? '#3dff8a' : '#ffc83d');
   });
   { const [x, z] = pl.toW(-6, -1.4); bd.position.set(x, 1.9, z); bd.rotation.y = pl.fz > 0 ? 0 : Math.PI; grp.add(bd); B(g, -6.06, -1.46, -5.94, -1.34, 0, 1.25, col('#3a2a1a')); }
   st('board', -6, -2.6, mine ? (lv < 3 ? 'ابني' : 'بيتك') : 'اشتري');
