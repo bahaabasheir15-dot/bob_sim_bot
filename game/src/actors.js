@@ -1,6 +1,7 @@
 // People: player body, civilians, police on foot.
 import * as THREE from 'three';
 import { emoteById, emoteOverlay, turn } from './emotes.js';
+import { wearSoldier, updateSoldier } from './soldier.js';
 const _rq = new THREE.Quaternion();
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
@@ -103,8 +104,10 @@ function makeCharHuman(o) {
     if (o.police) { const bd = new THREE.Mesh(GEO.box, mat('#e8c14a', { metalness: 0.6, roughness: 0.4 })); bd.scale.set(0.05, 0.04, 0.02); bd.position.set(0, 0.27, 0.125); head.add(bd); }
   } else if (o.kufi) { const k = new THREE.Mesh(GEO.capTop, mat(o.kufi, { roughness: 0.9 })); k.position.set(0, 0.25, -0.01); k.scale.set(0.98, 0.9, 1.05); head.add(k); }
   if (o.badge) { const bd = new THREE.Mesh(GEO.box, mat(o.badge, { metalness: 0.6, roughness: 0.4 })); bd.scale.set(0.06, 0.07, 0.02); bd.position.set(-0.09, 0.17, 0.13); spine.add(bd); }
-  return { g, body, char: c, mesh: c.mesh, bones: c.bones, spine, head, handR: hand, elbowR: hand, elbowL: hand, armL: dummy(), armR: dummy(), legL: dummy(), legR: dummy(), kneeL: dummy(), kneeR: dummy(),
+  const h = { g, body, char: c, mesh: c.mesh, bones: c.bones, spine, head, handR: hand, elbowR: hand, elbowL: hand, armL: dummy(), armR: dummy(), legL: dummy(), legR: dummy(), kneeL: dummy(), kneeR: dummy(),
     phase: R() * TAU, robe: !!(o.robe || o.skirt), down: 0, stepT: 0, aimW: 0, poseClip: null, far: 0 };
+  if (o.soldier) wearSoldier(h);
+  return h;
 }
 // named poses for people standing still or busy (old procedural people bend their arms instead)
 export function pose(h, kind, t = G.time) {
@@ -158,6 +161,7 @@ function animChar(h, speed, dt, aim) {
   else if (E && E.clip !== 'Idle_Loop') { want = E.clip; spdK = E.speed || 1; } // Idle_Loop is the legs' own idle action: overlay only
   else if (speed < 0.3) want = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null;
   const over = !!h.poseClip; h.poseClip = null;
+  h.natOk = !want && !E && h.down <= 0 && !armed && h.aimW <= 0 && !h.em;
   if (want && !c.clips[want]) want = null;
   if (want && !h.sp[want]) {
     const a = c.mixer.clipAction(c.clips[want]); if (a) {
@@ -203,7 +207,7 @@ function animChar(h, speed, dt, aim) {
   return Math.floor(ph0 * 2) !== Math.floor(h.ph * 2) || h.ph < ph0;
 }
 export function animHuman(h, speed, dt, aim = false) {
-  if (h.char) return animChar(h, speed, dt, aim);
+  if (h.char) { const st = animChar(h, speed, dt, aim); if (h.sol) updateSoldier(h, speed, dt); return st; }
   if (h.down > 0) {
     h.down -= dt;
     h.body.rotation.x = Math.max(-Math.PI / 2, h.body.rotation.x - dt * 8);
@@ -273,7 +277,7 @@ export function makePlayer() {
   const slit = new THREE.Mesh(GEO.box, mat('#c8946c')); slit.scale.set(0.17, 0.04, 0.04); slit.position.set(0, 0.17, 0.11); mk.add(slit);
   mk.visible = false;
   const bag = new THREE.Mesh(GEO.box, mat('#5b3a22', { roughness: 0.9 })); bag.scale.set(0.4, 0.42, 0.2); bag.position.set(0, 0.12, -0.24); bag.castShadow = true; bag.visible = false; h.spine.add(bag);
-  const hood = new THREE.Mesh(GEO.scarf, mat('#20232c')); hood.position.set(0, 0.33, -0.1); hood.scale.set(0.95, 0.55, 0.8); h.spine.add(hood);
+  const hood = new THREE.Mesh(GEO.scarf, mat('#20232c')); hood.userData.hood = true; hood.visible = !h.wantSol; hood.position.set(0, 0.33, -0.1); hood.scale.set(0.95, 0.55, 0.8); h.spine.add(hood);
   const guns = {};
   for (const k of ['pistol', 'shotgun', 'smg']) { guns[k] = makeGun(k); holdInHand(h, guns[k]); }
   G.scene.add(h.g);
@@ -291,6 +295,7 @@ export function dressPlayer(id) {
   move(old.head, nh.head); move(old.spine, nh.spine); move(old.elbowR, nh.elbowR); if (old.elbowL !== old.elbowR) move(old.elbowL, nh.elbowL);
   nh.g.position.copy(old.g.position); nh.g.rotation.copy(old.g.rotation); nh.g.visible = old.g.visible;
   nh.down = old.down; nh.body.rotation.copy(old.body.rotation); nh.body.position.copy(old.body.position);
+  for (const c of nh.spine.children) if (c.userData.hood) c.visible = !nh.wantSol;
   G.scene.remove(old.g); G.scene.add(nh.g); p.h = nh;
   if (!old.char) old.mesh.geometry.dispose();
 }

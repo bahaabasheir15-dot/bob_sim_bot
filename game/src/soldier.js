@@ -1,0 +1,103 @@
+// The Soldier: a Mixamo character (assets/soldier/Soldier.glb) worn as an outfit.
+// It plays its own Idle / Walk / Run clips (cross-faded by speed) when the person just walks around, and for
+// everything else (jumping, crawling, guns, dances...) it copies the pose of the game's own invisible mannequin,
+// bone by bone (assets/soldier/rig.json, made by scripts/bake_soldier.py). The two blend smoothly into each other.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+let TPL = null, RIG = null, loading = null;
+export function loadSoldier() {
+  if (!loading) {
+    loading = Promise.all([new GLTFLoader().loadAsync('soldier/Soldier.glb'), fetch('soldier/rig.json').then((r) => r.json())])
+      .then(([g, r]) => { TPL = g; RIG = r; RIG.Mq = {}; for (const [b, q] of Object.entries(r.M)) RIG.Mq[b] = new THREE.Quaternion(...q); })
+      .catch((e) => { console.warn('soldier not loaded', e); });
+  }
+  return loading;
+}
+
+// put the soldier on a person (h from makeHuman); it shows up as soon as the file has loaded
+export function wearSoldier(h) {
+  h.wantSol = true;
+  if (TPL) build(h); else loadSoldier().then(() => { if (h.wantSol && !h.sol && TPL) build(h); });
+}
+
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
+function build(h) {
+  const c = h.char; if (!c) return;
+  const root = SkeletonUtils.clone(TPL.scene), bones = {};
+  root.traverse((o) => {
+    if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o;
+    if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+  });
+  const box = new THREE.Group(); box.quaternion.set(...RIG.A); box.add(root); h.body.add(box);
+  // same hip height as the mannequin, so the feet stand on the ground
+  box.updateWorldMatrix(true, true);
+  const solHip = h.body.worldToLocal(bones.Hips.getWorldPosition(_v)).y;
+  const tp = c.T.scene; let pb = null; tp.traverse((o) => { if (o.isBone && o.name === 'pelvis') pb = o; });
+  tp.updateMatrixWorld(true);
+  const pelvisBind = pb.getWorldPosition(new THREE.Vector3()).applyMatrix4(c.root.matrix);
+  const s = pelvisBind.y / solHip; box.scale.setScalar(s);
+  box.updateWorldMatrix(true, true);
+  const hipsBind = h.body.worldToLocal(bones.Hips.getWorldPosition(new THREE.Vector3()));
+  // the mannequin stays (it is the one that is animated) but is not drawn: skin, eyes and hair
+  c.root.traverse((o) => { if (o.isSkinnedMesh || (o.isMesh && o.parent && o.parent.isBone)) o.visible = false; });
+  // the cap or mask on the head would not fit over the helmet
+  if (h.head) h.head.visible = false;
+  // whatever the right hand holds goes to the soldier's hand, turned so it sits as it did in the mannequin's hand
+  const grip = new THREE.Group(); grip.quaternion.copy(RIG.Mq.hand_r).invert();
+  grip.scale.setScalar(c.bones.hand_r.getWorldScale(_v).x / bones.RightHand.getWorldScale(_w).x);
+  bones.RightHand.add(grip); grip.add(h.handR);
+  // the order to copy bones in: parents first
+  const order = Object.keys(RIG.map).filter((b) => c.bones[b] && bones[RIG.map[b]] && RIG.Mq[b]);
+  const depth = (o) => { let d = 0; while (o.parent) { d++; o = o.parent; } return d; };
+  order.sort((a, b) => depth(bones[RIG.map[a]]) - depth(bones[RIG.map[b]]));
+  const mixer = new THREE.AnimationMixer(root), act = {};
+  for (const clip of TPL.animations) act[clip.name] = mixer.clipAction(clip);
+  h.sol = { root, box, bones, mixer, act, cur: null, w: 1, s, order, pelvisBind, hipsBind, grip };
+}
+
+// called every frame after the mannequin has been posed
+export function updateSoldier(h, speed, dt) {
+  const S = h.sol; if (!S) return;
+  // walking about with nothing else going on: the soldier's own clips; anything else: follow the mannequin
+  S.w = Math.min(1, Math.max(0, S.w + (h.natOk ? -dt : dt) / 0.3));
+  if (S.w < 1) {
+    const k = speed / S.s;
+    const name = speed < 0.3 ? 'Idle' : speed < 3.2 ? 'Walk' : 'Run';
+    if (name !== S.cur) {
+      const a = S.act[name]; a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.play();
+      if (S.curA) S.curA.crossFadeTo(a, 0.3, false); else a.fadeIn(0.3);
+      S.curA = a; S.cur = name;
+    }
+    // the feet keep pace with the ground (Walk is made for ~1.7 m/s, Run for ~3.7 m/s)
+    S.curA.timeScale = name === 'Walk' ? Math.min(1.5, Math.max(0.6, k / 1.67)) : name === 'Run' ? Math.min(1.8, Math.max(0.8, k / 3.7)) : 1;
+    S.mixer.update(dt);
+  } else if (S.cur) { S.curA.stop(); S.cur = null; S.curA = null; }
+  if (S.w > 0) follow(h, S, S.w);
+}
+
+function follow(h, S, w) {
+  const c = h.char;
+  // hips: the mannequin's hip motion, from its own rest place to the soldier's
+  c.bones.pelvis.getWorldPosition(_v); h.body.worldToLocal(_v).sub(S.pelvisBind).add(S.hipsBind);
+  h.body.localToWorld(_v); S.bones.Hips.parent.worldToLocal(_v);
+  if (w >= 1) S.bones.Hips.position.copy(_v); else S.bones.Hips.position.lerp(_v, w);
+  S.bones.Hips.updateWorldMatrix(true, false);
+  for (const b of S.order) {
+    const sb = S.bones[RIG.map[b]];
+    c.bones[b].getWorldQuaternion(_q).multiply(RIG.Mq[b]); // the world turn this bone should have
+    sb.parent.getWorldQuaternion(_p);
+    _q.premultiply(_p.invert());
+    if (w >= 1) sb.quaternion.copy(_q); else sb.quaternion.slerp(_q, w);
+    sb.updateWorldMatrix(false, false);
+  }
+}
+
+// take the soldier off again (the mannequin shows itself)
+export function removeSoldier(h) {
+  h.wantSol = false; const S = h.sol; if (!S) return;
+  h.char.bones.hand_r.add(h.handR); h.body.remove(S.box); h.sol = null;
+  h.char.root.traverse((o) => { if (o.isSkinnedMesh || (o.isMesh && o.parent && o.parent.isBone)) o.visible = true; });
+  if (h.head) h.head.visible = true;
+}

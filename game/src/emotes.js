@@ -18,6 +18,16 @@ export const EMOTES = [
   { id: 'no', name: 'لا لا', free: true, clip: 'Idle_No_Loop' },
   { id: 'cool', name: 'واقف بثقة', free: true, clip: 'Idle_FoldArms_Loop' },
   { id: 'phone', name: 'مكالمة', free: true, clip: 'Idle_TalkingPhone_Loop' },
+  { id: 'salute', name: 'تحية عسكرية', free: true, clip: 'Idle_Loop',
+    ov: () => [['upperarm_r', 0, 0, 1, -1.35], ['upperarm_r', 1, 0, 0, -0.55], ['lowerarm_r', 0, 0, 1, -2.2], ['hand_r', 1, 0, 0, 0.3], ['Head', 1, 0, 0, -0.05]] },
+  // marching on the spot: knees up in turn, arms swinging against them
+  { id: 'march', name: 'مارش', free: true, clip: 'Idle_Loop',
+    ov: (t) => { const a = W(t, 6.5), l = Math.max(0, a), r = Math.max(0, -a);
+      return [['thigh_l', 1, 0, 0, -1.1 * l], ['calf_l', 1, 0, 0, 1.6 * l], ['thigh_r', 1, 0, 0, -1.1 * r], ['calf_r', 1, 0, 0, 1.6 * r],
+        ['upperarm_l', 1, 0, 0, -0.6 * a], ['upperarm_r', 1, 0, 0, 0.6 * a], ['lowerarm_l', 1, 0, 0, -0.5], ['lowerarm_r', 1, 0, 0, -0.5]]; } },
+  // hip hop: the party dance faster, with the head nodding and the hips swinging to the beat
+  { id: 'hiphop', name: 'هيب هوب', gems: 70, clip: 'Dance_Loop', speed: 1.35,
+    ov: (t) => [['Head', 1, 0, 0, 0.22 * Math.max(0, W(t, 8.5))], ['pelvis', 0, 0, 1, 0.18 * W(t, 4.25)], ['spine_03', 0, 0, 1, -0.14 * W(t, 4.25)], ['upperarm_r', 0, 0, 1, -0.5 - 0.3 * Math.max(0, W(t, 8.5))]] },
   { id: 'flex', name: 'عضلات', gems: 60, clip: 'Idle_Loop',
     ov: (t) => { const p = 0.12 * W(t, 4); return [['upperarm_r', 0, 0, 1, -1.45 - p], ['upperarm_l', 0, 0, 1, 1.45 + p], ['lowerarm_r', 0, 0, 1, -1.6], ['lowerarm_l', 0, 0, 1, 1.6], ['spine_02', 1, 0, 0, -0.08]]; } },
   { id: 'robot', name: 'روبوت', gems: 90, clip: 'Idle_Loop',

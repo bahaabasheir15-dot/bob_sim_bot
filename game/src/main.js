@@ -603,7 +603,7 @@ function openEmotes() {
   $('emoName').textContent = 'اختار رقصة.. الرقصات المقفولة في المتجر وباس الشهر';
   $('emoWheel').classList.remove('hidden');
 }
-const EMO_IC = { yes: '👍', no: '🙅', cool: '😎', phone: '📱', wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', ball: '⚽', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
+const EMO_IC = { yes: '👍', no: '🙅', cool: '😎', phone: '📱', wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', ball: '⚽', salute: '🫡', march: '🥁', hiphop: '🎧', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
 function closeEmotes() { $('emoWheel').classList.add('hidden'); }
 $('emoRing').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const E = emoteById(b.dataset.e); if (!emoteOwned(E)) { $('emoName').textContent = E.name + ': ' + (E.pass ? 'من باس الشهر' : '◆ ' + E.gems + ' في المتجر'); return; } closeEmotes(); playEmote(E.id); });
 $('emoWheel').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target.id === 'emoWheel') closeEmotes(); });
@@ -1958,7 +1958,7 @@ function renderStore() {
       if (f.pass && !P.outfits.includes(f.id)) continue; // pass outfits show up once you own them
       const c = document.createElement('canvas'); c.width = 92; c.height = 140; drawFit(c, f);
       const own = P.outfits.includes(f.id), worn = P.outfit === f.id, lock = P.lv < (f.lv || 1);
-      const price = f.gems ? '◆ ' + f.gems : fmt(f.cash || 0);
+      const price = f.gems ? '◆ ' + f.gems : f.cash ? fmt(f.cash) : 'مجاني';
       row(c, f.name, own ? (worn ? 'لابسه دلوقتي' : 'بتاعك') : lock ? 'بيفتح في مستوى ' + f.lv : 'السعر ' + price,
         own ? (worn ? 'لابسه' : 'البس') : lock ? '🔒 Lv ' + f.lv : price, worn || (!own && (lock || (f.gems ? P.gems < f.gems : s.cash < (f.cash || 0)))), (own ? 'wear:' : 'buyF:') + f.id, worn);
     }
@@ -2146,4 +2146,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpTalking, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, dress: (id) => { pg().outfit = id; dressPlayer(id); }, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpTalking, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
