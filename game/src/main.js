@@ -13,6 +13,7 @@ import { setupHeist, updateHeist, shotCam, camWatching, isSilent, robK, fuseNear
 import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
 import { startIntro, updateIntro, stopIntro } from './intro.js';
+import { buildLands, syncLands, landStations, updateLands, HOUSE, PLOT_PRICE, AREA_BOX, LAND_SPAWN, plots } from './lands.js';
 import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
@@ -219,6 +220,12 @@ function buildMapBase() {
 }
 function mapIcons() {
   const L = [];
+  if (G.area === 'lands') {
+    const h = home();
+    for (const pl of plots) { const q = pl.st[0]; L.push({ q, t: pl.i === h.plot ? 'home' : 'plot', dim: h.plot >= 0 && pl.i !== h.plot }); }
+    for (const e of G.landExits) L.push({ q: e, t: 'exit' });
+    return L;
+  }
   for (const t of G.targets) L.push({ q: t, t: t.type, dim: t.cd > 0 || t.tt.tools > S().up.tools });
   L.push({ q: G.safehouse, t: 'safe' }, { q: G.fence, t: 'fence' }, { q: G.market, t: 'market' }, { q: G.hq, t: 'hq' });
   for (const e of G.exits || []) L.push({ q: e, t: 'exit' });
@@ -246,8 +253,8 @@ function drawMap(dt) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#2a5a86'; g.fillRect(0, 0, size, size);
   g.save(); g.translate(c, c); g.rotate(rot); g.translate(-p.pos.x * k, -p.pos.z * k);
-  const bs = (WORLD * k) / mapBase.width;
-  g.drawImage(mapBase, -HALF * k, FZ0 * k, mapBase.width * bs, mapBase.height * bs);
+  if (G.area === 'lands') { g.fillStyle = '#d6bd86'; g.fillRect(-146 * k, 724 * k, 282 * k, 116 * k); g.fillStyle = '#5f8f48'; g.fillRect(-140 * k, 730 * k, 270 * k, 104 * k); g.fillStyle = '#3c3a42'; g.fillRect(-136 * k, 776 * k, 262 * k, 12 * k); g.fillStyle = '#8a6a48'; g.fillRect(-162 * k, 779 * k, 28 * k, 6 * k); for (const pl of plots) { g.fillStyle = pl.i === home().plot ? '#3dff8a' : 'rgba(255,200,61,.55)'; const z0 = pl.fz > 0 ? pl.frontZ - 30 : pl.frontZ; g.fillRect((pl.cx - 17) * k, z0 * k, 34 * k, 30 * k); } }
+  else { const bs = (WORLD * k) / mapBase.width; g.drawImage(mapBase, -HALF * k, FZ0 * k, mapBase.width * bs, mapBase.height * bs); }
   if (G.waypoint) { const pts = routePts(); g.strokeStyle = 'rgba(255,225,74,.9)'; g.lineWidth = size / 45; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k))); g.stroke(); }
   if (G.wanted > 0) { g.strokeStyle = 'rgba(255,77,94,.85)'; g.lineWidth = size / 70; g.beginPath(); g.arc(G.lastKnown.x * k, G.lastKnown.y * k, 30 * k, 0, TAU); g.stroke(); }
   g.restore();
@@ -359,6 +366,7 @@ const PLACE_NAME = { exit: 'خروج', hardware: 'أدوات بناء', forest: 
 function bmFit() { const r = Math.min(2, devicePixelRatio || 1); bmC.width = innerWidth * r; bmC.height = innerHeight * r; BM.min = Math.min(bmC.width, bmC.height) / WORLD * 0.9; BM.s = clamp(BM.s, BM.min, BM.min * 8); }
 function openBigMap() {
   if (G.state !== 'play') return;
+  if (G.area === 'lands') { toast('الخريطة الكبيرة للمدينة بس'); return; }
   G.state = 'bigmap'; quiet(); show('bigmap'); bmFit();
   BM.s = BM.min * 2.2; BM.x = G.player.pos.x; BM.z = G.player.pos.z; drawBigMap();
 }
@@ -438,6 +446,12 @@ function nearestOf(list) { let best = null, bd = 1e9; const p = G.player; for (c
 const cheapestUpgrade = () => Math.min(...UPG.map((u) => (S().up[u.id] < u.costs.length ? u.costs[S().up[u.id]] : 1e9)));
 function objective() {
   const p = G.player, s = S(), T = s.tut;
+  if (G.area === 'lands') {
+    const h = home(), pl = plots[h.plot], bd = pl && pl.st.find((q) => q.k === 'board');
+    if (h.plot < 0) return { text: s.cash >= PLOT_PRICE ? 'اختار قطعة أرض واشتريها من <b>اللوحة الصفرا</b>' : 'محتاج ' + fmt(PLOT_PRICE) + ' تشتري أرض.. اسرق في <b>المدينة</b> الأول', at: plots[0].st[0] };
+    if (h.lv < 3) { const nx = HOUSE[h.lv + 1]; return { text: needOk(nx.need, nx.cash) ? 'معاك كل اللي محتاجه.. <b>' + (h.lv ? 'طوّر' : 'ابني') + ' بيتك</b> من لوحة الأرض' : 'محتاج مواد بنا أكتر لـ<b>' + nx.name + '</b>.. اسرق محلات أدوات البناء', at: bd }; }
+    return { text: 'بيتك جاهز.. خزّن فلوسك وسلاحك واطلع اسرق', at: null };
+  }
   if (p.hidden) return { text: 'انت مستخبي.. استنى لحد ما <b>النجوم</b> تخلص', at: null };
   if (G.wanted > 0) {
     if (p.car) return { text: 'اهرب بالعربية! ابعد عن البوليس', at: null };
@@ -603,6 +617,10 @@ function updateInteract(dt) {
   } else if (p.car) {
     interact = { kind: 'exit' }; label = 'انزل'; off = false;
     if (I.actionEdge) { if (Math.abs(p.car.fwd) < 7) exitCar(); else toast('هدّي السرعة الأول'); }
+  } else if (G.area === 'lands') {
+    let best = null, bd = 2.4;
+    for (const q of landStations()) { const d = Math.hypot(q.x - px, q.z - pz); if (d < bd) { bd = d; best = q; } }
+    if (best) { interact = { kind: 'land', q: best }; label = best.label; off = false; if (I.actionEdge) { if (best.k === 'stash') openBag('stash', 'home'); else openHome(best); } }
   } else {
     { const m = mpMate(px, pz); if (m) interact = { kind: 'mate', m }; }
     if (!interact) { const ft = fuseNear(px, pz); if (ft) interact = { kind: 'fuse', t: ft }; }
@@ -892,7 +910,7 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- the world map, ways out of the city, and the bag
-const nearestExit = () => { const p = G.player; let b = null, bd = 1e9; for (const e of G.exits || []) { const d = Math.hypot(e.x - p.pos.x, e.z - p.pos.z); if (d < bd) { bd = d; b = e; } } return b; };
+const nearestExit = () => { const p = G.player; let b = null, bd = 1e9; for (const e of (G.area === 'lands' ? G.landExits : G.exits) || []) { const d = Math.hypot(e.x - p.pos.x, e.z - p.pos.z); if (d < bd) { bd = d; b = e; } } return b; };
 let exitT = 0, cityEntry = 0, exitArmed = false;
 function updateExits(dt) {
   const p = G.player, e = nearestExit(), bar = $('exitBar');
@@ -902,8 +920,8 @@ function updateExits(dt) {
   const inZone = exitArmed && !p.downed && !p.hidden && !p.ride && de < 7;
   if (!inZone) { if (exitT > 0) bar.classList.add('hidden'); exitT = 0; return; }
   exitT += dt; bar.classList.remove('hidden');
-  bar.innerHTML = '<b>خارج من المدينة</b><i style="width:' + Math.min(100, (exitT / 2) * 100).toFixed(0) + '%"></i>';
-  if (exitT >= 2) { exitT = 0; bar.classList.add('hidden'); leaveCity(e); }
+  bar.innerHTML = '<b>' + (G.area === 'lands' ? 'راجع لخريطة العالم' : 'خارج من المدينة') + '</b><i style="width:' + Math.min(100, (exitT / 2) * 100).toFixed(0) + '%"></i>';
+  if (exitT >= 2) { exitT = 0; bar.classList.add('hidden'); if (G.area === 'lands') { G.area = 'city'; G.areaBox = null; respawn(); persist(); openWorld('رجعت من أراضي العصابات'); } else leaveCity(e); }
 }
 function leaveCity(e) {
   const p = G.player, s = S();
@@ -927,6 +945,7 @@ function openWorld(msg) {
 }
 function enterCity() {
   const e = (G.exits || [])[cityEntry] || G.exits[0], p = G.player;
+  G.area = 'city'; G.areaBox = null;
   respawn();
   // come in through the gate you left from, a few steps inside the city
   const ix = e.x + (Math.abs(e.x) > Math.abs(e.z) ? Math.sign(-e.x) * 14 : 0), iz = e.z + (Math.abs(e.z) > Math.abs(e.x) ? Math.sign(-e.z) * 14 : 0);
@@ -936,10 +955,86 @@ function enterCity() {
   startPlay();
   toast('دخلت مدينة السرقة.. البس القناع واسرق، واطلع من أي بوابة خروج بالغنيمة');
 }
+// ---------------------------------------------------------------- the gang lands: your plot and your house
+const home = () => { const s = S(); if (!s.home) s.home = { plot: -1, lv: 0, safe: 0, arm: {}, farm: null }; return s.home; };
+let landsKey = '';
+function syncHome() { const h = home(), k = h.plot + ':' + h.lv; if (k !== landsKey) { landsKey = k; syncLands(h); } }
+function enterLands() {
+  const p = G.player;
+  respawn();
+  G.area = 'lands'; G.areaBox = AREA_BOX; syncHome();
+  p.pos.set(LAND_SPAWN.x, 0, LAND_SPAWN.z); camYaw = Math.PI * 1.5; p.yaw = Math.PI / 2; exitArmed = false;
+  for (const m of G.gang) m.h.g.position.set(LAND_SPAWN.x - 2 + rr(-1, 1), 0, LAND_SPAWN.z + rr(-2, 2));
+  startPlay();
+  const h = home();
+  toast(h.plot < 0 ? 'أهلاً في أراضي العصابات.. اختار قطعة أرض واشتريها من اللوحة الصفرا' : 'أهلاً في أرضك.. بيتك في قطعة ' + (h.plot + 1));
+}
+const have = (k) => (S().inv && S().inv[k]) || 0;
+const needOk = (need, cash) => S().cash >= (cash || 0) && Object.entries(need || {}).every(([k, n]) => have(k) >= n);
+const needHtml = (need, cash) => '<div class="needs">' + (cash ? `<span class="${S().cash >= cash ? 'ok' : 'no'}">💵 ${fmt(cash)}</span>` : '') + Object.entries(need || {}).map(([k, n]) => `<span class="${have(k) >= n ? 'ok' : 'no'}">${ITEMS[k].ic} ${have(k)}/${n}</span>`).join('') + '</div>';
+function payNeed(need, cash) { S().cash -= cash || 0; for (const [k, n] of Object.entries(need || {})) { S().inv[k] -= n; if (S().inv[k] <= 0) delete S().inv[k]; } }
+const WORKSHOP = [
+  { id: 'ap', name: 'ذخيرة مسدس × 24', ic: '🔫', need: { steel: 1 }, cash: 60, give: (s) => { s.ammo.pistol += 24; } },
+  { id: 'as', name: 'خرطوش × 10', ic: '🎯', need: { steel: 1 }, cash: 120, give: (s) => { s.ammo.shotgun += 10; } },
+  { id: 'am', name: 'رصاص رشاش × 60', ic: '💥', need: { steel: 2 }, cash: 200, give: (s) => { s.ammo.smg += 60; } },
+  { id: 'pistol', name: 'مسدس', ic: '🔫', gun: true, need: { steel: 5, tools: 1 }, cash: 500 },
+  { id: 'shotgun', name: 'خرطوش (بندقية)', ic: '🪓', gun: true, need: { steel: 8, wood: 3, tools: 2 }, cash: 1200 },
+  { id: 'smg', name: 'رشاش', ic: '⚔️', gun: true, need: { steel: 12, tools: 3 }, cash: 2000 },
+];
+const FARM = { cost: 500, grow: 180, yield: 20 };
+let homeSt = null, homeT = 0;
+function openHome(st) { homeSt = st; G.state = 'home'; quiet(); renderHome(); show('home'); }
+function renderHome() {
+  const st = homeSt, h = home(), s = S(), mine = st.pl && st.pl.i === h.plot;
+  let t = '', b = '';
+  if (st.k === 'board') {
+    t = 'قطعة ' + (st.pl.i + 1);
+    if (!mine) {
+      if (h.plot >= 0) b = `<p>انت عندك أرض بالفعل: <b>قطعة ${h.plot + 1}</b>. كل لاعب ليه قطعة واحدة.</p>`;
+      else b = `<p>قطعة أرض ${34}×${30} متر على الشارع الرئيسي. تشتريها وتبني عليها بيتك بمواد البنا اللي بتسرقها من محلات أدوات البناء.</p>${needHtml({}, PLOT_PRICE)}<button class="bigbtn" data-a="buy" ${s.cash >= PLOT_PRICE ? '' : 'disabled'}>اشتري القطعة بـ ${fmt(PLOT_PRICE)}</button>`;
+    } else {
+      b = `<div class="hmLv"><b>${HOUSE[h.lv].name}</b><span>مستوى ${h.lv} من 3</span></div>`;
+      const nx = HOUSE[h.lv + 1];
+      if (nx) b += `<h3>${h.lv ? 'طوّر لـ' : 'ابني'} ${nx.name}</h3><p class="hmGive">بيفتحلك: ${nx.gives}</p>${needHtml(nx.need, nx.cash)}<button class="bigbtn" data-a="build" ${needOk(nx.need, nx.cash) ? '' : 'disabled'}>${h.lv ? 'طوّر البيت' : 'ابني البيت'}</button>${needOk(nx.need, nx.cash) ? '' : '<p class="hmNote">ناقصك حاجات.. اسرق محلات <b>أدوات البناء</b> في المدينة واطلع بيها</p>'}`;
+      else b += '<p>بيتك على أعلى مستوى.</p>';
+    }
+  } else if (st.k === 'safe') {
+    t = 'الخزنة';
+    b = `<p>الفلوس اللي في الخزنة محدش ياخدها لو اتقبض عليك.</p><div class="hmBig"><span>في الخزنة <b>${fmt(h.safe)}</b></span><span>معاك <b>${fmt(s.cash)}</b></span></div>
+      <div class="row2"><button class="bigbtn" data-a="dep1">حط $1,000</button><button class="bigbtn" data-a="depA">حط الكل</button></div><div class="row2"><button class="bigbtn alt" data-a="wd1">خد $1,000</button><button class="bigbtn alt" data-a="wdA">خد الكل</button></div>`;
+  } else if (st.k === 'arm') {
+    t = 'مخزن السلاح';
+    b = '<p>السلاح اللي هنا مبيضيعش لو اتقبض عليك. اللي معاك بس هو اللي بيضيع.</p>' + Object.keys(WEAPONS).map((k) => { const W = WEAPONS[k], c = s.guns[k], a = h.arm[k]; return `<div class="hmRow"><b>${W.name}</b><span>${c ? 'معاك' : a ? 'في المخزن' : 'معندكش'}</span>${c ? `<button data-a="store:${k}">خزّنه</button>` : a ? `<button data-a="take:${k}">خده</button>` : '<span></span>'}</div>`; }).join('');
+  } else if (st.k === 'work') {
+    t = 'الورشة';
+    b = '<p>صنّع سلاحك وذخيرتك من الحديد والعدّة.</p>' + WORKSHOP.map((r) => { const owned = r.gun && (s.guns[r.id] || h.arm[r.id]); return `<div class="hmRow"><b>${r.ic} ${r.name}</b>${needHtml(r.need, r.cash)}${owned ? '<span>عندك</span>' : `<button data-a="craft:${r.id}" ${needOk(r.need, r.cash) ? '' : 'disabled'}>صنّع</button>`}</div>`; }).join('');
+  } else if (st.k === 'farm') {
+    t = 'الصوبة';
+    const f = h.farm, k = f && f.t0 ? Math.min(1, (Date.now() - f.t0) / (f.grow * 1000)) : 0;
+    b = `<p>ازرع ${DRUGS.hash.name} في الصوبة وبيعه للزباين في المدينة. الزرعة بتكبر حتى لو اللعبة مقفولة.</p><div class="hmBig"><span>معاك <b>${s.prod.hash}</b> ${DRUGS.hash.name}</span></div>`;
+    if (!f) b += `${needHtml({}, FARM.cost)}<button class="bigbtn" data-a="plant" ${s.cash >= FARM.cost ? '' : 'disabled'}>ازرع (${FARM.yield} وحدة في ${FARM.grow / 60} دقايق)</button>`;
+    else if (k < 1) b += `<div class="hmProg"><i style="width:${(k * 100).toFixed(0)}%"></i></div><p>بتكبر.. فاضل ${Math.ceil((1 - k) * f.grow)} ثانية</p>`;
+    else b += `<button class="bigbtn" data-a="harvest">احصد ${FARM.yield} وحدة</button>`;
+  }
+  $('hmTitle').textContent = t; $('hmBody').innerHTML = b;
+}
+$('hmBody').addEventListener('click', (e) => {
+  const bt = e.target.closest('[data-a]'); if (!bt || bt.disabled) return; Snd.click();
+  const a = bt.dataset.a, h = home(), s = S();
+  if (a === 'buy') { if (h.plot >= 0 || s.cash < PLOT_PRICE) return; s.cash -= PLOT_PRICE; h.plot = homeSt.pl.i; h.lv = 0; syncHome(); Snd.cash(); toast('اشتريت قطعة ' + (h.plot + 1) + '! ابني بيتك من نفس اللوحة', 'money'); homeSt = plots[h.plot].st.find((q) => q.k === 'board'); }
+  else if (a === 'build') { const nx = HOUSE[h.lv + 1]; if (!nx || !needOk(nx.need, nx.cash)) return; payNeed(nx.need, nx.cash); h.lv++; syncHome(); const pl = plots[h.plot]; for (let k = 0; k < 14; k++) { const [x, z] = pl.toW(rr(-8, 8), rr(14, 28)); smoke(x, rr(0.5, 3), z); } Snd.cash(); Snd.register(); toast('خلصت بنا ' + HOUSE[h.lv].name + '!', 'good'); XP(150 * h.lv); homeSt = pl.st.find((q) => q.k === 'board'); }
+  else if (a.startsWith('dep') || a.startsWith('wd')) { const all = a.endsWith('A'); if (a.startsWith('dep')) { const v = all ? s.cash : Math.min(1000, s.cash); s.cash -= v; h.safe += v; } else { const v = all ? h.safe : Math.min(1000, h.safe); h.safe -= v; s.cash += v; } Snd.coin(); }
+  else if (a.startsWith('store:')) { const k = a.slice(6); s.guns[k] = false; h.arm[k] = true; if (G.player.weapon === k) G.player.weapon = null; }
+  else if (a.startsWith('take:')) { const k = a.slice(5); h.arm[k] = false; s.guns[k] = true; }
+  else if (a.startsWith('craft:')) { const r = WORKSHOP.find((q) => q.id === a.slice(6)); if (!r || !needOk(r.need, r.cash)) return; payNeed(r.need, r.cash); if (r.gun) s.guns[r.id] = true; else r.give(s); Snd.reload(); toast('صنّعت ' + r.name, 'good'); }
+  else if (a === 'plant') { if (s.cash < FARM.cost) return; s.cash -= FARM.cost; h.farm = { t0: Date.now(), grow: FARM.grow }; toast('زرعت.. ارجع بعد ' + FARM.grow / 60 + ' دقايق', 'good'); }
+  else if (a === 'harvest') { s.prod.hash += FARM.yield; h.farm = null; Snd.cash(); toast('حصدت ' + FARM.yield + ' ' + DRUGS.hash.name + '.. بيعه للزباين في المدينة', 'money'); }
+  persist(); renderHome();
+});
 let bagMode = 'carry', bagFrom = 'play', bagSel = null;
 function openBag(tab, from) {
   bagFrom = from || (G.state === 'world' ? 'world' : 'play'); bagMode = tab || (bagFrom === 'play' ? 'carry' : 'stash');
-  if (bagFrom === 'play') { G.state = 'bag'; quiet(); }
+  if (bagFrom === 'play' || bagFrom === 'home') { G.state = 'bag'; quiet(); }
   renderBag(); show('bag');
   if (bagFrom !== 'play') $('world').classList.remove('hidden'); // the panel slides over the world map
 }
@@ -980,7 +1075,7 @@ $('bagDet').addEventListener('click', (e) => { const b = e.target.closest('[data
 $('bagTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Snd.click(); bagMode = b.dataset.t; renderBag(); });
 
 // ---------------------------------------------------------------- game flow overlays
-const OVS = ['intro', 'world', 'bag', 'menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
+const OVS = ['home', 'intro', 'world', 'bag', 'menu', 'coop', 'help', 'pause', 'settings', 'profiles', 'account', 'avatar', 'ranks', 'missions', 'store', 'bigmap', 'shop', 'market', 'base', 'busted', 'wasted', 'confirm', 'loading'];
 let helpBack = 'menu';
 function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== id); }
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
@@ -1231,12 +1326,13 @@ click('mPlay', () => (introSeen ? openWorld() : playIntro()));
 click('inSkip', () => { if (G.state === 'intro') endIntro(); });
 click('wmIntro', () => playIntro());
 click('wmCity', () => enterCity());
-click('wmLands', () => toast('أراضي العصابات جاية في التحديث الجاي: 10 قطع أرض، تشتري وتبني بيتك وتخزّن وتزرع وتصنّع سلاح'));
+click('wmLands', () => enterLands());
 click('wmMarket', () => openBag('stash', 'market'));
 click('wmBag', () => openBag('stash', 'world'));
 click('wmMenu', () => openMenu());
 click('bagBtn', () => { if (G.state === 'play') openBag(); });
-click('bagBack', () => { if (bagFrom === 'play') startPlay(); else openWorld(); });
+click('bagBack', () => { if (bagFrom === 'play' || bagFrom === 'home') startPlay(); else openWorld(); });
+click('hmBack', () => startPlay());
 click('bagSellAll', () => sellStash());
 click('mHelp', () => { helpBack = 'menu'; show('help'); });
 // two-player test
@@ -1766,7 +1862,8 @@ function frame() {
     else if (p.ride) rideTick(dt); else if (!p.car) updatePlayer(dt); else { p.pos.set(p.car.x, 0, p.car.z); p.yaw = Math.atan2(Math.cos(p.car.h), Math.sin(p.car.h)); p.vel.set(p.car.vx, 0, p.car.vz); }
     updateLights(); updatePosts(dt); checkRedLight(dt);
     if (p.car) { driveM += Math.abs(p.car.fwd) * dt; if (driveM >= 100) { driveM -= 100; pEv('drive', 100); } }
-    updateHQ(dt); updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
+    if (G.area === 'lands') { syncHome(); updateLands(home()); } else updateHQ(dt);
+    updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
     // gang HQ business income: per game hour (25 s)
     if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
     p.regenT = (p.regenT || 0) - dt;
@@ -1798,6 +1895,8 @@ function frame() {
     }
   } else if (G.state === 'base' && (baseMode.startsWith('farm:') || baseMode === 'office')) {
     baseT -= dt; if (baseT <= 0) { baseT = 1; renderBase(); }
+  } else if (G.state === 'home' && homeSt && homeSt.k === 'farm') {
+    homeT -= dt; if (homeT <= 0) { homeT = 1; renderHome(); }
   } else if (G.state === 'layout') {
     } else if (G.state === 'intro') {
     arrow.visible = false;
@@ -1856,7 +1955,7 @@ async function boot() {
   try { await Promise.race([Promise.all([document.fonts.load('900 54px Cairo', 'كشك'), document.fonts.load('900 54px Cairo', 'ATM')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* ignore */ }
   await step(10);
   await Promise.all([loadKit(), loadChars(), loadProps()]); await step(20);
-  buildWorld(scene, renderer); await step(55);
+  buildWorld(scene, renderer); buildLands(scene); await step(55);
   for (const q of [G.safehouse, G.fence, G.market, G.hq]) Object.assign(q, marker(scene, q.x, q.z, q.color));
   Object.assign(G.stash, marker(scene, G.stash.x, G.stash.z, G.stash.color, 0.6)); G.stash.beam.visible = false;
   Object.assign(G.office, marker(scene, G.office.x, G.office.z, G.office.color, 0.6)); G.office.beam.visible = false;

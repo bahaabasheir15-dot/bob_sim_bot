@@ -92,7 +92,7 @@ export const glowTex = canvasTex(128, 128, (g) => {
 });
 
 // ---------------------------------------------------------------- geometry builder
-class Geo {
+export class Geo {
   constructor() { this.P = []; this.N = []; this.U = []; this.C = []; }
   quad(a, b, c, d, n, ua, ub, uc, ud, cl) {
     for (const [p, u] of [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]]) { this.P.push(p[0], p[1], p[2]); this.N.push(n[0], n[1], n[2]); this.U.push(u[0], u[1]); this.C.push(cl.r, cl.g, cl.b); }
@@ -342,7 +342,7 @@ function addShops(B) {
   }
 }
 
-function addSign(scene, text, bg, fg, x, y, z, rotY, w = 4) {
+export function addSign(scene, text, bg, fg, x, y, z, rotY, w = 4) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.375), new THREE.MeshStandardMaterial({ map: signTex(text, bg, fg), roughness: 0.6 }));
   m.material.emissiveMap = m.material.map; m.material.emissive = new THREE.Color(0xffffff); m.material.emissiveIntensity = 0.5;
   m.position.set(x, y, z); m.rotation.y = rotY; scene.add(m);

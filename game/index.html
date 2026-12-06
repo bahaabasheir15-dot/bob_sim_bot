@@ -350,6 +350,17 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 #inFade{position:absolute;inset:0;background:#000;opacity:0;transition:opacity .7s}#inFade.in{animation:fadeIn 1.4s ease-out}#inFade.out{opacity:1}
 @keyframes fadeIn{from{opacity:1}to{opacity:0}}
 #inSkip{position:absolute;top:calc(11vh + 12px);left:calc(16px + var(--sl));pointer-events:auto;font:800 14px Cairo,Tahoma;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);border-radius:20px;padding:6px 16px}
+
+#hmBody p{font-size:14px;opacity:.9;margin:6px 0}#hmBody h3{margin:12px 0 4px;color:var(--gold);font-size:17px}
+#hmBody .bigbtn{margin-top:8px}#hmBody .bigbtn:disabled{opacity:.4}
+.needs{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.needs span{font-weight:900;font-size:13px;padding:3px 8px;border-radius:8px;direction:ltr}
+.needs .ok{background:rgba(61,255,138,.15);color:#7dffb0}.needs .no{background:rgba(255,77,94,.15);color:#ff8a96}
+.hmLv{display:flex;justify-content:space-between;align-items:center;background:rgba(61,255,138,.1);border:1px solid rgba(61,255,138,.35);border-radius:12px;padding:8px 12px}.hmLv b{font-size:17px}.hmLv span{font-size:12px;opacity:.8}
+.hmGive{color:#9fe8ff}.hmNote{color:#ffb070}
+.hmBig{display:flex;gap:8px;margin:8px 0}.hmBig span{flex:1;background:rgba(255,255,255,.07);border-radius:12px;padding:8px;text-align:center;font-size:13px}.hmBig b{display:block;font-size:20px;color:#fff;direction:ltr}
+.hmRow{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;background:rgba(255,255,255,.06);border-radius:12px;padding:8px 10px;margin:6px 0}
+.hmRow>b{font-size:14px}.hmRow>span{font-size:12px;opacity:.8}.hmRow .needs{grid-column:1}.hmRow button{grid-row:1/3;grid-column:2;border-radius:10px;padding:8px 14px;background:var(--gold);color:#1b1400;font-weight:900}.hmRow button:disabled{opacity:.35}
+.hmProg{height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}.hmProg i{display:block;height:100%;background:linear-gradient(90deg,#4f9a3a,#9fe86a)}
 </style>
 </head>
 <body>
@@ -660,13 +671,18 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
       <g class="wmCloud c3"><g fill="rgba(255,255,255,.35)" filter="url(#wmSoft)"><ellipse cx="0" cy="-20" rx="60" ry="16"/><ellipse cx="-30" cy="-14" rx="34" ry="12"/></g></g>
     </svg>
     <button class="wmNode" id="wmCity" style="--c:#ffc83d;left:30%;top:74%"><i>🏙️</i><b>مدينة السرقة</b><small>اسرق • اهرب من البوليس • اطلع بالغنيمة</small><span class="go">ادخل</span></button>
-    <button class="wmNode locked" id="wmLands" style="--c:#7fe0ff;left:77%;top:60%"><i>🏡</i><b>أراضي العصابات</b><small>10 قطع أرض • ابني بيتك</small><span class="go">قريباً</span></button>
+    <button class="wmNode" id="wmLands" style="--c:#7fe0ff;left:77%;top:60%"><i>🏡</i><b>أراضي العصابات</b><small>10 قطع أرض • ابني بيتك</small><span class="go">ادخل</span></button>
     <button class="wmNode" id="wmMarket" style="--c:#3dff8a;left:50%;top:80%"><i>⚖️</i><b>التاجر الكبير</b><small>بيع اللي في مخزنك</small><span class="go">افتح</span></button>
     <div id="wmMsg"></div>
   </div>
   <div class="wmBar"><button id="wmIntro">🎬 المقدمة</button><button id="wmBag">📦 المخزن</button><button id="wmMenu">القائمة</button></div>
 </div></div>
 
+<div id="home" class="ov side hidden"><div class="card">
+  <h2 id="hmTitle">بيتك</h2>
+  <div id="hmBody"></div>
+  <button class="bigbtn alt" id="hmBack" data-ic="back" style="margin-top:12px">رجوع</button>
+</div></div>
 <div id="bag" class="ov side hidden"><div class="card bagCard">
   <div class="bagHead"><h2 id="bagTitle" style="margin:0">الشنطة</h2><div class="tabs3" id="bagTabs" style="display:flex;gap:4px"><button data-t="carry">معاك</button><button data-t="stash">المخزن</button></div></div>
   <div class="bagSum" id="bagSum"></div>

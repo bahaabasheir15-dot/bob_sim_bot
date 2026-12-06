@@ -189,6 +189,12 @@ export function collideList(p, r, list) {
 }
 export function collide(p, r) {
   const n = collideList(p, r, G.colliders);
+  // in another area (the gang lands) its own edges hold you in
+  const A = G.areaBox;
+  if (A) {
+    if (p.x < A.x0 || p.x > A.x1 || p.z < A.z0 || p.z > A.z1) { const ox = p.x, oz = p.z; p.x = clamp(p.x, A.x0, A.x1); p.z = clamp(p.z, A.z0, A.z1); return [(n ? n[0] : 0) + Math.sign(p.x - ox), (n ? n[1] : 0) + Math.sign(p.z - oz)]; }
+    return n;
+  }
   const lim = HALF - 0.8;
   if (p.x < -lim || p.x > lim || p.z < FZ0 + 0.8 || p.z > lim) {
     const ox = p.x, oz = p.z; p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, FZ0 + 0.8, lim);
