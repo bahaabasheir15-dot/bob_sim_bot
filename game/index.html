@@ -27,12 +27,26 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:#ff
 button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #hud{position:fixed;inset:0;z-index:2;pointer-events:none}
 #hud>*{pointer-events:none}#hud>.rb{pointer-events:auto}
-#tmHint{display:none;font:700 12px Cairo,Tahoma;color:#ffc83d;margin-top:4px}#team.solo #tmHint{display:block}#team.solo #tmPing,#team.solo #tmGo,#team.solo #tmLeave{display:none}#team.solo{border-color:rgba(255,255,255,.3)}
+#team{position:absolute;top:calc(158px + var(--st));left:calc(12px + var(--sl));width:178px;pointer-events:auto!important;background:linear-gradient(180deg,rgba(14,16,30,.78),rgba(14,16,30,.6));border:1px solid rgba(255,255,255,.08);border-left:3px solid #7fe0ff;border-radius:10px;padding:6px 7px 6px;direction:rtl;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#tmInfo{display:flex;align-items:center;gap:7px}
+#tmAv{position:relative;flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#3a7bd5,#7fe0ff);color:#0b1020;font:900 15px Cairo,Tahoma;display:grid;place-items:center;box-shadow:0 0 0 2px rgba(127,224,255,.35);transition:box-shadow .12s}
+#tmAv.talk{box-shadow:0 0 0 2px #4fd47f,0 0 10px 2px rgba(79,212,127,.7)}
+#tmAv i{position:absolute;bottom:-3px;left:-3px;width:14px;height:14px;border-radius:50%;background:#1c1f33;display:none;place-items:center}#tmAv.muted i{display:grid}#tmAv i svg{width:9px;height:9px}
+#tmMid{flex:1;min-width:0}
+#tmTop{display:flex;align-items:baseline;gap:4px}
+#tmName{flex:1;font:800 12px Cairo,Tahoma;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tmDist{font:700 10px Cairo,Tahoma;color:#9fb3c8;white-space:nowrap}
+#tmHp{height:4px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:3px}#tmHp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#4fd47f,#9cf06b);transition:width .2s}#tmHp.down i{background:#ff4d5e;animation:tmBlink .6s infinite alternate}
+@keyframes tmBlink{to{opacity:.35}}
+#tmBtns{display:flex;gap:3px;margin-top:6px;justify-content:space-between}
+#tmBtns button{flex:1;height:26px;min-width:0;padding:0;border:0;border-radius:6px;background:rgba(255,255,255,.08);color:#dfe8f2;display:grid;place-items:center;cursor:pointer;transition:background .12s,transform .08s}
+#tmBtns button:active{transform:scale(.9)}
+#tmBtns button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tmBtns button.on{background:#2fae6a;color:#fff}#tmBtns button.off{background:rgba(255,77,94,.28);color:#ff8f99}
+#tmMic.on.talk{box-shadow:0 0 0 2px #9cf06b inset}
+#tmLeave{color:#ff8f99!important}#tmBtns .x{display:none}#tmBtns .off .x{display:inline}#tmSpk.off .w{display:none}
+#tmHint{display:none;font:700 10px Cairo,Tahoma;color:#ffc83d;margin-top:4px}#team.solo #tmHint{display:block}#team.solo #tmPing,#team.solo #tmGo,#team.solo #tmLeave{display:none}#team.solo{border-left-color:rgba(255,255,255,.35)}
 #invBox{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);pointer-events:auto!important;background:rgba(20,18,42,.95);border:2px solid #7fe0ff;border-radius:16px;padding:14px 18px;direction:rtl;text-align:center;z-index:6;min-width:min(320px,86vw)}#invTxt{font:900 18px Cairo,Tahoma;color:#fff;margin-bottom:10px}#invBox .crow{display:flex;gap:10px;justify-content:center}#invBox button{font:900 16px Cairo,Tahoma;padding:8px 22px;border-radius:12px;border:0;background:#2fae6a;color:#fff;min-height:44px}#invBox #invNo{background:rgba(255,255,255,.2)}
-#team{position:absolute;top:calc(158px + var(--st));left:calc(12px + var(--sl));width:min(230px,44vw);pointer-events:auto!important;background:rgba(20,18,42,.72);border:1px solid rgba(127,224,255,.45);border-radius:12px;padding:6px 8px;direction:rtl}
-#tmInfo{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#7fe0ff;font-size:14px}#tmInfo b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tmDist{color:#fff;opacity:.8;font-size:12px}
-#tmHp{width:100%;height:6px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}#tmHp i{display:block;height:100%;width:100%;background:#4fd47f;transition:width .2s}#tmHp.down i{background:#ff4d5e}
-#tmBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:5px}#tmBtns button{font:900 11px Cairo,Tahoma;padding:4px 2px;border-radius:8px;border:0;background:rgba(127,224,255,.18);color:#fff;min-height:30px}#tmBtns button.on{background:#2fae6a}
 #chatLog{position:absolute;top:calc(300px + var(--st));left:calc(12px + var(--sl));width:min(300px,50vw);direction:rtl;display:grid;gap:3px;font:700 14px Cairo,Tahoma;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.9)}#chatLog div{background:rgba(10,10,20,.45);border-radius:8px;padding:2px 8px;transition:opacity 1s}#chatLog b{color:#7fe0ff}#chatLog .me b{color:#ffc83d}
 #chatBox{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);width:min(560px,94vw);pointer-events:auto!important;background:rgba(20,18,42,.94);border:1px solid rgba(127,224,255,.5);border-radius:14px;padding:8px;direction:rtl;z-index:5}
 #chatQuick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}#chatQuick button{font:900 13px Cairo,Tahoma;padding:6px 10px;border-radius:16px;border:0;background:rgba(127,224,255,.2);color:#fff}
@@ -391,8 +405,8 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <button id="bagBtn" aria-label="الشنطة">🎒<i id="bagW"></i></button>
   <div id="exitBar" class="hidden"></div>
   <div id="team" class="hidden">
-    <div id="tmInfo"><b id="tmName">صاحبك</b><span id="tmDist"></span><div id="tmHp"><i></i></div></div>
-    <div id="tmBtns"><button id="tmChat">شات</button><button id="tmMic">مايك: مقفول</button><button id="tmSpk">صوته: شغال</button><button id="tmPing">علّم مكاني</button><button id="tmGo">روح لصاحبك</button><button id="tmLeave">سيب الفريق</button></div>
+    <div id="tmInfo"><div id="tmAv">؟<i><svg viewBox="0 0 24 24"><path d="M4 4l16 16" stroke="#ff4d5e" stroke-width="3"/></svg></i></div><div id="tmMid"><div id="tmTop"><b id="tmName">صاحبك</b><span id="tmDist"></span></div><div id="tmHp"><i></i></div></div></div>
+    <div id="tmBtns"><button id="tmMic" class="off" title="المايك" aria-label="المايك"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="x" d="M4 4l16 16"/></svg></button><button id="tmSpk" class="on" title="صوت صاحبك" aria-label="صوت صاحبك"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9l5 6M21 9l-5 6"/></svg></button><button id="tmChat" title="شات" aria-label="شات"><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg></button><button id="tmPing" title="علّم مكاني" aria-label="علّم مكاني"><svg viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg></button><button id="tmGo" title="روح لصاحبك" aria-label="روح لصاحبك"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8z"/></svg></button><button id="tmLeave" title="سيب الفريق" aria-label="سيب الفريق"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg></button></div>
     <div id="tmHint">قف قدامه ودوس <b>ضمه لفريقك</b></div>
   </div>
   <div id="chatLog"></div>

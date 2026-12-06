@@ -63,15 +63,40 @@ export const mpOn = () => !!(MP.conn && MP.conn.open);
 // ---------------------------------------------------------------- voice
 let micStream = null, outCall = null;
 const inCalls = [], voices = [];
+// voice activity: who is talking right now (for the glow in the team card)
+const meters = { me: null, mate: null };
+function meter(stream) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!meter.ac) meter.ac = new AC();
+    const src = meter.ac.createMediaStreamSource(stream), an = meter.ac.createAnalyser(); an.fftSize = 512; src.connect(an);
+    return { an, buf: new Uint8Array(an.fftSize) };
+  } catch (e) { return null; }
+}
+function level(m) {
+  if (!m) return 0; m.an.getByteTimeDomainData(m.buf);
+  let s = 0; for (let i = 0; i < m.buf.length; i++) { const v = (m.buf[i] - 128) / 128; s += v * v; }
+  return Math.sqrt(s / m.buf.length);
+}
+// my own level is measured here and sent to the friend as a flag, so the glow does not depend on their device
+let myTalk = false, mateTalk = false, mateTalkT = 0, hangT = 0;
+export function mpTalking() {
+  if (meter.ac && meter.ac.state === 'suspended') meter.ac.resume().catch(() => {});
+  const now = performance.now(), loud = MP.mic && level(meters.me) > 0.03;
+  if (loud) hangT = now + 350; // keep the glow through short gaps between words
+  const t = now < hangT;
+  if (t !== myTalk) { myTalk = t; send({ t: 'vt', on: t }); }
+  if (mateTalk && now > mateTalkT) mateTalk = false; // safety: a lost "stopped" message
+  return { me: myTalk, mate: MP.spk && (mateTalk || level(meters.mate) > 0.02), mateMic: !!meters.mate };
+}
 function playVoice(stream) {
-  const a = new Audio(); a.srcObject = stream; a.autoplay = true; a.muted = !MP.spk; a.play().catch(() => {}); voices.push(a);
+  const a = new Audio(); a.srcObject = stream; a.autoplay = true; a.muted = !MP.spk; a.play().catch(() => {}); voices.push(a); meters.mate = meter(stream);
   toast('صوت صاحبك وصل', 'good');
 }
 function stopVoice() {
   try { if (outCall) outCall.close(); } catch (e) { /* closed */ }
   for (const c of inCalls) try { c.close(); } catch (e) { /* closed */ }
   inCalls.length = 0; outCall = null;
-  for (const a of voices) { a.pause(); a.srcObject = null; } voices.length = 0;
+  for (const a of voices) { a.pause(); a.srcObject = null; } voices.length = 0; meters.me = meters.mate = null;
   if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
   MP.mic = false;
 }
@@ -80,7 +105,7 @@ export async function mpMic(on) {
   if (!mpOn()) { toast('مش متوصل بحد'); return false; }
   try {
     if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    micStream.getTracks().forEach((t) => { t.enabled = true; });
+    micStream.getTracks().forEach((t) => { t.enabled = true; }); if (!meters.me) meters.me = meter(micStream);
     if (!outCall) { outCall = MP.peer.call(MP.conn.peer, micStream); outCall.on('close', () => { outCall = null; }); }
     MP.mic = true; return true;
   } catch (e) {
@@ -164,6 +189,7 @@ function onData(d) {
     p.downed = false; p.downT = 0; p.h.down = 0; p.hp = Math.max(p.hp, 50); p.regenT = 3;
     toast(r.name + ' قوّمك! يلا بينا', 'good'); Snd.cash();
   } else if (d.t === 'hl') { if (!p.downed) { p.hp = Math.min(100, p.hp + 35); toast(r.name + ' عالجك (+35)', 'good'); Snd.coin(); } }
+  else if (d.t === 'vt') { mateTalk = !!d.on; mateTalkT = performance.now() + 8000; }
   else if (d.t === 'pg') { if (G.hooks.setWaypoint) G.hooks.setWaypoint(+d.x, +d.z); toast(r.name + ' علّملك مكانه على الخريطة', 'good'); Snd.click(); }
 }
 // hooks for our own shots (main puts it in G.hooks)

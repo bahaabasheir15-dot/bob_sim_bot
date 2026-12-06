@@ -14,7 +14,7 @@ import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
 import { startIntro, updateIntro, stopIntro } from './intro.js';
 import { buildLands, syncLands, landStations, updateLands, HOUSE, PLOT_PRICE, AREA_BOX, LAND_SPAWN, plots } from './lands.js';
-import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
+import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpTalking, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
@@ -1356,8 +1356,9 @@ click('chatSend', () => { sendChat($('chatIn').value); $('chatIn').value = ''; c
 $('chatIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { sendChat($('chatIn').value); $('chatIn').value = ''; closeChat(); } else if (e.key === 'Escape') closeChat(); });
 click('chatX', closeChat);
 click('tmChat', () => ($('chatBox').classList.contains('hidden') ? openChat() : closeChat()));
-click('tmMic', async () => { const on = await mpMic(!MP.mic); $('tmMic').classList.toggle('on', on); $('tmMic').textContent = on ? 'مايك: شغال' : 'مايك: مقفول'; });
-click('tmSpk', () => { mpSpeaker(!MP.spk); $('tmSpk').textContent = MP.spk ? 'صوته: شغال' : 'صوته: مقفول'; });
+const syncTmBtns = () => { $('tmMic').classList.toggle('on', MP.mic); $('tmMic').classList.toggle('off', !MP.mic); $('tmSpk').classList.toggle('on', MP.spk); $('tmSpk').classList.toggle('off', !MP.spk); };
+click('tmMic', async () => { await mpMic(!MP.mic); syncTmBtns(); toast(MP.mic ? 'المايك شغال' : 'المايك مقفول'); });
+click('tmSpk', () => { mpSpeaker(!MP.spk); syncTmBtns(); toast(MP.spk ? 'صوت صاحبك شغال' : 'كتمت صوت صاحبك'); });
 click('tmPing', () => mpPing());
 click('tmGo', () => mpGoTo());
 click('tmLeave', () => mpLeaveTeam());
@@ -1367,18 +1368,20 @@ click('invNo', () => mpAnswer(false));
 $('invBox').addEventListener('pointerdown', (e) => e.stopPropagation());
 let teamT = 0;
 function updateTeamHud(dt) {
+  if (mpOn()) { const tk = mpTalking(); $('tmAv').classList.toggle('talk', tk.mate); $('tmMic').classList.toggle('talk', tk.me); $('tmAv').classList.toggle('muted', !MP.spk); }
   teamT -= dt; if (teamT > 0) return; teamT = 0.25;
   const on = mpOn() && G.state === 'play', f = on && mpWhere();
   $('team').classList.toggle('hidden', !on);
   if (!on) { $('chatBox').classList.add('hidden'); return; }
-  if (!f) { $('tmName').textContent = 'مستني صاحبك…'; $('tmDist').textContent = ''; return; }
+  syncTmBtns();
+  if (!f) { $('tmName').textContent = 'مستني صاحبك…'; $('tmDist').textContent = ''; $('tmAv').firstChild.nodeValue = '؟'; return; }
+  $('tmAv').firstChild.nodeValue = (String(f.name || '؟').trim()[0] || '؟').toUpperCase();
   const p = G.player, d = Math.round(Math.hypot(f.x - p.pos.x, f.z - p.pos.z));
   $('tmName').textContent = f.name + (f.stars ? ' ' + '★'.repeat(f.stars) : '');
   $('team').classList.toggle('solo', !f.team);
   if (!f.team) { $('tmDist').textContent = 'مش في فريقك'; $('tmHp').firstElementChild.style.width = '0%'; return; }
   $('tmDist').textContent = f.down ? 'واقع!' : d + ' م';
   $('tmHp').classList.toggle('down', !!f.down); $('tmHp').firstElementChild.style.width = (f.down ? 100 : f.hp) + '%';
-  $('tmMic').classList.toggle('on', MP.mic); $('tmMic').textContent = MP.mic ? 'مايك: شغال' : 'مايك: مقفول';
 }
 click('hBack', () => show(helpBack));
 click('mSound', () => { S().sound = !S().sound; Snd.setOn(S().sound); persist(); syncToggles(); });
@@ -1972,4 +1975,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { G, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpTalking, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
