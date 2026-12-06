@@ -17,8 +17,9 @@ import { buildLands, syncLands, landStations, updateLands, HOUSE, PLOT_PRICE, AR
 import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpTalking, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
+import { EMOTES, emoteById, clearEmote } from './emotes.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
-import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
+import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
 import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W } from './core.js';
 import { dressPlayer } from './actors.js';
@@ -140,7 +141,7 @@ const ui = {
   mask: $('bMask'), sprint: $('bSprint'), fire: $('bFire'), weapon: $('bWeapon'), wName: $('wName'), wAmmo: $('wAmmo'), flash: $('flash'),
   joy: $('joy'), knob: $('knob'), joyHint: $('joyHint'), speed: $('speed'), clock: $('clock'), hurt: $('hurt'),
   eta: $('eta'), hid: $('hidHint'), goods: $('goodsRow'), reload: $('bReload'), nitro: $('bNitro'), nitroBar: $('nitroBar'), hitm: $('hitm'),
-  pedals: [$('bGas'), $('bBrake'), $('bLeft'), $('bRight')],
+  pedals: [$('bGas'), $('bBrake'), $('bLeft'), $('bRight')], aim: $('bAim'), jump: $('bJump'), crouch: $('bCrouch'), xh: $('xhair'),
 };
 let toastT = 0;
 // notifications: a short stack of small cards; the same text twice in a row just refreshes the card
@@ -183,6 +184,9 @@ function updateHUD(dt) {
   ui.mask.classList.toggle('hidden', !!p.car);
   ui.fire.classList.toggle('hidden', !p.weapon || !!p.car);
   ui.fire.classList.toggle('on', G.input.fire);
+  ui.aim.classList.toggle('hidden', !p.weapon || !!p.car); ui.aim.classList.toggle('on', !!p.ads);
+  ui.jump.classList.toggle('hidden', !!p.car); ui.crouch.classList.toggle('hidden', !!p.car); ui.crouch.classList.toggle('on', !!p.crouch);
+  $('emoBtn').classList.toggle('hidden', !!p.car);
   ui.speed.classList.toggle('hidden', !p.car);
   if (p.car) setText(ui.speed.firstElementChild, 'kmh', String(Math.round(Math.abs(p.car.fwd) * 3.6)));
   const hh = Math.floor(G.tod), mm = Math.floor((G.tod - hh) * 60);
@@ -484,6 +488,7 @@ touchL.addEventListener('pointerdown', (e) => {
   Snd.init();
   if (G.state !== 'play') return;
   if (e.pointerType === 'mouse' && e.button === 0 && G.player.weapon) I.fire = true;
+  if (e.pointerType === 'mouse' && e.button === 2 && G.player.weapon && !G.player.car) { G.player.ads = true; return; }
   if (e.clientX < innerWidth * 0.45 && joyId === null && e.pointerType !== 'mouse') {
     joyId = e.pointerId; joyO = [e.clientX, e.clientY];
     ui.joy.style.left = e.clientX + 'px'; ui.joy.style.top = e.clientY + 'px'; ui.joy.classList.add('on'); ui.joyHint.classList.add('hidden');
@@ -496,14 +501,14 @@ touchL.addEventListener('pointermove', (e) => {
     if (d > m) { dx *= m / d; dy *= m / d; }
     I.jx = dx / m; I.jy = dy / m; ui.knob.style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === lookId) {
-    const k = S().sens || 1;
+    const k = (S().sens || 1) * (G.player.ads ? 0.55 : 1);
     camYaw -= (e.clientX - lookP[0]) * 0.0065 * k; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.004 * k * (S().invY ? -1 : 1), 0.02, 0.9);
     lookIdle = 1.3;
     lookP = [e.clientX, e.clientY];
   }
 });
 function endPointer(e) {
-  if (e.pointerType === 'mouse') I.fire = false;
+  if (e.pointerType === 'mouse') { I.fire = false; if (e.button === 2) G.player.ads = false; }
   if (e.pointerId === joyId) { joyId = null; I.jx = I.jy = 0; ui.knob.style.transform = ''; ui.joy.classList.remove('on'); }
   if (e.pointerId === lookId) lookId = null;
 }
@@ -521,6 +526,9 @@ holdBtn(ui.fire, () => { I.fire = true; }, () => { I.fire = false; });
 holdBtn(ui.mask, () => toggleMask(), () => {});
 holdBtn(ui.weapon, () => cycleWeapon(), () => {});
 holdBtn(ui.reload, () => startReload(), () => {});
+holdBtn(ui.aim, () => toggleAds(), () => {});
+holdBtn(ui.jump, () => { I.jumpEdge = true; }, () => {});
+holdBtn(ui.crouch, () => toggleCrouch(), () => {});
 holdBtn(ui.nitro, () => { I.nitro = true; }, () => { I.nitro = false; });
 holdBtn($('bGas'), () => { I.gas = true; }, () => { I.gas = false; });
 holdBtn($('bBrake'), () => { I.brake = true; }, () => { I.brake = false; });
@@ -538,6 +546,10 @@ addEventListener('keydown', (e) => {
   if (k === 'i' && G.state === 'play') openBag();
   if (k === 'f') I.fire = true;
   if (k === 'r') startReload();
+  if (k === ' ') { e.preventDefault(); I.jumpEdge = true; }
+  if (k === 'x' || k === 'control') toggleCrouch();
+  if (k === 'z') toggleAds();
+  if (k === 'g' || k === 'b') openEmotes();
   if (k === 'c') cycleWeapon();
   if (k === 'escape' || k === 'p') openPause();
   if (k === 'm') openBigMap();
@@ -562,6 +574,69 @@ function cycleWeapon() {
   toast(p.weapon ? 'مسكت ' + WEAPONS[p.weapon].name : 'شلت السلاح');
 }
 
+function toggleAds() { const p = G.player; if (G.state !== 'play' || !p.weapon || p.car) return; p.ads = !p.ads; Snd.click(); }
+function toggleCrouch() {
+  const p = G.player; if (G.state !== 'play' || p.car) return;
+  // crouch while sprinting = a forward roll
+  if (p.sprinting && !p.air && !(p.rollT > 0)) { p.rollT = 0.75; p.crouch = false; Snd.step(p.pos.x, p.pos.z, true, false); return; }
+  p.crouch = !p.crouch;
+}
+// ---------------------------------------------------------------- emotes
+function emoteOwned(E) { const P = pg(); return E.free || (P.emotes || []).includes(E.id); }
+function playEmote(id) {
+  const p = G.player, E = emoteById(id); if (!E || p.car || p.downed || p.robTarget) return;
+  if (!emoteOwned(E)) { toast(E.pass ? 'الرقصة دي من باس الشهر' : 'اشتري الرقصة دي من المتجر', 'bad'); return; }
+  p.crouch = false; p.ads = false; p.h.em = { id, t: 0 }; p.emId = id;
+}
+function stopEmote() { const p = G.player; if (p.h.em) { clearEmote(p.h); p.emId = null; } }
+function openEmotes() {
+  if (G.state !== 'play' || G.player.car) return;
+  const ring = $('emoRing'); ring.innerHTML = '';
+  const list = EMOTES, n = list.length, R0 = Math.min(innerWidth, innerHeight) * 0.36;
+  list.forEach((E, i) => {
+    const a = (i / n) * TAU - Math.PI / 2, b = document.createElement('button');
+    b.style.left = Math.cos(a) * R0 + 'px'; b.style.top = Math.sin(a) * R0 + 'px';
+    const own = emoteOwned(E); if (!own) b.classList.add('lock');
+    b.innerHTML = '<em>' + (EMO_IC[E.id] || '★') + '</em>' + E.name; b.dataset.e = E.id;
+    ring.append(b);
+  });
+  $('emoName').textContent = 'اختار رقصة.. الرقصات المقفولة في المتجر وباس الشهر';
+  $('emoWheel').classList.remove('hidden');
+}
+const EMO_IC = { wave: '👋', party: '🕺', clap: '👏', laugh: '😂', flex: '💪', robot: '🤖', shuffle: '👟', kungfu: '🥋', victory: '🏆', fake: '💀', spin: '🌟', magic: '✨', king: '👑' };
+function closeEmotes() { $('emoWheel').classList.add('hidden'); }
+$('emoRing').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const E = emoteById(b.dataset.e); if (!emoteOwned(E)) { $('emoName').textContent = E.name + ': ' + (E.pass ? 'من باس الشهر' : '◆ ' + E.gems + ' في المتجر'); return; } closeEmotes(); playEmote(E.id); });
+$('emoWheel').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target.id === 'emoWheel') closeEmotes(); });
+$('emoX').addEventListener('click', (e) => { e.stopPropagation(); closeEmotes(); });
+$('emoBtn').addEventListener('pointerdown', (e) => e.stopPropagation());
+$('emoBtn').addEventListener('click', () => { Snd.init(); Snd.click(); if ($('emoWheel').classList.contains('hidden')) openEmotes(); else closeEmotes(); });
+// ---------------------------------------------------------------- crosshair and damage numbers
+let xBloom = 0;
+const dmgList = [], _v = new THREE.Vector3();
+function dmgNum(x, y, z, n, crit) {
+  const e = document.createElement('span'); e.textContent = Math.max(1, Math.round(n)); if (crit) e.className = 'crit';
+  $('dmgNums').append(e); dmgList.push({ e, x: x + rr(-0.3, 0.3), y, z: z + rr(-0.3, 0.3), t: 0 });
+  while (dmgList.length > 12) dmgList.shift().e.remove();
+}
+function updateAimHud(dt) {
+  const p = G.player, armed = G.state === 'play' && p.weapon && !p.car && !p.hidden && !p.downed;
+  ui.xh.classList.toggle('hidden', !armed);
+  xBloom = Math.max(0, xBloom - dt * 40);
+  if (armed) {
+    const W = WEAPONS[p.weapon], mv = Math.hypot(p.vel.x, p.vel.z);
+    const sp = (6 + (1 - W.acc) * 30 + mv * 1.6 + (p.air ? 14 : 0) + xBloom) * (p.ads ? 0.45 : 1) * (p.crouch ? 0.75 : 1);
+    ui.xh.style.setProperty('--sp', sp.toFixed(1) + 'px');
+    ui.xh.classList.toggle('lock', !!p.lock); ui.xh.classList.toggle('ads', !!p.ads);
+  }
+  for (let i = dmgList.length - 1; i >= 0; i--) {
+    const d = dmgList[i]; d.t += dt;
+    if (d.t > 0.9) { d.e.remove(); dmgList.splice(i, 1); continue; }
+    _v.set(d.x, d.y + d.t * 1.2, d.z).project(camera);
+    if (_v.z > 1) { d.e.style.display = 'none'; continue; }
+    d.e.style.display = ''; d.e.style.left = ((_v.x + 1) / 2) * innerWidth + 'px'; d.e.style.top = ((1 - _v.y) / 2) * innerHeight + 'px';
+    d.e.style.opacity = d.t < 0.6 ? 1 : 1 - (d.t - 0.6) / 0.3;
+  }
+}
 // ---------------------------------------------------------------- player on foot
 function updatePlayer(dt) {
   const p = G.player, K = I.keys;
@@ -570,22 +645,43 @@ function updatePlayer(dt) {
   let mag = Math.hypot(jx, jy); if (mag > 1) { jx /= mag; jy /= mag; mag = 1; }
   const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
   const mx = fx * -jy + rx * jx, mz = fz * -jy + rz * jx;
-  const wantSprint = (I.sprint || K.shift) && mag > 0.2;
+  const wantSprint = (I.sprint || K.shift) && mag > 0.2 && !p.ads;
+  if (wantSprint && p.crouch) p.crouch = false;
+  if (!p.weapon) p.ads = false;
+  // emotes end as soon as you move, shoot, jump or aim
+  if (p.h.em && (mag > 0.2 || I.fire || I.jumpEdge || p.ads || p.crouch || p.robTarget)) stopEmote();
   p.sprinting = wantSprint && p.stamina > 1 && p.h.down <= 0;
   if (p.sprinting) p.stamina = Math.max(0, p.stamina - 22 * dt);
   else p.stamina = Math.min(maxStamina(), p.stamina + (mag > 0.2 ? 10 : 18) * dt);
   let sp = 5.0 * (1 + 0.07 * S().up.speed) * (p.sprinting ? 1.6 : 1) * (1 - 0.12 * (p.loot / capNow()) - 0.15 * Math.min(1, itemsW(carry()) / capW()));
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
   if (p.weapon && I.fire) sp *= 0.6;
-  const a = damp(12, dt);
-  p.vel.x = lerp(p.vel.x, mx * sp, a); p.vel.z = lerp(p.vel.z, mz * sp, a);
+  if (p.crouch) sp *= 0.5; if (p.ads) sp *= 0.6;
+  // jump
+  if (I.jumpEdge) {
+    I.jumpEdge = false;
+    if (!p.air && p.h.down <= 0 && !p.robTarget && !p.pickCar && p.stamina > 4) { p.air = true; p.vy = 6.2; p.crouch = false; p.stamina -= 4; Snd.step(p.pos.x, p.pos.z, true, false); }
+  }
+  // roll: a short dash forward
+  if (p.rollT > 0) { p.rollT -= dt; const ry = p.yaw; sp = 0; p.vel.x = Math.sin(ry) * 8.5; p.vel.z = Math.cos(ry) * 8.5; }
+  const a = damp(p.air ? 3 : 12, dt);
+  if (!(p.rollT > 0)) { p.vel.x = lerp(p.vel.x, mx * sp, a); p.vel.z = lerp(p.vel.z, mz * sp, a); }
   p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
   collide(p.pos, 0.4);
-  p.pos.y = lerp(p.pos.y, groundY(p.pos.x, p.pos.z), damp(20, dt));
+  const gy = groundY(p.pos.x, p.pos.z);
+  if (p.air) {
+    p.vy -= 19 * dt; p.pos.y += p.vy * dt;
+    if (p.pos.y <= gy && p.vy < 0) { p.pos.y = gy; p.air = false; p.landT = 0.28; Snd.step(p.pos.x, p.pos.z, true, gy > 0); }
+  } else p.pos.y = lerp(p.pos.y, gy, damp(20, dt));
+  p.landT = Math.max(0, (p.landT || 0) - dt);
   const spd = Math.hypot(p.vel.x, p.vel.z);
-  if (spd > 0.3 && !(p.weapon && I.fire)) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(14, dt));
+  if (p.ads && p.weapon && !(p.rollT > 0)) p.yaw = angLerp(p.yaw, camYaw + Math.PI, damp(16, dt)); // aiming: face where the camera looks
+  else if (spd > 0.3 && !(p.weapon && I.fire)) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(14, dt));
+  // which whole-body clip plays (also sent to the teammate)
+  p.pc = p.rollT > 0 ? 'Roll' : p.air ? 'Jump_Loop' : p.landT > 0.1 ? 'Jump_Land' : p.crouch ? (spd > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : null;
+  p.h.poseClip = p.pc;
   p.h.g.position.copy(p.pos); p.h.g.rotation.y = p.yaw;
-  const step = animHuman(p.h, spd, dt, !!p.weapon && p.aimT > 0);
+  const step = animHuman(p.h, spd, dt, !!p.weapon && (p.aimT > 0 || p.ads)) && !p.air;
   if (step) Snd.step(p.pos.x, p.pos.z, p.sprinting, groundY(p.pos.x, p.pos.z) > 0);
   if (p.robTarget || p.pickCar) pose(p.h, 'grab');
   p.bag.visible = p.loot > 0;
@@ -837,13 +933,14 @@ function sellGoods(b) {
 }
 
 // ---------------------------------------------------------------- camera
+const ZOOM = { pistol: 14, smg: 16, shotgun: 10, rifle: 30 };
 const camTarget = new THREE.Vector3(), head = new THREE.Vector3(), lookAhead = new THREE.Vector3();
 let camRoll = 0, camDist = 7.5, bobT = 0, colD = 7.5, shoulder = 0;
 // dynamic camera: lags behind, looks ahead in the direction of motion, leans into turns, widens with speed
 function updateCamera(dt) {
   const p = G.player, car = p.car || mpRideCar();
   const tps = S().camStyle !== 'top' && !G.indoors; // close behind the shoulder (default) or the higher classic view
-  if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + (tps ? 1.55 : 1.7), p.pos.z);
+  if (car) head.set(car.x, 1.6, car.z); else head.set(p.pos.x, p.pos.y + (tps ? 1.55 : 1.7) - (p.crouch ? 0.45 : 0), p.pos.z);
   lookIdle -= dt;
   const free = lookId === null && lookIdle <= 0, shk = S().shake !== false;
   const spd = car ? Math.abs(car.fwd) : Math.hypot(p.vel.x, p.vel.z);
@@ -861,12 +958,12 @@ function updateCamera(dt) {
   head.add(lookAhead);
   const hx = head.x, hz = head.z; // the player's own head, for the wall test
   // over-the-shoulder on foot (more when aiming), centred in a car
-  shoulder = lerp(shoulder, car || G.indoors ? 0 : p.weapon && (p.aimT > 0 || I.fire) ? (tps ? 0.75 : 0.8) : tps ? 0.55 : 0.45, damp(5, dt));
+  shoulder = lerp(shoulder, car || G.indoors ? 0 : p.ads && p.weapon ? 0.7 : p.weapon && (p.aimT > 0 || I.fire) ? (tps ? 0.75 : 0.8) : tps ? 0.55 : 0.45, damp(p.ads ? 10 : 5, dt));
   head.x += Math.cos(camYaw) * shoulder; head.z -= Math.sin(camYaw) * shoulder;
   // distance and height react to speed (pull back and drop lower when going fast)
   const port = innerHeight > innerWidth ? 1.2 : 1;
   const wantD = (car ? 8.8 + spd * 0.11 : tps ? 3.9 + (p.sprinting ? 0.7 : 0) + (p.weapon && p.aimT > 0 ? -1.0 : 0) : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port * (S().camFar || 1);
-  camDist = lerp(camDist, wantD, damp(car ? 2.5 : 4, dt));
+  camDist = lerp(camDist, !car && p.ads && p.weapon ? Math.min(wantD, 2.3 * port) : wantD, damp(car ? 2.5 : p.ads ? 10 : 4, dt));
   if (G.indoors) camDist = lerp(camDist, 7, damp(4, dt));
   const pitch = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : tps ? clamp(camPitch * 0.8, 0.02, 0.62) : camPitch;
   const dx = Math.sin(camYaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = Math.cos(camYaw) * Math.cos(pitch);
@@ -896,8 +993,8 @@ function updateCamera(dt) {
   const wantRoll = car ? clamp(-car.steer * spd * 0.006 - car.slip * 0.02, -0.09, 0.09) : clamp(-I.jx * spd * 0.006, -0.03, 0.03);
   camRoll = lerp(camRoll, wantRoll, damp(4, dt));
   camera.rotateZ(camRoll);
-  const fov = (innerHeight > innerWidth ? 72 : 62) + (car ? Math.min(14, spd * 0.42) + (car.boost ? 8 : 0) : p.sprinting ? 5 : 0);
-  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, damp(3, dt)); camera.updateProjectionMatrix(); }
+  const fov = (innerHeight > innerWidth ? 72 : 62) + (car ? Math.min(14, spd * 0.42) + (car.boost ? 8 : 0) : p.ads && p.weapon ? -(ZOOM[p.weapon] || 16) : p.sprinting ? 5 : 0);
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, damp(p.ads ? 9 : 3, dt)); camera.updateProjectionMatrix(); }
   const L = G.lights.dir;
   sun.position.set(head.x + L.x * 90, L.y * 90, head.z + L.z * 90); sun.target.position.set(head.x, 0, head.z);
   Snd.listener.x = head.x; Snd.listener.z = head.z; Snd.listener.yaw = camYaw;
@@ -1075,12 +1172,12 @@ function show(id) { for (const o of OVS) $(o).classList.toggle('hidden', o !== i
 function hideAll() { for (const o of OVS) $(o).classList.add('hidden'); }
 const clock = new THREE.Clock();
 function startPlay() { hideAll(); $('hud').classList.remove('hidden'); G.state = 'play'; clock.getDelta(); onResize(); }
-function quiet() { Snd.sirenAt(false); Snd.engineSet(false); Snd.screechSet(0); Snd.bellOff(); I.action = I.sprint = I.fire = false; I.jx = I.jy = 0; joyId = lookId = null; ui.joy.classList.remove('on'); }
+function quiet() { closeEmotes(); if (G.player) { G.player.ads = false; } $('xhair').classList.add('hidden'); Snd.sirenAt(false); Snd.engineSet(false); Snd.screechSet(0); Snd.bellOff(); I.action = I.sprint = I.fire = false; I.jx = I.jy = 0; joyId = lookId = null; ui.joy.classList.remove('on'); }
 function openPause() {
   G.state = 'pause'; quiet(); flushCloud(false);
   const st = S().stats;
   $('pStats').innerHTML = 'سرقت ' + st.heists + ' مرة · كسبت ' + fmt(st.earned) + ' · سرقت ' + st.cars + ' عربية · اتقبض عليك ' + st.busted + ' مرة';
-  syncToggles(); show('pause'); $('pMis').classList.toggle('on', claimable());
+  syncToggles(); show('pause'); $('pMis').classList.toggle('on', claimable()); $('pPass').classList.toggle('on', passClaimable());
 }
 function openShop() { G.state = 'shop'; quiet(); renderShop(); show('shop'); }
 function renderShop() {
@@ -1433,7 +1530,8 @@ G.hooks = {
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
-  recoil: (k) => { camPitch = clamp(camPitch + k, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2); },
+  recoil: (k) => { const p = G.player, m = (p.ads ? 0.55 : 1) * (p.crouch ? 0.7 : 1); camPitch = clamp(camPitch + k * m, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2 * m); camYaw += rr(-1, 1) * k * 0.25 * m; xBloom = Math.min(26, xBloom + 9); },
+  dmgNum,
   hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; if (kind === 'kill') toast('وقّعته!', 'good'); else if (kind === 'crit') toast('في الراس!', 'good'); },
 };
 
@@ -1478,7 +1576,7 @@ const sizeUpd = slider('sSize', 0.7, 1.5, () => S().btnScale || 1, (v) => { S().
 function openSettings(from) { setBackTo = from; G.state = 'settings'; quiet(); syncToggles(); show('settings'); sensUpd(); sizeUpd(); }
 
 // ---------------------------------------------------------------- moveable, resizable controls
-const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bWeapon', 'bReload', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
+const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bAim', 'bJump', 'bCrouch', 'bWeapon', 'bReload', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
 let laySel = null, layDrag = null;
 const hudEl = $('hud');
 function applyLayout() {
@@ -1805,9 +1903,24 @@ function renderStore() {
     r.append(icon, d, bt); L.append(r);
   };
   const gi = (t) => { const e = document.createElement('div'); e.className = 'gi'; e.textContent = t; return e; };
+  $('passTop').classList.toggle('hidden', stTab !== 'pass');
+  if (stTab === 'pass') { renderPass(); return; }
+  if (stTab === 'emo') {
+    const om = emoteOfMonth();
+    $('stHint').textContent = 'الرقصات بتظهر في زرار 😊 تحت. رقصة الشهر (' + om.name + ') بنص التمن لحد آخر الشهر.';
+    const own = P.emotes || [];
+    for (const E of EMOTES) {
+      const have = E.free || own.includes(E.id), c = E.gems ? emotePrice(E) : 0, half = E === om;
+      const desc = have ? (E.free ? 'مجانية' : 'بتاعتك') : E.pass ? 'بتيجي من باس الشهر بس' : (half ? 'عرض الشهر: بدل ◆ ' + E.gems : 'السعر ◆ ' + c);
+      row(gi(EMO_IC[E.id] || '★'), E.name, desc, have ? 'جرّبها' : E.pass ? 'الباس' : '◆ ' + c, !have && (E.pass ? false : P.gems < c), (have ? 'tryE:' : E.pass ? 'toPass:' : 'buyE:') + E.id, half && !have);
+      if (half && !have) L.lastElementChild.querySelector('button').classList.remove('alt');
+    }
+    return;
+  }
   if (stTab === 'wear') {
     $('stHint').textContent = 'اللبس بيبان على شخصيتك في اللعبة. اشتريه مرة والبسه وقت ما تحب.';
     for (const f of OUTFITS) {
+      if (f.pass && !P.outfits.includes(f.id)) continue; // pass outfits show up once you own them
       const c = document.createElement('canvas'); c.width = 92; c.height = 140; drawFit(c, f);
       const own = P.outfits.includes(f.id), worn = P.outfit === f.id, lock = P.lv < (f.lv || 1);
       const price = f.gems ? '◆ ' + f.gems : fmt(f.cash || 0);
@@ -1825,6 +1938,25 @@ function renderStore() {
     for (const k of GEM_PACKS) row(gi('◆'), k.gems + ' جوهرة', k.tag || '', k.price, false, 'gem:' + k.gems);
   }
 }
+function renderPass() {
+  const P = pass(), t = passTier(), pp = pg(), m = MONTHS[+P.s.slice(5) - 1];
+  const inT = t >= PASS_TIERS ? PASS_PTS : P.pts - t * PASS_PTS;
+  $('passTop').innerHTML = `<div class="pt1"><div><b>باس شهر ${m}</b><br><small>باقي ${passDaysLeft()} يوم · كل XP بتاخده بيطلّعك في الباس</small></div>`
+    + (P.prem ? '<span style="font-weight:900;color:#ffe6a8">المميز ✓</span>' : `<button data-a="ppbuy" ${pp.gems >= PASS_PRICE ? '' : 'disabled'}>افتح المميز ◆ ${PASS_PRICE}</button>`)
+    + `</div><div class="ptBar"><i style="width:${(inT / PASS_PTS) * 100}%"></i></div><small>المستوى ${t} / ${PASS_TIERS} · ${t >= PASS_TIERS ? 'خلّصت الباس!' : inT + ' / ' + PASS_PTS + ' للمستوى الجاي'}</small>`;
+  $('stHint').textContent = 'المسار المجاني لكل الناس، والمميز فيه لبس ورقصات مش موجودة في المتجر. الباس بيتجدد أول كل شهر.';
+  const L = $('stList'); L.innerHTML = '<div class="prow head"><span></span><span>مجاني</span><span>مميز ★</span></div>';
+  const cell = (prem, i) => {
+    const r = passReward(prem, i), got = (prem ? P.gotP : P.got).includes(i), can = i <= t && !got && (!prem || P.prem);
+    const lock = i > t || (prem && !P.prem);
+    return `<div class="pcell${prem ? ' prem' : ''}${lock && !got ? ' lock' : ''}"><span>${rewardText(r)}</span>${got ? '<span class="ok">✓ استلمت</span>' : can ? `<button data-a="${prem ? 'pp' : 'pc'}:${i}">استلم</button>` : ''}</div>`;
+  };
+  let h = '';
+  for (let i = 1; i <= PASS_TIERS; i++) h += `<div class="prow${i <= t ? ' reach' : ''}"><em>${i}</em>${cell(false, i)}${cell(true, i)}</div>`;
+  L.insertAdjacentHTML('beforeend', h);
+}
+$('passTop').addEventListener('click', (e) => { const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return; if (buyPassPrem()) { Snd.cash(); toast('فتحت الباس المميز! استلم جوايزك', 'money'); persist(); flushCloud(true); renderStore(); } });
+click('pPass', () => { stTab = 'pass'; openStore('pause'); });
 $('stTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; Snd.click(); stTab = b.dataset.t; renderStore(); });
 $('stList').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
@@ -1833,6 +1965,10 @@ $('stList').addEventListener('click', (e) => {
   if (a === 'buyF') { if (buyOutfit(id)) { pg().outfit = id; dressPlayer(id); Snd.cash(); toast('اشتريت ' + OUTFITS.find((x) => x.id === id).name + ' ولبسته', 'money'); } }
   if (a === 'pack') { const k = PACKS.find((x) => x.id === id); if (buyPack(id)) { Snd.cash(); toast('اشتريت ' + k.name, 'money'); if (k.give.outfit) { pg().outfit = k.give.outfit; dressPlayer(k.give.outfit); } } }
   if (a === 'gem') { toast('الدفع لسه مش متفعّل، قريباً', 'bad'); return; }
+  if (a === 'buyE') { if (buyEmote(id)) { Snd.cash(); toast('اشتريت رقصة ' + emoteById(id).name + '! لاقيها في زرار 😊', 'money'); } }
+  if (a === 'tryE') { backTo(stBack); if (G.state !== 'play') { toast('ادخل اللعبة وجرّبها من زرار 😊'); return; } playEmote(id); return; }
+  if (a === 'toPass') { stTab = 'pass'; }
+  if (a === 'pc' || a === 'pp') { const r = claimPass(a === 'pp', +id); if (r) { Snd.coin(); toast('استلمت: ' + rewardText(r), 'money'); if (r.outfit) { pg().outfit = r.outfit; dressPlayer(r.outfit); } } }
   Snd.click(); persist(); flushCloud(true); renderStore();
 });
 click('stBack', () => backTo(stBack));
@@ -1860,7 +1996,7 @@ function frame() {
     updateLights(); updatePosts(dt); checkRedLight(dt);
     if (p.car) { driveM += Math.abs(p.car.fwd) * dt; if (driveM >= 100) { driveM -= 100; pEv('drive', 100); } }
     if (G.area === 'lands') { syncHome(); updateLands(home()); } else updateHQ(dt);
-    updateInteract(dt); updatePlayerGun(dt); updateCops(dt); updateGang(dt);
+    updateInteract(dt); updatePlayerGun(dt); updateAimHud(dt); updateCops(dt); updateGang(dt);
     // gang HQ business income: per game hour (25 s)
     if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
     p.regenT = (p.regenT || 0) - dt;

@@ -1,5 +1,6 @@
 // Levels (XP), missions (main chain + 3 daily), outfits and the store.
 import { G } from './core.js';
+import { EMOTES } from './emotes.js';
 const S = () => G.save;
 export const hooks = { onLevel: null, onMission: null, onXP: null };
 
@@ -10,7 +11,7 @@ export const pg = () => S().pg;
 export const boostOn = () => pg().boost > Date.now();
 export function gainXP(n) {
   const p = pg(); n = Math.round(n * (boostOn() ? 2 : 1)); if (n <= 0) return 0;
-  p.xp += n;
+  p.xp += n; addPassPts(n);
   while (p.lv < MAX_LV && p.xp >= xpNeed(p.lv)) {
     p.xp -= xpNeed(p.lv); p.lv++;
     const cash = 400 * p.lv; S().cash += cash; p.gems += 10;
@@ -120,6 +121,11 @@ export const OUTFITS = [
   { id: 'camo', name: 'عسكري', cash: 40000, lv: 10, o: { shirt: '#5a6a3a', jacket: '#4a5a32', pants: '#5a5a3a', shoes: '#2a2218', belt: '#2a2218', cap: '#4a5a32', pattern: 'plaid' } },
   { id: 'gold', name: 'الزعيم الدهبي', gems: 60, lv: 5, o: { shirt: '#1c1c1c', jacket: '#b8902e', pants: '#1c1c1c', shoes: '#121212', necklace: '#e7c35a', watch: true, belt: '#e7c35a' } },
   { id: 'neon', name: 'نيون', gems: 120, lv: 8, o: { shirt: '#e85aa8', jacket: '#1d8a8a', pants: '#24212e', shoes: '#f2f2f2', stripe: '#e85aa8', logo: '#3dff8a' } },
+  // only from the monthly pass
+  { id: 'pstreet', name: 'شارع الباس', pass: true, o: { shirt: '#ffb020', jacket: '#20232c', pants: '#2b2b33', shoes: '#ffb020', cap: '#ffb020', stripe: '#ffb020' } },
+  { id: 'pboss', name: 'زعيم الباس', pass: true, o: { shirt: '#0f0f14', jacket: '#7a1020', pants: '#0f0f14', shoes: '#121212', necklace: '#e7c35a', watch: true, belt: '#e7c35a', collar: true } },
+  { id: 'pneon', name: 'نيون الليل', pass: true, o: { shirt: '#1de0ff', jacket: '#3d1d7a', pants: '#14121c', shoes: '#1de0ff', stripe: '#ff3dd2', logo: '#1de0ff', cap: '#3d1d7a' } },
+  { id: 'plegend', name: 'الأسطورة', pass: true, o: { shirt: '#f2e3b0', jacket: '#d4a62a', pants: '#f2f2f2', shoes: '#d4a62a', necklace: '#ffffff', watch: true, belt: '#ffffff', cap: '#d4a62a' } },
   { id: 'king', name: 'ملك الليل', gems: 250, lv: 12, o: { shirt: '#111111', jacket: '#3a1d5a', pants: '#111111', shoes: '#121212', cap: '#3a1d5a', necklace: '#e7c35a', watch: true, belt: '#e7c35a' } },
 ];
 export function outfitOpts(id) { const f = OUTFITS.find((x) => x.id === id) || OUTFITS[0]; return Object.assign({}, PLAYER_BASE, f.o); }
@@ -151,7 +157,64 @@ export function buyPack(id) {
 }
 export function buyOutfit(id) {
   const p = pg(), f = OUTFITS.find((x) => x.id === id);
-  if (!f || p.outfits.includes(id) || p.lv < (f.lv || 1)) return false;
+  if (!f || f.pass || p.outfits.includes(id) || p.lv < (f.lv || 1)) return false;
   if (f.gems) { if (p.gems < f.gems) return false; p.gems -= f.gems; } else { if (S().cash < (f.cash || 0)) return false; S().cash -= f.cash || 0; }
   p.outfits.push(id); return true;
 }
+
+// ------------------------------------------------ emotes bought with gems (one each month at half price)
+const monthKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+export function emoteOfMonth() {
+  const shop = EMOTES.filter((e) => e.gems); let h = 0; for (const ch of monthKey()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return shop[h % shop.length];
+}
+export const emotePrice = (E) => (E === emoteOfMonth() ? Math.round(E.gems / 2) : E.gems);
+export function buyEmote(id) {
+  const p = pg(), E = EMOTES.find((e) => e.id === id); p.emotes = p.emotes || [];
+  if (!E || !E.gems || p.emotes.includes(id)) return false;
+  const c = emotePrice(E); if (p.gems < c) return false;
+  p.gems -= c; p.emotes.push(id); return true;
+}
+
+// ------------------------------------------------ the monthly pass: 30 tiers, a free track and a premium one
+// points come with every XP you earn; everything starts again on the 1st of each month
+export const PASS_TIERS = 30, PASS_PTS = 400, PASS_PRICE = 450;
+export const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+export function pass() {
+  const p = pg(), k = monthKey();
+  if (!p.pass || p.pass.s !== k) p.pass = { s: k, pts: 0, prem: false, got: [], gotP: [] };
+  return p.pass;
+}
+function addPassPts(n) { const P = pass(); P.pts = Math.min(PASS_TIERS * PASS_PTS, P.pts + Math.round(n / (boostOn() ? 2 : 1))); }
+export const passTier = () => Math.min(PASS_TIERS, Math.floor(pass().pts / PASS_PTS));
+export function passDaysLeft() { const d = new Date(), e = new Date(d.getFullYear(), d.getMonth() + 1, 1); return Math.max(1, Math.ceil((e - d) / 86400000)); }
+const PREM = { 1: { outfit: 'pboss' }, 5: { emote: 'magic' }, 10: { gems: 40 }, 12: { outfit: 'pneon' }, 15: { emote: 'spin' }, 20: { gems: 60 }, 25: { emote: 'king' }, 30: { outfit: 'plegend', gems: 100 } };
+export function passReward(prem, i) {
+  if (prem) return PREM[i] || (i % 2 ? { cash: 3000 + i * 600 } : { gems: 8 });
+  if (i % 10 === 0) return { gems: 15 };
+  if (i === 15) return { outfit: 'pstreet' };
+  if (i === 5 || i === 25) return { boost: 30 };
+  return { cash: 1000 + i * 250 };
+}
+export function rewardText(r) {
+  const out = [];
+  if (r.cash) out.push('$' + r.cash.toLocaleString('en'));
+  if (r.gems) out.push('◆ ' + r.gems);
+  if (r.boost) out.push('XP ×2 ' + r.boost + ' دقيقة');
+  if (r.outfit) out.push('لبس: ' + (OUTFITS.find((x) => x.id === r.outfit) || {}).name);
+  if (r.emote) out.push('رقصة: ' + (EMOTES.find((x) => x.id === r.emote) || {}).name);
+  return out.join(' + ');
+}
+export function claimPass(prem, i) {
+  const P = pass(), p = pg(), list = prem ? P.gotP : P.got;
+  if (i < 1 || i > passTier() || list.includes(i) || (prem && !P.prem)) return null;
+  const r = passReward(prem, i); list.push(i);
+  if (r.cash) S().cash += r.cash;
+  if (r.gems) p.gems += r.gems;
+  if (r.boost) p.boost = Math.max(Date.now(), p.boost) + r.boost * 60000;
+  if (r.outfit && !p.outfits.includes(r.outfit)) p.outfits.push(r.outfit);
+  if (r.emote) { p.emotes = p.emotes || []; if (!p.emotes.includes(r.emote)) p.emotes.push(r.emote); }
+  return r;
+}
+export function buyPassPrem() { const P = pass(), p = pg(); if (P.prem || p.gems < PASS_PRICE) return false; p.gems -= PASS_PRICE; P.prem = true; return true; }
+export const passClaimable = () => { const P = pass(), t = passTier(); for (let i = 1; i <= t; i++) { if (!P.got.includes(i)) return true; if (P.prem && !P.gotP.includes(i)) return true; } return false; };

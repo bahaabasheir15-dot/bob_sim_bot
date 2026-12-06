@@ -45,6 +45,11 @@ export const ICONS = {
   car: S('<path d="M3.5 15.5v-3.5l2-5.2c.3-.8 1-1.3 1.9-1.3h9.2c.9 0 1.6.5 1.9 1.3l2 5.2v3.5z"/><path d="M3.5 12h17"/><circle cx="7.5" cy="16.5" r="1.8" fill="#000"/><circle cx="16.5" cy="16.5" r="1.8" fill="#000"/>'),
   plus: S('<path d="M12 5v14M5 12h14"/>', 'stroke-width="3"'),
   minus: S('<path d="M5 12h14"/>', 'stroke-width="3"'),
+  scope: S('<circle cx="12" cy="12" r="6.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.3" fill="#000"/>'),
+  jump: S('<circle cx="12" cy="4.3" r="2.2" fill="#000" stroke="none"/><path d="M12 7.5v6.5M12 9.5l-4.5-2.5M12 9.5l4.5-2.5M12 14l-3.5 3 1 3.5M12 14l3.5 3-1 3.5"/><path d="M4 21.5h4M16 21.5h4" stroke-width="1.6"/>'),
+  crouch: S('<circle cx="13" cy="5" r="2.2" fill="#000" stroke="none"/><path d="M12.5 8.5l-3 5 4 1.8-1.5 5.2M9.5 13.5l-3.5 2 .5 4.5M12.5 8.5l4 2.5 2.5-1"/>'),
+  smile: S('<circle cx="12" cy="12" r="9"/><path d="M8 14.5a5 5 0 0 0 8 0"/><circle cx="9" cy="9.8" r="1.1" fill="#000" stroke="none"/><circle cx="15" cy="9.8" r="1.1" fill="#000" stroke="none"/>'),
+  pass: S('<path d="M4 4h16v6.5a2 2 0 0 0 0 3V20H4v-6.5a2 2 0 0 0 0-3z"/><path d="M12 7.5l1.3 2.7 3 .4-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.4z" fill="#000" stroke-width="1.2"/>'),
   target: S('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="#000"/>'),
 };
 

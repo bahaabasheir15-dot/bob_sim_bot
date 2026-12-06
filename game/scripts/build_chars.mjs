@@ -70,7 +70,8 @@ async function hair() {
 // animations: the clips the game uses, as compact int16 keyframes (no fingers, no scale, rotations + pelvis position)
 // format: { name: { d: duration, t: [[bone, 'q'|'p', base64 int16 values, base64 uint16 frame numbers (30 fps)]] } }
 const CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Pistol_Idle_Loop', 'Pistol_Aim_Neutral', 'Pistol_Shoot', 'Pistol_Reload',
-  'Punch_Cross', 'Punch_Jab', 'Hit_Chest', 'Death01', 'Driving_Loop', 'Interact', 'PickUp_Table', 'Idle_Talking_Loop', 'Spell_Simple_Idle_Loop', 'Crouch_Idle_Loop', 'Sitting_Idle_Loop', 'Roll'];
+  'Punch_Cross', 'Punch_Jab', 'Hit_Chest', 'Death01', 'Driving_Loop', 'Interact', 'PickUp_Table', 'Idle_Talking_Loop', 'Spell_Simple_Idle_Loop', 'Crouch_Idle_Loop', 'Sitting_Idle_Loop', 'Roll',
+  'Dance_Loop', 'Jump_Start', 'Jump_Loop', 'Jump_Land', 'Crouch_Fwd_Loop', 'Hit_Head', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Sitting_Talking_Loop', 'Sword_Idle', 'Spell_Simple_Shoot'];
 async function anims() {
   const doc = await io.read(UAL);
   const out = {};

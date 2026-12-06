@@ -1,5 +1,6 @@
 // People: player body, civilians, police on foot.
 import * as THREE from 'three';
+import { emoteById, emoteOverlay } from './emotes.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
 import { mat, canvasTex } from './world.js';
@@ -149,18 +150,22 @@ function animChar(h, speed, dt, aim) {
   const d = G.player ? Math.hypot(h.g.position.x - G.player.pos.x, h.g.position.z - G.player.pos.z) : 0;
   // the clip that should play over the legs, if any
   const armed = h.handR.children.some((x) => x.visible);
-  let want = null;
+  let want = null, spdK = 1;
+  const E = h.em && h.down <= 0 ? emoteById(h.em.id) : null;
   if (h.down > 0) { h.down -= dt; want = 'Death01'; }
   else if (h.poseClip) want = h.poseClip;
+  else if (E && E.clip !== 'Idle_Loop') { want = E.clip; spdK = E.speed || 1; } // Idle_Loop is the legs' own idle action: overlay only
   else if (speed < 0.3) want = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null;
-  h.poseClip = null;
+  const over = !!h.poseClip; h.poseClip = null;
+  if (want && !c.clips[want]) want = null;
   if (want && !h.sp[want]) {
     const a = c.mixer.clipAction(c.clips[want]); if (a) {
-      const once = want === 'Death01';
+      const once = want === 'Death01' || want === 'Jump_Land';
       a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = 1; a.play();
       h.sp[want] = { a, w: 0 };
     }
   }
+  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : spdK;
   let ws = 0;
   for (const [n, e] of Object.entries(h.sp)) {
     e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : 0.25), 0, 1);
@@ -185,8 +190,9 @@ function animChar(h, speed, dt, aim) {
   // far people move their joints less often
   h.far += dt;
   const every = d > 70 ? 0.2 : d > 35 ? 0.066 : 0;
-  h.aimW = clamp(h.aimW + (aim && h.down <= 0 && speed >= 0.3 ? dt : -dt) * 8, 0, 1);
-  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); }
+  h.aimW = clamp(h.aimW + (aim && h.down <= 0 && (speed >= 0.3 || over) ? dt : -dt) * 8, 0, 1);
+  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); }
+  else if (E) h.em.t += dt;
   // a footstep at each half of the cycle
   if (h.down > 0 || speed <= 0.6) return false;
   return Math.floor(ph0 * 2) !== Math.floor(h.ph * 2) || h.ph < ph0;

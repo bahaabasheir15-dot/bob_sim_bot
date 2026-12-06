@@ -106,7 +106,7 @@ export function startReload() {
 export function updatePlayerGun(dt) {
   const p = G.player, I = G.input;
   p.fireCd -= dt; p.aimT = Math.max(0, p.aimT - dt); copHitCd -= dt;
-  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && p.weapon === k;
+  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && !p.h.em && p.weapon === k;
   if (p.reloadT > 0) {
     p.reloadT -= dt;
     if (p.reloadK !== p.weapon) p.reloadT = 0;
@@ -153,14 +153,20 @@ export function updatePlayerGun(dt) {
   Snd.gun(p.weapon, p.pos.x, p.pos.z);
   scare(p.pos.x, p.pos.z, 40);
   if (G.hooks.mpShot) G.hooks.mpShot(p.weapon, mx, my, mz, dx, dz, W.range);
+  // stance: aiming down the sights and crouching steady the gun, jumping and running spoil it
+  const mv = Math.hypot(p.vel.x, p.vel.z);
+  const accK = (p.ads ? 1.25 : 1) * (p.crouch ? 1.12 : 1) * (p.air ? 0.55 : 1) * (!p.ads && mv > 5.5 ? 0.85 : 1);
+  const headP = W.pellets === 1 ? (p.ads ? 0.32 : 0.12) + (p.crouch ? 0.06 : 0) : 0;
   for (let k = 0; k < W.pellets; k++) {
-    const hitP = tg ? W.acc * (1 - (tg.d / W.range) * 0.45) : 0;
+    const hitP = tg ? Math.min(0.97, W.acc * accK * (1 - (tg.d / W.range) * (p.ads ? 0.25 : 0.45))) : 0;
     if (tg && R() < hitP) {
       tracer(mx, my, mz, tg.x, 1.3, tg.z);
       hitAny = true;
       // a clean head hit now and then does double damage
-      const head = W.pellets === 1 && R() < 0.15; if (head) crit = true;
-      if (tg.isCop) { hurtCop(tg.obj, W.dmg * (head ? 2 : 1) * (W.pellets > 1 ? 1 - tg.d / (W.range * 1.4) : 1)); if (copHitCd <= 0) { copHitCd = 4; G.hooks.crime(Math.min(5, Math.max(3, G.wanted + 1)), 'ضربت نار على البوليس!', true); } }
+      const head = R() < headP; if (head) crit = true;
+      const dmg = W.dmg * (head ? 2 : 1) * (W.pellets > 1 ? 1 - tg.d / (W.range * 1.4) : 1);
+      if (G.hooks.dmgNum) G.hooks.dmgNum(tg.x, head ? 2.0 : 1.5, tg.z, dmg, head);
+      if (tg.isCop) { hurtCop(tg.obj, dmg); if (copHitCd <= 0) { copHitCd = 4; G.hooks.crime(Math.min(5, Math.max(3, G.wanted + 1)), 'ضربت نار على البوليس!', true); } }
       else { knock(tg.obj.h, 5); tg.obj.flee = 9; G.hooks.crime(Math.max(2, G.wanted), 'ضربت نار على مواطن!'); }
       Snd.hit(tg.x, tg.z);
       emit(tg.x, 1.3, tg.z, { color: 0xc8b8a0, size: 0.35, life: 0.4, grow: 2, opacity: 0.6 });

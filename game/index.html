@@ -110,6 +110,34 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #hitm.on{animation:hm .28s ease-out}#hitm.crit:before,#hitm.crit:after{background:#ffc83d}#hitm.kill:before,#hitm.kill:after{background:#ff3d52}
 #hitm.kill{animation:hm .5s ease-out}
 @keyframes hm{0%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(.9)}}
+#bAim{right:256px;bottom:84px;width:56px;height:56px;background:#2e2b3f;border:2px solid rgba(127,224,255,.6);font-size:11px}
+#bAim.on{background:#1d6a8a;border-color:#7fe0ff}
+#bJump{right:6px;bottom:196px;width:62px;height:62px;background:#2b2550;border:2px solid rgba(255,255,255,.3)}
+#bCrouch{right:84px;bottom:180px;width:56px;height:56px;background:#2b2550;border:2px solid rgba(255,255,255,.3);font-size:11px}
+#bCrouch.on{background:#6a4bc4;border-color:#c9b6ff}
+#xhair{position:absolute;left:50%;top:44%;width:0;height:0;--sp:10px;pointer-events:none}
+#xhair i{position:absolute;background:#fff;box-shadow:0 0 2px rgba(0,0,0,.9);border-radius:1px;transition:transform .06s}
+#xhair i:nth-child(1){width:2px;height:8px;left:-1px;top:calc(-8px - var(--sp))}
+#xhair i:nth-child(2){width:2px;height:8px;left:-1px;top:var(--sp)}
+#xhair i:nth-child(3){height:2px;width:8px;top:-1px;left:calc(-8px - var(--sp))}
+#xhair i:nth-child(4){height:2px;width:8px;top:-1px;left:var(--sp)}
+#xhair b{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000}
+#xhair.lock i,#xhair.lock b{background:#ff3d52}
+#xhair.ads i{background:#7fe0ff}
+#dmgNums{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#dmgNums span{position:absolute;font:900 18px Cairo,Tahoma;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.8);transform:translate(-50%,-50%);white-space:nowrap;direction:ltr}
+#dmgNums span.crit{color:#ffc83d;font-size:23px}#dmgNums span.crit::after{content:' ☠';font-size:15px}
+#emoBtn{position:absolute;bottom:calc(16px + var(--sb));left:calc(172px + var(--sl));width:44px;height:44px;border-radius:12px;border:2px solid rgba(255,200,61,.6);background:rgba(20,18,42,.8);color:var(--gold);pointer-events:auto!important;display:grid;place-items:center}
+#emoBtn::before{width:26px;height:26px;margin:0}
+#emoWheel{position:absolute;inset:0;pointer-events:auto!important;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,.25),rgba(0,0,0,.55));z-index:5}
+#emoRing{position:absolute;left:50%;top:50%;width:0;height:0}
+#emoRing button{position:absolute;width:74px;height:74px;margin:-37px 0 0 -37px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,18,42,.88);color:#fff;font:800 11px Cairo,Tahoma;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;text-align:center;padding:4px}
+#emoRing button em{font-style:normal;font-size:22px;line-height:1}
+#emoRing button.lock{opacity:.45}#emoRing button.lock::after{content:'🔒';position:absolute;top:-4px;left:-2px;font-size:14px}
+#emoRing button:not(.lock):active,#emoRing button:not(.lock):hover{border-color:var(--gold);background:rgba(60,48,10,.9)}
+#emoX{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,77,94,.3);color:#fff;display:grid;place-items:center}
+#emoX::before{width:22px;height:22px;margin:0}
+#emoName{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);font:700 13px Cairo,Tahoma;color:#fff;background:rgba(0,0,0,.5);padding:4px 12px;border-radius:10px}
 #bReload{right:214px;bottom:6px;width:58px;height:58px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:24px}
 #bReload.on{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #bNitro{right:104px;bottom:104px;width:66px;height:66px;font-size:13px;background:#1d5e8e;border:2px solid rgba(120,200,255,.6);overflow:hidden}
@@ -191,6 +219,17 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 .xpbig{position:relative;height:22px;border-radius:11px;background:rgba(255,255,255,.12);overflow:hidden;direction:ltr;margin-top:8px}
 .xpbig i{display:block;height:100%;background:linear-gradient(90deg,#7a4ac8,#b98cff)}.xpbig span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900}
 .tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;margin-top:10px}
+.tabs3.t5{grid-template-columns:repeat(5,1fr);gap:3px}.tabs3.t5 button{font-size:12px;padding:0 2px}
+#passTop{margin-top:10px;padding:10px 12px;border-radius:14px;background:linear-gradient(120deg,#3a1d5a,#7a1020 60%,#b8902e);border:1px solid rgba(255,200,61,.5)}
+#passTop .pt1{display:flex;justify-content:space-between;align-items:center;gap:8px}#passTop b{font-size:17px}#passTop small{color:#ffe6a8;font-size:12px}
+#passTop .ptBar{height:10px;border-radius:6px;background:rgba(0,0,0,.35);margin:8px 0 6px;overflow:hidden}#passTop .ptBar i{display:block;height:100%;background:linear-gradient(90deg,#ffc83d,#fff2b8)}
+#passTop button{border-radius:10px;padding:7px 12px;font-weight:900;background:var(--gold);color:#1b1400}#passTop button:disabled{opacity:.5}
+.prow{display:grid;grid-template-columns:44px 1fr 1fr;gap:6px;align-items:stretch;margin:6px 0}
+.prow>em{font-style:normal;display:grid;place-items:center;font:900 15px Cairo,Tahoma;border-radius:10px;background:rgba(255,255,255,.08)}.prow.reach>em{background:var(--gold);color:#1b1400}
+.pcell{border-radius:10px;padding:6px 8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:4px;font-size:12px;min-height:54px}
+.pcell.prem{background:rgba(184,144,46,.14);border-color:rgba(255,200,61,.35)}.pcell.lock{opacity:.55}
+.pcell button{align-self:flex-start;border-radius:8px;padding:3px 10px;font-weight:900;font-size:12px;background:var(--gold);color:#1b1400}.pcell .ok{color:#4fd47f;font-weight:900}
+.prow.head{font:800 12px Cairo,Tahoma;color:var(--sand)}.prow.head>span{text-align:center}
 .tabs3 button{min-height:40px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:15px}.tabs3 button.on{background:var(--gold);color:#1b1400}
 .srow{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:8px 0;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
 .srow.on{border-color:var(--gold);background:rgba(255,200,61,.1)}
@@ -421,6 +460,9 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
     <button class="rb" id="bSprint" data-ic="run">جري</button>
     <button class="rb" id="bMask" data-ic="mask">قناع</button>
     <button class="rb hidden" id="bFire" data-ic="aim">نار</button>
+    <button class="rb hidden" id="bAim" data-ic="scope">تنشين</button>
+    <button class="rb" id="bJump" data-ic="jump">نط</button>
+    <button class="rb" id="bCrouch" data-ic="crouch">وطّي</button>
     <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
     <button class="rb hidden" id="bReload" data-ic="reload"></button>
     <button class="rb hidden" id="bNitro" data-ic="flame">نيترو<i><b id="nitroBar"></b></i></button>
@@ -431,6 +473,10 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="steer"><button class="rb hidden" id="bLeft" data-ic="left"></button><button class="rb hidden" id="bRight" data-ic="right"></button></div>
   <canvas id="crack" class="hidden" width="420" height="420"></canvas>
   <div id="hitm"></div>
+  <div id="xhair" class="hidden"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="dmgNums"></div>
+  <button id="emoBtn" data-ic="smile" aria-label="رقصات"></button>
+  <div id="emoWheel" class="hidden"><div id="emoRing"></div><button id="emoX" data-ic="close" aria-label="قفل"></button><div id="emoName"></div></div>
   <div id="flash"></div>
 </div>
 
@@ -508,6 +554,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <p id="pStats"></p>
   <button class="bigbtn" id="pResume" data-ic="play">كمّل</button>
   <div class="row2"><button class="bigbtn alt dotb" id="pMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="pStore" data-ic="bag">المتجر</button></div>
+  <button class="bigbtn alt dotb" id="pPass" data-ic="pass" style="background:linear-gradient(120deg,#3a1d5a,#7a1020)">باس الشهر<i></i></button>
   <div class="row2"><button class="bigbtn alt" id="pSound" data-ic="sound">الصوت: شغال</button><button class="bigbtn alt" id="pSet" data-ic="gear">الإعدادات</button></div>
   <div class="row2"><button class="bigbtn alt" id="pHelp" data-ic="help">إزاي تلعب</button><button class="bigbtn alt" id="pMenu" data-ic="home">القائمة</button></div>
   <button class="bigbtn alt" id="pMoney" data-ic="cash" style="background:#2f8a4a">فلوس للتجربة +$1,000,000</button>
@@ -584,7 +631,8 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 
 <div id="store" class="ov side hidden"><div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2>المتجر</h2><div class="stTop"><span id="stCash">$0</span><span id="stGems">◆ 0</span></div></div>
-  <div class="tabs3" id="stTabs"><button data-t="wear" class="on">لبس</button><button data-t="packs">باكيجات</button><button data-t="gems">جواهر ◆</button></div>
+  <div class="tabs3 t5" id="stTabs"><button data-t="pass">باس الشهر</button><button data-t="wear" class="on">لبس</button><button data-t="emo">رقصات</button><button data-t="packs">باكيجات</button><button data-t="gems">جواهر ◆</button></div>
+  <div id="passTop" class="hidden"></div>
   <p class="hint" id="stHint"></p>
   <div id="stList"></div>
   <button class="bigbtn" id="stBack">رجوع</button>
