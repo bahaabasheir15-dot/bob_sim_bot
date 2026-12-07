@@ -61,7 +61,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
-    sc_block_leg=0, limit_atr_after_sl=0.0, day_keep_pct=0.0, day_keep_mult=0.5,
+    sc_block_leg=0, limit_atr_after_sl=0.0, sc_vs_x1=0, day_keep_pct=0.0, day_keep_mult=0.5,
     use_dch=False, dc_n=20, dc_atr_k=3.0, dc_risk_pct=0.25, dc_max_minlot_risk=2.0, dc_both=True, dc_no_x1=False,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
@@ -1871,6 +1871,12 @@ class Sim:
             legs = [x for x in self.pos if x.tag == 'R']
             if any((x.buy == (d == 1)) or P['block_leg_dir'] == 2 for x in legs):
                 return
+        if P['sc_vs_x1'] > 0:
+            # 1: no scalp against an open X1; 2: only when that X1 is already at break-even (a real trend)
+            for x in self.pos:
+                if x.tag == 'X1' and x.buy != (d == 1):
+                    if P['sc_vs_x1'] == 1 or ((x.sl - x.op) * (1 if x.buy else -1) >= 0):
+                        return
         if P['block_adv_atr'] > 0:
             for x in self.pos:
                 if x.tag in ('S1', 'S4', 'S5', 'S6') and x.buy == (d == 1):
