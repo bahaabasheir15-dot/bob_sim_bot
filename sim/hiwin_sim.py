@@ -62,6 +62,7 @@ DEFAULTS = dict(
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_block_leg=0, limit_atr_after_sl=0.0, sc_vs_x1=0, s6_asia=(0, 0), s6_asia_mult=0.5, day_keep_pct=0.0, day_keep_mult=0.5,
+    use_lnf=False, lnf_min_d1=1.0, lnf_entry_min=1260, lnf_close_min=1380, lnf_tp=0.2, lnf_sl=0.5, lnf_risk_pct=0.25, lnf_max_minlot_risk=2.0,
     use_dch=False, dc_n=20, dc_atr_k=3.0, dc_risk_pct=0.25, dc_max_minlot_risk=2.0, dc_both=True, dc_no_x1=False,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
@@ -633,6 +634,8 @@ class Sim:
             self.manage_wkr(bid, ask, t)
         if P['use_dch']:
             self.manage_dch(bid, ask, t)
+        if P['use_lnf']:
+            self.manage_lnf(bid, ask, t)
         if self.pos:
             # ---- emergency
             if P['emergency_float_pct'] > 0:
@@ -656,7 +659,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -761,7 +764,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -950,7 +953,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1281,6 +1284,39 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_lnf(self, bid, ask, t):
+        """ENGINE LF: late-NY fade. At lnf_entry_min, if today moved >= lnf_min_d1 x D1 ATR from the open,
+        fade it; target lnf_tp x D1 ATR, stop lnf_sl x D1 ATR, close at lnf_close_min."""
+        P = self.p
+        day = t // 86400
+        mod = (t % 86400) // 60
+        for x in list(self.pos):
+            if x.tag == 'LF' and (mod >= P['lnf_close_min'] or x.t_open // 86400 != day):
+                self.close_pos(x, bid if x.buy else ask, t, 'lf_time')
+        if getattr(self, 'lf_day', -1) == day or mod < P['lnf_entry_min'] or mod >= P['lnf_entry_min'] + 10:
+            return
+        self.lf_day = day
+        if self.locked or (day + 3) % 7 >= 5:
+            return
+        j = int(np.searchsorted(self.d1t, t, side='right') - 1)
+        if j < 2 or self.d1t[j] // 86400 != day:
+            return
+        a = self.d1atr[j - 1]
+        mv = bid - self.d1o[j]
+        if a <= 0 or abs(mv) < P['lnf_min_d1'] * a:
+            return
+        d = -1 if mv > 0 else 1
+        entry = ask if d == 1 else bid
+        sld = a * P['lnf_sl']
+        eq = self.equity(bid, ask)
+        lot = eq * P['lnf_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['lnf_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('LF', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * a * P['lnf_tp'], 2), t, sld)
 
     def manage_dch(self, bid, ask, t):
         """ENGINE DC: daily Donchian trend. Yesterday's D1 close beyond the prior dc_n-day high/low -> enter at
