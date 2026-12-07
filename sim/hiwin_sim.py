@@ -61,7 +61,7 @@ DEFAULTS = dict(
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
-    sc_block_leg=0, limit_atr_after_sl=0.0, sc_vs_x1=0, day_keep_pct=0.0, day_keep_mult=0.5,
+    sc_block_leg=0, limit_atr_after_sl=0.0, sc_vs_x1=0, s6_asia=(0, 0), s6_asia_mult=0.5, day_keep_pct=0.0, day_keep_mult=0.5,
     use_dch=False, dc_n=20, dc_atr_k=3.0, dc_risk_pct=0.25, dc_max_minlot_risk=2.0, dc_both=True, dc_no_x1=False,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
@@ -726,7 +726,8 @@ class Sim:
                 self.manage_rescue(bid, ask, t)
         # ---- pendings
         if self.pend:
-            shut = self.locked or self.is_holiday(t) or not self.in_window(t)
+            hh = (int(t) % 86400) // 3600
+            shut = self.locked or self.is_holiday(t) or not (self.in_window(t) or P['s6_asia'][0] <= hh < P['s6_asia'][1])
             for o in list(self.pend):
                 if shut or t - o.t_setup >= max(1, P['limit_wait_bars']) * self.bs:
                     self.pend.remove(o)
@@ -912,7 +913,8 @@ class Sim:
             self.check_trend(bid, ask, t)
         sig_t = int(self.b5['t'][k - 1])
         sh = dt.datetime.utcfromtimestamp(sig_t).hour
-        if sh < P['start_hour'] or sh > P['end_hour']:
+        asia = P['s6_asia'][0] <= sh < P['s6_asia'][1]
+        if (sh < P['start_hour'] or sh > P['end_hour']) and not asia:
             return
         now = dt.datetime.utcfromtimestamp(t)
         if P['friday_filter'] and now.weekday() == 4 and now.hour >= P['friday_stop_hour']:
@@ -969,6 +971,19 @@ class Sim:
             mm = nd.hour * 60 + nd.minute
             if news and P['news_block'][0] <= mm < P['news_block'][1]:
                 return
+        if asia:
+            # Asian-hours S6 only: velocity exhaustion fade at reduced lot
+            nb = P['s6_bars']
+            vel = (c5[k - 1] - c5[k - 1 - nb]) / a
+            mid = (h5[k - 1] + l5[k - 1]) / 2.0
+            d = -1 if (vel >= P['s6_vel'] and c5[k - 1] < mid) else 1 if (vel <= -P['s6_vel'] and c5[k - 1] > mid) else 0
+            if d != 0:
+                self._asia_open = True
+                try:
+                    self.open_trade(d, 'S6', bid, ask, t, a)
+                finally:
+                    self._asia_open = False
+            return
         tr = self.trend(k)
         d, tag = 0, ''
         nospike = not self.spike_now(k)
@@ -1897,6 +1912,8 @@ class Sim:
         lot = self.calc_lot(px, sld, bid, ask)
         if P['wk_keep_pct'] > 0 and lot > 0 and self.balance - self.wk_start >= self.wk_start * P['wk_keep_pct'] / 100.0:
             lot = max(0.01, math.floor(lot * P['wk_keep_mult'] / 0.01 + 1e-9) * 0.01)   # week already up X%: smaller scalps
+        if getattr(self, '_asia_open', False) and lot > 0:
+            lot = max(0.01, math.floor(lot * P['s6_asia_mult'] / 0.01 + 1e-9) * 0.01)
         if P['day_keep_pct'] > 0 and lot > 0 and self.balance - self.day_start >= self.day_start * P['day_keep_pct'] / 100.0:
             lot = max(0.01, math.floor(lot * P['day_keep_mult'] / 0.01 + 1e-9) * 0.01)   # day already up X%: smaller scalps
         if lot <= 0:
