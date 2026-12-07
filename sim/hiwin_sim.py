@@ -86,7 +86,7 @@ DEFAULTS = dict(
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
     pr_cap_pct=0.0,
-    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0,
+    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
@@ -1793,7 +1793,15 @@ class Sim:
         P = self.p
         for x in list(self.pos):
             if x.tag == 'TP' and t - x.t_open >= P['tp_hold_h'] * 3600:
-                self.close_pos(x, bid if x.buy else ask, t, 'tp_time')
+                px = bid if x.buy else ask
+                if P['tp_loss_hold_h'] > 0 and not getattr(x, 'tp_held', False) and ((px - x.op) if x.buy else (x.op - px)) < 0:
+                    x.tp_held = True
+                    r = abs(x.op - x.sl)
+                    x.tp = round(x.op + (1 if x.buy else -1) * P['tp_loss_tp_r'] * r, 2)
+                    continue
+                if getattr(x, 'tp_held', False) and t - x.t_open < (P['tp_hold_h'] + P['tp_loss_hold_h']) * 3600:
+                    continue
+                self.close_pos(x, px, t, 'tp_time')
         if self.locked or any(x.tag == 'TP' for x in self.pos):
             return
         j = np.searchsorted(self.h1t, t, side='right') - 2
