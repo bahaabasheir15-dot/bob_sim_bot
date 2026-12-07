@@ -62,6 +62,7 @@ DEFAULTS = dict(
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
     sc_block_leg=0, limit_atr_after_sl=0.0, sc_vs_x1=0, s6_asia=(0, 0), s6_asia_mult=0.5, day_keep_pct=0.0, day_keep_mult=0.5,
+    use_nyb=False, nyb_from=930, nyb_to=1020, nyb_last=1200, nyb_close=1260, nyb_sl=1.75, nyb_tp=1.0, nyb_risk_pct=0.25, nyb_max_minlot_risk=2.0, nyb_need_no_l1=True,
     use_lnf=False, lnf_min_d1=1.0, lnf_entry_min=1260, lnf_close_min=1380, lnf_tp=0.2, lnf_sl=0.5, lnf_risk_pct=0.25, lnf_max_minlot_risk=2.0,
     use_dch=False, dc_n=20, dc_atr_k=3.0, dc_risk_pct=0.25, dc_max_minlot_risk=2.0, dc_both=True, dc_no_x1=False,
     use_wkr=False, wk_end_h=16, wk_sl=0.5, wk_tp=1.0, wk_close_h=20, wk_last_wd=3, wk_risk_pct=0.25, wk_max_minlot_risk=2.0, wk_buf=0.0, wk_one=False,
@@ -636,6 +637,8 @@ class Sim:
             self.manage_dch(bid, ask, t)
         if P['use_lnf']:
             self.manage_lnf(bid, ask, t)
+        if P['use_nyb']:
+            self.manage_nyb(bid, ask, t)
         if self.pos:
             # ---- emergency
             if P['emergency_float_pct'] > 0:
@@ -659,7 +662,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -764,7 +767,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -953,7 +956,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1284,6 +1287,43 @@ class Sim:
                     ns = round(x.op + d * x.op * P['sw_be_lock_pct'] / 100.0, 2)
                     if (ns - x.sl) * d > 0:
                         x.sl = ns
+
+    def manage_nyb(self, bid, ask, t):
+        """ENGINE NB: New York opening range (nyb_from..nyb_to server minutes) breakout until nyb_last,
+        L1-style stop/target in range units, close at nyb_close; optionally only on days L1 did not trade."""
+        P = self.p
+        day = t // 86400
+        mod = (t % 86400) // 60
+        for x in list(self.pos):
+            if x.tag == 'NB' and (mod >= P['nyb_close'] or x.t_open // 86400 != day):
+                self.close_pos(x, bid if x.buy else ask, t, 'nb_time')
+        st = getattr(self, 'nb_st', None)
+        if st is None or st[0] != day:
+            st = self.nb_st = [day, -1e18, 1e18, False]
+        if P['nyb_from'] <= mod < P['nyb_to']:
+            st[1] = max(st[1], bid); st[2] = min(st[2], bid)
+            return
+        if st[3] or mod < P['nyb_to'] or mod >= P['nyb_last'] or not st[1] > st[2]:
+            return
+        if self.locked or (day + 3) % 7 >= 5:
+            return
+        if P['nyb_need_no_l1'] and self.ldn_day is not None and self.ldn_day // 86400 == day:
+            return
+        rg = st[1] - st[2]
+        d = 1 if ask >= st[1] else -1 if bid <= st[2] else 0
+        if d == 0:
+            return
+        st[3] = True
+        entry = ask if d == 1 else bid
+        sld = rg * P['nyb_sl']
+        eq = self.equity(bid, ask)
+        lot = eq * P['nyb_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        if lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['nyb_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('NB', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * rg * P['nyb_tp'], 2), t, sld)
 
     def manage_lnf(self, bid, ask, t):
         """ENGINE LF: late-NY fade. At lnf_entry_min, if today moved >= lnf_min_d1 x D1 ATR from the open,
