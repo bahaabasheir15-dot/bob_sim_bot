@@ -63,5 +63,5 @@ acc2k_final, acc2k_dd, note).
 
 Added 2026-12-07 (queue empty; ideas from hours where v46.2 does NOT trade):
 20. REJECTED (2026-12-07, vs V462: total lower in all 5 windows (14,679-15,065 vs 15,197), 2024/2025 lower, DD up to 542; win % up (66.5 -> 67-68%) but Asian fades lose big without rescue legs) — Asian-hours S6: the S6 velocity-exhaustion fade (4 M5 candles >= 2.5 ATR, close back past the middle) also from 02:00 to 07:00 server, at 0.5x lot (the scalper is off then; only N1 and the AF range run).
-21. TODO — Late-NY fade 21:00-23:00 server (no engine trades then): fade a >= 1 D1-ATR day move in the last 2 hours with a small target (0.2 ATR) and a time exit at 23:00.
+21. IN PROGRESS (2026-12-07 12:25 UTC, baseline V462) — Late-NY fade 21:00-23:00 server (no engine trades then): fade a >= 1 D1-ATR day move in the last 2 hours with a small target (0.2 ATR) and a time exit at 23:00.
 22. TODO — London breakout second session: a NY-range (15:30-17:00) breakout 17:00-20:00 with the L1 rules (stop 1.75 range, target 1 range, close 21:00), only on days L1 did not trade.
