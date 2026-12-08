@@ -86,7 +86,7 @@ DEFAULTS = dict(
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
     pr_cap_pct=0.0,
-    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0,
+    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0, tp_be_r=0.0, tp_be_lock_r=0.1,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
     deposit=5000.0,
@@ -1798,6 +1798,13 @@ class Sim:
         closed after tp_hold_h hours. One TP trade at a time."""
         P = self.p
         for x in list(self.pos):
+            if x.tag == 'TP' and P['tp_be_r'] > 0 and not getattr(x, 'tp_be', False):
+                # track C 14: after +tp_be_r x risk, stop to entry + tp_be_lock_r x risk
+                r0 = abs(x.tp - x.op) / P['tp_rr']
+                mv = (bid - x.op) if x.buy else (x.op - ask)
+                if mv >= P['tp_be_r'] * r0:
+                    x.tp_be = True
+                    x.sl = round(x.op + (1 if x.buy else -1) * P['tp_be_lock_r'] * r0, 2)
             if x.tag == 'TP' and t - x.t_open >= P['tp_hold_h'] * 3600:
                 px = bid if x.buy else ask
                 if P['tp_loss_hold_h'] > 0 and not getattr(x, 'tp_held', False) and ((px - x.op) if x.buy else (x.op - px)) < 0:
