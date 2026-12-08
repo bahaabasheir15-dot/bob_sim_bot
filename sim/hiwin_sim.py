@@ -90,7 +90,7 @@ DEFAULTS = dict(
     pr_cap_pct=0.0,
     use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0, tp_be_r=0.0, tp_be_lock_r=0.1,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
-    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0,
+    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0, mt_loss_hold_h=0.0,
     deposit=5000.0,
 )
 
@@ -1818,6 +1818,12 @@ class Sim:
         P = self.p
         for x in list(self.pos):
             if x.tag == 'MT' and t - x.t_open >= P['mt_hold_h'] * 3600:
+                if P['mt_loss_hold_h'] > 0 and not getattr(x, 'mt_held', False) and bid < x.op:
+                    x.mt_held = True            # track A 14: losing at the exit -> target = entry, wait longer
+                    x.tp = x.op
+                    continue
+                if getattr(x, 'mt_held', False) and t - x.t_open < (P['mt_hold_h'] + P['mt_loss_hold_h']) * 3600:
+                    continue
                 self.close_pos(x, bid, t, 'mt_exit')
         mod = (t % 86400) // 60
         day = t // 86400
