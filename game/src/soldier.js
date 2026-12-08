@@ -6,27 +6,32 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
-let TPL = null, RIG = null, loading = null;
-export function loadSoldier() {
-  if (!loading) {
+// the models: Mixamo Soldier (with its own Idle/Walk/Run) and a Ready Player Me avatar (no clips: always follows)
+const MODELS = { soldier: 'soldier/soldier.json', rpm: 'rpm/rpm.json' };
+const LIB = {};
+export function loadSoldier(kind = 'soldier') {
+  const L = LIB[kind] || (LIB[kind] = { kind, tpl: null, rig: null, loading: null });
+  if (!L.loading) {
     // one file: the .glb as base64 next to the baked rig (made by build.sh)
-    loading = fetch('soldier/soldier.json').then((r) => r.json())
+    L.loading = fetch(MODELS[kind]).then((r) => r.json())
       .then(async (j) => { const b = atob(j.glb), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return [await new GLTFLoader().parseAsync(u.buffer, ''), j.rig]; })
-      .then(([g, r]) => { TPL = g; RIG = r; RIG.Mq = {}; for (const [b, q] of Object.entries(r.M)) RIG.Mq[b] = new THREE.Quaternion(...q); })
-      .catch((e) => { console.warn('soldier not loaded', e); });
+      .then(([g, r]) => { r.Mq = {}; for (const [b, q] of Object.entries(r.M)) r.Mq[b] = new THREE.Quaternion(...q); L.tpl = g; L.rig = r; })
+      .catch((e) => { console.warn(kind + ' not loaded', e); });
   }
-  return loading;
+  return L.loading;
 }
 
-// put the soldier on a person (h from makeHuman); it shows up as soon as the file has loaded
-export function wearSoldier(h) {
-  h.wantSol = true;
-  if (TPL) build(h); else loadSoldier().then(() => { if (h.wantSol && !h.sol && TPL) build(h); });
+// put the model on a person (h from makeHuman); it shows up as soon as the file has loaded
+export function wearSoldier(h, kind = 'soldier') {
+  h.wantSol = kind;
+  const L = LIB[kind];
+  if (L && L.tpl) build(h, L); else loadSoldier(kind).then(() => { const M = LIB[kind]; if (h.wantSol === kind && !h.sol && M.tpl) build(h, M); });
 }
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
-function build(h) {
+function build(h, L) {
   const c = h.char; if (!c) return;
+  const TPL = L.tpl, RIG = L.rig;
   const root = SkeletonUtils.clone(TPL.scene), bones = {};
   root.traverse((o) => {
     if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o;
@@ -44,8 +49,14 @@ function build(h) {
   const hipsBind = h.body.worldToLocal(bones.Hips.getWorldPosition(new THREE.Vector3()));
   // the mannequin stays (it is the one that is animated) but is not drawn: skin, eyes and hair
   c.root.traverse((o) => { if (o.isSkinnedMesh || (o.isMesh && o.parent && o.parent.isBone)) o.visible = false; });
-  // the cap or mask on the head would not fit over the helmet
-  if (h.head) h.head.visible = false;
+  // the cap or mask: none over the soldier's helmet; on a bare head they go on the model's own head
+  let headGrip = null;
+  if (h.head && L.kind === 'soldier') h.head.visible = false;
+  else if (h.head && bones.Head) {
+    headGrip = new THREE.Group(); headGrip.quaternion.copy(RIG.Mq.Head).invert();
+    headGrip.scale.setScalar(c.bones.Head.getWorldScale(_v).x / bones.Head.getWorldScale(_w).x);
+    bones.Head.add(headGrip); headGrip.add(h.head);
+  }
   // whatever the right hand holds goes to the soldier's hand, turned so it sits as it did in the mannequin's hand
   const grip = new THREE.Group(); grip.quaternion.copy(RIG.Mq.hand_r).invert();
   grip.scale.setScalar(c.bones.hand_r.getWorldScale(_v).x / bones.RightHand.getWorldScale(_w).x);
@@ -56,14 +67,14 @@ function build(h) {
   order.sort((a, b) => depth(bones[RIG.map[a]]) - depth(bones[RIG.map[b]]));
   const mixer = new THREE.AnimationMixer(root), act = {};
   for (const clip of TPL.animations) act[clip.name] = mixer.clipAction(clip);
-  h.sol = { root, box, bones, mixer, act, cur: null, w: 1, s, order, pelvisBind, hipsBind, grip };
+  h.sol = { RIG, root, box, bones, mixer, act, cur: null, w: 1, s, order, pelvisBind, hipsBind, grip, headGrip };
 }
 
 // called every frame after the mannequin has been posed
 export function updateSoldier(h, speed, dt) {
   const S = h.sol; if (!S) return;
   // walking about with nothing else going on: the soldier's own clips; anything else: follow the mannequin
-  S.w = Math.min(1, Math.max(0, S.w + (h.natOk ? -dt : dt) / 0.3));
+  S.w = Math.min(1, Math.max(0, S.w + (h.natOk && S.act.Walk ? -dt : dt) / 0.3)); // a model without its own clips always follows
   if (S.w < 1) {
     const k = speed / S.s;
     const name = speed < 0.3 ? 'Idle' : speed < 3.2 ? 'Walk' : 'Run';
@@ -80,7 +91,7 @@ export function updateSoldier(h, speed, dt) {
 }
 
 function follow(h, S, w) {
-  const c = h.char;
+  const c = h.char, RIG = S.RIG;
   // hips: the mannequin's hip motion, from its own rest place to the soldier's
   c.bones.pelvis.getWorldPosition(_v); h.body.worldToLocal(_v).sub(S.pelvisBind).add(S.hipsBind);
   h.body.localToWorld(_v); S.bones.Hips.parent.worldToLocal(_v);
@@ -101,5 +112,5 @@ export function removeSoldier(h) {
   h.wantSol = false; const S = h.sol; if (!S) return;
   h.char.bones.hand_r.add(h.handR); h.body.remove(S.box); h.sol = null;
   h.char.root.traverse((o) => { if (o.isSkinnedMesh || (o.isMesh && o.parent && o.parent.isBone)) o.visible = true; });
-  if (h.head) h.head.visible = true;
+  if (h.head) { h.head.visible = true; if (S.headGrip) h.char.bones.Head.add(h.head); }
 }

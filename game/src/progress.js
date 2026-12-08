@@ -121,7 +121,8 @@ export const OUTFITS = [
   { id: 'camo', name: 'عسكري', cash: 40000, lv: 10, o: { shirt: '#5a6a3a', jacket: '#4a5a32', pants: '#5a5a3a', shoes: '#2a2218', belt: '#2a2218', cap: '#4a5a32', pattern: 'plaid' } },
   { id: 'gold', name: 'الزعيم الدهبي', gems: 60, lv: 5, o: { shirt: '#1c1c1c', jacket: '#b8902e', pants: '#1c1c1c', shoes: '#121212', necklace: '#e7c35a', watch: true, belt: '#e7c35a' } },
   { id: 'neon', name: 'نيون', gems: 120, lv: 8, o: { shirt: '#e85aa8', jacket: '#1d8a8a', pants: '#24212e', shoes: '#f2f2f2', stripe: '#e85aa8', logo: '#3dff8a' } },
-  { id: 'soldier', name: 'الجندي', cash: 0, lv: 1, o: { soldier: true, shirt: '#3a3f46', pants: '#2c3036', shoes: '#1a1a1a' } },
+  { id: 'rpm', name: 'بنت واقعية', cash: 0, lv: 1, o: { model: 'rpm', shirt: '#cfe3c8', pants: '#1c1c1c', shoes: '#d8c7a8' } },
+  { id: 'soldier', name: 'الجندي', cash: 0, lv: 1, o: { model: 'soldier', shirt: '#3a3f46', pants: '#2c3036', shoes: '#1a1a1a' } },
   // only from the monthly pass
   { id: 'pstreet', name: 'شارع الباس', pass: true, o: { shirt: '#ffb020', jacket: '#20232c', pants: '#2b2b33', shoes: '#ffb020', cap: '#ffb020', stripe: '#ffb020' } },
   { id: 'pboss', name: 'زعيم الباس', pass: true, o: { shirt: '#0f0f14', jacket: '#7a1020', pants: '#0f0f14', shoes: '#121212', necklace: '#e7c35a', watch: true, belt: '#e7c35a', collar: true } },

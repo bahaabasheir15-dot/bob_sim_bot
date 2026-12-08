@@ -106,7 +106,7 @@ function makeCharHuman(o) {
   if (o.badge) { const bd = new THREE.Mesh(GEO.box, mat(o.badge, { metalness: 0.6, roughness: 0.4 })); bd.scale.set(0.06, 0.07, 0.02); bd.position.set(-0.09, 0.17, 0.13); spine.add(bd); }
   const h = { g, body, char: c, mesh: c.mesh, bones: c.bones, spine, head, handR: hand, elbowR: hand, elbowL: hand, armL: dummy(), armR: dummy(), legL: dummy(), legR: dummy(), kneeL: dummy(), kneeR: dummy(),
     phase: R() * TAU, robe: !!(o.robe || o.skirt), down: 0, stepT: 0, aimW: 0, poseClip: null, far: 0 };
-  if (o.soldier) wearSoldier(h);
+  if (o.model) wearSoldier(h, o.model);
   return h;
 }
 // named poses for people standing still or busy (old procedural people bend their arms instead)

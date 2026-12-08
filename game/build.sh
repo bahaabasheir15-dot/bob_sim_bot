@@ -6,6 +6,9 @@ npx esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfil
 cp index.html dist/index.html
 mkdir -p dist/city && rm -f dist/city/kit.bin && cp assets/city/kit.json assets/city/kit.jpg dist/city/
 mkdir -p dist/chars && cp assets/chars/chars.json dist/chars/
-mkdir -p dist/soldier && node -e "const f=require('fs');f.writeFileSync('dist/soldier/soldier.json',JSON.stringify({glb:f.readFileSync('assets/soldier/Soldier.glb').toString('base64'),rig:JSON.parse(f.readFileSync('assets/soldier/rig.json'))}))"
+for m in soldier rpm; do mkdir -p dist/$m; done
+pack() { node -e "const f=require('fs');f.writeFileSync(process.argv[3],JSON.stringify({glb:f.readFileSync(process.argv[1]).toString('base64'),rig:JSON.parse(f.readFileSync(process.argv[2]))}))" "$1" "$2" "$3"; }
+pack assets/soldier/Soldier.glb assets/soldier/rig.json dist/soldier/soldier.json
+pack assets/rpm/avatar.glb assets/rpm/rig.json dist/rpm/rpm.json
 mkdir -p dist/props && cp assets/props/props.json dist/props/
 for w in 800 900; do for s in arabic latin; do cp node_modules/@fontsource/cairo/files/cairo-$s-$w-normal.woff2 dist/fonts/cairo-$s-$w.woff2; done; done
