@@ -15,3 +15,7 @@ volatility-regime model, ML trade filter, profit-lock floor (cut 2025/26), alloc
 11. REJECTED (2026-12-05, vs V461: almost no effect - 5 fewer legs in 4 years; 682/1,557/4,616/8,225 = 15,080 vs 15,049, 2024/2025 lower, DD 391 -> 395; max_positions 1 for comparison: 14,114 DD 459) — No new scalp original while a rescued group (an open recovery leg R) exists: fewer stacked losing baskets on runaway days.
 12. REJECTED (2026-12-06, vs V462: $2k 1,359,560 -> 1,202,443-1,270,667 (1/1.5/2%), 2024-2026 lower, DD 14.2 -> 12.2% but worst month -4.4 -> -6.5%; $5k 2,050,923 -> 1,947,000) — Day profit lock: once today's closed P/L >= +1.5% of the day's start balance, the rest of the day's scalps use half lot (keep a good day good).
 13. REJECTED (2026-12-07, vs V462: every year lower in both versions - always 667/1,564/4,616/8,210 = 15,057, only when X1 at break-even 15,042; DD 378 -> 380) — No new scalp against an open X1 trend trade (X1 long open -> no scalp sells, and the reverse).
+14. IN PROGRESS (2026-12-08 00:50 UTC, baseline V462) — Stacking guard: while a rescued scalp basket (recovery leg R open) is open in one direction, new X1/P1/AF/L1/N1/MT trades in the SAME direction are skipped (or 0.5x lot). Sim `stk_mult`, `stk_tags`.
+15. TODO — Night N1 at 0.5x lot when yesterday moved >= 3% (extreme days reverse more often) — check every year.
+16. TODO — X1 at 0.5x risk when the opposite X1 is already open (both levels broken = range whipsaw).
+17. TODO — L1 skipped when the Asian range is > 1.5x its 20-day median (wide range = stop 1.75 ranges too far).
