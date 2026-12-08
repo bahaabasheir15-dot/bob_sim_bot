@@ -68,6 +68,6 @@ Added 2026-12-07 (queue empty; ideas from hours where v46.2 does NOT trade):
    UPDATE 2026-12-07 (main session): MT5 tester $5,000 of v46.3 = +0.7% only vs v46.2, 2025 lower, X3 itself negative 2023/2024 per 0.01 (log 106) -> v46.3 REJECTED. Item 20 is now LOW priority (only worth it if a min-lot guard makes X3 positive every year on its own).
 
 Added 2026-12-08 (queue would be empty after 20b):
-23. TODO — H4 inside-bar breakout: an H4 candle fully inside the previous one (mother bar); stop order at the mother high/low +-0.1 ATR, stop = other side of the mother bar, target 2R, valid 2 H4 candles, risk 0.15%. Different from daily NR7 (rejected): intraday, mother-bar stop.
+23. IN PROGRESS (2026-12-08 12:25 UTC, baseline V462) — H4 inside-bar breakout: an H4 candle fully inside the previous one (mother bar); stop order at the mother high/low +-0.1 ATR, stop = other side of the mother bar, target 2R, valid 2 H4 candles, risk 0.15%. Different from daily NR7 (rejected): intraday, mother-bar stop.
 24. TODO — H1 impulse continuation: an H1 candle >= 2.5 H1-ATR that closes in its outer 20% -> enter next H1 open in its direction, stop at the candle middle, target 1.5x the stop, close after 6 h (S6 fades M5 runs; this follows H1 impulses - check they do not cancel).
 25. TODO — H1 volatility squeeze: Bollinger(20,2) width at its lowest of 100 H1 bars -> stop orders at the 20-bar high/low, stop = squeeze middle, target 2R, cancel after 8 h, risk 0.15%.
