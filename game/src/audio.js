@@ -85,7 +85,7 @@ export const Snd = {
     this.thump(x, z, 90, 0.05, run ? 0.12 : 0.06, 6);
   },
   gun(kind, x, z) {
-    const big = kind === 'shotgun', small = kind === 'smg';
+    const big = kind === 'shotgun' || kind === 'sniper', small = kind === 'smg' || kind === 'rifle';
     this.burst(x, z, { dur: big ? 0.35 : small ? 0.09 : 0.16, vol: big ? 1.0 : 0.75, type: 'lowpass', freq: big ? 2600 : 4200, f2: 400, ref: 26, wet: big ? 0.9 : 0.6 });
     this.burst(x, z, { dur: 0.03, vol: 0.6, type: 'highpass', freq: 3000, ref: 26 });
     this.thump(x, z, big ? 55 : 80, big ? 0.3 : 0.14, big ? 1 : 0.6, 26);

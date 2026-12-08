@@ -4,7 +4,7 @@ import { emoteById, emoteOverlay, turn } from './emotes.js';
 import { wearSoldier, updateSoldier } from './soldier.js';
 const _rq = new THREE.Quaternion();
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir } from './core.js';
+import { G, R, rr, ri, pick, persist, clamp, TAU, angLerp, damp, NB, HALF, ROAD, P, roadC, groundY, collide, los, NAV, GN, cellOf, bfs, fieldDir, WEAPONS } from './core.js';
 import { mat, canvasTex } from './world.js';
 import { Snd } from './audio.js';
 import { buildHuman } from './humans.js';
@@ -247,6 +247,7 @@ export function knock(h, secs = 3) { h.down = secs; }
 const GRIP = { pistol: [-0.066, -0.045], smg: [0.0, -0.045], shotgun: [-0.37, -0.07], rifle: [-0.15, -0.05] };
 const GUN_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
 export function makeGun(kind) {
+  if (kind === 'sniper' && hasProps('rifle')) { const g = makeGun('rifle'); g.children[0].scale.multiplyScalar(1.18); return g; }
   if (hasProps(kind)) {
     const g = new THREE.Group(), m = propModel(kind);
     m.quaternion.copy(GUN_Q);
@@ -279,7 +280,7 @@ export function makePlayer() {
   const bag = new THREE.Mesh(GEO.box, mat('#5b3a22', { roughness: 0.9 })); bag.scale.set(0.4, 0.42, 0.2); bag.position.set(0, 0.12, -0.24); bag.castShadow = true; bag.visible = false; h.spine.add(bag);
   const hood = new THREE.Mesh(GEO.scarf, mat('#20232c')); hood.userData.hood = true; hood.visible = !h.wantSol; hood.position.set(0, 0.33, -0.1); hood.scale.set(0.95, 0.55, 0.8); h.spine.add(hood);
   const guns = {};
-  for (const k of ['pistol', 'shotgun', 'smg']) { guns[k] = makeGun(k); holdInHand(h, guns[k]); }
+  for (const k of Object.keys(WEAPONS)) { guns[k] = makeGun(k); holdInHand(h, guns[k]); }
   G.scene.add(h.g);
   G.player = {
     h, mask: mk, bag, guns, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, masked: false, loot: 0, stamina: 100,

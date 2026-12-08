@@ -21,7 +21,7 @@ import { EMOTES, emoteById, clearEmote } from './emotes.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
 import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W } from './core.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W, HEALS } from './core.js';
 import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
@@ -165,6 +165,10 @@ function updateHUD(dt) {
   setW(ui.bagBar, 'bw', (p.loot / capNow()) * 100); setW(ui.stam, 'st', (p.stamina / maxStamina()) * 100);
   setW(ui.hp.firstElementChild, 'hp', p.hp); setW(ui.ar.firstElementChild, 'ar', s.armor);
   ui.hp.classList.toggle('low', p.hp < 35);
+  ui.hurt.classList.toggle('low', p.hp < 35 && !p.downed && !p.car);
+  if (!p.downed && last.dn) downBar(null); last.dn = p.downed;
+  const hn = s.heals.band + s.heals.kit; $('bHeal').classList.toggle('hidden', !!p.car || G.state !== 'play'); $('bHeal').classList.toggle('alt', hn === 0);
+  setText($('healN'), 'hn', s.heals.kit + ' ✚ ' + s.heals.band + ' 🩹');
   const P = pg(); setText($('lvB'), 'lv', 'Lv ' + P.lv); setW($('xpBar').firstElementChild, 'xp', P.lv >= MAX_LV ? 100 : (P.xp / xpNeed(P.lv)) * 100);
   setText($('gemT'), 'gem', '◆ ' + P.gems); $('xpBar').classList.toggle('boost', boostOn());
   msT -= dt; if (msT <= 0) { msT = 1; checkMissions(); $('msBtn').classList.toggle('on', claimable()); }
@@ -501,7 +505,7 @@ touchL.addEventListener('pointermove', (e) => {
     if (d > m) { dx *= m / d; dy *= m / d; }
     I.jx = dx / m; I.jy = dy / m; ui.knob.style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === lookId) {
-    const k = (S().sens || 1) * (G.player.ads ? 0.55 : 1);
+    const k = (S().sens || 1) * (G.player.ads ? (scoped() ? S().scopeSens || 0.35 : 0.55) : 1);
     camYaw -= (e.clientX - lookP[0]) * 0.0065 * k; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.004 * k * (S().invY ? -1 : 1), 0.02, 0.9);
     lookIdle = 1.3;
     lookP = [e.clientX, e.clientY];
@@ -526,6 +530,7 @@ holdBtn(ui.fire, () => { I.fire = true; }, () => { I.fire = false; });
 holdBtn(ui.mask, () => toggleMask(), () => {});
 holdBtn(ui.weapon, () => cycleWeapon(), () => {});
 holdBtn(ui.reload, () => startReload(), () => {});
+holdBtn($('bHeal'), () => startHeal(), () => {});
 holdBtn(ui.aim, () => toggleAds(), () => {});
 holdBtn(ui.jump, () => { I.jumpEdge = true; }, () => {});
 holdBtn(ui.crouch, () => toggleCrouch(), () => {});
@@ -550,6 +555,7 @@ addEventListener('keydown', (e) => {
   if (k === 'x' || k === 'control') toggleCrouch();
   if (k === 'z') toggleAds();
   if (k === 'g' || k === 'b') openEmotes();
+  if (k === 'h' || k === '4') startHeal();
   if (k === 'c') cycleWeapon();
   if (k === 'escape' || k === 'p') openPause();
   if (k === 'm') openBigMap();
@@ -618,9 +624,48 @@ function dmgNum(x, y, z, n, crit) {
   $('dmgNums').append(e); dmgList.push({ e, x: x + rr(-0.3, 0.3), y, z: z + rr(-0.3, 0.3), t: 0 });
   while (dmgList.length > 12) dmgList.shift().e.remove();
 }
+// looking through the sniper's scope
+function scoped() { const p = G.player; return !!(p.ads && p.weapon && WEAPONS[p.weapon].scope && !p.car); }
+// ---------------------------------------------------------------- healing (bandage / first aid kit)
+function startHeal() {
+  const p = G.player, s = S(); if (p.healT > 0 || p.car || p.downed || G.state !== 'play') return;
+  if (p.hp >= 100) { toast('صحتك كاملة'); return; }
+  const k = s.heals.kit > 0 && (p.hp < 70 || s.heals.band <= 0) ? 'kit' : s.heals.band > 0 ? 'band' : null;
+  if (!k) { toast('معاكش علاج! اشتري من السوق السودة أو لم علب الإسعاف الخضرا', 'bad'); return; }
+  stopEmote(); p.healK = k; p.healT = HEALS[k].time;
+}
+function stopHeal(msg) { const p = G.player; if (!(p.healT > 0)) return; p.healT = 0; $('healBar').classList.add('hidden'); $('bHeal').classList.remove('on'); if (msg) toast(msg); }
+function updateHeal(dt) {
+  const p = G.player;
+  if (!(p.healT > 0)) return;
+  if (p.car || p.downed || p.hidden) { stopHeal(); return; }
+  const H = HEALS[p.healK]; p.healT -= dt;
+  $('healBar').classList.remove('hidden'); $('bHeal').classList.add('on');
+  $('healBar').firstElementChild.textContent = 'بتعالج بـ' + H.name + ' ' + Math.max(0, p.healT).toFixed(1);
+  $('healBar').querySelector('i').style.width = ((1 - p.healT / H.time) * 100).toFixed(1) + '%';
+  if (p.healT <= 0) {
+    S().heals[p.healK]--; p.hp = Math.min(100, p.hp + H.hp); stopHeal(); toast('+' + H.hp + ' صحة', 'good'); Snd.coin(); persist();
+  }
+}
+// kill feed (top right) and where a shot that hit you came from
+function feed(who, weapon, head) {
+  const d = document.createElement('div');
+  d.innerHTML = 'انت <b>' + weapon + '</b> ← ' + who + (head ? ' <em>🎯 في الراس</em>' : '');
+  const f = $('kfeed'); f.prepend(d); while (f.children.length > 4) f.lastChild.remove();
+  setTimeout(() => d.remove(), 4600);
+}
+function dmgDir(x, z) {
+  const p = G.player, dx = x - p.pos.x, dz = z - p.pos.z;
+  const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+  const a = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz);
+  const e = document.createElement('i'); e.style.transform = 'rotate(' + a.toFixed(3) + 'rad)';
+  $('dmgDir').appendChild(e); setTimeout(() => e.remove(), 1300);
+}
 function updateAimHud(dt) {
   const p = G.player, armed = G.state === 'play' && p.weapon && !p.car && !p.hidden && !p.downed;
-  ui.xh.classList.toggle('hidden', !armed);
+  const sc = armed && scoped();
+  if (sc !== !!p.scoped) { p.scoped = sc; $('scope').classList.toggle('hidden', !sc); if (!p.hidden) p.h.g.visible = !sc; }
+  ui.xh.classList.toggle('hidden', !armed || sc);
   xBloom = Math.max(0, xBloom - dt * 40);
   if (armed) {
     const W = WEAPONS[p.weapon], mv = Math.hypot(p.vel.x, p.vel.z);
@@ -651,11 +696,12 @@ function updatePlayer(dt) {
   // emotes end as soon as you move, shoot, jump or aim
   const emE = p.h.em && emoteById(p.h.em.id);
   if (p.h.em && ((mag > 0.2 && !(emE && emE.move)) || I.fire || I.jumpEdge || p.ads || p.crouch || p.robTarget)) stopEmote();
-  p.sprinting = wantSprint && p.stamina > 1 && p.h.down <= 0;
+  p.sprinting = wantSprint && p.stamina > 1 && p.h.down <= 0 && !(p.healT > 0);
   if (p.sprinting) p.stamina = Math.max(0, p.stamina - 22 * dt);
   else p.stamina = Math.min(maxStamina(), p.stamina + (mag > 0.2 ? 10 : 18) * dt);
   let sp = 5.0 * (1 + 0.07 * S().up.speed) * (p.sprinting ? 1.6 : 1) * (1 - 0.12 * (p.loot / capNow()) - 0.15 * Math.min(1, itemsW(carry()) / capW()));
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
+  if (p.healT > 0) sp *= 0.45; // healing: you can only walk slowly
   if (p.weapon && I.fire) sp *= 0.6;
   if (p.crouch) sp *= 0.5; if (p.ads) sp *= 0.6;
   if (p.h.em && emE && emE.move) sp = Math.min(sp, p.sprinting ? 4.3 : 2.9); // with the ball at your feet: a jog
@@ -899,7 +945,7 @@ function playerDown() {
   const p = G.player;
   if (p.ride) mpUnride(true);
   if (p.car || (!G.gang.length && !guardsNear(p.pos.x, p.pos.z) && !mpCanRevive()) || G.wanted === 0) { endRun('busted', 'shot'); return; }
-  p.downed = true; p.downT = 0; p.h.down = 1e9; p.h.crawl = true; p.vel.set(0, 0, 0); stopRob(); stopEmote(); G.hostile = true;
+  stopHeal(); p.downed = true; p.downT = 0; p.h.down = 1e9; p.h.crawl = true; p.vel.set(0, 0, 0); stopRob(); stopEmote(); G.hostile = true;
   I.fire = false;
   toast(G.gang.length ? 'اتصبت! رجالتك بيحموك.. لو وقعوا هيقبضوا عليك' : guardsNear(p.pos.x, p.pos.z) ? 'اتصبت! حراس المقر بيحموك..' : 'اتصبت! استنى صاحبك يقوّمك', 'bad');
 }
@@ -919,9 +965,16 @@ function crawl(dt) {
   p.pc = undefined; p.h.g.position.copy(p.pos); p.h.g.rotation.y = p.yaw;
   animHuman(p.h, spd, dt);
 }
+function downBar(msg, frac) {
+  const b = $('downBar'); b.classList.toggle('hidden', !msg); if (!msg) return;
+  b.firstElementChild.textContent = msg; b.querySelector('i').style.width = (clamp(frac, 0, 1) * 100).toFixed(1) + '%';
+}
 function updateDowned(dt) {
   const p = G.player;
   crawl(dt);
+  { const helpers = G.gang.length || guardsNear(p.pos.x, p.pos.z);
+    if (helpers) downBar('واقع! رجالتك بيحموك ويقوّموك', Math.min(1, (p.downT || 0) / 2));
+    else downBar('واقع وبتنزف.. ازحف لصاحبك يقوّمك ' + Math.max(0, 45 - (p.downT || 0)).toFixed(0), 1 - (p.downT || 0) / 45); }
   const helpers = G.gang.length || guardsNear(p.pos.x, p.pos.z);
   if (!helpers && !mpCanRevive()) { endRun('busted', 'gangDown'); return; }
   if (!helpers) { p.downT = (p.downT || 0) + dt; if (p.downT > 45) endRun('busted', 'gangDown'); return; } // only the friend can help: wait for them
@@ -968,7 +1021,7 @@ function sellGoods(b) {
 }
 
 // ---------------------------------------------------------------- camera
-const ZOOM = { pistol: 14, smg: 16, shotgun: 10, rifle: 30 };
+const ZOOM = { pistol: 14, smg: 16, shotgun: 10, rifle: 22, sniper: 46 };
 const camTarget = new THREE.Vector3(), head = new THREE.Vector3(), lookAhead = new THREE.Vector3();
 let camRoll = 0, camDist = 7.5, bobT = 0, colD = 7.5, shoulder = 0;
 // dynamic camera: lags behind, looks ahead in the direction of motion, leans into turns, widens with speed
@@ -1229,7 +1282,7 @@ $('upList').addEventListener('click', (e) => {
   if (l >= u.costs.length || S().cash < u.costs[l]) return;
   S().cash -= u.costs[l]; S().up[u.id]++; if (S().tut <= 3) setTut(4); persist(); Snd.cash(); renderShop();
 });
-const GUN_DESC = { pistol: 'ضربة متوسطة ومظبوطة', shotgun: 'قوي جداً من قريب', smg: 'سريع جداً بس بيطيش' };
+const GUN_DESC = { pistol: 'ضربة متوسطة ومظبوطة', shotgun: 'قوي جداً من قريب', smg: 'سريع جداً بس بيطيش', rifle: 'أوتوماتيك وبيوصل لبعيد', sniper: 'بسكوب، طلقة واحدة توقّع من بعيد' };
 function openMarket() {
   if (G.wanted > 0) { toast('"امشي من هنا، البوليس وراك!"', 'bad'); return; }
   G.state = 'market'; quiet(); renderMarket(); show('market');
@@ -1246,6 +1299,7 @@ function renderMarket() {
   }
   rows.push('<div class="up"><div><h3>بضاعة × ' + GOODS.pack + '</h3><p>تتباع للزباين بـ ' + fmt(GOODS.sell[0]) + '–' + fmt(GOODS.sell[1]) + ' للواحدة · معاك ' + s.goods + ' / ' + GOODS.max + '</p></div><button data-m="goods"' + (s.cash < GOODS.price * GOODS.pack || s.goods + GOODS.pack > GOODS.max ? ' disabled' : '') + '>' + fmt(GOODS.price * GOODS.pack) + '</button></div>');
   for (const k of Object.keys(DRUGS)) if (s.prod[k] > 0) rows.push('<div class="up"><div><h3>بيع ' + DRUGS[k].name + ' جملة</h3><p>' + s.prod[k] + ' × ' + fmt(wholesale(k)) + ' · أرخص من القطاعي بس مرة واحدة ومن غير بوليس</p></div><button data-m="whole:' + k + '">' + fmt(s.prod[k] * wholesale(k)) + '</button></div>');
+  for (const [k, H] of Object.entries(HEALS)) rows.push('<div class="up"><div><h3>' + H.ic + ' ' + H.name + '</h3><p>+' + H.hp + ' صحة في ' + H.time + ' ثانية · معاك ' + s.heals[k] + '</p></div><button data-m="heal:' + k + '"' + (s.cash < H.price ? ' disabled' : '') + '>' + fmt(H.price) + '</button></div>');
   rows.push('<div class="up"><div><h3>درع واقي</h3><p>بيشيل جزء من الضرب · دلوقتي ' + Math.round(s.armor) + '%</p></div><button data-m="armor"' + (s.cash < ARMOR_PRICE || s.armor >= 100 ? ' disabled' : '') + '>' + fmt(ARMOR_PRICE) + '</button></div>');
   $('mkList').innerHTML = rows.join('');
 }
@@ -1255,6 +1309,7 @@ $('mkList').addEventListener('click', (e) => {
   if (what === 'gun') { const w = WEAPONS[k]; if (s.cash < w.price) return; s.cash -= w.price; s.guns[k] = true; s.ammo[k] += w.pack; G.player.weapon = k; EV('gun'); XP(20); }
   if (what === 'ammo') { const w = WEAPONS[k]; if (s.cash < w.packPrice) return; s.cash -= w.packPrice; s.ammo[k] += w.pack; }
   if (what === 'whole') { const n = s.prod[k], c = n * wholesale(k); if (n <= 0) return; s.prod[k] = 0; s.cash += c; s.stats.earned += c; EV('sell', n); EV('earn', c); XP(n); toast('المعلمة خدت ' + n + ' ' + DRUGS[k].name + ' بـ ' + fmt(c), 'money'); }
+  if (what === 'heal') { const H = HEALS[k]; if (s.cash < H.price) return; s.cash -= H.price; s.heals[k]++; }
   if (what === 'armor') { if (s.cash < ARMOR_PRICE) return; s.cash -= ARMOR_PRICE; s.armor = 100; }
   if (what === 'goods') { const c = GOODS.price * GOODS.pack; if (s.cash < c || s.goods + GOODS.pack > GOODS.max) return; s.cash -= c; s.goods += GOODS.pack; spawnBuyers(); toast('خد البضاعة وبيعها للزباين (العلامة البنفسجي)'); }
   persist(); Snd.reload(); Snd.cash(); renderMarket();
@@ -1387,6 +1442,8 @@ function syncToggles() {
   $('sStyle').textContent = 'زاوية الكاميرا: ' + (S().camStyle === 'top' ? 'من فوق' : 'ورا الكتف');
   $('sAuto').textContent = 'الكاميرا تلف ورايا: ' + (S().camAuto === false ? 'لأ' : 'أيوه');
   $('sShake').textContent = 'اهتزاز الكاميرا: ' + (S().shake === false ? 'مقفول' : 'شغال');
+  $('sAimH').textContent = 'مساعدة التنشين: ' + (S().aimHelp === false ? 'مقفولة' : 'شغالة');
+  $('sBlood').textContent = 'الدم: ' + (S().blood === false ? 'مخفي' : 'ظاهر');
 }
 function profName() { const P = getProfiles(); return (P.list.find((x) => x.id === P.cur) || P.list[0]).name; }
 function menuStats() {
@@ -1435,7 +1492,7 @@ function respawn() {
   const p = G.player;
   const home = S().base > 0 ? G.hqSpawn : G.safehouse;
   p.pos.set(home.x, 0.22, home.z + 1.5); p.vel.set(0, 0, 0); p.yaw = 0; camYaw = Math.PI; p.hidden = null;
-  G.policeETA = 0; G.hostile = false; G.copReinT = 0; G.pcReinT = 0; p.downed = false; p.h.down = 0;
+  G.policeETA = 0; G.hostile = false; G.copReinT = 0; G.pcReinT = 0; p.downed = false; p.h.down = 0; p.healT = 0; $('healBar').classList.add('hidden');
   for (const m of G.gang) { m.h.g.position.set(home.x + rr(-2, 2), 0.22, home.z + rr(1, 3)); m.h.down = 0; }
   p.masked = false; p.mask.visible = false; p.stamina = maxStamina(); p.hp = 100; p.h.down = 0; p.h.g.visible = true;
   G.wanted = 0; G.seenT = 0; last.w = -1;
@@ -1528,6 +1585,8 @@ click('sFar', () => { const v = S().camFar || 1; S().camFar = v < 0.95 ? 1 : v <
 click('sInv', () => { S().invY = !S().invY; persist(); syncToggles(); });
 click('sStyle', () => { S().camStyle = S().camStyle === 'top' ? 'tps' : 'top'; persist(); syncToggles(); });
 click('sAuto', () => { S().camAuto = S().camAuto === false; persist(); syncToggles(); });
+click('sAimH', () => { S().aimHelp = S().aimHelp === false; persist(); syncToggles(); });
+click('sBlood', () => { S().blood = S().blood === false; persist(); syncToggles(); });
 click('sShake', () => { S().shake = S().shake === false; persist(); syncToggles(); });
 click('sLayout', () => openLayout());
 click('prBack', () => openMenu());
@@ -1547,7 +1606,7 @@ click('pReset', () => show('confirm'));
 // test money (temporary, for trying everything)
 click('pMoney', () => { S().cash += 1000000; persist(); Snd.cash(); toast('+$1,000,000 للتجربة', 'money'); openPause(); });
 click('cNo', () => show('pause'));
-click('cYes', () => { const o = S(); G.save = defSave(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camStyle', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) G.save[k] = o[k]; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
+click('cYes', () => { const o = S(); G.save = defSave(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camStyle', 'camAuto', 'shake', 'btnScale', 'layout', 'drive', 'aimHelp', 'blood', 'scopeSens']) G.save[k] = o[k]; persist(); G.player.loot = 0; G.player.weapon = null; for (const t of G.targets) t.cd = 0; if (G.player.car) exitCar(); syncGang(); respawn(); openMenu(); });
 click('sBack', () => startPlay());
 click('mkBack', () => startPlay());
 click('bsBack', () => startPlay());
@@ -1561,13 +1620,13 @@ click('wOk', () => { respawn(); openWorld('خرجت من المستشفى. ال�
 
 G.hooks = {
   mpShot, setWaypoint, toast, mpShop, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpIsGuest: isGuest,
-  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke,
+  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke, feed, dmgDir, stopHeal,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
   recoil: (k) => { const p = G.player, m = (p.ads ? 0.55 : 1) * (p.crouch ? 0.7 : 1); camPitch = clamp(camPitch + k * m, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2 * m); camYaw += rr(-1, 1) * k * 0.25 * m; xBloom = Math.min(26, xBloom + 9); },
   dmgNum,
-  hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; if (kind === 'kill') toast('وقّعته!', 'good'); else if (kind === 'crit') toast('في الراس!', 'good'); },
+  hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; },
 };
 
 // marker beams fade out when the camera is close so they do not wash the screen
@@ -1606,12 +1665,13 @@ function slider(id, min, max, get, set, show) {
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   return upd;
 }
+const scopeUpd = slider('sScope', 0.1, 1, () => S().scopeSens || 0.35, (v) => { S().scopeSens = Math.round(v * 20) / 20; }, (v) => v.toFixed(2).replace(/0$/, ''));
 const sensUpd = slider('sSens', 0.3, 2.5, () => S().sens || 1, (v) => { S().sens = Math.round(v * 20) / 20; }, (v) => v.toFixed(2).replace(/0$/, ''));
 const sizeUpd = slider('sSize', 0.7, 1.5, () => S().btnScale || 1, (v) => { S().btnScale = Math.round(v * 20) / 20; applyLayout(); }, (v) => Math.round(v * 100) + '%');
-function openSettings(from) { setBackTo = from; G.state = 'settings'; quiet(); syncToggles(); show('settings'); sensUpd(); sizeUpd(); }
+function openSettings(from) { setBackTo = from; G.state = 'settings'; quiet(); syncToggles(); show('settings'); sensUpd(); scopeUpd(); sizeUpd(); }
 
 // ---------------------------------------------------------------- moveable, resizable controls
-const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bAim', 'bJump', 'bCrouch', 'bWeapon', 'bReload', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
+const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bAim', 'bJump', 'bCrouch', 'bWeapon', 'bReload', 'bHeal', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
 let laySel = null, layDrag = null;
 const hudEl = $('hud');
 function applyLayout() {
@@ -1722,7 +1782,7 @@ async function flushCloud(force) {
 }
 setInterval(() => flushCloud(false), 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushCloud(false); });
-const keepSettings = (d) => { const o = S(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camStyle', 'camAuto', 'shake', 'btnScale', 'layout', 'drive']) d[k] = o[k]; return d; };
+const keepSettings = (d) => { const o = S(); for (const k of ['sound', 'hq', 'autoQ', 'sens', 'invY', 'camFar', 'camStyle', 'camAuto', 'shake', 'btnScale', 'layout', 'drive', 'aimHelp', 'blood', 'scopeSens']) d[k] = o[k]; return d; };
 const writeSave = (id, sv) => { try { localStorage.setItem(profKey(id), JSON.stringify(sv)); } catch (e) { /* ignore */ } };
 function onUser(u) {
   renderAccountBits(); if (G.state === 'account') renderAccount();
@@ -2031,7 +2091,7 @@ function frame() {
     updateLights(); updatePosts(dt); checkRedLight(dt);
     if (p.car) { driveM += Math.abs(p.car.fwd) * dt; if (driveM >= 100) { driveM -= 100; pEv('drive', 100); } }
     if (G.area === 'lands') { syncHome(); updateLands(home()); } else updateHQ(dt);
-    updateInteract(dt); updatePlayerGun(dt); updateAimHud(dt); updateCops(dt); updateGang(dt);
+    updateInteract(dt); updatePlayerGun(dt); updateHeal(dt); updateAimHud(dt); updateCops(dt); updateGang(dt);
     // gang HQ business income: per game hour (25 s)
     if (S().base > 0 && BASE[S().base - 1].income) { const s = S(); s.income = Math.min(BASE[s.base - 1].income * 12, s.income + (BASE[s.base - 1].income / 25) * dt); }
     p.regenT = (p.regenT || 0) - dt;

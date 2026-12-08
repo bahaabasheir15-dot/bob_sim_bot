@@ -100,6 +100,23 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #speed b{display:block;font-size:42px;font-weight:900;color:#fff}#speed span{font-size:13px;color:var(--sand)}
 #hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(220,20,40,.0);transition:box-shadow .3s}
 #hurt.on{box-shadow:inset 0 0 120px 30px rgba(220,20,40,.65);transition:none}
+#hurt.low{box-shadow:inset 0 0 150px 40px rgba(150,0,12,.5);animation:lowp 1.1s ease-in-out infinite}@keyframes lowp{50%{box-shadow:inset 0 0 110px 25px rgba(150,0,12,.3)}}
+#scope{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 44%,transparent 0,transparent 33vmin,#050505 calc(33vmin + 2px))}
+#scope:before{content:'';position:absolute;left:calc(50% - 33vmin);top:44%;width:66vmin;height:1px;background:rgba(0,0,0,.85)}
+#scope:after{content:'';position:absolute;left:50%;top:calc(44% - 33vmin);width:1px;height:66vmin;background:rgba(0,0,0,.85)}
+#scope i{position:absolute;left:50%;top:44%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ff3d52}
+#dmgDir{position:absolute;left:50%;top:44%;width:0;height:0;pointer-events:none}
+#dmgDir i{position:absolute;left:-70px;top:-150px;width:140px;height:34px;transform-origin:70px 150px;background:radial-gradient(ellipse at 50% 100%,rgba(255,30,45,.9),rgba(255,30,45,0) 70%);animation:ddir 1.3s forwards}@keyframes ddir{to{opacity:0}}
+#kfeed{position:absolute;right:10px;top:200px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;pointer-events:none;z-index:3}
+#kfeed div{background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:800;padding:3px 10px;border-radius:6px;animation:kfd 4.5s forwards}#kfeed b{color:#ffc83d}#kfeed em{font-style:normal;color:#ff6a6a}
+@keyframes kfd{0%{transform:translateX(24px);opacity:0}8%{transform:none;opacity:1}85%{opacity:1}100%{opacity:0}}
+#healBar,#downBar{position:absolute;left:50%;transform:translateX(-50%);text-align:center;color:#fff;font-size:14px;font-weight:800;text-shadow:0 1px 3px #000;pointer-events:none}
+#healBar{top:60%}#downBar{top:36%;font-size:16px}
+#healBar b,#downBar b{display:block;width:180px;height:7px;margin:5px auto 0;background:rgba(255,255,255,.18);border-radius:4px;overflow:hidden}
+#healBar b i,#downBar b i{display:block;height:100%;width:0;background:#46ff7a;border-radius:4px}#downBar b i{background:#ff3d52}
+#bHeal{right:280px;bottom:6px;width:58px;height:58px;background:#2e2b3f;border:2px solid rgba(70,255,122,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+#bHeal em{font-style:normal;font-size:24px;color:#46ff7a}#bHeal i{font-style:normal;font-size:11px;color:#fff;direction:ltr}#bHeal.on{animation:spin .8s linear infinite}
+
 #bFire{right:116px;bottom:0;width:92px;height:92px;font-size:20px;background:#b8283a;border:3px solid rgba(255,255,255,.35)}
 #bFire.on{background:#ff3d52}
 #bWeapon{right:184px;bottom:104px;width:64px;height:64px;background:#2e2b3f;border:2px solid rgba(255,200,61,.6);font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -422,6 +439,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 <div id="touch"></div>
 
 <div id="hud" class="hidden">
+  <div id="scope" class="hidden"><i></i></div>
   <div id="tl">
     <div class="plate"><div id="cashRow"><div id="cash">$0</div><span id="gemT">◆ 0</span></div>
       <div id="lootRow"><span>الشنطة</span><b id="loot">$0</b><i id="cap">/ $600</i></div>
@@ -465,6 +483,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
     <button class="rb" id="bCrouch" data-ic="crouch">وطّي</button>
     <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
     <button class="rb hidden" id="bReload" data-ic="reload"></button>
+    <button class="rb hidden" id="bHeal"><em>✚</em><i id="healN">0</i></button>
     <button class="rb hidden" id="bNitro" data-ic="flame">نيترو<i><b id="nitroBar"></b></i></button>
     <button class="rb hidden" id="bGas" data-ic="up">بنزين</button>
     <button class="rb hidden" id="bBrake" data-ic="down">فرامل</button>
@@ -475,6 +494,10 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="hitm"></div>
   <div id="xhair" class="hidden"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="dmgNums"></div>
+  <div id="dmgDir"></div>
+  <div id="kfeed"></div>
+  <div id="healBar" class="hidden"><span></span><b><i></i></b></div>
+  <div id="downBar" class="hidden"><span></span><b><i></i></b></div>
   <button id="emoBtn" data-ic="smile" aria-label="رقصات"></button>
   <div id="emoWheel" class="hidden"><div id="emoRing"></div><button id="emoX" data-ic="close" aria-label="قفل"></button><div id="emoName"></div></div>
   <div id="flash"></div>
@@ -564,10 +587,12 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 <div id="settings" class="ov side hidden"><div class="card">
   <h2>الإعدادات</h2>
   <div class="set"><span>حساسية الكاميرا</span><div class="sl" id="sSens"><i></i><b></b></div><em id="sSensV">1.0</em></div>
+  <div class="set"><span>حساسية السكوب</span><div class="sl" id="sScope"><i></i><b></b></div><em id="sScopeV">0.35</em></div>
   <div class="set"><span>حجم الزراير</span><div class="sl" id="sSize"><i></i><b></b></div><em id="sSizeV">100%</em></div>
   <div class="row2"><button class="bigbtn alt" id="sStyle">زاوية الكاميرا: ورا الكتف</button></div>
   <div class="row2"><button class="bigbtn alt" id="sFar">بعد الكاميرا: عادي</button><button class="bigbtn alt" id="sInv">فوق/تحت: عادي</button></div>
   <div class="row2"><button class="bigbtn alt" id="sAuto">الكاميرا تلف ورايا: أيوه</button><button class="bigbtn alt" id="sShake">اهتزاز الكاميرا: شغال</button></div>
+  <div class="row2"><button class="bigbtn alt" id="sAimH">مساعدة التنشين: شغالة</button><button class="bigbtn alt" id="sBlood">الدم: ظاهر</button></div>
   <div class="row2"><button class="bigbtn alt" id="pDrive">سواقة العربية: جويستيك</button><button class="bigbtn alt" id="pQual">الجودة: عالية</button></div>
   <button class="bigbtn alt" id="mSound" data-ic="sound">الصوت: شغال</button>
   <button class="bigbtn alt" id="sLayout" data-ic="move">غيّر أماكن التحكم</button>

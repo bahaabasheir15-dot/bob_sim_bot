@@ -82,8 +82,8 @@ function updatePickups(dt) {
     if (!p || p.car || G.state !== 'play') continue;
     if (Math.hypot(p.pos.x - it.g.position.x, p.pos.z - it.g.position.z) > 1.3) continue;
     if (it.k === 'medkit') {
-      if (p.hp >= 100) continue;
-      p.hp = Math.min(100, p.hp + 50); G.hooks.toast('+50 صحة', 'good');
+      if (s.heals.kit >= 5) continue;
+      s.heals.kit++; G.hooks.toast('لقيت علبة إسعاف ✚ (دوس زرار العلاج)', 'good');
     } else {
       const own = Object.keys(WEAPONS).filter((k) => s.guns[k]);
       if (!own.length) continue;

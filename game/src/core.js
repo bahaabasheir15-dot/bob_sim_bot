@@ -52,9 +52,9 @@ export const defSave = () => ({
   cash: 0, up: { speed: 0, stamina: 0, bag: 0, tools: 0, contacts: 0 },
   stats: { earned: 0, heists: 0, busted: 0, best: 0, cars: 0 },
   tut: 0, sound: true, hq: true, autoQ: false,
-  guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, armor: 0,
+  guns: { pistol: false, shotgun: false, smg: false, rifle: false, sniper: false }, ammo: { pistol: 0, shotgun: 0, smg: 0, rifle: 0, sniper: 0 }, armor: 0, heals: { band: 2, kit: 0 },
   base: 0, crew: 0, goods: 0, income: 0, guards: 0, myCar: null,
-  stash: { cash: 0, guns: { pistol: false, shotgun: false, smg: false }, ammo: { pistol: 0, shotgun: 0, smg: 0 }, prod: { hash: 0, coke: 0, shabu: 0 } },
+  stash: { cash: 0, guns: { pistol: false, shotgun: false, smg: false, rifle: false, sniper: false }, ammo: { pistol: 0, shotgun: 0, smg: 0, rifle: 0, sniper: 0 }, prod: { hash: 0, coke: 0, shabu: 0 } },
   biz: { hash: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 }, coke: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 }, shabu: { own: false, field: 'empty', t0: 0, raw: 0, proc: 0, t1: 0, done: 0, men: 0, fund: 0, free: 0, pfree: 0 } },
   prod: { hash: 0, coke: 0, shabu: 0 },
   dist: { hash: 0, coke: 0, shabu: 0, t: 0, cash: 0 },
@@ -72,7 +72,7 @@ export function loadSave() {
       save = Object.assign(d, s, {
         up: Object.assign(d.up, s.up || {}), stats: Object.assign(d.stats, s.stats || {}),
         guns: Object.assign(d.guns, s.guns || {}), ammo: Object.assign(d.ammo, s.ammo || {}),
-        stash: Object.assign(d.stash, s.stash || {}), pg: Object.assign(d.pg, s.pg || {}), dist: Object.assign(d.dist, s.dist || {}), prod: Object.assign(d.prod, s.prod || {}),
+        stash: Object.assign(d.stash, s.stash || {}, { guns: Object.assign(d.stash.guns, (s.stash || {}).guns || {}), ammo: Object.assign(d.stash.ammo, (s.stash || {}).ammo || {}) }), heals: Object.assign(d.heals, s.heals || {}), pg: Object.assign(d.pg, s.pg || {}), dist: Object.assign(d.dist, s.dist || {}), prod: Object.assign(d.prod, s.prod || {}),
         biz: { hash: Object.assign(d.biz.hash, (s.biz || {}).hash || {}), coke: Object.assign(d.biz.coke, (s.biz || {}).coke || {}), shabu: Object.assign(d.biz.shabu, (s.biz || {}).shabu || {}) },
       });
     }
@@ -143,6 +143,13 @@ export const WEAPONS = {
   pistol: { name: 'مسدس', price: 1500, pack: 24, packPrice: 120, dmg: 34, rate: 0.32, range: 30, acc: 0.85, auto: false, pellets: 1, mag: 12, reload: 1.3, kick: 0.025 },
   shotgun: { name: 'خرطوش', price: 4000, pack: 10, packPrice: 200, dmg: 30, rate: 0.95, range: 15, acc: 0.95, auto: false, pellets: 5, mag: 6, reload: 2.2, kick: 0.06 },
   smg: { name: 'رشاش', price: 6500, pack: 60, packPrice: 300, dmg: 17, rate: 0.085, range: 26, acc: 0.7, auto: true, pellets: 1, mag: 30, reload: 1.8, kick: 0.012 },
+  rifle: { name: 'رشاش هجومي', price: 12000, pack: 60, packPrice: 450, dmg: 25, rate: 0.115, range: 42, acc: 0.8, auto: true, pellets: 1, mag: 30, reload: 2.2, kick: 0.016 },
+  sniper: { name: 'قناصة', price: 18000, pack: 10, packPrice: 400, dmg: 95, rate: 1.35, range: 85, acc: 0.93, auto: false, pellets: 1, mag: 5, reload: 2.8, kick: 0.09, scope: true },
+};
+// healing: bandage (a little, quick) and first aid kit (a lot, slow); you can walk slowly while healing
+export const HEALS = {
+  band: { name: 'شاش', hp: 20, time: 2.2, price: 150, ic: '🩹' },
+  kit: { name: 'علبة إسعاف', hp: 75, time: 4.5, price: 600, ic: '✚' },
 };
 export const ARMOR_PRICE = 800;
 // gang headquarters: level 1..3 (price, crew slots, income per game hour)
