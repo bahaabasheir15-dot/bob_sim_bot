@@ -22,7 +22,7 @@ function aimBone(bone, child, target) {
   bone.updateWorldMatrix(false, true);
 }
 // two-bone IK: shoulder (upper), elbow (lower), wrist (hand) to target, elbow bent towards pole
-function reach(upper, lower, hand, target, pl) {
+export function reach(upper, lower, hand, target, pl) {
   upper.getWorldPosition(S); lower.getWorldPosition(E); hand.getWorldPosition(W);
   const a = S.distanceTo(E), b = E.distanceTo(W);
   D.subVectors(target, S); let c = D.length(); D.normalize();
@@ -35,7 +35,7 @@ function reach(upper, lower, hand, target, pl) {
   aimBone(lower, hand, WR);
 }
 // set a bone's world rotation (blended)
-function setWorldQ(bone, wq, k = 1) {
+export function setWorldQ(bone, wq, k = 1) {
   bone.parent.getWorldQuaternion(q2); q2.invert().multiply(wq);
   if (k >= 1) bone.quaternion.copy(q2); else bone.quaternion.slerp(q2, k);
   bone.updateWorldMatrix(false, true);
@@ -110,6 +110,8 @@ export function holdLongGun(h, kind, aimW, dir = null) {
   lt.copy(grip).addScaledVector(f, LONG[kind] || 0.28).addScaledVector(u, 0.035).addScaledVector(ys, -0.085 * sc).addScaledVector(px, -0.035 * sc);
   lookYaw(h, off.copy(F).lerp(f, aimW)); // not aiming: straight ahead (not along the lowered barrel)
   if (h.reloading) return; // the reload move works the magazine with the left hand
+  // where the left wrist goes, in the gun's own frame: a model with other arm lengths (soldier.js) puts its own hand there
+  h.ltG = (h.ltG || new THREE.Vector3()).subVectors(lt, grip).applyQuaternion(q3.copy(gq).invert()); h.ltOn = true;
   B.upperarm_l.getWorldPosition(sh);
   pole.copy(sh).addScaledVector(Rt, -0.3).addScaledVector(Y, -0.7);
   reach(B.upperarm_l, B.lowerarm_l, B.hand_l, lt, pole);

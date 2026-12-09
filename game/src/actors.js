@@ -224,7 +224,7 @@ function animChar(h, speed, dt, aim) {
   const lg = !E && h.down <= 0 ? h.handR.children.find((x) => x.visible && LONG[x.userData.kind]) : null;
   h.gunW = clamp((h.gunW || 0) + (aim ? dt : -dt) * 7, 0, 1);
   h.rifleW = 0; for (const [n, e] of Object.entries(h.sp)) if (n.startsWith('Rifle_')) h.rifleW += e.w; h.rifleW = Math.min(1, h.rifleW);
-  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (lg) holdLongGun(h, lg.userData.kind, h.gunW, h.aimDir); else if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); if (Math.abs(h.lean) > 0.005) { _rq.setFromEuler(h.g.rotation); turn(c, 'spine_01', 1, 0, 0, h.lean * 0.45, _rq); turn(c, 'spine_02', 1, 0, 0, h.lean * 0.55, _rq); } }
+  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; h.ltOn = false; if (lg) holdLongGun(h, lg.userData.kind, h.gunW, h.aimDir); else if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); if (Math.abs(h.lean) > 0.005) { _rq.setFromEuler(h.g.rotation); turn(c, 'spine_01', 1, 0, 0, h.lean * 0.45, _rq); turn(c, 'spine_02', 1, 0, 0, h.lean * 0.55, _rq); } }
   else if (E) h.em.t += dt;
   // a footstep at each half of the cycle
   if (h.down > 0 || speed <= 0.6) return false;

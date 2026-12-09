@@ -1,13 +1,14 @@
-// The Soldier: a Mixamo character (assets/soldier/Soldier.glb) worn as an outfit.
+// The Soldier: a Mixamo-rigged character (assets/msoldier/msoldier.glb, Sketchfab "Military soldier character", CC-BY-4.0) worn as an outfit.
 // It plays its own Idle / Walk / Run clips (cross-faded by speed) when the person just walks around, and for
 // everything else (jumping, crawling, guns, dances...) it copies the pose of the game's own invisible mannequin,
-// bone by bone (assets/soldier/rig.json, made by scripts/bake_soldier.py). The two blend smoothly into each other.
+// bone by bone (the rig.json next to the model, made by scripts/bake_soldier.py). The two blend smoothly into each other.
 import * as THREE from 'three';
+import { reach, setWorldQ } from './gunhold.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 // the models: Mixamo Soldier (with its own Idle/Walk/Run) and a Ready Player Me avatar (no clips: always follows)
-const MODELS = { soldier: 'soldier/soldier.json', rpm: 'rpm/rpm.json' };
+const MODELS = { soldier: 'msoldier/msoldier.json', rpm: 'rpm/rpm.json' }; // soldier: Sketchfab "Military soldier character" (CC-BY-4.0, credited in the settings)
 const LIB = {};
 export function loadSoldier(kind = 'soldier') {
   const L = LIB[kind] || (LIB[kind] = { kind, tpl: null, rig: null, loading: null });
@@ -88,6 +89,20 @@ export function updateSoldier(h, speed, dt) {
     S.mixer.update(dt);
   } else if (S.cur) { S.curA.stop(); S.cur = null; S.curA = null; }
   if (S.w > 0) follow(h, S, S.w);
+  if (h.ltOn && S.w >= 1) leftOnGun(h, S);
+}
+// the model's arms are not the mannequin's length: reach its own left hand to the same place on the gun
+const _t = new THREE.Vector3(), _sh = new THREE.Vector3(), _pl = new THREE.Vector3(), _gq = new THREE.Quaternion(), _hq = new THREE.Quaternion();
+function leftOnGun(h, S) {
+  const B = S.bones, gun = h.handR.children.find((x) => x.visible && x.userData.kind);
+  if (!gun || !B.LeftArm || !B.LeftForeArm || !B.LeftHand) return;
+  gun.getWorldPosition(_t); gun.getWorldQuaternion(_gq);
+  _t.add(_sh.copy(h.ltG).applyQuaternion(_gq));
+  B.LeftHand.getWorldQuaternion(_hq);
+  B.LeftArm.getWorldPosition(_sh);
+  h.g.getWorldQuaternion(_gq); _pl.set(0.3, -0.7, 0).applyQuaternion(_gq).add(_sh); // elbow down and out to the left
+  reach(B.LeftArm, B.LeftForeArm, B.LeftHand, _t, _pl);
+  setWorldQ(B.LeftHand, _hq);
 }
 
 function follow(h, S, w) {
