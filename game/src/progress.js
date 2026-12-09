@@ -1,4 +1,5 @@
 // Levels (XP), missions (main chain + 3 daily), outfits and the store.
+import { SKINS } from './skins.js';
 import { G } from './core.js';
 import { EMOTES } from './emotes.js';
 const S = () => G.save;
@@ -156,6 +157,11 @@ export function buyPack(id) {
   if (g.boost) p.boost = Math.max(Date.now(), p.boost) + g.boost * 60000;
   if (g.xp) gainXP(g.xp / (boostOn() ? 2 : 1));
   return true;
+}
+export function buySkin(id) {
+  const p = pg(), S = SKINS.find((x) => x.id === id); p.skins = p.skins || ['std'];
+  if (!S || S.free || p.skins.includes(id) || p.gems < S.gems) return false;
+  p.gems -= S.gems; p.skins.push(id); return true;
 }
 export function buyOutfit(id) {
   const p = pg(), f = OUTFITS.find((x) => x.id === id);

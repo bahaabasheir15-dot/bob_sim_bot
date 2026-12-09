@@ -60,7 +60,7 @@ export const defSave = () => ({
   dist: { hash: 0, coke: 0, shabu: 0, t: 0, cash: 0 },
   // settings: camera sensitivity, invert up/down, camera distance, auto follow, shake, button size and moved buttons
   // levels, missions, outfits, gems
-  pg: { lv: 1, xp: 0, gems: 25, cnt: {}, main: 0, mainNote: -1, day: null, outfits: ['base'], outfit: 'base', boost: 0, packs: [] },
+  pg: { lv: 1, xp: 0, gems: 25, cnt: {}, main: 0, mainNote: -1, day: null, outfits: ['base'], outfit: 'base', skins: ['std'], skin: 'std', boost: 0, packs: [] },
   sens: 1, invY: false, camFar: 1, camAuto: true, shake: true, btnScale: 1, layout: {},
 });
 export function loadSave() {

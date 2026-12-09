@@ -19,7 +19,8 @@ import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { EMOTES, emoteById, clearEmote } from './emotes.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
-import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
+import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit, buySkin } from './progress.js';
+import { SKINS, skinById, applySkin, skinIcon } from './skins.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
 import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W, HEALS, VESTS, HELMS, NADES } from './core.js';
 import { dressPlayer } from './actors.js';
@@ -689,7 +690,7 @@ function updateAimHud(dt) {
   if (armed) {
     const W = WEAPONS[p.weapon], mv = Math.hypot(p.vel.x, p.vel.z);
     const sp = (6 + (1 - W.acc) * 30 + mv * 1.6 + (p.air ? 14 : 0) + xBloom) * (p.ads ? 0.45 : 1) * (p.crouch ? 0.75 : 1);
-    ui.xh.style.setProperty('--sp', sp.toFixed(1) + 'px');
+    ui.xh.style.setProperty('--sp', sp.toFixed(1) + 'px'); p.spreadPx = sp;
     ui.xh.classList.toggle('lock', !!p.lock); ui.xh.classList.toggle('ads', !!p.ads);
   }
   for (let i = dmgList.length - 1; i >= 0; i--) {
@@ -753,7 +754,7 @@ function updatePlayer(dt) {
   if (p.landT > 0) { p.vel.x *= 1 - Math.min(1, dt * 5); p.vel.z *= 1 - Math.min(1, dt * 5); }
   p.landT = Math.max(0, (p.landT || 0) - dt);
   const spd = Math.hypot(p.vel.x, p.vel.z);
-  if (p.ads && p.weapon && !(p.slideT > 0)) p.yaw = angLerp(p.yaw, camYaw + Math.PI, damp(16, dt)); // aiming: face where the camera looks
+  if (p.weapon && (p.ads || p.aimT > 0) && !(p.slideT > 0) && !G.camLockYaw) p.yaw = angLerp(p.yaw, camYaw + Math.PI, damp(p.ads ? 16 : 12, dt)); // aiming: face where the camera looks
   else if (spd > 0.3 && !(p.weapon && I.fire) && !(p.slideT > 0)) p.yaw = angLerp(p.yaw, Math.atan2(p.vel.x, p.vel.z), damp(p.sprinting ? 7 : p.air ? 4 : 11, dt));
   // standing still for a while without a gun: fold the arms
   p.idleT = spd < 0.2 && !p.weapon && !p.crouch && !p.h.em && !p.robTarget ? (p.idleT || 0) + dt : 0;
@@ -1653,7 +1654,7 @@ click('wOk', () => { respawn(); openWorld('خرجت من المستشفى. ال�
 
 G.hooks = {
   mpShot, setWaypoint, toast, mpShop, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpIsGuest: isGuest,
-  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke, feed, dmgDir, stopHeal, shake: (k) => { shakeT = Math.max(shakeT, k); },
+  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke, feed, dmgDir, stopHeal,
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
@@ -2018,6 +2019,7 @@ function drawFit(c, f) {
   else { g.fillStyle = '#1b130d'; g.beginPath(); g.arc(23, 9, 8.5, Math.PI, 0); g.fill(); }
   g.restore();
 }
+function useSkin(id) { pg().skin = id; const p = G.player; if (p) for (const g of Object.values(p.guns)) applySkin(g, id); }
 function renderStore() {
   const P = pg(), s = S();
   $('stCash').textContent = fmt(s.cash); $('stGems').textContent = '◆ ' + P.gems;
@@ -2054,6 +2056,13 @@ function renderStore() {
       const price = f.gems ? '◆ ' + f.gems : f.cash ? fmt(f.cash) : 'مجاني';
       row(c, f.name, own ? (worn ? 'لابسه دلوقتي' : 'بتاعك') : lock ? 'بيفتح في مستوى ' + f.lv : 'السعر ' + price,
         own ? (worn ? 'لابسه' : 'البس') : lock ? '🔒 Lv ' + f.lv : price, worn || (!own && (lock || (f.gems ? P.gems < f.gems : s.cash < (f.cash || 0)))), (own ? 'wear:' : 'buyF:') + f.id, worn);
+    }
+  } else if (stTab === 'skin') {
+    $('stHint').textContent = 'الاسكن بيتحط على كل أسلحتك مرة واحدة، وصاحبك في الأونلاين بيشوفه.';
+    const own = P.skins || ['std'];
+    for (const k of SKINS) {
+      const have = k.free || own.includes(k.id), on = (P.skin || 'std') === k.id;
+      row(skinIcon(k), k.name, (have ? (on ? 'متركّب دلوقتي · ' : 'بتاعك · ') : '') + k.desc, on ? 'متركّب' : have ? 'ركّبه' : '◆ ' + k.gems, on || (!have && P.gems < k.gems), (have ? 'useS:' : 'buyS:') + k.id, on);
     }
   } else if (stTab === 'packs') {
     $('stHint').textContent = 'الباكيجات بتتشتري بالجواهر ◆. الجواهر بتكسبها من المهمات وكل مستوى جديد.';
@@ -2093,6 +2102,8 @@ $('stList').addEventListener('click', (e) => {
   if (a === 'buyF') { if (buyOutfit(id)) { pg().outfit = id; dressPlayer(id); Snd.cash(); toast('اشتريت ' + OUTFITS.find((x) => x.id === id).name + ' ولبسته', 'money'); } }
   if (a === 'pack') { const k = PACKS.find((x) => x.id === id); if (buyPack(id)) { Snd.cash(); toast('اشتريت ' + k.name, 'money'); if (k.give.outfit) { pg().outfit = k.give.outfit; dressPlayer(k.give.outfit); } } }
   if (a === 'gem') { toast('الدفع لسه مش متفعّل، قريباً', 'bad'); return; }
+  if (a === 'buyS') { if (buySkin(id)) { Snd.cash(); useSkin(id); toast('اشتريت اسكن ' + skinById(id).name + ' وركّبته', 'money'); } }
+  if (a === 'useS') { useSkin(id); toast('ركّبت اسكن ' + skinById(id).name, 'good'); }
   if (a === 'buyE') { if (buyEmote(id)) { Snd.cash(); toast('اشتريت رقصة ' + emoteById(id).name + '! لاقيها في زرار 😊', 'money'); } }
   if (a === 'tryE') { backTo(stBack); if (G.state !== 'play') { toast('ادخل اللعبة وجرّبها من زرار 😊'); return; } playEmote(id); return; }
   if (a === 'toPass') { stTab = 'pass'; }
@@ -2239,4 +2250,4 @@ frame();
 boot().catch((e) => { $('loadTxt').textContent = 'حصلت مشكلة: ' + e.message; console.error(e); });
 
 // hooks for automated tests
-window.__game = { G, dress: (id) => { pg().outfit = id; dressPlayer(id); }, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpTalking, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };
+window.__game = { updCam: (dt) => updateCamera(dt), skin: (id) => useSkin(id), G, dress: (id) => { pg().outfit = id; dressPlayer(id); }, life: lifeDebug, mp: { mpFriend, isGuest, shared, MP, mpMate, mpTalking, mpReviveTick, mpChat, mpPing, mpMic, mpWhere }, setPlayerDown: () => playerDown(), finishRob, startAlarm, hurtCopT: hurtCop,  updateLife, startPlay, setWanted: (n) => setWanted(n, "test"), enterCar, exitCar, syncGang, damage: (d) => damagePlayer(d, "gun"), hurtMember, respawn, openBase, ensureMyCar, syncGuards, openBigMap, setWaypoint, openSettings, openLayout, openProfiles, openAccount, openRanks, online, openMissions, openStore, pg, applyLayout, three: { renderer, scene, camera }, animH: animHuman, spawnCopT: spawnCop, cam: (y, pt) => { camYaw = y; if (pt !== undefined) camPitch = pt; } };

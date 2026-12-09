@@ -10,6 +10,8 @@ import { Snd } from './audio.js';
 import { buildHuman } from './humans.js';
 import { outfitOpts } from './progress.js';
 import { hasProps, propModel } from './props.js';
+import { holdLongGun, LONG } from './gunhold.js';
+import { applySkin } from './skins.js';
 import { hasChars, makeCharacter, play, socket, handSocket, armPose, layArms } from './chars.js';
 
 // ---------------------------------------------------------------- people: one skinned mesh per person
@@ -159,7 +161,7 @@ function animChar(h, speed, dt, aim) {
   if (h.down > 0) { h.down -= dt; want = h.crawl ? 'Crawl_Loop' : 'Death01'; }
   else if (h.poseClip) want = h.poseClip;
   else if (E && E.clip !== 'Idle_Loop') { want = E.clip; spdK = E.speed || 1; } // Idle_Loop is the legs' own idle action: overlay only
-  else if (speed < 0.3) want = aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null;
+  else if (speed < 0.3) want = h.handR.children.some((x) => x.visible && LONG[x.userData.kind]) ? null : aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null; // long guns: the arms are set by holdLongGun
   const over = !!h.poseClip; h.poseClip = null;
   h.natOk = !want && !E && h.down <= 0 && !armed && h.aimW <= 0 && !h.em;
   if (want && !c.clips[want]) want = null;
@@ -200,7 +202,9 @@ function animChar(h, speed, dt, aim) {
   h.far += dt;
   const every = d > 70 ? 0.2 : d > 35 ? 0.066 : 0;
   h.aimW = clamp(h.aimW + (aim && h.down <= 0 && (speed >= 0.3 || over) ? dt : -dt) * 8, 0, 1);
-  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); if (Math.abs(h.lean) > 0.005) { _rq.setFromEuler(h.g.rotation); turn(c, 'spine_01', 1, 0, 0, h.lean * 0.45, _rq); turn(c, 'spine_02', 1, 0, 0, h.lean * 0.55, _rq); } }
+  const lg = !E && h.down <= 0 ? h.handR.children.find((x) => x.visible && LONG[x.userData.kind]) : null;
+  h.gunW = clamp((h.gunW || 0) + (aim ? dt : -dt) * 7, 0, 1);
+  if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (lg) holdLongGun(h, lg.userData.kind, h.gunW, h.aimDir); else if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); if (Math.abs(h.lean) > 0.005) { _rq.setFromEuler(h.g.rotation); turn(c, 'spine_01', 1, 0, 0, h.lean * 0.45, _rq); turn(c, 'spine_02', 1, 0, 0, h.lean * 0.55, _rq); } }
   else if (E) h.em.t += dt;
   // a footstep at each half of the cycle
   if (h.down > 0 || speed <= 0.6) return false;
@@ -246,8 +250,24 @@ export function knock(h, secs = 3) { h.down = secs; }
 // packed gun models: muzzle at +x, top +y, centred; turned to the old layout and moved so the grip sits where the old grip was
 const GRIP = { pistol: [-0.066, -0.045], smg: [0.0, -0.045], shotgun: [-0.37, -0.07], rifle: [-0.15, -0.05] };
 const GUN_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
-export function makeGun(kind) {
-  if (kind === 'sniper' && hasProps('rifle')) { const g = makeGun('rifle'); g.children[0].scale.multiplyScalar(1.18); return g; }
+export function makeGun(kind, skin) {
+  const g = makeGun0(kind); g.userData.kind = kind;
+  // where the barrel ends (for the muzzle flash), and a scope on the sniper
+  const bb = new THREE.Box3().setFromObject(g), mz = new THREE.Object3D(); mz.position.set(0, bb.min.y + 0.02, (bb.min.z + bb.max.z) / 2 + 0.01); g.add(mz); g.userData.muzzle = mz;
+  if (kind === 'sniper') {
+    const sm = new THREE.MeshStandardMaterial({ color: 0x15161a, metalness: 0.7, roughness: 0.35 });
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.3, 14), sm); tube.position.set(0, bb.min.y * 0.38 + bb.max.y * 0.62, bb.max.z + 0.035);
+    const e1 = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.026, 0.07, 14), sm); e1.position.set(0, tube.position.y - 0.17, tube.position.z);
+    const e2 = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.06, 14), sm); e2.position.set(0, tube.position.y + 0.17, tube.position.z);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.03, 14), new THREE.MeshStandardMaterial({ color: 0x3a6cff, metalness: 1, roughness: 0.05, emissive: 0x0a1a55 }));
+    lens.rotation.x = Math.PI / 2; lens.position.set(0, tube.position.y - 0.206, tube.position.z); lens.userData.noSkin = true;
+    for (const x of [tube, e1, e2, lens]) { x.castShadow = true; g.add(x); }
+  }
+  applySkin(g, skin || 'std');
+  return g;
+}
+function makeGun0(kind) {
+  if (kind === 'sniper' && hasProps('rifle')) { const g = makeGun0('rifle'); g.children[0].scale.multiplyScalar(1.18); return g; }
   if (hasProps(kind)) {
     const g = new THREE.Group(), m = propModel(kind);
     m.quaternion.copy(GUN_Q);
@@ -287,7 +307,7 @@ export function makePlayer() {
   const helm = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 10, 0, TAU, 0, Math.PI / 2), mat('#364052', { roughness: 0.6, metalness: 0.2 }));
   helm.userData.gear = 'helm'; helm.position.set(0, 0.2, 0); helm.scale.set(1.02, 0.95, 1.12); helm.castShadow = true; helm.visible = false; h.head.add(helm);
   const guns = {};
-  for (const k of Object.keys(WEAPONS)) { guns[k] = makeGun(k); holdInHand(h, guns[k]); }
+  for (const k of Object.keys(WEAPONS)) { guns[k] = makeGun(k, G.save.pg.skin); holdInHand(h, guns[k]); }
   G.scene.add(h.g);
   G.player = {
     h, mask: mk, bag, guns, vest, helm, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, masked: false, loot: 0, stamina: 100,
