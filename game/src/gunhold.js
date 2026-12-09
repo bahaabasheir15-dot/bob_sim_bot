@@ -9,7 +9,7 @@ const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const F = V(), Rt = V(), f = V(), u = V(), lowF = V(), xs = V(), ys = V(), sh = V(), ch = V(), grip = V(), low = V(), wrist = V(), lt = V(), pole = V(), off = V();
 const q = Q(), gq = Q(), hq = Q(), hs = Q(), m = new THREE.Matrix4();
 const a1 = V(), b1 = V(), c1 = V(), d1 = V(), S = V(), E = V(), W = V(), D = V(), N = V(), EL = V(), WR = V();
-const q1 = Q(), q2 = Q(), q3 = Q(), lq = Q();
+const q1 = Q(), q2 = Q(), q3 = Q(), lq = Q(), sq = Q();
 
 // turn a bone (in world space) so that its child moves onto the line towards target
 function aimBone(bone, child, target) {
@@ -44,8 +44,30 @@ function setWorldQ(bone, wq, k = 1) {
 // turn a bone about a world axis
 function spin(bone, axis, ang) {
   if (!bone) return;
-  bone.getWorldQuaternion(q2); q2.premultiply(q1.setFromAxisAngle(axis, ang));
-  setWorldQ(bone, q2);
+  bone.getWorldQuaternion(sq); sq.premultiply(q1.setFromAxisAngle(axis, ang));
+  setWorldQ(bone, sq); // (not q2: setWorldQ uses q2 itself)
+}
+// which way the face points, in the head bone's own space (from the bind pose: the body faces +z of its group)
+const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _hf = new THREE.Vector3(), _ht = new THREE.Vector3();
+function faceAxis(h) {
+  const c = h.char, hd = c.bones.Head, mesh = c.mesh;
+  if (hd.userData.fw !== undefined) return hd.userData.fw;
+  hd.userData.fw = null;
+  const sk = mesh && mesh.skeleton, i = sk ? sk.bones.indexOf(hd) : -1; if (i < 0) return null;
+  _bm.copy(sk.boneInverses[i]).invert().decompose(_bs, _bq, _bs); // the head's rest rotation in the mesh's space
+  h.g.updateWorldMatrix(true, true);
+  const rel = h.g.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(mesh.getWorldQuaternion(new THREE.Quaternion()));
+  hd.userData.fw = new THREE.Vector3(0, 0, 1).applyQuaternion(rel.invert()).applyQuaternion(_bq.invert()).normalize();
+  return hd.userData.fw;
+}
+// turn neck and head (about the vertical) so the face looks along dir, whatever the body move does
+export function lookYaw(h, dir) {
+  const B = h.char.bones, fw = faceAxis(h); if (!fw || !B.neck_01) return;
+  _hf.copy(fw).applyQuaternion(B.Head.getWorldQuaternion(q2)); _hf.y = 0; _ht.copy(dir); _ht.y = 0;
+  if (_hf.lengthSq() < 1e-4 || _ht.lengthSq() < 1e-4) return;
+  _hf.normalize(); _ht.normalize();
+  const ang = THREE.MathUtils.clamp(Math.atan2(_hf.z * _ht.x - _hf.x * _ht.z, _hf.dot(_ht)), -1.3, 1.3);
+  spin(B.neck_01, Y, ang * 0.5); spin(B.Head, Y, ang * 0.5);
 }
 // h: a person with a character body; kind: gun kind; aimW 0..1 (low ready .. shouldered); dir: world aim direction (or null = straight ahead)
 export function holdLongGun(h, kind, aimW, dir = null) {
@@ -54,9 +76,9 @@ export function holdLongGun(h, kind, aimW, dir = null) {
   h.g.getWorldQuaternion(q);
   F.set(0, 0, 1).applyQuaternion(q); F.y = 0; F.normalize(); Rt.set(-F.z, 0, F.x); // forward and right of the person
   // shooter's stance: the chest turns right so the left shoulder comes forward, the head keeps looking ahead
-  const tw = -0.62 * (0.45 + 0.55 * aimW);
+  // (the Mixamo rifle moves already stand that way: then only a little)
+  const tw = -0.62 * (0.45 + 0.55 * aimW) * (1 - 0.85 * (h.rifleW || 0));
   spin(B.spine_02, Y, tw * 0.45); spin(B.spine_03, Y, tw * 0.55);
-  if (B.neck_01) spin(B.neck_01, Y, -tw * 0.8);
   // where the gun points: aimed, or low and a little to the left across the chest
   if (dir) { f.copy(dir).normalize(); const k = f.dot(F); if (k < 0.5) f.lerp(F, Math.min(1, (0.5 - k) * 1.5)).normalize(); } else f.copy(F);
   lowF.copy(F).multiplyScalar(0.82).addScaledVector(Y, -0.5).addScaledVector(Rt, -0.3).normalize();
@@ -86,6 +108,8 @@ export function holdLongGun(h, kind, aimW, dir = null) {
   const px = off.copy(u).addScaledVector(ys, -u.dot(ys)).normalize();
   xs.crossVectors(px, ys); m.makeBasis(px, ys, xs); lq.setFromRotationMatrix(m);
   lt.copy(grip).addScaledVector(f, LONG[kind] || 0.28).addScaledVector(u, 0.035).addScaledVector(ys, -0.085 * sc).addScaledVector(px, -0.035 * sc);
+  lookYaw(h, off.copy(F).lerp(f, aimW)); // not aiming: straight ahead (not along the lowered barrel)
+  if (h.reloading) return; // the reload move works the magazine with the left hand
   B.upperarm_l.getWorldPosition(sh);
   pole.copy(sh).addScaledVector(Rt, -0.3).addScaledVector(Y, -0.7);
   reach(B.upperarm_l, B.lowerarm_l, B.hand_l, lt, pole);

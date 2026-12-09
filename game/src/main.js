@@ -546,7 +546,20 @@ holdBtn(ui.weapon, () => cycleWeapon(), () => {});
 holdBtn(ui.reload, () => startReload(), () => {});
 holdBtn($('bHeal'), () => startHeal(), () => {});
 // grenade: tap throws the chosen one, the small ⇄ swaps frag / smoke
-function nadeThrow() { const s = S(); let k = s.nadeK || 'frag'; if (!s.nades[k]) { k = k === 'frag' ? 'smoke' : 'frag'; s.nadeK = k; } if (throwNade(k)) { stopEmote(); stopHeal(); Snd.reload(); G.player.throwT = 0.6; } }
+// the throw: wind-up and toss (Mixamo "toss grenade"); the grenade leaves the hand at the release point of the move
+const TOSS = 1.4, TOSS_AT = 0.6;
+function nadeThrow() {
+  const s = S(), p = G.player; if (p.throwT > 0 || p.car || p.downed || p.hidden) return;
+  let k = s.nadeK || 'frag'; if (!s.nades[k]) { k = k === 'frag' ? 'smoke' : 'frag'; s.nadeK = k; }
+  if (!s.nades[k]) return;
+  stopEmote(); stopHeal(); Snd.reload(); p.throwT = TOSS; p.throwK = k; p.ads = false;
+}
+function tossTick(dt) {
+  const p = G.player; if (!(p.throwT > 0)) return;
+  const t0 = p.throwT; p.throwT = Math.max(0, p.throwT - dt);
+  if (p.car || p.downed) { p.throwT = 0; return; }
+  if (t0 > TOSS_AT && p.throwT <= TOSS_AT) throwNade(p.throwK);
+}
 function nadeSwap() { const s = S(); s.nadeK = (s.nadeK || 'frag') === 'frag' ? 'smoke' : 'frag'; toast(NADES[s.nadeK].ic + ' ' + NADES[s.nadeK].name + ' (' + s.nades[s.nadeK] + ')'); }
 $('nadeSw').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); nadeSwap(); });
 holdBtn($('bNade'), () => nadeThrow(), () => {});
@@ -724,6 +737,7 @@ function updatePlayer(dt) {
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
   if (p.healT > 0) sp *= 0.45; // healing: you can only walk slowly
   if (p.weapon && I.fire) sp *= 0.82;
+  if (p.throwT > 0) sp *= 0.4;
   if (p.crouch) sp *= 0.55; if (p.ads) sp *= 0.72;
   if (p.h.em && emE && emE.move) sp = Math.min(sp, p.sprinting ? 4.3 : 2.9); // with the ball at your feet: a jog
   // jump: pressed a moment before landing still counts (buffer), and so does a moment after walking off a kerb (coyote time)
@@ -761,8 +775,10 @@ function updatePlayer(dt) {
   p.idleT = spd < 0.2 && !p.weapon && !p.crouch && !p.h.em && !p.robTarget ? (p.idleT || 0) + dt : 0;
   p.hitT = Math.max(0, (p.hitT || 0) - dt);
   // which whole-body clip plays (also sent to the teammate)
-  p.throwT = Math.max(0, (p.throwT || 0) - dt);
-  p.pc = p.throwT > 0 && !p.air ? 'Spell_Simple_Shoot' : p.slideT > 0 ? (p.slideT > 0.72 ? 'Slide_Start' : p.slideT < 0.18 ? 'Slide_Exit' : 'Slide_Loop')
+  tossTick(dt);
+  const longGun = p.weapon && ['smg', 'rifle', 'shotgun', 'sniper'].includes(p.weapon);
+  p.h.reloading = !!(p.reloadT > 0 && longGun); p.h.poseSpd = p.weapon ? 3.3 / WEAPONS[p.weapon].reload : 1;
+  p.pc = p.throwT > 0 && !p.air ? 'Grenade_Toss' : p.h.reloading && spd < 0.5 && !p.air && !p.crouch ? 'Rifle_Reload' : p.slideT > 0 ? (p.slideT > 0.72 ? 'Slide_Start' : p.slideT < 0.18 ? 'Slide_Exit' : 'Slide_Loop')
     : p.air ? (p.airT < 0.18 && p.vy > 0 ? 'Jump_Start' : 'NinjaJump_Idle_Loop') : p.landT > 0.08 ? 'Jump_Land'
     : p.hitT > 0 && spd < 2 ? 'Hit_Chest'
     : p.crouch ? (spd > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : p.idleT > 7 ? 'Idle_FoldArms_Loop' : null;

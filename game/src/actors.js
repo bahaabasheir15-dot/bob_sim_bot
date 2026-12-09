@@ -151,6 +151,23 @@ function charState(h) {
   }
   return h.loco;
 }
+// moving with a long gun: forward, backwards or sideways (when aiming you face the camera and can strafe), walk or run
+// [clip, natural speed in m/s after retargeting]
+const RIFLE = { f: [['Rifle_Walk', 0.9, 2.2], ['Rifle_Run', 4.37]], b: [['Rifle_WalkBack', 1.0, 1.8], ['Rifle_RunBack', 2.5]], r: [['Rifle_StrafeR_Walk', 0.68, 1.6], ['Rifle_StrafeR', 2.99]], l: [['Rifle_StrafeL_Walk', 1.25, 1.6], ['Rifle_StrafeL', 2.55]] };
+function rifleMove(h, speed, dt) {
+  const gp = h.g.position; if (!h._lp) { h._lp = gp.clone(); h._lv = new THREE.Vector2(); }
+  const k = damp(10, dt), ivx = (gp.x - h._lp.x) / Math.max(dt, 1e-3), ivz = (gp.z - h._lp.z) / Math.max(dt, 1e-3); h._lp.copy(gp);
+  h._lv.x += (ivx - h._lv.x) * k; h._lv.y += (ivz - h._lv.y) * k;
+  const ry = h.g.rotation.y, fw = h._lv.x * Math.sin(ry) + h._lv.y * Math.cos(ry), sd = -h._lv.x * Math.cos(ry) + h._lv.y * Math.sin(ry);
+  let a = Math.atan2(sd, fw) * 57.3;
+  // hysteresis: keep the current direction until clearly another one
+  const cur = h._rdir || 'f', lim = 8;
+  const pick = Math.abs(a) <= 55 ? 'f' : Math.abs(a) >= 125 ? 'b' : a > 0 ? 'r' : 'l';
+  const inCur = cur === 'f' ? Math.abs(a) <= 55 + lim : cur === 'b' ? Math.abs(a) >= 125 - lim : cur === 'r' ? a > 0 && Math.abs(a) > 55 - lim && Math.abs(a) < 125 + lim : a < 0 && Math.abs(a) > 55 - lim && Math.abs(a) < 125 + lim;
+  const dir = inCur ? cur : pick; h._rdir = dir;
+  const [w, r] = RIFLE[dir], c = speed < w[2] ? w : r;
+  return [c[0], clamp(speed / c[1], 0.6, 1.9)];
+}
 function animChar(h, speed, dt, aim) {
   const c = h.char, loco = charState(h);
   const d = G.player ? Math.hypot(h.g.position.x - G.player.pos.x, h.g.position.z - G.player.pos.z) : 0;
@@ -160,21 +177,21 @@ function animChar(h, speed, dt, aim) {
   const E = h.em && h.down <= 0 ? emoteById(h.em.id) : null; h.spd = speed;
   const long = armed && h.handR.children.some((x) => x.visible && LONG[x.userData.kind]); // holding a long gun: rifle run and jump (Mixamo, retargeted)
   if (h.down > 0) { h.down -= dt; want = h.crawl ? 'Crawl_Loop' : 'Death01'; }
-  else if (h.poseClip) want = long && (h.poseClip === 'Jump_Start' || h.poseClip === 'NinjaJump_Idle_Loop') && c.clips.Rifle_Jump ? 'Rifle_Jump' : h.poseClip;
+  else if (h.poseClip) want = long && (h.poseClip === 'Jump_Start' || h.poseClip === 'NinjaJump_Idle_Loop') && c.clips.Rifle_Jump ? 'Rifle_Jump' : long && h.poseClip === 'Hit_Chest' && c.clips.Rifle_Hit ? 'Rifle_Hit' : c.clips[h.poseClip] ? h.poseClip : h.poseClip === 'Grenade_Toss' ? 'Spell_Simple_Shoot' : h.poseClip;
   else if (E && E.clip !== 'Idle_Loop') { want = E.clip; spdK = E.speed || 1; } // Idle_Loop is the legs' own idle action: overlay only
-  else if (long && speed >= 2.4 && !E && c.clips.Rifle_Run) want = 'Rifle_Run';
-  else if (speed < 0.3) want = long ? null : aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null; // long guns: the arms are set by holdLongGun
+  else if (long && speed >= 0.4 && !E && c.clips.Rifle_Walk) { const r = rifleMove(h, speed, dt); want = r[0]; spdK = r[1]; }
+  else if (speed < 0.3) want = long ? (aim && c.clips.Rifle_Aim_Idle ? 'Rifle_Aim_Idle' : null) : aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null; // long guns: the arms are set by holdLongGun
   const over = !!h.poseClip; h.poseClip = null;
   h.natOk = !want && !E && h.down <= 0 && !armed && h.aimW <= 0 && !h.em;
   if (want && !c.clips[want]) want = null;
   if (want && !h.sp[want]) {
     const a = c.mixer.clipAction(c.clips[want]); if (a) {
-      const once = want === 'Death01' || want === 'Jump_Land' || want === 'Rifle_Jump';
+      const once = want === 'Death01' || want === 'Jump_Land' || want === 'Rifle_Jump' || want === 'Grenade_Toss' || want === 'Rifle_Hit';
       a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = 1; a.play();
       h.sp[want] = { a, w: 0 };
     }
   }
-  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : want === 'Crawl_Loop' ? (speed > 0.1 ? clamp(speed / 0.75, 0.5, 1.4) : 0.04) : want === 'Dribble_Loop' ? (speed > 0.3 ? clamp(speed / 2.9, 0.6, 1.5) : 0.7) : want === 'Rifle_Run' ? clamp(speed / 4.37, 0.65, 1.7) : spdK;
+  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : want === 'Crawl_Loop' ? (speed > 0.1 ? clamp(speed / 0.75, 0.5, 1.4) : 0.04) : want === 'Dribble_Loop' ? (speed > 0.3 ? clamp(speed / 2.9, 0.6, 1.5) : 0.7) : want === 'Rifle_Reload' ? h.poseSpd || 1 : spdK;
   let ws = 0;
   for (const [n, e] of Object.entries(h.sp)) {
     e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : n === 'Crawl_Loop' ? 0.45 : 0.32), 0, 1);
@@ -206,6 +223,7 @@ function animChar(h, speed, dt, aim) {
   h.aimW = clamp(h.aimW + (aim && h.down <= 0 && (speed >= 0.3 || over) ? dt : -dt) * 8, 0, 1);
   const lg = !E && h.down <= 0 ? h.handR.children.find((x) => x.visible && LONG[x.userData.kind]) : null;
   h.gunW = clamp((h.gunW || 0) + (aim ? dt : -dt) * 7, 0, 1);
+  h.rifleW = 0; for (const [n, e] of Object.entries(h.sp)) if (n.startsWith('Rifle_')) h.rifleW += e.w; h.rifleW = Math.min(1, h.rifleW);
   if (h.far >= every) { c.mixer.update(h.far); h.far = 0; if (lg) holdLongGun(h, lg.userData.kind, h.gunW, h.aimDir); else if (h.aimW > 0) layArms(c, armPose(c, 'Pistol_Aim_Neutral'), h.aimW); if (E) emoteOverlay(h, dt); if (Math.abs(h.lean) > 0.005) { _rq.setFromEuler(h.g.rotation); turn(c, 'spine_01', 1, 0, 0, h.lean * 0.45, _rq); turn(c, 'spine_02', 1, 0, 0, h.lean * 0.55, _rq); } }
   else if (E) h.em.t += dt;
   // a footstep at each half of the cycle
