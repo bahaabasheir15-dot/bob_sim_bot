@@ -69,6 +69,7 @@ DEFAULTS = dict(
     use_bigrev=False, br_min=2.0, br_entry_h=10, br_close_h=21, br_sl=1.0, br_tp=1.0, br_risk_pct=0.25, br_max_minlot_risk=2.0, br_with=False,
     use_usd=False, usd_start_min=930, usd_len_min=15, usd_rr=2.0, usd_sl_mult=1.0, usd_close_h=19, usd_cpi=True, usd_risk_pct=0.25, usd_max_minlot_risk=2.0, usd_min_rng=0.0,
     use_hi=False, hi_mult=2.5, hi_frac=0.2, hi_tp=1.5, hi_hold_h=6.0, hi_risk_pct=0.15, hi_max_minlot_risk=0.5, hi_sl_frac=0.5, hi_fade=False,
+    use_sq=False, sq_n=100, sq_bb=20, sq_valid_h=8.0, sq_rr=2.0, sq_hold_h=24.0, sq_risk_pct=0.15, sq_max_minlot_risk=0.5, sq_rng=20,
     use_ib=False, ib_valid=2, ib_buf=0.05, ib_rr=2.0, ib_hold_h=24.0, ib_risk_pct=0.15, ib_max_minlot_risk=0.5, ib_min_mother_pct=0.0, ib_both=False,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
@@ -90,7 +91,7 @@ DEFAULTS = dict(
     pr_cap_pct=0.0,
     use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0, tp_be_r=0.0, tp_be_lock_r=0.1,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
-    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0, mt_loss_hold_h=0.0,
+    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0, mt_loss_hold_h=0.0, night_big_prev_pct=0.0, night_big_mult=0.5, night_need_drift=False, night_drift_min_pct=0.0,
     deposit=5000.0,
 )
 
@@ -639,6 +640,8 @@ class Sim:
             self.manage_ib(bid, ask, t)
         if P['use_hi']:
             self.manage_hi(bid, ask, t)
+        if P['use_sq']:
+            self.manage_sq(bid, ask, t)
         if P['use_usd']:
             self.manage_usd(bid, ask, t)
         if P['use_bigrev']:
@@ -674,7 +677,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
@@ -779,7 +782,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -968,7 +971,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1577,6 +1580,53 @@ class Sim:
         lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
         self.open_pos('HI', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * P['hi_tp'] * sld, 2), t, sld)
 
+    def manage_sq(self, bid, ask, t):
+        """ENGINE SQ (track D 25): H1 Bollinger(sq_bb, 2) width at its lowest of sq_n H1 bars -> for sq_valid_h hours
+        the first break of the sq_rng-bar high/low enters that way; stop = the Bollinger middle at the squeeze,
+        target sq_rr R, closed after sq_hold_h hours, risk sq_risk_pct. One SQ at a time."""
+        P = self.p
+        for x in list(self.pos):
+            if x.tag == 'SQ' and t - x.t_open >= P['sq_hold_h'] * 3600:
+                self.close_pos(x, bid if x.buy else ask, t, 'sq_time')
+        if not hasattr(self, 'sq_w'):
+            c = self.h1['c'].astype(float); n = P['sq_bb']
+            cs = np.cumsum(np.r_[0.0, c]); cs2 = np.cumsum(np.r_[0.0, c * c])
+            m = np.full(len(c), np.nan); w = np.full(len(c), np.nan)
+            m[n - 1:] = (cs[n:] - cs[:-n]) / n
+            var = (cs2[n:] - cs2[:-n]) / n - m[n - 1:] ** 2
+            w[n - 1:] = 4 * np.sqrt(np.maximum(var, 0)) / m[n - 1:]
+            self.sq_m, self.sq_w = m, w
+        j = int(np.searchsorted(self.h1t, t, side='right') - 2)
+        N = int(P['sq_n'])
+        if j < N + P['sq_bb']:
+            return
+        if getattr(self, 'sq_j', -1) != j:
+            self.sq_j = j
+            ww = self.sq_w[j - N + 1:j + 1]
+            if self.sq_w[j] <= np.nanmin(ww):
+                k = int(P['sq_rng'])
+                self.sq_set = [t, self.h1['h'][j - k + 1:j + 1].max(), self.h1['l'][j - k + 1:j + 1].min(), self.sq_m[j], 0]
+        st = getattr(self, 'sq_set', None)
+        if st is None or t - st[0] > P['sq_valid_h'] * 3600 or st[4] or self.locked or any(x.tag == 'SQ' for x in self.pos):
+            return
+        hi, lo, mid = st[1], st[2], st[3]
+        d = 1 if ask > hi else -1 if bid < lo else 0
+        if d == 0:
+            return
+        st[4] = 1
+        entry = ask if d == 1 else bid
+        sld = (entry - mid) if d == 1 else (mid - entry)
+        if sld <= 0:
+            return
+        eq = self.equity(bid, ask)
+        lot = eq * P['sq_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        elif lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['sq_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('SQ', d == 1, lot, entry, round(entry - d * sld, 2), round(entry + d * P['sq_rr'] * sld, 2), t, sld)
+
     def manage_ib(self, bid, ask, t):
         """ENGINE IB (track D 23): H4 inside bar (high <= mother high and low >= mother low). For the next ib_valid
         H4 candles, the first break of the mother high/low +- ib_buf x mother range enters that way; stop = other
@@ -1878,6 +1928,15 @@ class Sim:
                 if P['night_quiet_mult'] <= 0:
                     return
                 mult *= P['night_quiet_mult']
+        if P['night_big_prev_pct'] > 0 or P['night_need_drift']:
+            j = np.searchsorted(self.d1t, t, side='right') - 2
+            if j >= 0:
+                if P['night_big_prev_pct'] > 0 and abs(self.d1c[j] / self.d1o[j] - 1) * 100 >= P['night_big_prev_pct']:
+                    if P['night_big_mult'] <= 0:      # track B 15: after an extreme day, smaller / no night trade
+                        return
+                    mult *= P['night_big_mult']
+                if P['night_need_drift'] and bid <= self.d1c[j] * (1 + P['night_drift_min_pct'] / 100.0):
+                    return                            # track C 15: price not above yesterday's close at entry
         if P['night_after_loss_mult'] != 1.0:    # bigger night trade after a losing day of the bot
             yday = t // 86400 - 1
             pl = sum(x.net for x in self.trades if x.t_close // 86400 == yday)
