@@ -94,6 +94,7 @@ const carry = () => G.player.items || (G.player.items = {});
 const stash = () => S().inv || (S().inv = {});
 const maxStamina = () => 100 * (1 + 0.25 * S().up.stamina);
 let camYaw = Math.PI, camPitch = 0.3, shakeT = 0, lookIdle = 0;
+const PITCH_UP = -0.85; // how far up you can look (aim at roofs and windows)
 const last = {};
 // progress: counters + XP (both saved)
 const EV = (k, n = 1) => { pEv(k, n); persist(); };
@@ -519,7 +520,7 @@ touchL.addEventListener('pointermove', (e) => {
     I.jx = dx / m; I.jy = dy / m; ui.knob.style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === lookId) {
     const k = (S().sens || 1) * (G.player.ads ? (scoped() ? S().scopeSens || 0.35 : 0.55) : 1);
-    camYaw -= (e.clientX - lookP[0]) * 0.0065 * k; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.004 * k * (S().invY ? -1 : 1), 0.02, 0.9);
+    camYaw -= (e.clientX - lookP[0]) * 0.0065 * k; camPitch = clamp(camPitch + (e.clientY - lookP[1]) * 0.0056 * k * (S().invY ? -1 : 1), PITCH_UP, 0.9);
     lookIdle = 1.3;
     lookP = [e.clientX, e.clientY];
   }
@@ -545,7 +546,7 @@ holdBtn(ui.weapon, () => cycleWeapon(), () => {});
 holdBtn(ui.reload, () => startReload(), () => {});
 holdBtn($('bHeal'), () => startHeal(), () => {});
 // grenade: tap throws the chosen one, the small ⇄ swaps frag / smoke
-function nadeThrow() { const s = S(); let k = s.nadeK || 'frag'; if (!s.nades[k]) { k = k === 'frag' ? 'smoke' : 'frag'; s.nadeK = k; } if (throwNade(k)) { stopEmote(); stopHeal(); Snd.reload(); } }
+function nadeThrow() { const s = S(); let k = s.nadeK || 'frag'; if (!s.nades[k]) { k = k === 'frag' ? 'smoke' : 'frag'; s.nadeK = k; } if (throwNade(k)) { stopEmote(); stopHeal(); Snd.reload(); G.player.throwT = 0.6; } }
 function nadeSwap() { const s = S(); s.nadeK = (s.nadeK || 'frag') === 'frag' ? 'smoke' : 'frag'; toast(NADES[s.nadeK].ic + ' ' + NADES[s.nadeK].name + ' (' + s.nades[s.nadeK] + ')'); }
 $('nadeSw').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); nadeSwap(); });
 holdBtn($('bNade'), () => nadeThrow(), () => {});
@@ -722,8 +723,8 @@ function updatePlayer(dt) {
   let sp = 5.0 * (1 + 0.07 * S().up.speed) * (p.sprinting ? 1.6 : 1) * (1 - 0.12 * (p.loot / capNow()) - 0.15 * Math.min(1, itemsW(carry()) / capW()));
   if (p.robTarget || p.pickCar || p.h.down > 0) sp = 0;
   if (p.healT > 0) sp *= 0.45; // healing: you can only walk slowly
-  if (p.weapon && I.fire) sp *= 0.6;
-  if (p.crouch) sp *= 0.5; if (p.ads) sp *= 0.6;
+  if (p.weapon && I.fire) sp *= 0.82;
+  if (p.crouch) sp *= 0.55; if (p.ads) sp *= 0.72;
   if (p.h.em && emE && emE.move) sp = Math.min(sp, p.sprinting ? 4.3 : 2.9); // with the ball at your feet: a jog
   // jump: pressed a moment before landing still counts (buffer), and so does a moment after walking off a kerb (coyote time)
   if (I.jumpEdge) { I.jumpEdge = false; p.jumpBuf = 0.15; }
@@ -740,7 +741,7 @@ function updatePlayer(dt) {
   }
   // weight: speeding up takes a moment (longer into a sprint), stopping is a little quicker, and little control in the air
   const wantV = Math.hypot(mx * sp, mz * sp), curV = Math.hypot(p.vel.x, p.vel.z);
-  const a = damp(p.air ? 2.2 : wantV < curV ? 11 : p.sprinting ? 5.5 : 8.5, dt);
+  const a = damp(p.air ? 3 : wantV < curV ? 16 : p.sprinting ? 9 : 13, dt);
   if (!(p.slideT > 0)) { p.vel.x = lerp(p.vel.x, mx * sp, a); p.vel.z = lerp(p.vel.z, mz * sp, a); }
   p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
   collide(p.pos, 0.4);
@@ -760,7 +761,8 @@ function updatePlayer(dt) {
   p.idleT = spd < 0.2 && !p.weapon && !p.crouch && !p.h.em && !p.robTarget ? (p.idleT || 0) + dt : 0;
   p.hitT = Math.max(0, (p.hitT || 0) - dt);
   // which whole-body clip plays (also sent to the teammate)
-  p.pc = p.slideT > 0 ? (p.slideT > 0.72 ? 'Slide_Start' : p.slideT < 0.18 ? 'Slide_Exit' : 'Slide_Loop')
+  p.throwT = Math.max(0, (p.throwT || 0) - dt);
+  p.pc = p.throwT > 0 && !p.air ? 'Spell_Simple_Shoot' : p.slideT > 0 ? (p.slideT > 0.72 ? 'Slide_Start' : p.slideT < 0.18 ? 'Slide_Exit' : 'Slide_Loop')
     : p.air ? (p.airT < 0.18 && p.vy > 0 ? 'Jump_Start' : 'NinjaJump_Idle_Loop') : p.landT > 0.08 ? 'Jump_Land'
     : p.hitT > 0 && spd < 2 ? 'Hit_Chest'
     : p.crouch ? (spd > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop') : p.idleT > 7 ? 'Idle_FoldArms_Loop' : null;
@@ -1077,7 +1079,9 @@ function updateCamera(dt) {
   const wantD = (car ? 8.8 + spd * 0.11 : tps ? 3.9 + (p.sprinting ? 0.7 : 0) + (p.weapon && p.aimT > 0 ? -1.0 : 0) : 7.4 + (p.sprinting ? 1.0 : 0) + (p.weapon && p.aimT > 0 ? -1.2 : 0)) * port * (S().camFar || 1);
   camDist = lerp(camDist, !car && p.ads && p.weapon ? Math.min(wantD, 2.3 * port) : wantD, damp(car ? 2.5 : p.ads ? 10 : 4, dt));
   if (G.indoors) camDist = lerp(camDist, 7, damp(4, dt));
-  const pitch = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : tps ? clamp(camPitch * 0.8, 0.02, 0.62) : camPitch;
+  const pw = car ? clamp(camPitch * 0.8 - spd * 0.003, 0.12, 0.8) : G.indoors ? Math.max(camPitch, 0.95) : tps ? clamp(camPitch * 0.8, -0.7, 0.62) : Math.max(camPitch, -0.7);
+  // looking up: the camera drops only a little and tilts up the rest, so the crosshair can go above the horizon
+  const pitch = car || G.indoors ? pw : Math.max(pw, tps ? -0.1 : 0.05), lookUp = pitch - pw;
   const dx = Math.sin(camYaw) * Math.cos(pitch), dy = Math.sin(pitch), dz = Math.cos(camYaw) * Math.cos(pitch);
   let dist = camDist;
   const ex = head.x + dx * camDist, ez = head.z + dz * camDist;
@@ -1100,7 +1104,7 @@ function updateCamera(dt) {
   if (shk && !car && spd > 0.5) { bobT += dt * spd * 1.9; camera.position.y += Math.sin(bobT) * 0.012 * Math.min(1.5, spd / 4); }
   if (shk && car && spd > 18) { camera.position.x += rr(-1, 1) * 0.012 * (spd - 18) / 10; camera.position.y += rr(-1, 1) * 0.012 * (spd - 18) / 10; }
   if (shakeT > 0) { shakeT -= dt; if (shk) camera.position.x += rr(-1, 1) * shakeT * 0.6; camera.position.y += rr(-1, 1) * shakeT * 0.6; }
-  camera.lookAt(head.x, head.y + (car ? 0.1 : tps ? 0.12 : 0.3), head.z);
+  camera.lookAt(head.x, head.y + (car ? 0.1 : tps ? 0.12 : 0.3) + Math.tan(Math.min(1.2, lookUp)) * colD, head.z);
   // lean into turns
   const wantRoll = car ? clamp(-car.steer * spd * 0.006 - car.slip * 0.02, -0.09, 0.09) : clamp(-I.jx * spd * 0.006, -0.03, 0.03);
   camRoll = lerp(camRoll, wantRoll, damp(4, dt));
@@ -1658,7 +1662,7 @@ G.hooks = {
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
-  recoil: (k) => { const p = G.player, m = (p.ads ? 0.55 : 1) * (p.crouch ? 0.7 : 1); camPitch = clamp(camPitch + k * m, 0.02, 0.9); shakeT = Math.max(shakeT, k * 2 * m); camYaw += rr(-1, 1) * k * 0.25 * m; xBloom = Math.min(26, xBloom + 9); },
+  recoil: (k) => { const p = G.player, m = (p.ads ? 0.55 : 1) * (p.crouch ? 0.7 : 1); camPitch = clamp(camPitch - k * m, PITCH_UP, 0.9); shakeT = Math.max(shakeT, k * 2 * m); camYaw += rr(-1, 1) * k * 0.25 * m; xBloom = Math.min(26, xBloom + 9); },
   dmgNum,
   hitMark: (kind) => { ui.hitm.className = ''; void ui.hitm.offsetWidth; ui.hitm.className = 'on ' + kind; },
 };

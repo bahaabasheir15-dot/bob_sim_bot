@@ -180,7 +180,7 @@ export function startReload() {
 export function updatePlayerGun(dt) {
   const p = G.player, I = G.input;
   p.fireCd -= dt; p.aimT = Math.max(0, p.aimT - dt); copHitCd -= dt;
-  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && !p.h.em && p.weapon === k;
+  for (const k of Object.keys(p.guns)) p.guns[k].visible = !p.car && !p.hidden && !p.h.em && !(p.throwT > 0) && p.weapon === k;
   if (p.reloadT > 0) {
     p.reloadT -= dt;
     if (p.reloadK !== p.weapon) p.reloadT = 0;

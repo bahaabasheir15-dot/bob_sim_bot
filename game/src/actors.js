@@ -158,21 +158,23 @@ function animChar(h, speed, dt, aim) {
   const armed = h.handR.children.some((x) => x.visible);
   let want = null, spdK = 1;
   const E = h.em && h.down <= 0 ? emoteById(h.em.id) : null; h.spd = speed;
+  const long = armed && h.handR.children.some((x) => x.visible && LONG[x.userData.kind]); // holding a long gun: rifle run and jump (Mixamo, retargeted)
   if (h.down > 0) { h.down -= dt; want = h.crawl ? 'Crawl_Loop' : 'Death01'; }
-  else if (h.poseClip) want = h.poseClip;
+  else if (h.poseClip) want = long && (h.poseClip === 'Jump_Start' || h.poseClip === 'NinjaJump_Idle_Loop') && c.clips.Rifle_Jump ? 'Rifle_Jump' : h.poseClip;
   else if (E && E.clip !== 'Idle_Loop') { want = E.clip; spdK = E.speed || 1; } // Idle_Loop is the legs' own idle action: overlay only
-  else if (speed < 0.3) want = h.handR.children.some((x) => x.visible && LONG[x.userData.kind]) ? null : aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null; // long guns: the arms are set by holdLongGun
+  else if (long && speed >= 2.4 && !E && c.clips.Rifle_Run) want = 'Rifle_Run';
+  else if (speed < 0.3) want = long ? null : aim ? 'Pistol_Aim_Neutral' : armed ? 'Pistol_Idle_Loop' : null; // long guns: the arms are set by holdLongGun
   const over = !!h.poseClip; h.poseClip = null;
   h.natOk = !want && !E && h.down <= 0 && !armed && h.aimW <= 0 && !h.em;
   if (want && !c.clips[want]) want = null;
   if (want && !h.sp[want]) {
     const a = c.mixer.clipAction(c.clips[want]); if (a) {
-      const once = want === 'Death01' || want === 'Jump_Land';
+      const once = want === 'Death01' || want === 'Jump_Land' || want === 'Rifle_Jump';
       a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once; a.timeScale = 1; a.play();
       h.sp[want] = { a, w: 0 };
     }
   }
-  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : want === 'Crawl_Loop' ? (speed > 0.1 ? clamp(speed / 0.75, 0.5, 1.4) : 0.04) : want === 'Dribble_Loop' ? (speed > 0.3 ? clamp(speed / 2.9, 0.6, 1.5) : 0.7) : spdK;
+  if (want && h.sp[want]) h.sp[want].a.timeScale = want === 'Crouch_Fwd_Loop' ? clamp(speed / 2.2, 0.5, 1.6) : want === 'Crawl_Loop' ? (speed > 0.1 ? clamp(speed / 0.75, 0.5, 1.4) : 0.04) : want === 'Dribble_Loop' ? (speed > 0.3 ? clamp(speed / 2.9, 0.6, 1.5) : 0.7) : want === 'Rifle_Run' ? clamp(speed / 4.37, 0.65, 1.7) : spdK;
   let ws = 0;
   for (const [n, e] of Object.entries(h.sp)) {
     e.w = clamp(e.w + (n === want ? dt : -dt) / (n === 'Death01' ? 0.15 : n === 'Crawl_Loop' ? 0.45 : 0.32), 0, 1);
