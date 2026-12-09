@@ -1,0 +1,22 @@
+{
+  "name": "nile-heist",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "./build.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/cli": "^7.2.0",
+    "@capacitor/core": "^7.2.0",
+    "@fontsource/cairo": "^5.1.0",
+    "esbuild": "^0.24.0",
+    "firebase": "^11.10.0",
+    "peerjs": "^1.5.4",
+    "three": "^0.170.0"
+  }
+}
