@@ -21,7 +21,7 @@ import { EMOTES, emoteById, clearEmote } from './emotes.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
 import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit } from './progress.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
-import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W, HEALS } from './core.js';
+import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W, HEALS, VESTS, HELMS, NADES } from './core.js';
 import { dressPlayer } from './actors.js';
 import { updateHQ, ensureMyCar, syncGuards, guardDown, guardsNear, farmState, wholesale, carriedDrugs, now, autoRun, distRun, distLeft, spawnOfficeNPC } from './hq.js';
 import { Snd } from './audio.js';
@@ -29,7 +29,7 @@ import { buildWorld, updateDayNight, marker, inRoom, roomLocal, updateLights, li
 import { makePlayer, spawnCivs, updateCivs, updateCops, removeCop, animHuman, spawnDealer, idleDealer, syncGang, updateGang, spawnBuyers, updateBuyers, hurtMember, spawnCop, pose, hurtCop } from './actors.js';
 import { makeCarModel, spawnCars, updateCars, nearestCar, enterCar, exitCar, pickTick, setupCarLights, policeCarSees } from './vehicles.js';
 import { setupFX, updatePlayerGun, copShot, damagePlayer, smoke, memberShot, magOf, startReload, flame } from './weapons.js';
-import { updateFX } from './weapons.js';
+import { updateFX, throwNade, driveBy } from './weapons.js';
 
 // ---------------------------------------------------------------- renderer
 const canvas = $('c');
@@ -166,7 +166,19 @@ function updateHUD(dt) {
   setW(ui.hp.firstElementChild, 'hp', p.hp); setW(ui.ar.firstElementChild, 'ar', s.armor);
   ui.hp.classList.toggle('low', p.hp < 35);
   ui.hurt.classList.toggle('low', p.hp < 35 && !p.downed && !p.car);
+  // gear on the body and its level next to the bars
+  const vOn = s.vestLv > 0 && s.armor > 0, hOn = s.helmLv > 0 && s.helm > 0;
+  if (last.gear !== '' + vOn + hOn + s.vestLv + s.helmLv) {
+    last.gear = '' + vOn + hOn + s.vestLv + s.helmLv;
+    p.vest.visible = vOn; p.helm.visible = hOn;
+    if (vOn) p.vest.children.forEach((m) => m.material.color.set(VESTS[s.vestLv].col));
+    if (hOn) p.helm.material.color.set(HELMS[s.helmLv].col);
+    $('gearT').textContent = (hOn ? '⛑' + s.helmLv + ' ' : '') + (vOn ? '🦺' + s.vestLv : '');
+  }
   if (!p.downed && last.dn) downBar(null); last.dn = p.downed;
+  const nk = s.nadeK || 'frag', nn = s.nades.frag + s.nades.smoke;
+  $('bNade').classList.toggle('hidden', !!p.car || G.state !== 'play' || nn === 0);
+  setText($('nadeIc'), 'nic', NADES[nk].ic); setText($('nadeN'), 'nn', '' + s.nades[nk]);
   const hn = s.heals.band + s.heals.kit; $('bHeal').classList.toggle('hidden', !!p.car || G.state !== 'play'); $('bHeal').classList.toggle('alt', hn === 0);
   setText($('healN'), 'hn', s.heals.kit + ' ✚ ' + s.heals.band + ' 🩹');
   const P = pg(); setText($('lvB'), 'lv', 'Lv ' + P.lv); setW($('xpBar').firstElementChild, 'xp', P.lv >= MAX_LV ? 100 : (P.xp / xpNeed(P.lv)) * 100);
@@ -186,7 +198,7 @@ function updateHUD(dt) {
   ui.nitro.classList.toggle('hidden', !p.car);
   if (p.car) setW(ui.nitroBar, 'nb', (p.nitro === undefined ? 1 : p.nitro) * 100);
   ui.mask.classList.toggle('hidden', !!p.car);
-  ui.fire.classList.toggle('hidden', !p.weapon || !!p.car);
+  ui.fire.classList.toggle('hidden', !p.weapon || (!!p.car && !driveBy())); ui.fire.classList.toggle('car', !!p.car);
   ui.fire.classList.toggle('on', G.input.fire);
   ui.aim.classList.toggle('hidden', !p.weapon || !!p.car); ui.aim.classList.toggle('on', !!p.ads);
   ui.jump.classList.toggle('hidden', !!p.car); ui.crouch.classList.toggle('hidden', !!p.car); ui.crouch.classList.toggle('on', !!p.crouch);
@@ -531,6 +543,11 @@ holdBtn(ui.mask, () => toggleMask(), () => {});
 holdBtn(ui.weapon, () => cycleWeapon(), () => {});
 holdBtn(ui.reload, () => startReload(), () => {});
 holdBtn($('bHeal'), () => startHeal(), () => {});
+// grenade: tap throws the chosen one, the small ⇄ swaps frag / smoke
+function nadeThrow() { const s = S(); let k = s.nadeK || 'frag'; if (!s.nades[k]) { k = k === 'frag' ? 'smoke' : 'frag'; s.nadeK = k; } if (throwNade(k)) { stopEmote(); stopHeal(); Snd.reload(); } }
+function nadeSwap() { const s = S(); s.nadeK = (s.nadeK || 'frag') === 'frag' ? 'smoke' : 'frag'; toast(NADES[s.nadeK].ic + ' ' + NADES[s.nadeK].name + ' (' + s.nades[s.nadeK] + ')'); }
+$('nadeSw').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); nadeSwap(); });
+holdBtn($('bNade'), () => nadeThrow(), () => {});
 holdBtn(ui.aim, () => toggleAds(), () => {});
 holdBtn(ui.jump, () => { I.jumpEdge = true; }, () => {});
 holdBtn(ui.crouch, () => toggleCrouch(), () => {});
@@ -556,6 +573,8 @@ addEventListener('keydown', (e) => {
   if (k === 'z') toggleAds();
   if (k === 'g' || k === 'b') openEmotes();
   if (k === 'h' || k === '4') startHeal();
+  if (k === 'q') nadeThrow();
+  if (k === 'v') nadeSwap();
   if (k === 'c') cycleWeapon();
   if (k === 'escape' || k === 'p') openPause();
   if (k === 'm') openBigMap();
@@ -972,6 +991,10 @@ function downBar(msg, frac) {
 function updateDowned(dt) {
   const p = G.player;
   crawl(dt);
+  // a policeman standing over you puts the cuffs on (unless your crew shoots him first)
+  const near = G.cops.find((c) => !c.dead && !c.ghost && Math.hypot(c.h.g.position.x - p.pos.x, c.h.g.position.z - p.pos.z) < 2.2);
+  p.finT = near ? (p.finT || 0) + dt : Math.max(0, (p.finT || 0) - dt);
+  if (p.finT > 0) { downBar('شرطي فوق راسك بيكلبشك! ' + Math.max(0, 3 - p.finT).toFixed(1), 1 - p.finT / 3); if (p.finT >= 3) { p.finT = 0; endRun('busted', 'shot'); } return; }
   { const helpers = G.gang.length || guardsNear(p.pos.x, p.pos.z);
     if (helpers) downBar('واقع! رجالتك بيحموك ويقوّموك', Math.min(1, (p.downT || 0) / 2));
     else downBar('واقع وبتنزف.. ازحف لصاحبك يقوّمك ' + Math.max(0, 45 - (p.downT || 0)).toFixed(0), 1 - (p.downT || 0) / 45); }
@@ -1300,7 +1323,15 @@ function renderMarket() {
   rows.push('<div class="up"><div><h3>بضاعة × ' + GOODS.pack + '</h3><p>تتباع للزباين بـ ' + fmt(GOODS.sell[0]) + '–' + fmt(GOODS.sell[1]) + ' للواحدة · معاك ' + s.goods + ' / ' + GOODS.max + '</p></div><button data-m="goods"' + (s.cash < GOODS.price * GOODS.pack || s.goods + GOODS.pack > GOODS.max ? ' disabled' : '') + '>' + fmt(GOODS.price * GOODS.pack) + '</button></div>');
   for (const k of Object.keys(DRUGS)) if (s.prod[k] > 0) rows.push('<div class="up"><div><h3>بيع ' + DRUGS[k].name + ' جملة</h3><p>' + s.prod[k] + ' × ' + fmt(wholesale(k)) + ' · أرخص من القطاعي بس مرة واحدة ومن غير بوليس</p></div><button data-m="whole:' + k + '">' + fmt(s.prod[k] * wholesale(k)) + '</button></div>');
   for (const [k, H] of Object.entries(HEALS)) rows.push('<div class="up"><div><h3>' + H.ic + ' ' + H.name + '</h3><p>+' + H.hp + ' صحة في ' + H.time + ' ثانية · معاك ' + s.heals[k] + '</p></div><button data-m="heal:' + k + '"' + (s.cash < H.price ? ' disabled' : '') + '>' + fmt(H.price) + '</button></div>');
-  rows.push('<div class="up"><div><h3>درع واقي</h3><p>بيشيل جزء من الضرب · دلوقتي ' + Math.round(s.armor) + '%</p></div><button data-m="armor"' + (s.cash < ARMOR_PRICE || s.armor >= 100 ? ' disabled' : '') + '>' + fmt(ARMOR_PRICE) + '</button></div>');
+  for (let l = 1; l <= 3; l++) {
+    const V = VESTS[l], cur = s.vestLv === l && s.armor > 0;
+    rows.push('<div class="up"><div><h3>🦺 ' + V.name + '</h3><p>بيشيل ' + Math.round(V.abs * 100) + '% من الضرب' + (cur ? ' · لابسه ' + Math.round(s.armor) + '%' : '') + '</p></div><button data-m="vest:' + l + '"' + (s.cash < V.price || (cur && s.armor >= 100) ? ' disabled' : '') + '>' + fmt(V.price) + '</button></div>');
+  }
+  for (let l = 1; l <= 3; l++) {
+    const H = HELMS[l], cur = s.helmLv === l && s.helm > 0;
+    rows.push('<div class="up"><div><h3>⛑ ' + H.name + '</h3><p>كل ضربة تقل ' + Math.round(H.red * 100) + '%' + (cur ? ' · لابسها ' + Math.round(s.helm) + '%' : '') + '</p></div><button data-m="helm:' + l + '"' + (s.cash < H.price || (cur && s.helm >= 100) ? ' disabled' : '') + '>' + fmt(H.price) + '</button></div>');
+  }
+  for (const [k, N] of Object.entries(NADES)) rows.push('<div class="up"><div><h3>' + N.ic + ' ' + N.name + ' × 2</h3><p>' + (k === 'frag' ? 'بتنفجر بعد ثانيتين وبتوقّع اللي حواليها' : 'سحابة دخان، البوليس مش بيعرف يضرب جواها') + ' · معاك ' + s.nades[k] + '</p></div><button data-m="nade:' + k + '"' + (s.cash < N.price * 2 ? ' disabled' : '') + '>' + fmt(N.price * 2) + '</button></div>');
   $('mkList').innerHTML = rows.join('');
 }
 $('mkList').addEventListener('click', (e) => {
@@ -1310,7 +1341,9 @@ $('mkList').addEventListener('click', (e) => {
   if (what === 'ammo') { const w = WEAPONS[k]; if (s.cash < w.packPrice) return; s.cash -= w.packPrice; s.ammo[k] += w.pack; }
   if (what === 'whole') { const n = s.prod[k], c = n * wholesale(k); if (n <= 0) return; s.prod[k] = 0; s.cash += c; s.stats.earned += c; EV('sell', n); EV('earn', c); XP(n); toast('المعلمة خدت ' + n + ' ' + DRUGS[k].name + ' بـ ' + fmt(c), 'money'); }
   if (what === 'heal') { const H = HEALS[k]; if (s.cash < H.price) return; s.cash -= H.price; s.heals[k]++; }
-  if (what === 'armor') { if (s.cash < ARMOR_PRICE) return; s.cash -= ARMOR_PRICE; s.armor = 100; }
+  if (what === 'vest') { const V = VESTS[+k]; if (s.cash < V.price) return; s.cash -= V.price; s.vestLv = +k; s.armor = 100; }
+  if (what === 'helm') { const H = HELMS[+k]; if (s.cash < H.price) return; s.cash -= H.price; s.helmLv = +k; s.helm = 100; }
+  if (what === 'nade') { const N = NADES[k]; if (s.cash < N.price * 2) return; s.cash -= N.price * 2; s.nades[k] += 2; }
   if (what === 'goods') { const c = GOODS.price * GOODS.pack; if (s.cash < c || s.goods + GOODS.pack > GOODS.max) return; s.cash -= c; s.goods += GOODS.pack; spawnBuyers(); toast('خد البضاعة وبيعها للزباين (العلامة البنفسجي)'); }
   persist(); Snd.reload(); Snd.cash(); renderMarket();
 });
@@ -1485,7 +1518,7 @@ function endRun(kind, why) {
   if (G.player.car) exitCar();
   if (G.player.hidden) { G.player.hidden = null; G.player.h.g.visible = true; }
   if (G.player.downed) { G.player.downed = false; G.player.h.down = 0; }
-  G.player.loot = 0; G.player.items = {}; if (kind === 'wasted') { S().armor = 0; persist(); }
+  G.player.loot = 0; G.player.items = {}; if (kind === 'wasted') { S().armor = 0; S().helm = 0; persist(); }
   stopRob(); show(kind); $('hud').classList.add('hidden');
 }
 function respawn() {
@@ -1620,7 +1653,7 @@ click('wOk', () => { respawn(); openWorld('خرجت من المستشفى. ال�
 
 G.hooks = {
   mpShot, setWaypoint, toast, mpShop, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpIsGuest: isGuest,
-  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke, feed, dmgDir, stopHeal,
+  addLoot: (v) => { const p = G.player, take = Math.max(0, Math.min(v, capNow() - p.loot)); p.loot += take; return take; }, setWanted, crime, copShot, damagePlayer, hurtFlash, smoke, feed, dmgDir, stopHeal, shake: (k) => { shakeT = Math.max(shakeT, k); },
   busted: (why) => endRun('busted', why), wasted: () => endRun('wasted'), playerDown,
   shake: (k) => { shakeT = Math.max(shakeT, k * 0.5); },
   carSees: policeCarSees, scareDogs, shotCam, violation, memberShot, unhide, guardDown, flame,
@@ -1671,7 +1704,7 @@ const sizeUpd = slider('sSize', 0.7, 1.5, () => S().btnScale || 1, (v) => { S().
 function openSettings(from) { setBackTo = from; G.state = 'settings'; quiet(); syncToggles(); show('settings'); sensUpd(); scopeUpd(); sizeUpd(); }
 
 // ---------------------------------------------------------------- moveable, resizable controls
-const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bAim', 'bJump', 'bCrouch', 'bWeapon', 'bReload', 'bHeal', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
+const LAY_IDS = ['bAct', 'bSprint', 'bMask', 'bFire', 'bAim', 'bJump', 'bCrouch', 'bWeapon', 'bReload', 'bHeal', 'bNade', 'bNitro', 'bGas', 'bBrake', 'bLeft', 'bRight'];
 let laySel = null, layDrag = null;
 const hudEl = $('hud');
 function applyLayout() {

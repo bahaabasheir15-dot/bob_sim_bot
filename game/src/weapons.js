@@ -1,6 +1,6 @@
 // Shooting, effects (muzzle flash, tracers, sparks, smoke) and player damage.
 import * as THREE from 'three';
-import { G, R, rr, clamp, WEAPONS, segEntry, los, persist } from './core.js';
+import { G, R, rr, clamp, WEAPONS, segEntry, los, persist, VESTS, HELMS, groundY, collide } from './core.js';
 import { glowTex, canvasTex } from './world.js';
 import { Snd } from './audio.js';
 import { hurtCop, knock, scare, hurtMember } from './actors.js';
@@ -83,6 +83,7 @@ export function updateFX(dt) {
   for (const t of tracers) { if (t.life > 0) { t.life -= dt; if (t.life <= 0) t.l.visible = false; } }
   for (const st of stains) if (st.life > 0) { st.life -= dt; st.m.material.opacity = Math.min(0.75, st.life / 3); if (st.life <= 0) st.m.visible = false; }
   muzzleLight.intensity = Math.max(0, muzzleLight.intensity - dt * 400);
+  updateNades(dt);
 }
 
 // ---------------------------------------------------------------- aiming
@@ -133,7 +134,7 @@ export function updatePlayerGun(dt) {
   }
   // lock-on: show who the next shot goes to
   lockT -= dt;
-  const armed = p.weapon && !p.car && !p.hidden && !p.downed;
+  const db = driveBy(), armed = p.weapon && (!p.car || db) && !p.hidden && !p.downed;
   if (armed && lockT <= 0) { lockT = 0.08; p.lock = findTarget(WEAPONS[p.weapon].range); }
   if (!armed) p.lock = null;
   if (lockS) {
@@ -145,7 +146,7 @@ export function updatePlayerGun(dt) {
       lockS.material.color.set(L.isCop ? 0xff3d52 : 0xffffff); lockS.material.rotation = G.time * 1.5;
     }
   }
-  if (!p.weapon || p.car || p.hidden || p.downed || p.h.down > 0) { p.firedOnce = false; return; }
+  if (!p.weapon || (p.car && !db) || p.hidden || p.downed || p.h.down > 0) { p.firedOnce = false; return; }
   const W = WEAPONS[p.weapon];
   if (!I.fire) { p.firedOnce = false; return; }
   p.aimT = Math.max(p.aimT, 2.5);
@@ -166,16 +167,16 @@ export function updatePlayerGun(dt) {
   if (tg) { dx = tg.x - p.pos.x; dz = tg.z - p.pos.z; }
   else { G.camera.getWorldDirection(tmp); dx = tmp.x; dz = tmp.z; }
   const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-  p.yaw = Math.atan2(dx, dz);
+  if (!p.car) p.yaw = Math.atan2(dx, dz);
   const rx = dz, rz = -dx; // right of the aim direction
-  const mx = p.pos.x + dx * 0.95 - rx * 0.31, my = p.pos.y + 1.5, mz = p.pos.z + dz * 0.95 - rz * 0.31;
+  const mx = p.pos.x + dx * (p.car ? 1.3 : 0.95) - rx * 0.31, my = p.pos.y + (p.car ? 1.25 : 1.5), mz = p.pos.z + dz * (p.car ? 1.3 : 0.95) - rz * 0.31;
   flash(mx, my, mz);
   Snd.gun(p.weapon, p.pos.x, p.pos.z);
   scare(p.pos.x, p.pos.z, 40);
   if (G.hooks.mpShot) G.hooks.mpShot(p.weapon, mx, my, mz, dx, dz, W.range);
   // stance: aiming down the sights and crouching steady the gun, jumping and running spoil it
   const mv = Math.hypot(p.vel.x, p.vel.z);
-  const accK = (p.ads ? 1.25 : 1) * (p.crouch ? 1.12 : 1) * (p.air ? 0.55 : 1) * (!p.ads && mv > 5.5 ? 0.85 : 1);
+  const accK = p.car ? 0.7 : (p.ads ? 1.25 : 1) * (p.crouch ? 1.12 : 1) * (p.air ? 0.55 : 1) * (!p.ads && mv > 5.5 ? 0.85 : 1);
   const headP = W.pellets === 1 ? (p.ads ? (W.scope ? 0.55 : 0.32) : 0.12) + (p.crouch ? 0.06 : 0) : 0;
   for (let k = 0; k < W.pellets; k++) {
     const hitP = tg ? Math.min(0.97, W.acc * accK * (1 - (tg.d / W.range) * (p.ads ? 0.25 : 0.45))) : 0;
@@ -204,6 +205,70 @@ export function updatePlayerGun(dt) {
   persist();
 }
 const lerpN = (a, b, t) => a + (b - a) * t;
+// shooting out of the car window: only one-handed guns (pistol, small machine gun)
+export const driveBy = () => { const p = G.player; return !!(p.car && (p.weapon === 'pistol' || p.weapon === 'smg')); };
+
+// ---------------------------------------------------------------- grenades
+const nades = [], smokes = [];
+const nadeGeo = new THREE.CylinderGeometry(0.055, 0.06, 0.13, 10);
+const nadeMat = { frag: new THREE.MeshStandardMaterial({ color: 0x3f4a2c, roughness: 0.6, metalness: 0.3 }), smoke: new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.5, metalness: 0.4 }) };
+export const inSmoke = (x, z) => smokes.some((s) => s.t > 0 && Math.hypot(s.x - x, s.z - z) < s.r);
+export function throwNade(kind) {
+  const p = G.player, s = G.save;
+  if (!s.nades[kind] || p.car || p.downed || p.hidden || G.state !== 'play') return false;
+  s.nades[kind]--; persist();
+  G.camera.getWorldDirection(tmp);
+  const hl = Math.hypot(tmp.x, tmp.z) || 1, fx = tmp.x / hl, fz = tmp.z / hl;
+  const m = new THREE.Mesh(nadeGeo, nadeMat[kind]); m.castShadow = true; scene.add(m);
+  const n = { kind, m, x: p.pos.x + fx * 0.6, y: p.pos.y + 1.6, z: p.pos.z + fz * 0.6, vx: fx * 13 + p.vel.x * 0.5, vy: 4.5 + clamp(tmp.y + 0.3, -0.3, 0.8) * 7, vz: fz * 13 + p.vel.z * 0.5, t: kind === 'frag' ? 2.1 : 1.4, spin: 0 };
+  nades.push(n); p.yaw = Math.atan2(fx, fz);
+  return true;
+}
+const _np = { x: 0, z: 0 };
+function updateNades(dt) {
+  for (let i = nades.length - 1; i >= 0; i--) {
+    const n = nades[i]; n.t -= dt;
+    n.vy -= 17 * dt; n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt;
+    _np.x = n.x; _np.z = n.z; collide(_np, 0.12);
+    if (_np.x !== n.x) { n.vx *= -0.45; n.x = _np.x; } if (_np.z !== n.z) { n.vz *= -0.45; n.z = _np.z; }
+    const gy = groundY(n.x, n.z) + 0.065;
+    if (n.y < gy) { n.y = gy; if (Math.abs(n.vy) > 1.2) { n.vy = -n.vy * 0.35; Snd.hit(n.x, n.z); } else n.vy = 0; n.vx *= 0.6; n.vz *= 0.6; }
+    n.spin += Math.hypot(n.vx, n.vz) * dt * 3;
+    n.m.position.set(n.x, n.y, n.z); n.m.rotation.set(n.spin, 0, n.spin * 0.6);
+    if (n.t <= 0) { scene.remove(n.m); nades.splice(i, 1); if (n.kind === 'frag') explode(n.x, n.z); else smokes.push({ x: n.x, z: n.z, r: 0.5, t: 13, em: 0 }); }
+  }
+  for (const s of smokes) {
+    if (s.t <= 0) continue;
+    s.t -= dt; s.r = Math.min(5.5, s.r + dt * 5); s.em -= dt;
+    if (s.em <= 0 && s.t > 2) {
+      s.em = 0.09;
+      for (let k = 0; k < 2; k++) { const a = R() * 6.283, d = Math.sqrt(R()) * s.r * 0.8; emit(s.x + Math.cos(a) * d, rr(0.4, 2.2), s.z + Math.sin(a) * d, { color: R() < 0.5 ? 0xd8dbe0 : 0xb9bec6, size: rr(2.2, 3.4), life: rr(2.5, 3.5), vy: rr(0.05, 0.3), vx: rr(-0.2, 0.2), vz: rr(-0.2, 0.2), grow: 0.25, opacity: 0.75 }); }
+    }
+  }
+}
+function explode(x, z) {
+  const p = G.player, y = groundY(x, z) + 0.4;
+  emit(x, y + 0.4, z, { color: 0xffb050, size: 4.5, life: 0.25, additive: true, opacity: 1, map: glowTex, grow: 1 });
+  muzzleLight.position.set(x, y + 1, z); muzzleLight.intensity = 260;
+  for (let k = 0; k < 10; k++) emit(x + rr(-0.6, 0.6), y + rr(0, 0.8), z + rr(-0.6, 0.6), { color: k < 4 ? 0xff7a30 : 0x2b2622, size: rr(1, 2), life: rr(0.6, 1.6), vy: rr(1, 3.5), vx: rr(-2, 2), vz: rr(-2, 2), grow: 1.2, additive: k < 4, opacity: k < 4 ? 0.9 : 0.7 });
+  sparks(x, y, z); sparks(x, y + 0.3, z);
+  Snd.crash(x, z, 1.5); scare(x, z, 50);
+  if (G.hooks.shake) G.hooks.shake(Math.max(0.15, 0.6 - Math.hypot(p.pos.x - x, p.pos.z - z) * 0.03));
+  const R0 = 7;
+  for (const c of G.cops) {
+    if (c.dead) continue;
+    const d = Math.hypot(c.h.g.position.x - x, c.h.g.position.z - z); if (d > R0 || !los(x, z, c.h.g.position.x, c.h.g.position.z)) continue;
+    const dmg = 130 * (1 - d / R0); hurtCop(c, dmg); blood(c.h.g.position.x, 1.1, c.h.g.position.z, 0, 0, 6);
+    if (G.hooks.dmgNum) G.hooks.dmgNum(c.h.g.position.x, 1.6, c.h.g.position.z, dmg, false);
+    if (c.dead && G.hooks.feed) G.hooks.feed('شرطي', 'قنبلة', false);
+  }
+  for (const c of G.civs) { const d = Math.hypot(c.h.g.position.x - x, c.h.g.position.z - z); if (d < 6) { knock(c.h, 5); c.flee = 9; } }
+  for (const m of [...G.gang]) { const d = Math.hypot(m.h.g.position.x - x, m.h.g.position.z - z); if (d < R0) hurtMember(m, 60 * (1 - d / R0)); }
+  const dp = Math.hypot(p.pos.x - x, p.pos.z - z);
+  if (dp < R0 && !p.car && los(x, z, p.pos.x, p.pos.z)) damagePlayer(85 * (1 - dp / R0), 'nade');
+  if (G.cops.some((c) => !c.dead && Math.hypot(c.h.g.position.x - x, c.h.g.position.z - z) < 30)) G.hostile = true;
+  G.hooks.crime(Math.max(3, G.wanted), 'فجّرت قنبلة!');
+}
 
 // ---------------------------------------------------------------- police shooting at the player
 export function copShot(c, hit, member) {
@@ -217,6 +282,7 @@ export function copShot(c, hit, member) {
     return;
   }
   const dx = p.pos.x - g.position.x, dz = p.pos.z - g.position.z, d = Math.hypot(dx, dz) || 1;
+  if (hit && (inSmoke(p.pos.x, p.pos.z) || inSmoke(g.position.x, g.position.z))) hit = false; // they cannot see you in the smoke
   const mx = g.position.x + (dx / d) * 0.9 + (dz / d) * 0.31, mz = g.position.z + (dz / d) * 0.9 - (dx / d) * 0.31, my = g.position.y + 1.5;
   flash(mx, my, mz);
   Snd.gun('pistol', g.position.x, g.position.z);
@@ -247,8 +313,11 @@ export function damagePlayer(dmg, src) {
   if (G.state !== 'play' || p.downed) return;
   if (src === 'car' && p.hurtT > 0) return;
   const s = G.save;
-  const a = Math.min(s.armor, dmg * 0.7);
+  // helmet first (makes the hit smaller and wears a little), then the vest takes its share
+  if (s.helm > 0 && s.helmLv > 0) { dmg *= 1 - HELMS[s.helmLv].red; s.helm = Math.max(0, s.helm - dmg * 0.35); if (s.helm <= 0) G.hooks.toast('الخوذة اتكسرت!', 'bad'); }
+  const a = s.vestLv > 0 ? Math.min(s.armor, dmg * VESTS[s.vestLv].abs) : 0;
   s.armor -= a; p.hp -= dmg - a; p.hurtT = 0.6; p.regenT = 6;
+  if (a > 0 && s.armor <= 0) G.hooks.toast('الصديري اتقطع!', 'bad');
   Snd.hurt(); G.hooks.hurtFlash();
   if (p.hp <= 0) { p.hp = 0; G.hooks.playerDown(); }
 }

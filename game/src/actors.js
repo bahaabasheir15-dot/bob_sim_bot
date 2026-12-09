@@ -279,11 +279,18 @@ export function makePlayer() {
   mk.visible = false;
   const bag = new THREE.Mesh(GEO.box, mat('#5b3a22', { roughness: 0.9 })); bag.scale.set(0.4, 0.42, 0.2); bag.position.set(0, 0.12, -0.24); bag.castShadow = true; bag.visible = false; h.spine.add(bag);
   const hood = new THREE.Mesh(GEO.scarf, mat('#20232c')); hood.userData.hood = true; hood.visible = !h.wantSol; hood.position.set(0, 0.33, -0.1); hood.scale.set(0.95, 0.55, 0.8); h.spine.add(hood);
+  // vest and helmet (coloured by level, shown while they last)
+  const vest = new THREE.Group(); vest.userData.gear = 'vest'; h.spine.add(vest);
+  const vb = new THREE.Mesh(GEO.box, mat('#2f3a4a', { roughness: 0.85 })); vb.scale.set(0.44, 0.4, 0.3); vb.position.set(0, 0.1, 0.01); vb.castShadow = true; vest.add(vb);
+  for (const x of [-0.12, 0.12]) { const pk = new THREE.Mesh(GEO.box, vb.material); pk.scale.set(0.11, 0.12, 0.05); pk.position.set(x, 0.04, 0.17); vest.add(pk); }
+  vest.visible = false;
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 10, 0, TAU, 0, Math.PI / 2), mat('#364052', { roughness: 0.6, metalness: 0.2 }));
+  helm.userData.gear = 'helm'; helm.position.set(0, 0.2, 0); helm.scale.set(1.02, 0.95, 1.12); helm.castShadow = true; helm.visible = false; h.head.add(helm);
   const guns = {};
   for (const k of Object.keys(WEAPONS)) { guns[k] = makeGun(k); holdInHand(h, guns[k]); }
   G.scene.add(h.g);
   G.player = {
-    h, mask: mk, bag, guns, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, masked: false, loot: 0, stamina: 100,
+    h, mask: mk, bag, guns, vest, helm, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, masked: false, loot: 0, stamina: 100,
     sprinting: false, robT: 0, robTarget: null, alarmTick: 0, hp: 100, hurtT: 0, weapon: null, car: null, aimT: 0, fireCd: 0, pickT: 0, pickCar: null, hidden: null,
   };
   return G.player;

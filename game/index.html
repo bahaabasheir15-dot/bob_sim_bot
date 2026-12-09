@@ -90,7 +90,7 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #bMask.on{background:#111;border-color:var(--red);color:var(--red)}
 #bSprint{right:14px;bottom:114px;width:72px;height:72px;font-size:15px;background:#1d4a6e;border:2px solid rgba(255,255,255,.3)}
 #bSprint.on{background:#2d79b5}
-.bars{display:grid;grid-template-columns:2fr 1fr;gap:4px;margin:5px 0 3px;direction:ltr}
+.bars{display:grid;grid-template-columns:2fr 1fr auto;align-items:center;gap:4px;margin:5px 0 3px;direction:ltr}
 #hpBar,#arBar{height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}
 #hpBar>i,#arBar>i{display:block;height:100%;width:100%;background:#4fd67a;transition:width .15s}
 #arBar>i{background:#6fb6ff}
@@ -100,6 +100,11 @@ button{font-family:inherit;cursor:pointer;border:0;color:inherit}
 #speed b{display:block;font-size:42px;font-weight:900;color:#fff}#speed span{font-size:13px;color:var(--sand)}
 #hurt{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px rgba(220,20,40,.0);transition:box-shadow .3s}
 #hurt.on{box-shadow:inset 0 0 120px 30px rgba(220,20,40,.65);transition:none}
+#bNade{right:346px;bottom:6px;width:58px;height:58px;background:#2e2b3f;border:2px solid rgba(255,160,60,.65);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;overflow:visible}
+#bNade em{font-style:normal;font-size:22px}#bNade i{font-style:normal;font-size:12px;color:#fff}
+#nadeSw{position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;background:#ffb040;color:#1b1400;font-size:14px;line-height:26px;text-align:center;font-weight:900;pointer-events:auto}
+#bFire.car{right:186px;bottom:110px;width:74px;height:74px}
+#gearT{font-size:11px;color:#cfd6e6;white-space:nowrap;margin-inline-start:4px;direction:ltr}
 #hurt.low{box-shadow:inset 0 0 150px 40px rgba(150,0,12,.5);animation:lowp 1.1s ease-in-out infinite}@keyframes lowp{50%{box-shadow:inset 0 0 110px 25px rgba(150,0,12,.3)}}
 #scope{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 44%,transparent 0,transparent 33vmin,#050505 calc(33vmin + 2px))}
 #scope:before{content:'';position:absolute;left:calc(50% - 33vmin);top:44%;width:66vmin;height:1px;background:rgba(0,0,0,.85)}
@@ -445,7 +450,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
       <div id="lootRow"><span>الشنطة</span><b id="loot">$0</b><i id="cap">/ $600</i></div>
       <div id="bagBar"><i></i></div>
       <div id="lvRow"><b id="lvB">1</b><div id="xpBar"><i></i></div></div>
-      <div class="bars"><div id="hpBar"><i></i></div><div id="arBar"><i></i></div></div>
+      <div class="bars"><div id="hpBar"><i></i></div><div id="arBar"><i></i></div><span id="gearT"></span></div>
     </div>
     <div id="stam"><i></i></div>
     <div id="goodsRow" class="hidden"></div>
@@ -484,6 +489,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
     <button class="rb hidden" id="bWeapon"><b id="wName">مسدس</b><i id="wAmmo">0</i></button>
     <button class="rb hidden" id="bReload" data-ic="reload"></button>
     <button class="rb hidden" id="bHeal"><em>✚</em><i id="healN">0</i></button>
+    <button class="rb hidden" id="bNade"><em id="nadeIc">💣</em><i id="nadeN">0</i><b id="nadeSw">⇄</b></button>
     <button class="rb hidden" id="bNitro" data-ic="flame">نيترو<i><b id="nitroBar"></b></i></button>
     <button class="rb hidden" id="bGas" data-ic="up">بنزين</button>
     <button class="rb hidden" id="bBrake" data-ic="down">فرامل</button>
