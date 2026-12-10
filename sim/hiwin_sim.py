@@ -36,7 +36,7 @@ DEFAULTS = dict(
     lot_per_1000=0.01, fixed_lot=0.0, max_lot=5.0, max_margin_pct=30.0, max_loss_at_min_lot=5.0,
     recover_at_atr=2.0, recover_tp_atr=0.75, recover_lot_mult=1.0, group_stop_atr=0.0,
     max_positions=2, friday_filter=True, friday_stop_hour=20,
-    sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
+    sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
     rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
@@ -692,6 +692,17 @@ class Sim:
             # ---- time stop (not B1)
             for x in list(self.pos):
                 if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                    if P['sc_half_bars'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6'):
+                        # track A 16: losing original without a recovery leg -> close part, rest waits for entry
+                        pnl = (bid - x.op) if x.buy else (x.op - ask)
+                        if getattr(x, 'shh', False):
+                            if t - x.t_open < (P['time_stop_bars'] + P['sc_half_bars']) * self.bs:
+                                continue
+                        elif pnl < 0 and not any(y.tag == 'R' and y.parent == x.id for y in self.pos):
+                            self.partial_close(x, bid if x.buy else ask, t, P['sc_half_frac'])
+                            x.shh = True
+                            x.tp = x.op
+                            continue
                     self.close_pos(x, bid if x.buy else ask, t, 'time')
             # ---- engine L closes at its hour
             if P['use_ldn'] and P['ldn_rec_at'] > 0:
