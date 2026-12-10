@@ -20,7 +20,7 @@ Current: trade 74.6%, basket 80.9%; L1 59%, X1 69%, N1 81%, scalper 82%.
 15. REJECTED (2026-12-09, vs V462: gold opens 01:00 so the 'drift' = price at 01:05 vs yesterday's close; need above close (margins -0.1/-0.05/0/+0.05/+0.1%) -> total 14,624-15,129 vs 15,197 in all 5, 2023/2025/2026 lower, DD 378 -> 414-439; trade win 66.0-66.6% vs 66.5% (N1 win up to 83% but fewer winners)) — Night N1: take the trade only when the 00:00-01:05 drift is already in the buy direction (price above the day's first tick) - higher night win %?
 
 Added 2026-12-10 (queue empty):
-16. IN PROGRESS (2026-12-10 02:15 UTC, baseline V462) — London L1: no new breakout entry after 12/13/14/15/16 server (default last entry 19; late breakouts have less time to reach the target before the 21:00 close). Existing sim param `ldn_last_entry`.
+16. REJECTED (2026-12-10, vs V462: trade win 66.5% -> 66.9-68.2% and L1 win 47.1 -> 48-49%, but net lower in all 6 (last entry 12-17: 14,180-15,003 vs 15,197), 2024 and 2026 lower in all; late L1 breakouts are profitable (2026 especially)) — London L1: no new breakout entry after 12/13/14/15/16 server (default last entry 19; late breakouts have less time to reach the target before the 21:00 close). Existing sim param `ldn_last_entry`.
 17. TODO — Month-turn MT: skip when the month is already up > 5% (exhausted buying) - MT win % and net.
 18. TODO — X1: no new X1 on Friday after 16:00 server (weekend gap against fresh breakouts) - X1 win % and net.
 19. TODO — AF: fade only when the Asian range middle is within 0.3 D1-ATR of yesterday's close (balanced night = range holds).
