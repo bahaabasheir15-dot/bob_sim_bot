@@ -36,7 +36,7 @@ DEFAULTS = dict(
     lot_per_1000=0.01, fixed_lot=0.0, max_lot=5.0, max_margin_pct=30.0, max_loss_at_min_lot=5.0,
     recover_at_atr=2.0, recover_tp_atr=0.75, recover_lot_mult=1.0, group_stop_atr=0.0,
     max_positions=2, friday_filter=True, friday_stop_hour=20,
-    stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
+    sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
     rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
@@ -352,6 +352,11 @@ class Sim:
             new = abs(price - sl) * lots * self.p['contract']
             if eq <= 0 or self.open_risk_pct(price, price) + new / eq * 100.0 > self.p['pr_cap_pct']:
                 return None
+        if self.p['sw_opp_mult'] < 1.0 and tag == 'X1' and any(q.tag == 'X1' and q.buy != buy for q in self.pos):
+            # track B 16: the opposite X1 is open (both channel sides broken = whipsaw) -> smaller / no trade
+            if self.p['sw_opp_mult'] <= 0:
+                return None
+            lots = max(0.01, math.floor(lots * self.p['sw_opp_mult'] / 0.01 + 1e-9) * 0.01)
         if self.p['stk_mult'] < 1.0 and tag in self.p['stk_tags'] and \
                 any(q.tag == 'R' and q.buy == buy for q in self.pos):
             # stacking guard (track B 14): a rescued scalp basket is open the same way -> smaller / no new trade
