@@ -75,6 +75,7 @@ DEFAULTS = dict(
     use_tk=False, tk_entry_min=120, tk_exit_min=360, tk_min_d1=0.3, tk_sl=1.0, tk_tp=0.0, tk_risk_pct=0.25, tk_max_minlot_risk=0.5, tk_sells_only=True, tk_fade=False,
     use_rt=False, rt_run=0.5, rt_band=0.05, rt_days=5.0, rt_sl_pct=0.45, rt_tp_pct=2.0, rt_risk_pct=0.15, rt_max_minlot_risk=0.5, rt_be_pct=0.0,
     use_dp=False, dp_ema=20, dp_trend=100, dp_sw=5, dp_rr=3.0, dp_hold_h=360.0, dp_risk_pct=0.15, dp_max_minlot_risk=0.5, dp_sells=True,
+    use_mp=False, mp_ema=50, mp_sw=10, mp_rr=3.0, mp_hold_h=24.0, mp_risk_pct=0.1, mp_max_minlot_risk=0.5, mp_tf=30,
     use_ib=False, ib_valid=2, ib_buf=0.05, ib_rr=2.0, ib_hold_h=24.0, ib_risk_pct=0.15, ib_max_minlot_risk=0.5, ib_min_mother_pct=0.0, ib_both=False,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
@@ -660,6 +661,8 @@ class Sim:
             self.manage_rt(bid, ask, t)
         if P['use_dp']:
             self.manage_dp(bid, ask, t)
+        if P['use_mp']:
+            self.manage_mp(bid, ask, t)
         if P['use_sq']:
             self.manage_sq(bid, ask, t)
         if P['use_usd']:
@@ -697,7 +700,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     if P['sc_half_bars'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6'):
                         # track A 16: losing original without a recovery leg -> close part, rest waits for entry
                         pnl = (bid - x.op) if x.buy else (x.op - ask)
@@ -813,7 +816,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -1002,7 +1005,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -1865,6 +1868,51 @@ class Sim:
             return
         lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
         self.open_pos('DP', d == 1, lot, entry, round(sl, 2), round(entry + d * P['dp_rr'] * sld, 2), t, sld)
+
+    def manage_mp(self, bid, ask, t):
+        """ENGINE MP (track D 31): H4 trend (EMA50 > EMA200 and H4 close > EMA50; sells mirror) and the M30 candle
+        that just closed touched M30 EMA(mp_ema) and closed back on the trend side -> enter; stop beyond the
+        mp_sw-bar M30 extreme, target mp_rr R, closed after mp_hold_h h, risk mp_risk_pct. One MP at a time."""
+        P = self.p
+        for x in list(self.pos):
+            if x.tag == 'MP' and t - x.t_open >= P['mp_hold_h'] * 3600:
+                self.close_pos(x, bid if x.buy else ask, t, 'mp_time')
+        if not hasattr(self, 'mp_b'):
+            self.mp_b = resample(self.m1, int(P['mp_tf']))
+            self.mp_e = ind.ema(self.mp_b['c'], P['mp_ema'])
+        B = self.mp_b
+        j = int(np.searchsorted(B['t'], t, side='right') - 2)
+        if j < P['mp_sw'] + 2 or getattr(self, 'mp_j', -1) == j:
+            return
+        self.mp_j = j
+        if self.locked or any(x.tag == 'MP' for x in self.pos):
+            return
+        j4 = int(np.searchsorted(self.h4t, t, side='right') - 2)
+        if j4 < 200:
+            return
+        e50, e200, c4 = self.h4e50[j4], self.h4e200[j4], self.h4c[j4]
+        e = self.mp_e[j]; c = B['c'][j]
+        d = 0
+        if c4 > e50 > e200 and B['l'][j] <= e < c:
+            d = 1
+        elif c4 < e50 < e200 and B['h'][j] >= e > c:
+            d = -1
+        if d == 0:
+            return
+        k = P['mp_sw']
+        entry = ask if d == 1 else bid
+        sl = B['l'][j - k + 1:j + 1].min() if d == 1 else B['h'][j - k + 1:j + 1].max()
+        sld = (entry - sl) * d
+        if sld <= 0:
+            return
+        eq = self.equity(bid, ask)
+        lot = eq * P['mp_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        elif lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['mp_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('MP', d == 1, lot, entry, round(sl, 2), round(entry + d * P['mp_rr'] * sld, 2), t, sld)
 
     def manage_ib(self, bid, ask, t):
         """ENGINE IB (track D 23): H4 inside bar (high <= mother high and low >= mother low). For the next ib_valid
