@@ -94,7 +94,7 @@ DEFAULTS = dict(
     pr_cap_pct=0.0,
     use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0, tp_be_r=0.0, tp_be_lock_r=0.1,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
-    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0, mt_loss_hold_h=0.0, night_big_prev_pct=0.0, night_big_mult=0.5, night_need_drift=False, night_drift_min_pct=0.0,
+    use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0, mt_loss_hold_h=0.0, mt_max_month_pct=0.0, mt_min_month_pct=-99.0, night_big_prev_pct=0.0, night_big_mult=0.5, night_need_drift=False, night_drift_min_pct=0.0,
     deposit=5000.0,
 )
 
@@ -2045,6 +2045,14 @@ class Sim:
             nxt += dt.timedelta(days=1)
         if nxt.month == d0.month or self.locked or any(x.tag == 'MT' for x in self.pos):
             return
+        if P['mt_max_month_pct'] > 0 or P['mt_min_month_pct'] > -99:
+            # track C 17: month-to-date move (first D1 open of the month -> now)
+            m0 = dt.datetime(d0.year, d0.month, 1).timestamp()
+            j0 = int(np.searchsorted(self.d1t, m0, side='left'))
+            if j0 < len(self.d1t):
+                mpct = (bid / self.d1o[j0] - 1) * 100
+                if (P['mt_max_month_pct'] > 0 and mpct > P['mt_max_month_pct']) or mpct < P['mt_min_month_pct']:
+                    return
         sld = ask * P['mt_sl_pct'] / 100.0
         lot = self.calc_lot(ask, sld, bid, ask) * P['mt_lot_mult']
         lot = max(0.01, math.floor(lot / 0.01 + 1e-9) * 0.01)

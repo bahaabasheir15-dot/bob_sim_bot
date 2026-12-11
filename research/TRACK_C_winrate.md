@@ -21,6 +21,6 @@ Current: trade 74.6%, basket 80.9%; L1 59%, X1 69%, N1 81%, scalper 82%.
 
 Added 2026-12-10 (queue empty):
 16. REJECTED (2026-12-10, vs V462: trade win 66.5% -> 66.9-68.2% and L1 win 47.1 -> 48-49%, but net lower in all 6 (last entry 12-17: 14,180-15,003 vs 15,197), 2024 and 2026 lower in all; late L1 breakouts are profitable (2026 especially)) — London L1: no new breakout entry after 12/13/14/15/16 server (default last entry 19; late breakouts have less time to reach the target before the 21:00 close). Existing sim param `ldn_last_entry`.
-17. IN PROGRESS (2026-12-11 02:15 UTC, baseline V462) — Month-turn MT: skip when the month is already up > 5% (exhausted buying) - MT win % and net.
+17. REJECTED (2026-12-11, vs V462: MT win 62.8% -> 69-71% but trade win only 66.5 -> 66.6%; net 15,182-15,210 vs 15,197 (5%: lower), 2023/2024 lower at 3/4/5%, 7% 2025 lower; also tested skipping down months (0%/-3%): lower. Only 43 MT trades - too few to filter) — Month-turn MT: skip when the month is already up > 5% (exhausted buying) - MT win % and net.
 18. TODO — X1: no new X1 on Friday after 16:00 server (weekend gap against fresh breakouts) - X1 win % and net.
 19. TODO — AF: fade only when the Asian range middle is within 0.3 D1-ATR of yesterday's close (balanced night = range holds).
