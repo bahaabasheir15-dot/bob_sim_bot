@@ -75,7 +75,7 @@ DEFAULTS = dict(
     use_tk=False, tk_entry_min=120, tk_exit_min=360, tk_min_d1=0.3, tk_sl=1.0, tk_tp=0.0, tk_risk_pct=0.25, tk_max_minlot_risk=0.5, tk_sells_only=True, tk_fade=False,
     use_rt=False, rt_run=0.5, rt_band=0.05, rt_days=5.0, rt_sl_pct=0.45, rt_tp_pct=2.0, rt_risk_pct=0.15, rt_max_minlot_risk=0.5, rt_be_pct=0.0,
     use_dp=False, dp_ema=20, dp_trend=100, dp_sw=5, dp_rr=3.0, dp_hold_h=360.0, dp_risk_pct=0.15, dp_max_minlot_risk=0.5, dp_sells=True,
-    use_mp=False, mp_ema=50, mp_sw=10, mp_rr=3.0, mp_hold_h=24.0, mp_risk_pct=0.1, mp_max_minlot_risk=0.5, mp_tf=30,
+    use_mp=False, mp_ema=50, mp_sw=10, mp_rr=3.0, mp_hold_h=24.0, mp_risk_pct=0.1, mp_max_minlot_risk=0.5, mp_tf=30, mp_max_atr_pct=0.0,
     use_ib=False, ib_valid=2, ib_buf=0.05, ib_rr=2.0, ib_hold_h=24.0, ib_risk_pct=0.15, ib_max_minlot_risk=0.5, ib_min_mother_pct=0.0, ib_both=False,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
@@ -1893,6 +1893,10 @@ class Sim:
         if j4 < 200:
             return
         e50, e200, c4 = self.h4e50[j4], self.h4e200[j4], self.h4c[j4]
+        if P['mp_max_atr_pct'] > 0:
+            jd = int(np.searchsorted(self.d1t, t, side='right') - 2)
+            if jd < 1 or self.d1atr[jd] / self.d1c[jd] * 100 >= P['mp_max_atr_pct']:
+                return                          # track B 18: MP only on calm days
         e = self.mp_e[j]; c = B['c'][j]
         d = 0
         if c4 > e50 > e200 and B['l'][j] <= e < c:
