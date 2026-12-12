@@ -202,6 +202,15 @@ body.laying #hud .rb.sel{outline:3px solid var(--gold)}
 body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 /* online account, picture maker, ranking */
 .card input.inp{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:17px;padding:0 12px;user-select:text;-webkit-user-select:text}
+.wd #wdSt{min-height:24px;font-weight:900;color:var(--sand);margin:8px 0;font-size:18px}
+.wdSc{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
+.wdSc>div{flex:1;text-align:center}.wdSc b{display:block;font-size:15px;opacity:.85}.wdSc i{font-style:normal;font-size:34px;font-weight:900;color:var(--gold)}
+.wdL span{display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--gold);color:#1b1400;font-size:52px;font-weight:900;box-shadow:0 0 24px rgba(255,200,61,.5)}
+.wdL em{display:block;font-style:normal;font-size:13px;opacity:.8;margin-top:4px}
+.wdBar{height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}.wdBar i{display:block;height:100%;width:0;background:var(--green)}
+#wdErr{min-height:22px;color:var(--red);font-weight:900;margin-top:6px}
+#wdFeed{max-height:130px;overflow:auto;font-size:16px;line-height:1.6}#wdFeed .good{color:var(--green)}#wdFeed .bad{color:var(--red)}#wdFeed .warn{color:var(--gold)}
+.wdL span.pop{animation:pulse .5s}
 .card input.inp[type=email],.card input.inp[type=password]{direction:ltr;text-align:left}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px}
 .tabs button{min-height:42px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:16px}
@@ -517,7 +526,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div class="sub">اسرق · اجري · اهرب</div>
   <div class="stats" id="menuStats"></div>
   <button class="bigbtn" id="mPlay" data-ic="play">العب</button>
-  <button class="bigbtn alt" id="mCoop" data-ic="users">العب مع صاحبك (تجربة)</button>
+  <div class="row2"><button class="bigbtn alt" id="mCoop" data-ic="users">العب مع صاحبك (تجربة)</button><button class="bigbtn alt" id="mWords" data-ic="trophy">حروف وكلمات ⚔</button></div>
   <button class="bigbtn alt" id="mAcc" data-ic="user"><canvas id="mAv" width="76" height="76" class="hidden"></canvas><span id="mAccT">حسابي أونلاين</span></button>
   <div class="row2"><button class="bigbtn alt dotb" id="mMis" data-ic="clip">المهمات<i></i></button><button class="bigbtn alt" id="mStore" data-ic="bag">المتجر</button></div>
   <div class="row2"><button class="bigbtn alt" id="mProf" data-ic="users">اللاعب: …</button><button class="bigbtn alt" id="mRank" data-ic="trophy">ترتيب اللاعبين</button></div>
@@ -533,6 +542,26 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="coopSt" style="min-height:26px;font-weight:900;color:var(--sand);margin:10px 0;font-size:20px"></div>
   <button class="bigbtn hidden" id="cGo" data-ic="play">ابدأ اللعب</button>
   <button class="bigbtn alt" id="cBack">رجوع</button>
+</div></div>
+
+<div id="words" class="ov hidden"><div class="card wd">
+  <h2>حروف وكلمات ⚔</h2>
+  <div id="wdSetup">
+    <p style="opacity:.85;margin:4px 0 10px">انت وصاحبك ضد بعض. يظهر حرف، وأول واحد يكتب كلمة بتبدأ بيه ياخد الجولة. أول واحد يوصل 5 نقط يكسب. لو صاحبك كتب كلام مش كلمة تقدر تعترض (مرتين في الماتش).</p>
+    <button class="bigbtn" id="wdHost" data-ic="plus">اعمل أوضة</button>
+    <div class="newp"><input class="inp" id="wdCode" maxlength="4" inputmode="numeric" placeholder="كود الأوضة (4 أرقام)"><button class="bigbtn" id="wdJoin" data-ic="play">ادخل</button></div>
+    <button class="bigbtn alt" id="wdBot" data-ic="play">اتمرّن ضد الكمبيوتر</button>
+  </div>
+  <div id="wdGame" class="hidden">
+    <div class="wdSc"><div><b id="wdMeN">انت</b><i id="wdMeS">0</i></div><div class="wdL"><span id="wdLet">؟</span><em id="wdRound"></em></div><div><b id="wdThN">صاحبك</b><i id="wdThS">0</i></div></div>
+    <div class="wdBar"><i id="wdTime"></i></div>
+    <div class="newp"><input class="inp" id="wdIn" maxlength="30" autocomplete="off" placeholder="اكتب كلمة…"><button class="bigbtn" id="wdSend">ابعت</button></div>
+    <div id="wdErr"></div>
+    <div id="wdFeed"></div>
+    <div class="row2"><button class="bigbtn alt hidden" id="wdCh">اعترض: مش كلمة</button><button class="bigbtn hidden" id="wdAgain" data-ic="play">ماتش كمان</button></div>
+  </div>
+  <div id="wdSt"></div>
+  <button class="bigbtn alt" id="wdBack">رجوع</button>
 </div></div>
 
 <div id="help" class="ov side hidden"><div class="card help">
