@@ -24,5 +24,5 @@ rebound sizing after a loss (log 77).
 
 Added 2026-12-11 (queue empty):
 17. REJECTED (2026-12-11, vs V462: never fires - identical to V462 for 72-576 bars; of 319 R legs 268 end at their stop (runner stop at the average or the group stop), 29 at target, 22 orphan, none by the time stop; median life < 2 M5 bars after the runner starts) — Runner time: the recovery-leg runner (v46.2) is cut by the normal scalper time stop (48 M5 bars from the leg's open). Give a runner its own limit (72/96/144/288 bars) so more rescued baskets reach the original entry (stop stays at the average = no extra loss risk).
-18. TODO — Runner trail: once the runner is +1 ATR past the average, trail its stop 1 ATR behind price instead of a fixed target at the original entry (lets big reversals run).
+18. IN PROGRESS (2026-12-12 23:20 UTC, baseline V462) — Runner trail: once the runner is +1 ATR past the average, trail its stop 1 ATR behind price instead of a fixed target at the original entry (lets big reversals run).
 19. TODO — AF stopped trade: if price comes back inside the Asian range within 2 h after an AF stop, re-fade once at half risk (AF has no rescue leg; second chance only after a failed break).
