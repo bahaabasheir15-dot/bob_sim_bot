@@ -131,11 +131,24 @@ export const OUTFITS = [
   { id: 'plegend', name: 'الأسطورة', pass: true, o: { shirt: '#f2e3b0', jacket: '#d4a62a', pants: '#f2f2f2', shoes: '#d4a62a', necklace: '#ffffff', watch: true, belt: '#ffffff', cap: '#d4a62a' } },
   { id: 'king', name: 'ملك الليل', gems: 250, lv: 12, o: { shirt: '#111111', jacket: '#3a1d5a', pants: '#111111', shoes: '#121212', cap: '#3a1d5a', necklace: '#e7c35a', watch: true, belt: '#e7c35a' } },
 ];
-export function outfitOpts(id) { const f = OUTFITS.find((x) => x.id === id) || OUTFITS[0]; return Object.assign({}, PLAYER_BASE, f.o); }
+// one body for every player: the soldier with the Mixamo rifle moves (old outfits stay listed only for refunds)
+export const PLAYER_FIT = 'soldier';
+export function outfitOpts() { const f = OUTFITS.find((x) => x.id === PLAYER_FIT); return Object.assign({}, PLAYER_BASE, f.o); }
+// once per save: give back what the old outfits cost and dress everyone as the soldier
+export function unifyChar() {
+  const p = pg(); if (p.unified) return null;
+  let gems = 0, cash = 0;
+  for (const id of p.outfits || []) {
+    const f = OUTFITS.find((x) => x.id === id); if (!f || id === PLAYER_FIT) continue;
+    if (f.pass) gems += 40; else if (f.gems) gems += f.gems; else cash += f.cash || 0;
+  }
+  p.gems += gems; S().cash += cash; p.outfits = [PLAYER_FIT]; p.outfit = PLAYER_FIT; p.unified = 1;
+  return gems || cash ? { gems, cash } : null;
+}
 
 // ------------------------------------------------ store packs (bought with gems)
 export const PACKS = [
-  { id: 'start', name: 'باكيج المبتدئ', desc: 'لبس رياضي + $10,000 + 1,000 XP', gems: 60, give: { cash: 10000, xp: 1000, outfit: 'sport' }, once: true },
+  { id: 'start', name: 'باكيج المبتدئ', desc: '$13,000 + 1,000 XP', gems: 60, give: { cash: 13000, xp: 1000 }, once: true },
   { id: 'cash1', name: 'شنطة فلوس', desc: '+$5,000', gems: 20, give: { cash: 5000 } },
   { id: 'cash2', name: 'شوال فلوس', desc: '+$30,000', gems: 100, give: { cash: 30000 } },
   { id: 'cash3', name: 'خزنة البنك', desc: '+$150,000', gems: 400, give: { cash: 150000 } },
@@ -196,11 +209,11 @@ export function pass() {
 function addPassPts(n) { const P = pass(); P.pts = Math.min(PASS_TIERS * PASS_PTS, P.pts + Math.round(n / (boostOn() ? 2 : 1))); }
 export const passTier = () => Math.min(PASS_TIERS, Math.floor(pass().pts / PASS_PTS));
 export function passDaysLeft() { const d = new Date(), e = new Date(d.getFullYear(), d.getMonth() + 1, 1); return Math.max(1, Math.ceil((e - d) / 86400000)); }
-const PREM = { 1: { outfit: 'pboss' }, 5: { emote: 'magic' }, 10: { gems: 40 }, 12: { outfit: 'pneon' }, 15: { emote: 'spin' }, 20: { gems: 60 }, 25: { emote: 'king' }, 30: { outfit: 'plegend', gems: 100 } };
+const PREM = { 1: { gems: 40 }, 5: { emote: 'magic' }, 10: { gems: 40 }, 12: { gems: 40 }, 15: { emote: 'spin' }, 20: { gems: 60 }, 25: { emote: 'king' }, 30: { gems: 140 } };
 export function passReward(prem, i) {
   if (prem) return PREM[i] || (i % 2 ? { cash: 3000 + i * 600 } : { gems: 8 });
   if (i % 10 === 0) return { gems: 15 };
-  if (i === 15) return { outfit: 'pstreet' };
+  if (i === 15) return { gems: 20 };
   if (i === 5 || i === 25) return { boost: 30 };
   return { cash: 1000 + i * 250 };
 }

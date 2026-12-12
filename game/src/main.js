@@ -19,7 +19,7 @@ import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
 import { EMOTES, emoteById, clearEmote } from './emotes.js';
 import { online, initOnline, register, login, logout, resetPass, claimName, nameError, errText, setAvatar, pushStats, cloudLoad, cloudSave, topPlayers } from './online.js';
-import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit, buySkin } from './progress.js';
+import { hooks as PH, ev as pEv, gainXP, pg, xpNeed, MAX_LV, boostOn, MAIN, mainCur, daily, dailyList, DAILY_ALL, progOf, countOf, claimMain, claimDaily, claimable, checkMissions, OUTFITS, PACKS, emoteOfMonth, emotePrice, buyEmote, pass, passTier, passDaysLeft, passReward, rewardText, claimPass, buyPassPrem, passClaimable, PASS_TIERS, PASS_PTS, PASS_PRICE, MONTHS, GEM_PACKS, buyPack, buyOutfit, buySkin, unifyChar, PLAYER_FIT } from './progress.js';
 import { SKINS, skinById, applySkin, skinIcon } from './skins.js';
 import { AV, AV_LABEL, AV_NAMES, drawAvatar, randomAvatar, cleanAvatar } from './avatar.js';
 import { G, $, R, rr, clamp, lerp, fmt, TAU, angLerp, damp, HALF, WORLD, BLOCK, NB, ROAD, P, FD, FZ0, roadC, groundY, collide, segEntry, los, buildNav, persist, curProfile, defSave, getProfiles, setProfiles, profKey, peekSave, UPG, BAG, WEAPONS, ARMOR_PRICE, BASE, RECRUIT_PRICE, GOODS, pick, GUARD_PRICE, MY_CARS, DRUGS, MANAGER_PRICE, DIST_CUT, DIST_SEC, ITEMS, DROPS, ITEM_W, HEALS, VESTS, HELMS, NADES } from './core.js';
@@ -2068,8 +2068,8 @@ function renderStore() {
     return;
   }
   if (stTab === 'wear') {
-    $('stHint').textContent = 'اللبس بيبان على شخصيتك في اللعبة. اشتريه مرة والبسه وقت ما تحب.';
-    for (const f of OUTFITS) {
+    $('stHint').textContent = 'الشخصية واحدة للكل: الجندي بأحسن حركة. غيّر شكل سلاحك من تبويب الاسكنات.';
+    for (const f of OUTFITS.filter((x) => x.id === PLAYER_FIT)) {
       if (f.pass && !P.outfits.includes(f.id)) continue; // pass outfits show up once you own them
       const c = document.createElement('canvas'); c.width = 92; c.height = 140; drawFit(c, f);
       const own = P.outfits.includes(f.id), worn = P.outfit === f.id, lock = P.lv < (f.lv || 1);
@@ -2256,6 +2256,7 @@ async function boot() {
   G.garageQ = { x: G.garage.px, z: G.garage.pz };
   buildCheckpoints(scene, () => makeCarModel('police', '#f3f3f3'));
   buildNav(); await step(70);
+  const uni = unifyChar(); if (uni) { persist(); setTimeout(() => toast('الشخصية بقت الجندي للكل — رجعنالك تمن اللبس: ' + [uni.gems ? '◆ ' + uni.gems : '', uni.cash ? fmt(uni.cash) : ''].filter(Boolean).join(' + '), 'money'), 4000); }
   makePlayer(); spawnCivs(32); setupHeist(); setupLife(); spawnDogs(7); spawnPickups(7, 7); spawnDealer(); setupCarLights(scene); setupFX(scene); spawnCars(); await step(85);
   respawn(); syncGang(); syncGuards(); spawnBuyers(); makeSigns();
   respawn();
