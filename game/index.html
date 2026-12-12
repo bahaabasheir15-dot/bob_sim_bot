@@ -232,6 +232,8 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 .wr-ic.on{background:#3de0c0;color:#032a22;border-color:transparent}.wr-ic.off{color:#ff7a8a}
 .wr-ic i{position:absolute;top:-4px;left:-4px;min-width:18px;height:18px;border-radius:9px;background:#ff4d5e;font:900 11px/18px Cairo;font-style:normal}
 .wr-chip{padding:6px 12px;border-radius:12px;background:rgba(0,0,0,.3);border:1px dashed rgba(255,200,61,.6);color:#ffd96a;font-weight:900;font-size:15px;white-space:nowrap}
+.wr-net{display:flex;align-items:flex-end;gap:2px;height:22px;padding:0 4px;direction:ltr}.wr-net i{width:4px;border-radius:2px;background:rgba(255,255,255,.2)}.wr-net i:nth-child(1){height:8px}.wr-net i:nth-child(2){height:13px}.wr-net i:nth-child(3){height:18px}.wr-net b{font-size:11px;font-weight:800;opacity:.75;margin-left:4px;align-self:center}
+.wr-net.g i{background:#3de0c0}.wr-net.m i:nth-child(-n+2){background:#ffc83d}.wr-net.b i:nth-child(1){background:#ff4d5e}
 .wr-now{flex:1;min-width:0;text-align:center;font-size:13px;font-weight:800;color:#bfb6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wr-now.play::before{content:"♪ ";color:#3de0c0;animation:wrBeat .6s infinite alternate;display:inline-block}
 @keyframes wrBeat{to{transform:scale(1.35)}}
@@ -652,7 +654,7 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <div id="wrRoom" class="wr-room hidden">
     <header class="wr-top">
       <button id="wrExit" class="wr-ic" aria-label="خروج"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="wr-chip" id="wrCode"></div>
+      <div class="wr-chip" id="wrCode"></div><div class="wr-net" id="wrNet"><i></i><i></i><i></i><b></b></div>
       <div class="wr-now" id="wrNow"></div>
       <button id="wrMusicB" class="wr-ic" aria-label="موسيقى"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
     </header>

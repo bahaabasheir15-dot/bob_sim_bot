@@ -45,10 +45,23 @@ const me = () => (W.host || W.bot ? 0 : 1); // the host is player 0
 const ui = (k, ...a) => W.ui && W.ui[k] && W.ui[k](...a);
 const send = (o) => { if (W.conn && W.conn.open) try { W.conn.send(o); } catch (e) { /* dropped */ } };
 let tRound = null, tNext = null, tBot = null;
-const clearT = () => { clearTimeout(tRound); clearTimeout(tNext); clearTimeout(tBot); };
+let tJudge = null, beat = null, seq = 0, gotSeq = -1;
+const clearT = () => { clearTimeout(tRound); clearTimeout(tNext); clearTimeout(tBot); clearTimeout(tJudge); tJudge = null; };
+// network: round-trip time measured with pings both ways (shown in the room and used to be fair)
+export const NET = { rtt: 0, last: 0 };
+const grace = () => Math.min(1500, NET.rtt + 250);
+function startBeat() {
+  clearInterval(beat);
+  beat = setInterval(() => {
+    if (!(W.conn && W.conn.open)) return;
+    send({ t: 'ping', ts: Date.now() });
+    if (W.host && W.st !== 'idle' && W.st !== 'wait') share(null, true); // the guest re-syncs every second even if a message was late
+    ui('net');
+  }, 1000);
+}
 
 export function wLeave() {
-  clearT();
+  clearT(); clearInterval(beat); NET.rtt = 0; NET.last = 0; gotSeq = -1; pend.length = 0;
   stopVoice(); musicOff(false);
   try { if (W.conn) W.conn.close(); } catch (e) { /* closed */ }
   try { if (W.peer) W.peer.destroy(); } catch (e) { /* gone */ }
@@ -57,7 +70,7 @@ export function wLeave() {
 }
 function wire(conn) {
   W.conn = conn;
-  conn.on('open', () => { if (!W.host) send({ t: 'hi', name: W.name }); }); // the host answers the guest's hello
+  conn.on('open', () => { if (!W.host) send({ t: 'hi', name: W.name }); startBeat(); }); // the host answers the guest's hello
   conn.on('data', onData);
   conn.on('close', () => { clearT(); W.conn = null; stopVoice(); if (R.music && R.music.by === 1) musicOff(false); if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج'); ui('render'); } });
   conn.on('error', () => ui('status', 'الاتصال وقع، جرّب تاني'));
@@ -94,6 +107,8 @@ function room(d) {
 
 function onData(d) {
   if (!d || typeof d !== 'object') return;
+  if (d.t === 'ping') { send({ t: 'pong', ts: d.ts }); return; }
+  if (d.t === 'pong') { const r = Date.now() - d.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; NET.last = Date.now(); ui('net'); return; }
   if (room(d)) return;
   if (d.t === 'hi') {
     W.them = String(d.name || 'صاحبك').slice(0, 16);
@@ -103,15 +118,22 @@ function onData(d) {
     return;
   }
   if (W.host) {
-    if (d.t === 'ans') answer(1, String(d.w || '').slice(0, 30));
+    if (d.t === 'ans') answer(1, String(d.w || '').slice(0, 30), d.n, +d.rt || 0);
     if (d.t === 'ch') challenge(1);
     if (d.t === 'again') startMatch();
     return;
   }
   // the guest just mirrors what the host says
+  if (d.t === 'late') { W.sent = null; ui('late', d.why === 'beat' ? W.them + ' سبقك بكلمة' : 'اتأخرت.. الجولة كانت خلصت'); ui('render'); return; }
   if (d.t === 'state') {
+    if (d.seq <= gotSeq) return; // an older message that arrived late
+    gotSeq = d.seq;
+    const newRound = d.n !== W.n || (d.st === 'round' && W.st !== 'round');
     Object.assign(W, { st: d.st, sc: d.sc, n: d.n, letter: d.letter, used: d.used, last: d.last, ch: d.ch, winner: d.winner });
-    W.endsAt = Date.now() + (d.left || 0) * 1000;
+    if (d.st === 'round' && newRound) W.seenAt = Date.now(); // my reaction time counts from when I saw the letter
+    if (d.st !== 'round') W.sent = null;
+    const ends = Date.now() + (d.left || 0) * 1000 - NET.rtt / 2;
+    if (newRound || Math.abs(ends - W.endsAt) > 400) W.endsAt = ends;
     if (d.ev) event(d.ev);
     ui('render');
   }
@@ -119,29 +141,48 @@ function onData(d) {
 function event(ev) { ui('event', ev, ev.who === me()); }
 
 // ------------------------------------------------ host side: the match
-function share(ev) {
+function share(ev, quiet) {
   const left = W.st === 'round' ? Math.max(0, (W.endsAt - Date.now()) / 1000) : 0;
-  send({ t: 'state', st: W.st, sc: W.sc, n: W.n, letter: W.letter, used: W.used, last: W.last, ch: W.ch, winner: W.winner, left, ev });
+  send({ t: 'state', seq: ++seq, st: W.st, sc: W.sc, n: W.n, letter: W.letter, used: W.used, last: W.last, ch: W.ch, winner: W.winner, left, ev });
   if (ev) event(ev);
-  ui('render');
+  if (!quiet) ui('render');
 }
 function startMatch() {
-  clearT(); Object.assign(W, { sc: [0, 0], n: 0, used: [], last: null, ch: [CHALLENGES, CHALLENGES], winner: -1, st: 'pause' });
+  clearT(); pend.length = 0; Object.assign(W, { sc: [0, 0], n: 0, used: [], last: null, ch: [CHALLENGES, CHALLENGES], winner: -1, st: 'pause' });
   ui('status', ''); share(null); tNext = setTimeout(nextRound, 1500);
 }
 function nextRound() {
   clearT();
   const prev = W.letter; let L; do L = LETTERS[Math.floor(Math.random() * LETTERS.length)]; while (L === prev);
-  W.n++; W.letter = L; W.st = 'round'; W.endsAt = Date.now() + ROUND_S * 1000;
+  W.n++; W.letter = L; W.st = 'round'; W.endsAt = Date.now() + ROUND_S * 1000; W.t0 = Date.now(); pend.length = 0;
   share(null);
-  tRound = setTimeout(() => { if (W.st !== 'round') return; W.st = 'pause'; share({ k: 'none', letter: W.letter }); tNext = setTimeout(nextRound, PAUSE_S * 1000); }, ROUND_S * 1000);
+  // the guest saw the letter a little later than me: give their answer that much extra time
+  tRound = setTimeout(() => { if (W.st !== 'round' || tJudge) return; W.st = 'pause'; share({ k: 'none', letter: W.letter }); tNext = setTimeout(nextRound, PAUSE_S * 1000); }, ROUND_S * 1000 + (W.bot ? 0 : grace()));
   if (W.bot) {
     const list = (BOT[L] || '').split(' ').filter((w) => w && !W.used.includes(norm(w)));
-    if (list.length && Math.random() < 0.85) tBot = setTimeout(() => answer(1, list[Math.floor(Math.random() * list.length)]), (5 + Math.random() * 10) * 1000);
+    if (list.length && Math.random() < 0.85) tBot = setTimeout(() => answer(1, list[Math.floor(Math.random() * list.length)], W.n, Date.now() - W.t0), (5 + Math.random() * 10) * 1000);
   }
 }
-function answer(who, word) {
-  if (W.st !== 'round' || check(word, W.letter, W.used)) return; // late or not valid: the sender already saw why
+// Fair judging over a slow network: each answer carries the player's own reaction time (from the moment
+// they saw the letter). The first valid answer opens a short window (about one round trip); then the
+// fastest reaction wins, whichever answer reached this phone first.
+const pend = [];
+function answer(who, word, n, rt) {
+  const late = (why) => { if (who === 1 && !W.bot) send({ t: 'late', why, n }); };
+  if (n !== W.n || W.st !== 'round' || rt > ROUND_S * 1000 + 300) { late('end'); return; }
+  if (check(word, W.letter, W.used) || pend.some((p) => p.who === who)) return;
+  pend.push({ who, w: word, rt });
+  if (W.bot) { judge(); return; }
+  if (!tJudge) tJudge = setTimeout(judge, grace());
+}
+function judge() {
+  tJudge = null; if (W.st !== 'round' || !pend.length) return;
+  pend.sort((a, b) => a.rt - b.rt);
+  const win = pend[0];
+  for (const p of pend.slice(1)) if (p.who === 1 && !W.bot) send({ t: 'late', why: 'beat', n: W.n });
+  pend.length = 0; award(win.who, win.w);
+}
+function award(who, word) {
   clearT();
   const w = norm(word); W.used.push(w); W.sc[who]++; W.last = { who, w, n: W.n };
   if (W.sc[who] >= TARGET) { W.st = 'over'; W.winner = who; share({ k: 'win', who, w }); share({ k: 'over', who }); return; }
@@ -152,6 +193,7 @@ function challenge(who) {
   const L = W.last;
   // you can object until the round after that word ends
   if (!L || L.who === who || L.n < W.n - (W.st === 'round' ? 1 : 0) || W.ch[who] <= 0) return;
+  if (tJudge) return; // not while a round is being judged
   W.ch[who]--; W.sc[L.who]--; W.used = W.used.filter((x) => x !== L.w); W.last = null;
   if (W.st === 'round') { share({ k: 'void', who, w: L.w }); return; }
   W.winner = -1; clearT(); W.st = 'pause'; share({ k: 'void', who, w: L.w });
@@ -162,7 +204,9 @@ function challenge(who) {
 export function wSend(word) {
   if (W.st !== 'round') return 'استنى الحرف الجاي';
   const bad = check(word, W.letter, W.used); if (bad) return bad;
-  if (W.host) answer(0, word); else send({ t: 'ans', w: word });
+  if (W.sent === W.n) return 'بعتّ كلمتك.. استنى النتيجة';
+  if (W.host) answer(0, word, W.n, Date.now() - W.t0);
+  else { W.sent = W.n; send({ t: 'ans', w: word, n: W.n, rt: Date.now() - (W.seenAt || Date.now()) }); ui('render'); }
   return '';
 }
 export function wChallenge() {

@@ -1,5 +1,5 @@
 // The words room screen: lobby, the two seats, the letter board, chat, reactions, voice and music.
-import { W, ROOM, QUICK, EMOJI, TUNES, ROUND_S, TARGET, CHALLENGES, wHost, wJoin, wBot, wLeave, wSend, wChallenge, wAgain, wMe, wOn, wChat, wReact, wMic, wSpeaker, wVolume, wTune, wSong, wMusicOff, wTalking } from './words.js';
+import { NET, W, ROOM, QUICK, EMOJI, TUNES, ROUND_S, TARGET, CHALLENGES, wHost, wJoin, wBot, wLeave, wSend, wChallenge, wAgain, wMe, wOn, wChat, wReact, wMic, wSpeaker, wVolume, wTune, wSong, wMusicOff, wTalking } from './words.js';
 
 const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const MIC_OFF = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg>';
@@ -45,6 +45,12 @@ export function initWordsUI({ $, click, Snd, G, getName, openMenu, show, quiet }
       if (ev.k === 'over') { if (mine) { confetti(); Snd.cash(); } else Snd.bust(); }
     },
     render,
+    late: (t) => { toast(t); $('wdErr').textContent = t; Snd.alert(); },
+    net: () => {
+      const e = $('wrNet'); if (W.bot || !wOn()) { e.style.display = 'none'; return; } e.style.display = '';
+      const stale = NET.last && Date.now() - NET.last > 4000, r = Math.round(NET.rtt);
+      e.className = 'wr-net ' + (stale || r > 600 ? 'b' : r > 250 ? 'm' : 'g'); e.querySelector('b').textContent = stale ? 'النت ضعيف' : r ? r + 'ms' : '';
+    },
   };
 
   function render() {
@@ -64,14 +70,14 @@ export function initWordsUI({ $, click, Snd, G, getName, openMenu, show, quiet }
       em.innerHTML = micOn ? MIC : MIC_OFF; em.className = micOn ? '' : 'off'; em.style.display = W.bot ? 'none' : '';
     }
     const L = $('wdLet'), shown = W.st === 'round' ? W.letter : W.st === 'over' ? (W.winner === m ? '🏆' : '✖') : waiting ? '…' : '؟';
-    if (L.textContent !== shown) { L.textContent = shown; L.classList.remove('flip'); void L.offsetWidth; L.classList.add('flip'); if (W.st === 'round' && shown !== lastLetter) Snd.coin(); lastLetter = shown; }
+    if (L.textContent !== shown) { L.textContent = shown; L.classList.remove('flip'); void L.offsetWidth; L.classList.add('flip'); if (W.st === 'round' && shown !== lastLetter) { Snd.coin(); $('wdErr').textContent = ''; } lastLetter = shown; }
     L.classList.toggle('dim', W.st !== 'round');
     $('wdRound').textContent = waiting ? 'ابعت الكود ' + W.code + ' لصاحبك' : W.st === 'over' ? 'خلص الماتش' : W.n ? 'جولة ' + W.n + ' · أول واحد يوصل ' + TARGET : 'استعد…';
     const canCh = W.last && W.last.who === o && W.ch[m] > 0 && W.last.n >= W.n - (W.st === 'round' ? 1 : 0);
     $('wdCh').classList.toggle('hidden', !canCh); $('wdCh').textContent = 'اعترض على «' + (W.last ? W.last.w : '') + '»: مش كلمة (' + W.ch[m] + ')';
-    const inp = $('wdIn'); inp.disabled = W.st !== 'round';
-    inp.placeholder = W.st === 'round' ? 'اكتب كلمة بحرف ' + W.letter + '…' : waiting ? 'مستني صاحبك…' : 'استنى الحرف الجاي…';
-    if (W.st === 'round') $('wdErr').textContent = '';
+    const sent = W.st === 'round' && W.sent === W.n, inp = $('wdIn'); inp.disabled = W.st !== 'round' || sent;
+    inp.placeholder = sent ? 'بعتّ كلمتك.. بنشوف مين أسرع' : W.st === 'round' ? 'اكتب كلمة بحرف ' + W.letter + '…' : waiting ? 'مستني صاحبك…' : 'استنى الحرف الجاي…';
+    W.ui.net();
     $('wrMic').innerHTML = ROOM.mic ? MIC : MIC_OFF; $('wrMic').className = 'wr-ic ' + (ROOM.mic ? 'on' : 'off');
     $('wrSpk').innerHTML = ROOM.spk ? SPK : SPK_OFF; $('wrSpk').className = 'wr-ic' + (ROOM.spk ? '' : ' off');
     const mu = ROOM.music; $('wrNow').textContent = mu ? mu.name + (mu.by ? ' — من ' + W.them : '') : ''; $('wrNow').classList.toggle('play', !!mu);
