@@ -4,6 +4,7 @@
 // match and tells the other one what happened. Words are not checked against a dictionary: the other player
 // can object to a word ("مش كلمة") twice per match, which cancels that point.
 import { Peer } from 'peerjs';
+import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
 
 const PFX = 'dashgrab-words-';
 const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0 };
@@ -36,6 +37,7 @@ export function check(word, letter, used) {
 export const W = {
   peer: null, conn: null, host: false, bot: false, code: '', name: '', them: 'صاحبك',
   st: 'idle', // idle | wait (room made) | ready | round | pause | over
+  themMic: false, chat: [],
   sc: [0, 0], n: 0, letter: '', endsAt: 0, used: [], last: null, ch: [CHALLENGES, CHALLENGES], winner: -1,
   ui: null, // set by the screen: { status(s), render(), feed(text, cls), bad(msg) }
 };
@@ -47,16 +49,17 @@ const clearT = () => { clearTimeout(tRound); clearTimeout(tNext); clearTimeout(t
 
 export function wLeave() {
   clearT();
+  stopVoice(); musicOff(false);
   try { if (W.conn) W.conn.close(); } catch (e) { /* closed */ }
   try { if (W.peer) W.peer.destroy(); } catch (e) { /* gone */ }
-  Object.assign(W, { peer: null, conn: null, bot: false, st: 'idle', sc: [0, 0], n: 0, letter: '', used: [], last: null, winner: -1 });
+  Object.assign(W, { them: 'صاحبك', themMic: false, chat: [], peer: null, conn: null, bot: false, st: 'idle', sc: [0, 0], n: 0, letter: '', used: [], last: null, winner: -1 });
   ui('render');
 }
 function wire(conn) {
   W.conn = conn;
-  conn.on('open', () => { send({ t: 'hi', name: W.name }); });
+  conn.on('open', () => { if (!W.host) send({ t: 'hi', name: W.name }); }); // the host answers the guest's hello
   conn.on('data', onData);
-  conn.on('close', () => { clearT(); W.conn = null; if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج'); ui('render'); } });
+  conn.on('close', () => { clearT(); W.conn = null; stopVoice(); if (R.music && R.music.by === 1) musicOff(false); if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج'); ui('render'); } });
   conn.on('error', () => ui('status', 'الاتصال وقع، جرّب تاني'));
 }
 const errMsg = (e) => (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'مفيش نت أو السيرفر مش راد' : e.type === 'browser-incompatible' ? 'الجهاز ده مش بيدعم اللعب مع صاحب' : 'حصلت مشكلة: ' + e.type);
@@ -65,7 +68,7 @@ export function wHost(name) {
   wLeave(); W.host = true; W.name = name;
   const code = String(1000 + Math.floor(Math.random() * 9000));
   ui('status', 'بنعمل الأوضة…');
-  const peer = new Peer(PFX + code, OPTS()); W.peer = peer;
+  const peer = new Peer(PFX + code, OPTS()); W.peer = peer; listenCalls(peer);
   peer.on('open', () => { W.code = code; W.st = 'wait'; ui('status', 'الكود: ' + code + ' — ابعته لصاحبك واستنى'); ui('render'); });
   peer.on('connection', (c) => { if (W.conn) { c.close(); return; } wire(c); });
   peer.on('error', (e) => { if (e.type === 'unavailable-id') wHost(name); else ui('status', errMsg(e)); });
@@ -73,18 +76,30 @@ export function wHost(name) {
 export function wJoin(name, code) {
   wLeave(); W.host = false; W.name = name; W.code = code;
   ui('status', 'بندور على الأوضة…');
-  const peer = new Peer(OPTS()); W.peer = peer;
+  const peer = new Peer(OPTS()); W.peer = peer; listenCalls(peer);
   peer.on('open', () => wire(peer.connect(PFX + code, { reliable: true })));
   peer.on('error', (e) => ui('status', e.type === 'peer-unavailable' ? 'مفيش أوضة بالكود ده' : errMsg(e)));
 }
 // practice against the phone
 export function wBot(name) { wLeave(); W.bot = true; W.host = true; W.name = name; W.them = 'الكمبيوتر'; startMatch(); }
+// the room comes before the match: chat, voice and music
+function room(d) {
+  if (d.t === 'chat') { addChat(1, String(d.x || '').slice(0, 120)); return true; }
+  if (d.t === 'react') { ui('react', 1, String(d.e || '').slice(0, 4)); return true; }
+  if (d.t === 'mic') { W.themMic = !!d.on; if (!d.on) R.themTalk = false; ui('render'); return true; }
+  if (d.t === 'vt') { R.themTalk = !!d.on; R.themTalkT = performance.now() + 4000; return true; }
+  if (d.t === 'music') { musicFrom(d); return true; }
+  return false;
+}
 
 function onData(d) {
   if (!d || typeof d !== 'object') return;
+  if (room(d)) return;
   if (d.t === 'hi') {
     W.them = String(d.name || 'صاحبك').slice(0, 16);
     if (W.host) { send({ t: 'hi', name: W.name }); startMatch(); } else { ui('status', 'متوصل مع ' + W.them); ui('render'); }
+    if (R.music && R.music.by === 0) shareMusic(); // a friend who joins hears what is already playing
+    addChat(-1, W.them + ' دخل الأوضة');
     return;
   }
   if (W.host) {
@@ -101,14 +116,7 @@ function onData(d) {
     ui('render');
   }
 }
-function event(ev) {
-  const mine = ev.who === me();
-  if (ev.k === 'win') ui('feed', (mine ? 'انت' : W.them) + ': ' + ev.w, mine ? 'good' : 'bad');
-  if (ev.k === 'none') ui('feed', 'محدش لحق حرف ' + ev.letter, '');
-  if (ev.k === 'void') ui('feed', (mine ? 'انت اعترضت' : W.them + ' اعترض') + ' على "' + ev.w + '" — النقطة اتلغت', 'warn');
-  if (ev.k === 'over') ui('feed', ev.who === me() ? 'كسبت الماتش!' : W.them + ' كسب الماتش', ev.who === me() ? 'good' : 'bad');
-  ui('sound', ev.k === 'win' || ev.k === 'over' ? (mine ? 'good' : 'bad') : 'tick');
-}
+function event(ev) { ui('event', ev, ev.who === me()); }
 
 // ------------------------------------------------ host side: the match
 function share(ev) {
@@ -163,3 +171,121 @@ export function wChallenge() {
 export function wAgain() { if (W.host) startMatch(); else send({ t: 'again' }); }
 export const wMe = me;
 export const wOn = () => W.bot || !!(W.conn && W.conn.open);
+
+// ------------------------------------------------ room: chat
+export const QUICK = ['يلا بينا 🔥', 'سهلة دي 😎', 'حظ بس 😂', 'مستحيل!', 'شاطر 👏', 'ماتش كمان؟', 'استنى عليا', 'بالتوفيق 🤝'];
+export const EMOJI = ['😂', '😎', '🔥', '👏', '😡', '😭', '❤️', '🤝'];
+function addChat(who, x) {
+  if (!x) return; W.chat.push({ who, x, t: Date.now() }); if (W.chat.length > 60) W.chat.shift();
+  ui('chat', who, x);
+}
+export function wChat(x) {
+  x = String(x || '').trim().slice(0, 120); if (!x) return;
+  addChat(0, x); send({ t: 'chat', x });
+  if (W.bot && Math.random() < 0.5) setTimeout(() => addChat(1, QUICK[Math.floor(Math.random() * QUICK.length)]), 1200 + Math.random() * 1500);
+}
+export function wReact(e) { ui('react', 0, e); send({ t: 'react', e }); }
+
+// ------------------------------------------------ room: one audio context for voice levels and music
+const R = { ac: null, bus: null, vol: 0.6, spk: true, mic: false, micStream: null, outCall: null, inCalls: [], voices: [], meMeter: null, themMeter: null, myTalk: false, hangT: 0, themTalk: false, themTalkT: 0,
+  music: null, fileEl: null, fileCall: null, musicIn: null };
+export const ROOM = R;
+function audio() {
+  if (!R.ac) {
+    const AC = window.AudioContext || window.webkitAudioContext; R.ac = new AC();
+    R.bus = R.ac.createGain(); R.bus.gain.value = R.vol; R.bus.connect(R.ac.destination); tunesInit(R.ac, R.bus);
+  }
+  if (R.ac.state === 'suspended') R.ac.resume().catch(() => {});
+  return R.ac;
+}
+function meter(stream) {
+  try { const src = audio().createMediaStreamSource(stream), an = R.ac.createAnalyser(); an.fftSize = 512; src.connect(an); return { an, buf: new Uint8Array(512) }; } catch (e) { return null; }
+}
+function level(m) {
+  if (!m) return 0; m.an.getByteTimeDomainData(m.buf);
+  let s = 0; for (let i = 0; i < m.buf.length; i++) { const v = (m.buf[i] - 128) / 128; s += v * v; } return Math.sqrt(s / m.buf.length);
+}
+// who is talking right now (the glow around the seat)
+export function wTalking() {
+  const now = performance.now();
+  if (R.mic && level(R.meMeter) > 0.03) R.hangT = now + 350;
+  const t = now < R.hangT; if (t !== R.myTalk) { R.myTalk = t; send({ t: 'vt', on: t }); }
+  if (R.themTalk && now > R.themTalkT) R.themTalk = false;
+  return { me: R.myTalk, them: R.spk && W.themMic && (R.themTalk || level(R.themMeter) > 0.02) };
+}
+function listenCalls(peer) {
+  peer.on('call', (call) => {
+    call.answer();
+    const k = (call.metadata && call.metadata.k) || 'voice';
+    call.on('stream', (st) => {
+      const a = new Audio(); a.srcObject = st; a.autoplay = true;
+      if (k === 'music') { if (R.musicIn) { R.musicIn.pause(); R.musicIn.srcObject = null; } R.musicIn = a; a.volume = R.vol; }
+      else { a.muted = !R.spk; R.voices.push(a); R.themMeter = meter(st); }
+      a.play().catch(() => {});
+    });
+    R.inCalls.push(call);
+  });
+}
+function stopVoice() {
+  try { if (R.outCall) R.outCall.close(); } catch (e) { /* closed */ }
+  for (const c of R.inCalls) try { c.close(); } catch (e) { /* closed */ }
+  R.inCalls.length = 0; R.outCall = null;
+  for (const a of R.voices) { a.pause(); a.srcObject = null; } R.voices.length = 0; R.themMeter = R.meMeter = null;
+  if (R.micStream) { R.micStream.getTracks().forEach((t) => t.stop()); R.micStream = null; }
+  R.mic = false; W.themMic = false;
+}
+export async function wMic(on) {
+  if (!on) { if (R.micStream) R.micStream.getTracks().forEach((t) => { t.enabled = false; }); R.mic = false; send({ t: 'mic', on: false }); ui('render'); return false; }
+  if (!(W.conn && W.conn.open)) { ui('toast', W.bot ? 'المايك للعب مع صاحبك بس' : 'استنى صاحبك يدخل الأوضة'); return false; }
+  try {
+    audio();
+    if (!R.micStream) R.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    R.micStream.getTracks().forEach((t) => { t.enabled = true; }); if (!R.meMeter) R.meMeter = meter(R.micStream);
+    if (!R.outCall) { R.outCall = W.peer.call(W.conn.peer, R.micStream, { metadata: { k: 'voice' } }); R.outCall.on('close', () => { R.outCall = null; }); }
+    R.mic = true; send({ t: 'mic', on: true }); ui('render'); return true;
+  } catch (e) { ui('toast', 'المايك مش متاح.. اسمح للعبة تستخدم المايك'); R.mic = false; ui('render'); return false; }
+}
+export function wSpeaker(on) { R.spk = on; for (const a of R.voices) a.muted = !on; ui('render'); }
+export function wVolume(v) { R.vol = v; if (R.bus) R.bus.gain.value = v; if (R.musicIn) R.musicIn.volume = v; }
+
+// ------------------------------------------------ room: music. Built-in tunes play on both phones;
+// a song from your phone is streamed to your friend over the call.
+export { TUNES };
+function musicOff(tell) {
+  tuneStop();
+  if (R.fileEl) { R.fileEl.pause(); URL.revokeObjectURL(R.fileEl.src); R.fileEl = null; }
+  try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ } R.fileCall = null;
+  if (R.musicIn) { R.musicIn.pause(); R.musicIn.srcObject = null; R.musicIn = null; }
+  R.music = null; if (tell) send({ t: 'music', k: 'off' }); ui('render');
+}
+function shareMusic() {
+  const m = R.music; if (!m) return;
+  if (m.k === 'tune') send({ t: 'music', k: 'tune', id: m.id });
+  if (m.k === 'file') { send({ t: 'music', k: 'file', name: m.name }); streamFile(); }
+}
+function streamFile() {
+  if (!R.fileDest || !(W.conn && W.conn.open)) return;
+  try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
+  R.fileCall = W.peer.call(W.conn.peer, R.fileDest.stream, { metadata: { k: 'music' } });
+}
+export function wTune(id) {
+  musicOff(false); audio(); tuneStart(id);
+  R.music = { k: 'tune', id, name: (TUNES.find((x) => x.id === id) || {}).name, by: 0 }; shareMusic(); ui('render');
+}
+export function wSong(file) {
+  if (!file) return; musicOff(false); audio();
+  const el = new Audio(); el.src = URL.createObjectURL(file); el.loop = true; el.crossOrigin = 'anonymous';
+  const src = R.ac.createMediaElementSource(el); src.connect(R.bus);
+  R.fileDest = R.ac.createMediaStreamDestination(); src.connect(R.fileDest);
+  R.fileEl = el; el.play().catch(() => ui('toast', 'الملف ده مش بيشتغل'));
+  R.music = { k: 'file', name: String(file.name || 'أغنية').replace(/\.[^.]+$/, '').slice(0, 40), by: 0 }; shareMusic(); ui('render');
+}
+export function wMusicOff() { musicOff(true); }
+function musicFrom(d) {
+  if (d.k === 'off') { musicOff(false); return; }
+  // the friend started something: stop mine and follow theirs
+  tuneStop(); if (R.fileEl) { R.fileEl.pause(); R.fileEl = null; } try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
+  if (d.k === 'tune') { audio(); tuneStart(d.id); R.music = { k: 'tune', id: d.id, name: (TUNES.find((x) => x.id === d.id) || {}).name, by: 1 }; }
+  if (d.k === 'file') R.music = { k: 'file', name: String(d.name || 'أغنية').slice(0, 40), by: 1 };
+  ui('toast', W.them + ' شغّل: ' + R.music.name); ui('render');
+}

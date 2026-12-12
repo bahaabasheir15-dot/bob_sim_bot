@@ -202,15 +202,103 @@ body.laying #hud .rb.sel{outline:3px solid var(--gold)}
 body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
 /* online account, picture maker, ranking */
 .card input.inp{display:block;width:100%;min-height:50px;margin-top:10px;border-radius:14px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:17px;padding:0 12px;user-select:text;-webkit-user-select:text}
-.wd #wdSt{min-height:24px;font-weight:900;color:var(--sand);margin:8px 0;font-size:18px}
-.wdSc{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px}
-.wdSc>div{flex:1;text-align:center}.wdSc b{display:block;font-size:15px;opacity:.85}.wdSc i{font-style:normal;font-size:34px;font-weight:900;color:var(--gold)}
-.wdL span{display:inline-grid;place-items:center;width:84px;height:84px;border-radius:50%;background:var(--gold);color:#1b1400;font-size:52px;font-weight:900;box-shadow:0 0 24px rgba(255,200,61,.5)}
-.wdL em{display:block;font-style:normal;font-size:13px;opacity:.8;margin-top:4px}
-.wdBar{height:8px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}.wdBar i{display:block;height:100%;width:0;background:var(--green)}
-#wdErr{min-height:22px;color:var(--red);font-weight:900;margin-top:6px}
-#wdFeed{max-height:130px;overflow:auto;font-size:16px;line-height:1.6}#wdFeed .good{color:var(--green)}#wdFeed .bad{color:var(--red)}#wdFeed .warn{color:var(--gold)}
-.wdL span.pop{animation:pulse .5s}
+
+/* ---------- words room ---------- */
+#words.wroom{display:block;padding:0;background:radial-gradient(120% 90% at 50% 0%,#3a2a7a 0%,#1b1640 45%,#0d0b22 100%);overflow:hidden;font-family:Cairo,Tahoma,sans-serif;direction:rtl}
+.wroom::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.5px);background-size:22px 22px;pointer-events:none}
+.wroom button{font-family:inherit;cursor:pointer}
+.wr-lobby{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:28px;padding:calc(14px + var(--st)) calc(18px + var(--sr)) calc(14px + var(--sb)) calc(18px + var(--sl));flex-wrap:wrap;overflow:auto}
+.wr-brand{max-width:330px;text-align:center}
+.wr-tiles{display:flex;gap:8px;justify-content:center;margin-bottom:6px}
+.wr-tiles span{width:54px;height:58px;display:grid;place-items:center;border-radius:12px;font-size:34px;font-weight:900;color:#3b2500;background:linear-gradient(180deg,#ffe48a,#ffc83d 55%,#e8a419);box-shadow:0 5px 0 #a8700e,0 10px 18px rgba(0,0,0,.45);animation:wrBob 2.4s ease-in-out infinite}
+.wr-tiles span:nth-child(2){animation-delay:.2s}.wr-tiles span:nth-child(3){animation-delay:.4s}.wr-tiles span:nth-child(4){animation-delay:.6s}
+@keyframes wrBob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
+.wr-brand h1{margin:10px 0 4px;font-size:34px;font-weight:900;background:linear-gradient(180deg,#fff,#ffd96a);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.5px}
+.wr-brand p{margin:0;opacity:.8;font-size:15px;line-height:1.6}
+.wr-opts{display:grid;gap:10px;width:min(360px,92vw)}
+.wr-opt{position:relative;display:grid;grid-template-columns:44px 1fr;align-items:center;column-gap:12px;text-align:right;padding:12px 14px;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));color:#fff;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.wr-opt i{grid-row:span 2;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:900;background:rgba(255,255,255,.1)}
+.wr-opt span{font-size:18px;font-weight:900}.wr-opt small{opacity:.7;font-size:13px}
+.wr-opt.hot{background:linear-gradient(180deg,#ffd45a,#f2a91f);color:#2a1a00;border:0;box-shadow:0 5px 0 #a8700e,0 12px 24px rgba(0,0,0,.35)}.wr-opt.hot i{background:rgba(0,0,0,.12)}
+.wr-code{grid-column:2;display:flex;gap:6px;margin-top:6px}
+.wr-code input{flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.3);color:#fff;font:900 20px Cairo;text-align:center;letter-spacing:6px;user-select:text;-webkit-user-select:text}
+.wr-code button{height:42px;padding:0 16px;border-radius:12px;border:0;background:#3de0c0;color:#032a22;font-weight:900;font-size:16px}
+.wr-st{width:100%;text-align:center;min-height:24px;font-weight:900;color:var(--sand);font-size:17px}
+.wr-back{position:absolute;top:calc(12px + var(--st));right:calc(14px + var(--sr));height:38px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:#fff;font-weight:800}
+.wr-room{position:absolute;inset:0;display:grid;grid-template-rows:auto 1fr auto;padding:calc(8px + var(--st)) calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl))}
+.wr-top{display:flex;align-items:center;gap:8px}
+.wr-ic{position:relative;width:44px;height:44px;flex:none;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.07);color:#fff;display:grid;place-items:center;padding:0}
+.wr-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wr-ic.on{background:#3de0c0;color:#032a22;border-color:transparent}.wr-ic.off{color:#ff7a8a}
+.wr-ic i{position:absolute;top:-4px;left:-4px;min-width:18px;height:18px;border-radius:9px;background:#ff4d5e;font:900 11px/18px Cairo;font-style:normal}
+.wr-chip{padding:6px 12px;border-radius:12px;background:rgba(0,0,0,.3);border:1px dashed rgba(255,200,61,.6);color:#ffd96a;font-weight:900;font-size:15px;white-space:nowrap}
+.wr-now{flex:1;min-width:0;text-align:center;font-size:13px;font-weight:800;color:#bfb6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-now.play::before{content:"♪ ";color:#3de0c0;animation:wrBeat .6s infinite alternate;display:inline-block}
+@keyframes wrBeat{to{transform:scale(1.35)}}
+.wr-main{display:grid;grid-template-columns:minmax(120px,1fr) minmax(230px,1.6fr) minmax(120px,1fr);align-items:center;gap:10px;min-height:0}
+.wr-seat{position:relative;display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08)}
+.wr-seat.me{--c:#3de0c0}.wr-seat.them{--c:#ff8a5c}
+.wr-av{position:relative;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 55%,#000));box-shadow:0 0 0 3px rgba(255,255,255,.15),0 8px 18px rgba(0,0,0,.4);transition:box-shadow .15s}
+.wr-av b{font-size:34px;font-weight:900;color:#10122a}
+.wr-seat.talk .wr-av{box-shadow:0 0 0 3px var(--c),0 0 0 8px color-mix(in srgb,var(--c) 35%,transparent),0 0 26px var(--c)}
+.wr-av em{position:absolute;bottom:-2px;left:-2px;width:26px;height:26px;border-radius:50%;background:#1b1640;border:2px solid rgba(255,255,255,.25);display:grid;place-items:center}
+.wr-av em svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}.wr-av em.off svg{stroke:#ff7a8a}
+.wr-seat.empty .wr-av{background:rgba(255,255,255,.08);box-shadow:0 0 0 2px dashed rgba(255,255,255,.3);animation:wrPulse 1.6s infinite}
+@keyframes wrPulse{50%{opacity:.5}}
+.wr-name{font-weight:900;font-size:16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-score{font-size:40px;line-height:1;font-weight:900;color:var(--c);text-shadow:0 3px 0 rgba(0,0,0,.35)}
+.wr-score.bump{animation:wrBump .45s}@keyframes wrBump{40%{transform:scale(1.5)}}
+.wr-pips{display:flex;gap:5px}.wr-pips i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.15)}.wr-pips i.on{background:var(--c);box-shadow:0 0 8px var(--c)}
+.wr-bub{position:absolute;top:-6px;left:50%;transform:translate(-50%,-100%) scale(.6);opacity:0;max-width:200px;width:max-content;padding:6px 12px;border-radius:14px;background:#fff;color:#16122a;font-weight:900;font-size:15px;transition:.2s;pointer-events:none;z-index:3}
+.wr-bub::after{content:"";position:absolute;bottom:-7px;left:50%;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fff}
+.wr-bub.show{opacity:1;transform:translate(-50%,-100%) scale(1)}.wr-bub.big{font-size:34px;padding:2px 10px;background:transparent;color:#fff}.wr-bub.big::after{display:none}
+.wr-board{display:grid;justify-items:center;gap:4px;min-height:0}
+.wr-ring{position:relative;width:min(150px,30vh);aspect-ratio:1}
+.wr-ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.wr-ring circle{fill:none;stroke-width:7}.wr-ring .bg{stroke:rgba(255,255,255,.1)}.wr-ring .fg{stroke:#3de0c0;stroke-linecap:round;stroke-dasharray:339.3;transition:stroke .3s}
+.wr-letter{position:absolute;inset:15%;display:grid;place-items:center;border-radius:22%;font-size:min(68px,14vh);font-weight:900;color:#3b2500;background:linear-gradient(180deg,#ffe48a,#ffc83d 55%,#e8a419);box-shadow:0 6px 0 #a8700e,0 14px 26px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.6)}
+.wr-letter.flip{animation:wrFlip .5s}@keyframes wrFlip{0%{transform:rotateY(90deg) scale(.7)}100%{transform:rotateY(0) scale(1)}}
+.wr-letter.dim{filter:grayscale(.6) brightness(.7)}
+.wr-round{font-size:13px;font-weight:800;opacity:.75}
+.wr-msg{min-height:20px;font-weight:900;font-size:14px;color:#ff7a8a}
+.wr-words{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-height:64px;overflow:hidden}
+.wr-words span{padding:2px 10px;border-radius:10px;font-size:14px;font-weight:900;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);animation:wrIn .3s}
+.wr-words span.m{color:#3de0c0;border-color:rgba(61,224,192,.4)}.wr-words span.t{color:#ff8a5c;border-color:rgba(255,138,92,.4)}.wr-words span.x{opacity:.55;font-size:12px;text-decoration:line-through}.wr-words span.s{opacity:.7;font-size:12px}
+@keyframes wrIn{from{transform:scale(.4);opacity:0}}
+.wr-ch{height:34px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,122,138,.6);background:rgba(255,77,94,.15);color:#ffb3bc;font-weight:900;font-size:14px}
+.wr-bar{display:flex;align-items:center;gap:8px}
+.wr-in{flex:1;display:flex;gap:6px;min-width:0}
+.wr-in input{flex:1;min-width:0;height:46px;border-radius:14px;border:2px solid rgba(255,200,61,.45);background:rgba(0,0,0,.35);color:#fff;font:800 18px Cairo;padding:0 14px;user-select:text;-webkit-user-select:text;outline:none}
+.wr-in input:focus{border-color:#ffc83d;box-shadow:0 0 0 4px rgba(255,200,61,.15)}.wr-in input:disabled{opacity:.5}
+.wr-in button{height:46px;padding:0 18px;border-radius:14px;border:0;background:linear-gradient(180deg,#ffd45a,#f2a91f);color:#2a1a00;font-weight:900;font-size:17px;box-shadow:0 3px 0 #a8700e}
+.wr-in input.shake{animation:wrShake .3s}@keyframes wrShake{25%{transform:translateX(6px)}75%{transform:translateX(-6px)}}
+.wr-pop{position:absolute;bottom:calc(62px + var(--sb));left:calc(60px + var(--sl));display:flex;gap:4px;padding:6px;border-radius:18px;background:rgba(20,18,42,.96);border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.wr-pop button{width:42px;height:42px;border:0;border-radius:12px;background:rgba(255,255,255,.06);font-size:24px}
+.wr-drawer{position:absolute;top:0;bottom:0;left:0;width:min(360px,52vw);display:flex;flex-direction:column;gap:8px;padding:calc(10px + var(--st)) 12px calc(10px + var(--sb)) calc(12px + var(--sl));background:linear-gradient(180deg,rgba(28,24,60,.98),rgba(14,12,32,.98));border-right:1px solid rgba(255,200,61,.3);box-shadow:20px 0 50px rgba(0,0,0,.5);animation:wrSlide .22s cubic-bezier(.2,.8,.2,1);z-index:4}
+@keyframes wrSlide{from{transform:translateX(-100%)}}
+.wr-dh{display:flex;align-items:center;justify-content:space-between;font-size:18px}.wr-x{width:34px;height:34px;border-radius:10px;border:0;background:rgba(255,255,255,.08);color:#fff}
+.wr-log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.wr-log div{max-width:85%;padding:6px 11px;border-radius:14px;font-size:15px;font-weight:700;line-height:1.45;word-break:break-word}
+.wr-log .m{align-self:flex-start;background:#2c8f7c;border-bottom-right-radius:4px}.wr-log .t{align-self:flex-end;background:#3a3470;border-bottom-left-radius:4px}.wr-log .s{align-self:center;background:none;opacity:.6;font-size:12px}
+.wr-log b{display:block;font-size:11px;opacity:.75}
+.wr-quick{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}.wr-quick button{flex:none;height:32px;padding:0 10px;border-radius:16px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;font-weight:800;font-size:13px}
+.wr-note{margin:0;opacity:.7;font-size:13px}
+.wr-tunes{display:grid;gap:6px}
+.wr-tunes button{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;font-weight:900;font-size:16px}
+.wr-tunes button i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);font-style:normal;font-size:13px}
+.wr-tunes button.on{border-color:#3de0c0;background:rgba(61,224,192,.14)}.wr-tunes button.on i{background:#3de0c0;color:#032a22}
+.wr-pick{height:46px;border-radius:14px;border:0;background:linear-gradient(180deg,#ffd45a,#f2a91f);color:#2a1a00;font-weight:900;font-size:16px;padding:0 16px;box-shadow:0 3px 0 #a8700e}
+.wr-stop{height:42px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-weight:900;font-size:15px;padding:0 16px}
+.wr-vol{display:flex;align-items:center;gap:10px;font-weight:800}.wr-vol input{flex:1;accent-color:#3de0c0}
+.wr-over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,6,20,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:5}
+.wr-ovc{text-align:center;padding:18px 26px;border-radius:26px;background:linear-gradient(180deg,#2d2468,#171338);border:1px solid rgba(255,200,61,.4);box-shadow:0 20px 60px rgba(0,0,0,.6);animation:wrIn .35s}
+.wr-cup{font-size:64px;line-height:1;animation:wrBob 1.6s infinite}.wr-ovc h2{margin:6px 0;font-size:28px}.wr-ovs{font-size:22px;font-weight:900;margin-bottom:12px}.wr-ovb{display:flex;gap:8px;justify-content:center}
+#wrConf{position:absolute;inset:0;pointer-events:none;overflow:hidden}#wrConf i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:wrFall linear forwards}
+@keyframes wrFall{to{transform:translateY(110vh) rotate(720deg)}}
+.wr-toast{position:absolute;top:calc(60px + var(--st));left:50%;transform:translate(-50%,-10px);opacity:0;padding:7px 16px;border-radius:14px;background:rgba(20,18,42,.95);border:1px solid rgba(255,255,255,.18);font-weight:900;font-size:14px;transition:.25s;pointer-events:none;z-index:6;white-space:nowrap}
+.wr-toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-height:380px){.wr-av{width:54px;height:54px}.wr-av b{font-size:26px}.wr-score{font-size:30px}.wr-seat{padding:6px 4px}}
+@media (orientation:portrait){.wr-main{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.wr-board{grid-column:1/3;grid-row:2}}
 .card input.inp[type=email],.card input.inp[type=password]{direction:ltr;text-align:left}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.25);border-radius:14px;padding:4px}
 .tabs button{min-height:42px;border-radius:11px;background:transparent;color:#fff;font-weight:900;font-size:16px}
@@ -544,25 +632,70 @@ body.laying #pauseBtn,body.laying #joyHint{visibility:hidden}
   <button class="bigbtn alt" id="cBack">رجوع</button>
 </div></div>
 
-<div id="words" class="ov hidden"><div class="card wd">
-  <h2>حروف وكلمات ⚔</h2>
-  <div id="wdSetup">
-    <p style="opacity:.85;margin:4px 0 10px">انت وصاحبك ضد بعض. يظهر حرف، وأول واحد يكتب كلمة بتبدأ بيه ياخد الجولة. أول واحد يوصل 5 نقط يكسب. لو صاحبك كتب كلام مش كلمة تقدر تعترض (مرتين في الماتش).</p>
-    <button class="bigbtn" id="wdHost" data-ic="plus">اعمل أوضة</button>
-    <div class="newp"><input class="inp" id="wdCode" maxlength="4" inputmode="numeric" placeholder="كود الأوضة (4 أرقام)"><button class="bigbtn" id="wdJoin" data-ic="play">ادخل</button></div>
-    <button class="bigbtn alt" id="wdBot" data-ic="play">اتمرّن ضد الكمبيوتر</button>
+<div id="words" class="ov hidden wroom">
+  <div id="wrLobby" class="wr-lobby">
+    <div class="wr-brand">
+      <div class="wr-tiles"><span>ح</span><span>ر</span><span>و</span><span>ف</span></div>
+      <h1>حروف وكلمات</h1>
+      <p>يظهر حرف… وأسرع واحد يكتب كلمة بيه ياخد الجولة. أول واحد يوصل 5 يكسب.</p>
+    </div>
+    <div class="wr-opts">
+      <button class="wr-opt hot" id="wdHost"><i>＋</i><span>اعمل أوضة</span><small>وابعت الكود لصاحبك</small></button>
+      <div class="wr-opt"><i>⇠</i><span>ادخل أوضة صاحبك</span>
+        <div class="wr-code"><input id="wdCode" maxlength="4" inputmode="numeric" placeholder="الكود"><button id="wdJoin">ادخل</button></div></div>
+      <button class="wr-opt" id="wdBot"><i>✦</i><span>اتمرّن ضد الكمبيوتر</span><small>من غير نت</small></button>
+    </div>
+    <div id="wdSt" class="wr-st"></div>
+    <button class="wr-back" id="wdBack">رجوع للقايمة</button>
   </div>
-  <div id="wdGame" class="hidden">
-    <div class="wdSc"><div><b id="wdMeN">انت</b><i id="wdMeS">0</i></div><div class="wdL"><span id="wdLet">؟</span><em id="wdRound"></em></div><div><b id="wdThN">صاحبك</b><i id="wdThS">0</i></div></div>
-    <div class="wdBar"><i id="wdTime"></i></div>
-    <div class="newp"><input class="inp" id="wdIn" maxlength="30" autocomplete="off" placeholder="اكتب كلمة…"><button class="bigbtn" id="wdSend">ابعت</button></div>
-    <div id="wdErr"></div>
-    <div id="wdFeed"></div>
-    <div class="row2"><button class="bigbtn alt hidden" id="wdCh">اعترض: مش كلمة</button><button class="bigbtn hidden" id="wdAgain" data-ic="play">ماتش كمان</button></div>
+
+  <div id="wrRoom" class="wr-room hidden">
+    <header class="wr-top">
+      <button id="wrExit" class="wr-ic" aria-label="خروج"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="wr-chip" id="wrCode"></div>
+      <div class="wr-now" id="wrNow"></div>
+      <button id="wrMusicB" class="wr-ic" aria-label="موسيقى"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></button>
+    </header>
+    <main class="wr-main">
+      <section class="wr-seat me" id="wrMe"><div class="wr-av"><b></b><em></em></div><div class="wr-name"></div><div class="wr-score">0</div><div class="wr-pips"></div><div class="wr-bub"></div></section>
+      <section class="wr-board">
+        <div class="wr-ring"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="54"/><circle id="wrRing" class="fg" cx="60" cy="60" r="54"/></svg><div class="wr-letter" id="wdLet">؟</div></div>
+        <div class="wr-round" id="wdRound"></div>
+        <div class="wr-msg" id="wdErr"></div>
+        <div class="wr-words" id="wdFeed"></div>
+        <button id="wdCh" class="wr-ch hidden"></button>
+      </section>
+      <section class="wr-seat them" id="wrThem"><div class="wr-av"><b></b><em></em></div><div class="wr-name"></div><div class="wr-score">0</div><div class="wr-pips"></div><div class="wr-bub"></div></section>
+    </main>
+    <footer class="wr-bar">
+      <button id="wrMic" class="wr-ic"></button>
+      <button id="wrSpk" class="wr-ic"></button>
+      <div class="wr-in"><input id="wdIn" maxlength="30" autocomplete="off" enterkeyhint="send" placeholder="اكتب كلمة بالحرف…"><button id="wdSend">ابعت</button></div>
+      <button id="wrEmoB" class="wr-ic" aria-label="ريأكشن"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></button>
+      <button id="wrChatB" class="wr-ic" aria-label="شات"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><i id="wrUnread" class="hidden"></i></button>
+    </footer>
+
+    <div id="wrEmo" class="wr-pop emo hidden"></div>
+    <div id="wrChat" class="wr-drawer hidden">
+      <div class="wr-dh"><b>الشات</b><button class="wr-x" data-close="wrChat">✕</button></div>
+      <div id="wrLog" class="wr-log"></div>
+      <div id="wrQuick" class="wr-quick"></div>
+      <div class="wr-in"><input id="wrChatIn" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="اكتب رسالة…"><button id="wrChatSend">ابعت</button></div>
+    </div>
+    <div id="wrMusic" class="wr-drawer hidden">
+      <div class="wr-dh"><b>الموسيقى في الأوضة</b><button class="wr-x" data-close="wrMusic">✕</button></div>
+      <p class="wr-note">اللي تشغّله بيسمعه صاحبك كمان.</p>
+      <div id="wrTunes" class="wr-tunes"></div>
+      <button id="wrPick" class="wr-pick">شغّل أغنية من موبايلك</button>
+      <input type="file" id="wrFile" accept="audio/*" class="hidden">
+      <label class="wr-vol">الصوت <input type="range" id="wrVol" min="0" max="100" value="60"></label>
+      <button id="wrStop" class="wr-stop">وقّف الموسيقى</button>
+    </div>
+    <div id="wrOver" class="wr-over hidden"><div class="wr-ovc"><div class="wr-cup" id="wrCup">🏆</div><h2 id="wrOvT"></h2><div class="wr-ovs" id="wrOvS"></div>
+      <div class="wr-ovb"><button id="wdAgain" class="wr-pick">ماتش كمان</button><button id="wrOvChat" class="wr-stop">الشات</button></div></div><div id="wrConf"></div></div>
+    <div id="wrToast" class="wr-toast"></div>
   </div>
-  <div id="wdSt"></div>
-  <button class="bigbtn alt" id="wdBack">رجوع</button>
-</div></div>
+</div>
 
 <div id="help" class="ov side hidden"><div class="card help">
   <h2>إزاي تلعب</h2>

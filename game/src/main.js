@@ -14,7 +14,7 @@ import { spawnDogs, spawnPickups, updateExtras, scareDogs } from './extras.js';
 import { setupLife, updateLife, lifeDebug } from './life.js';
 import { startIntro, updateIntro, stopIntro } from './intro.js';
 import { buildLands, syncLands, landStations, updateLands, HOUSE, PLOT_PRICE, AREA_BOX, LAND_SPAWN, plots } from './lands.js';
-import { W, wHost, wJoin, wBot, wLeave, wSend, wChallenge, wAgain, wMe, wOn, ROUND_S } from './words.js';
+import { initWordsUI } from './wordsui.js';
 import { MP, mpHost, mpJoin, mpLeave, mpOn, updateMP, mpShot, mpWhere, mpMate, mpReviveTick, mpReviveReset, mpUnride, mpRideCar, rideTick, mpCanRevive, mpChat, mpPing, mpGoTo, mpMic, mpSpeaker, mpAnswer, mpLeaveTeam, mpTalking, mpShop, mpWanted, mpFriend, mpCopShot, mpBustFriend, mpHurtCop, mpGhostPolice, mpGhostCars, isGuest, shared, updateShared } from './mp.js';
 import { loadKit, updateCity, setKitRange } from './city.js';
 import { installIcons } from './ui-icons.js';
@@ -1581,36 +1581,7 @@ click('cHost', () => mpHost(mpName()));
 click('cJoin', () => { const c = $('cCode').value.replace(/\D/g, ''); if (c.length !== 4) { $('coopSt').textContent = 'اكتب الكود 4 أرقام'; return; } mpJoin(mpName(), c); });
 click('cGo', () => openWorld());
 // letters and words duel
-W.ui = {
-  status: (t) => { $('wdSt').textContent = t; },
-  feed: (t, c) => { const d = document.createElement('div'); d.textContent = t; if (c) d.className = c; $('wdFeed').prepend(d); },
-  sound: (k) => { if (k === 'good') Snd.cash(); else if (k === 'bad') Snd.alert(); else Snd.click(); },
-  render: wdRender,
-};
-function wdRender() {
-  const on = wOn() && W.st !== 'idle' && W.st !== 'wait', m = wMe(), o = 1 - m;
-  $('wdSetup').classList.toggle('hidden', on); $('wdGame').classList.toggle('hidden', !on);
-  if (!on) return;
-  $('wdThN').textContent = W.them; $('wdMeS').textContent = W.sc[m]; $('wdThS').textContent = W.sc[o];
-  const L = $('wdLet'), shown = W.st === 'round' ? W.letter : W.st === 'over' ? (W.winner === m ? '🏆' : '✖') : '…';
-  if (L.textContent !== shown) { L.textContent = shown; L.classList.remove('pop'); void L.offsetWidth; L.classList.add('pop'); }
-  $('wdRound').textContent = W.st === 'over' ? 'خلص الماتش' : W.n ? 'جولة ' + W.n + ' · أول واحد يوصل 5' : 'استعد…';
-  const canCh = W.last && W.last.who === o && W.ch[m] > 0 && W.last.n >= W.n - (W.st === 'round' ? 1 : 0);
-  $('wdCh').classList.toggle('hidden', !canCh); $('wdCh').textContent = 'اعترض: مش كلمة (' + W.ch[m] + ')';
-  $('wdAgain').classList.toggle('hidden', W.st !== 'over');
-  $('wdIn').disabled = W.st !== 'round'; if (W.st === 'round') { $('wdErr').textContent = ''; $('wdIn').focus(); }
-}
-setInterval(() => { if (G.state !== 'words') return; const left = W.st === 'round' ? Math.max(0, W.endsAt - Date.now()) / (ROUND_S * 1000) : 0; $('wdTime').style.width = (left * 100).toFixed(1) + '%'; $('wdTime').style.background = left < 0.25 ? 'var(--red)' : 'var(--green)'; }, 100);
-const wdSend = () => { const bad = wSend($('wdIn').value); $('wdErr').textContent = bad; if (!bad) $('wdIn').value = ''; };
-click('mWords', () => { G.state = 'words'; quiet(); show('words'); $('wdSt').textContent = ''; $('wdFeed').textContent = ''; wdRender(); });
-click('wdHost', () => wHost(mpName()));
-click('wdJoin', () => { const c = $('wdCode').value.replace(/\D/g, ''); if (c.length !== 4) { $('wdSt').textContent = 'اكتب الكود 4 أرقام'; return; } wJoin(mpName(), c); });
-click('wdBot', () => { $('wdFeed').textContent = ''; wBot(mpName()); });
-click('wdSend', wdSend);
-$('wdIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') wdSend(); });
-click('wdCh', () => wChallenge());
-click('wdAgain', () => { $('wdFeed').textContent = ''; wAgain(); });
-click('wdBack', () => { wLeave(); openMenu(); });
+initWordsUI({ $, click, Snd, G, getName: mpName, openMenu, show, quiet });
 click('cBack', () => { if (!mpOn()) mpLeave(); openMenu(); });
 // team panel, chat and voice in the game
 const QUICK = ['تعالى هنا', 'ساعدني!', 'البوليس ورايا!', 'يلا نسرق', 'استناني', 'تمام', 'ركّبني معاك', 'اهرب!'];
@@ -2172,6 +2143,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   if (G.state === 'loading') return;
   G.time += dt;
+  if (G.state === 'words') return; // the words room covers the screen: no 3D work while it is open
   const playing = G.state === 'play', p = G.player;
   if (playing || G.state === 'menu' || G.state === 'intro') { updateDayNight(dt); updateCars(dt); updateCivs(dt, playing); updateExtras(dt); updateHeist(dt); updateLife(dt); updateMP(dt); updateShared(dt); updateTeamHud(dt); if (playing) updateExits(dt); idleDealer(dt); updateBuyers(dt); }
   if (playing) {
