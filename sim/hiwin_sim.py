@@ -38,7 +38,7 @@ DEFAULTS = dict(
     max_positions=2, friday_filter=True, friday_stop_hour=20,
     sw_fri_cut_h=0, sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
-    rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0,
+    rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0, rr_trail_atr=0.0, rr_trail_start=1.0, rr_trail_keep_tp=False,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
     commission_per_lot_side=3.0, leverage=100.0, contract=100.0,
     use_ldn=False, ldn_start=3, ldn_end=9, ldn_close=21, ldn_tp=1.0, ldn_lot_mult=0.5, ldn_against_mult=1.0, ldn_risk_pct=0.0, ldn_be_at=0.0, ldn_sl_mult=1.0, ldn_last_entry=19, ldn_min_rng_atr=0.0, ldn_max_rng_atr=99.0, ldn_min_rng_d1=0.0, ldn_max_rng_d1=99.0, ldn_buffer_atr=0.0, ldn_stop_entry=False, ldn_stop_on_ask=False, ldn_fill_at_level=False, ldn_be_lock=0.05, ldn_sar=False, ldn_max_minlot_risk=0.0, ldn_max_rng_med=0.0, ldn_med_n=20,
@@ -819,8 +819,17 @@ class Sim:
                         x.runner = True
                         x.sl = round(x.rr_avg - d * P['rr_sl_atr'] * x.atr_e, 2)
                         x.tp = round(x.rr_target, 2)
+                        if P['rr_trail_atr'] > 0 and not P['rr_trail_keep_tp']:
+                            x.tp = 0.0               # track A 18: trailing runner, no fixed target
                         continue
                 if getattr(x, 'runner', False):
+                    if P['rr_trail_atr'] > 0:
+                        d = 1 if x.buy else -1
+                        px_ = bid if x.buy else ask
+                        if (px_ - x.rr_avg) * d >= P['rr_trail_start'] * x.atr_e:
+                            ns = round(px_ - d * P['rr_trail_atr'] * x.atr_e, 2)
+                            if (ns - x.sl) * d > 0:
+                                x.sl = ns
                     continue
                 self.close_pos(x, bid if x.buy else ask, t, 'orphan')
         if self.locked:
