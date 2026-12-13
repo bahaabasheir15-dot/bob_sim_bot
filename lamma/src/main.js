@@ -235,7 +235,7 @@ function giftFx(side, id) {
   if (!$('#room [data-gfx]')) return;
   const from = side === 0 ? (P.name || t('انت')) : RM.them.name, to = side === 0 ? RM.them.name : (P.name || t('انت'));
   const seat = $(`#room .seat[data-s="${side === 0 ? 1 : 0}"]`), sr = seat && seat.getBoundingClientRect();
-  if (!playGift3D(gf.id, from, { gift: t(gf.n), to })) vfx(gf.fx, !!gf.g, `${t(gf.n)} ← ${from}`, sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null);
+  if (!playGift3D(gf.id, from, { gift: t(gf.n), to, toXY: sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null })) vfx(gf.fx, !!gf.g, `${t(gf.n)} ← ${from}`, sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null);
   addChatLine(-1, t('{a} بعت {g} لـ{b}', { a: from, g: t(gf.n), b: to }));
   sound(gf.g ? 'win' : 'coin');
   renderRoom();
@@ -814,7 +814,7 @@ function mjGift(gf, to, from) {
   const seat = [...$$('#mj .mseat')].find((x) => { const n = +x.dataset.ms; const m = n === MJ.seat ? { uid: P.uid } : seatOf(n); return m && m.uid === to; });
   const r = seat && seat.getBoundingClientRect();
   const toName = to === P.uid ? (P.name || t('انت')) : ((MJ.mem[to] || {}).name || '');
-  if (!playGift3D(gf.id, from || '', { gift: t(gf.n), to: toName })) vfx(gf.fx, !!gf.g, t(gf.n), r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+  if (!playGift3D(gf.id, from || '', { gift: t(gf.n), to: toName, toXY: r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })) vfx(gf.fx, !!gf.g, t(gf.n), r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
 }
 // vehicle + entrance banner (rooms and majlis)
 function rideFx(box, p) {
