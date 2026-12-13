@@ -37,9 +37,9 @@ export const ENTRIES = [
 ];
 // gifts sent in a room: they cost the sender and add "charm" to the one who gets them
 export const GIFTS = [
-  { id: 'rose', e: '🌹', c: 20, ch: 2 }, { id: 'tea', e: '☕', c: 40, ch: 4 }, { id: 'heart', e: '💖', c: 80, ch: 8 },
-  { id: 'cake', e: '🎂', c: 200, ch: 20 }, { id: 'crown', e: '👑', g: 5, ch: 60 }, { id: 'car', e: '🏎️', g: 15, ch: 180 },
-  { id: 'ring', e: '💍', g: 30, ch: 360 }, { id: 'rocket', e: '🚀', g: 60, ch: 800 },
+  { id: 'rose', fx: 'rose', n: 'وردة كريستال', c: 20, ch: 2 }, { id: 'tea', fx: 'meteor', n: 'شهاب', c: 40, ch: 4 }, { id: 'heart', fx: 'heart', n: 'قلب ياقوت', c: 80, ch: 8 },
+  { id: 'cake', fx: 'fireworks', n: 'صندوق الكريستال', c: 200, ch: 20 }, { id: 'crown', fx: 'crown', n: 'تاج دهب', g: 5, ch: 60 }, { id: 'car', fx: 'storm', n: 'كرة البرق', g: 15, ch: 180 },
+  { id: 'ring', fx: 'ring', n: 'خاتم ألماظ', g: 30, ch: 360 }, { id: 'rocket', fx: 'galaxy', n: 'جوهرة المجرّة', g: 60, ch: 800 },
 ];
 export function payGift(gf) {
   if (gf.c && P.coins < gf.c) return 'العملات مش كفاية';
@@ -87,11 +87,11 @@ export function metPlayer(p) {
 // avatar decorations (drawn around the profile picture) and profile effects (animated card backgrounds)
 export const DECOS = [
   { id: '', name: 'بدون', p: 0 },
-  { id: 'halo', name: 'هالة نور', c: 1200, pop: 1 }, { id: 'cat', name: 'ودان قطة', c: 1500, pop: 1 }, { id: 'crown', name: 'تاج صغير', g: 40, pop: 1 },
-  { id: 'hearts', name: 'قلوب طايرة', g: 35, n: 1 }, { id: 'stars', name: 'نجوم بتلف', g: 45, n: 1 }, { id: 'sakura', name: 'ورد ربيع', c: 1800, pop: 1 },
-  { id: 'flame', name: 'لهب', g: 50, pop: 1 }, { id: 'snow', name: 'تلج', c: 1600 }, { id: 'butterfly', name: 'فراشات', g: 55, n: 1 },
-  { id: 'headset', name: 'سماعة جيمر', c: 2000, pop: 1 }, { id: 'moon', name: 'هلال ونجمة', g: 40, n: 1 }, { id: 'bolt', name: 'برق', g: 60, n: 1 },
-  { id: 'horns', name: 'قرون شقية', c: 1400 }, { id: 'royal', name: 'ملك لمّة', vip: true },
+  { id: 'halo', name: 'هالة دهب', c: 1200, pop: 1 }, { id: 'cat', name: 'مدار وردي', c: 1500, pop: 1 }, { id: 'crown', name: 'تاج من نور', g: 40, pop: 1 },
+  { id: 'hearts', name: 'نبض ياقوتي', g: 35, n: 1 }, { id: 'stars', name: 'مدار النجوم', g: 45, n: 1 }, { id: 'sakura', name: 'بتلات نور', c: 1800, pop: 1 },
+  { id: 'flame', name: 'هالة لهب', g: 50, pop: 1 }, { id: 'snow', name: 'صقيع', c: 1600 }, { id: 'butterfly', name: 'أجنحة نور', g: 55, n: 1 },
+  { id: 'headset', name: 'موجة صوت', c: 2000, pop: 1 }, { id: 'moon', name: 'كسوف', g: 40, n: 1 }, { id: 'bolt', name: 'برق', g: 60, n: 1 },
+  { id: 'horns', name: 'هالة قرمزية', c: 1400 }, { id: 'royal', name: 'ملك لمّة', vip: true },
 ];
 export const EFFECTS = [
   { id: '', name: 'بدون', p: 0 },
@@ -202,10 +202,10 @@ export function vipTrial() { if (P.vipTrial) return false; P.vipTrial = true; P.
 // room themes: the background of your room and of your majlis (basic + royal)
 export const BGS = [
   { id: '', name: 'الأساسي', p: 0 },
-  { id: 'sunset', name: 'غروب البحيرة', c: 2500, pop: 1 }, { id: 'peaks', name: 'قمم التلج', c: 2500 }, { id: 'camp', name: 'ليلة الشعلة', c: 3000, n: 1 },
-  { id: 'falls', name: 'شلال الجبل', c: 3000, pop: 1 }, { id: 'galaxy', name: 'المجرة السحرية', g: 60, n: 1 }, { id: 'sakura', name: 'شارع الربيع', g: 50, pop: 1 },
-  { id: 'mooncat', name: 'قطة القمر', g: 45, n: 1 }, { id: 'lagoon', name: 'بحيرة صافية', c: 2800 },
-  { id: 'neon', name: 'مدينة نيون', g: 90, r: 1, lux: 1 }, { id: 'palace', name: 'قلعة النافورة', g: 120, r: 1, lux: 1, pop: 1 }, { id: 'desert', name: 'فارس الشفق', g: 100, r: 1, lux: 1 },
+  { id: 'sunset', name: 'غروب سينمائي', c: 2500, pop: 1 }, { id: 'peaks', name: 'شفق الشمال', c: 2500 }, { id: 'camp', name: 'جمر الليل', c: 3000, n: 1 },
+  { id: 'falls', name: 'أعماق المحيط', c: 3000, pop: 1 }, { id: 'galaxy', name: 'سديم المجرة', g: 60, n: 1 }, { id: 'sakura', name: 'أضواء المدينة', g: 50, pop: 1 },
+  { id: 'mooncat', name: 'مطر الليل', g: 45, n: 1 }, { id: 'lagoon', name: 'كريستال أزرق', c: 2800 },
+  { id: 'neon', name: 'حرير ملكي', g: 90, r: 1, lux: 1 }, { id: 'palace', name: 'تبر الدهب', g: 120, r: 1, lux: 1, pop: 1 }, { id: 'desert', name: 'أشعة العرش', g: 100, r: 1, lux: 1 },
   { id: 'royal', name: 'عرش لمّة', vip: true, r: 1, lux: 1 },
 ];
 // Ludo pieces
@@ -215,15 +215,15 @@ export const TOKENS = [
 ];
 // profile card covers (the banner at the top of your card)
 export const CARDS = [
-  { id: '', name: 'الكلاسيكي', p: 0 }, { id: 'match', name: 'ماتش كورة', c: 2000, n: 1 }, { id: 'blue', name: 'الظلال الزرقا', c: 1800 },
-  { id: 'luck', name: 'كل التوفيق', g: 30, pop: 1 }, { id: 'lemon', name: 'ليمون أخضر', c: 1600 }, { id: 'waves', name: 'راقصة المية', g: 40 },
-  { id: 'dragon', name: 'تنين السما', g: 90, lux: 1, n: 1 }, { id: 'dragonx', name: 'تنين السما (فاخر)', g: 160, lux: 1 }, { id: 'vip', name: 'دهب VIP', vip: true, lux: 1 },
+  { id: '', name: 'الكلاسيكي', p: 0 }, { id: 'match', name: 'شفق أخضر', c: 2000, n: 1 }, { id: 'blue', name: 'ضوء المحيط', c: 1800 },
+  { id: 'luck', name: 'سديم', g: 30, pop: 1 }, { id: 'lemon', name: 'بوكيه', c: 1600 }, { id: 'waves', name: 'كريستال', g: 40 },
+  { id: 'dragon', name: 'حرير', g: 90, lux: 1, n: 1 }, { id: 'dragonx', name: 'أشعة ملكية (فاخر)', g: 160, lux: 1 }, { id: 'vip', name: 'دهب VIP', vip: true, lux: 1 },
 ];
 // wall hangings: hang at the top of your room
 export const HANGS = [
-  { id: '', name: 'بدون', p: 0 }, { id: 'lanterns', name: 'فوانيس', c: 1800, pop: 1 }, { id: 'lights', name: 'لمبات ملونة', c: 1500, n: 1 },
-  { id: 'moon', name: 'هلال ونجوم', g: 35, pop: 1 }, { id: 'balloons', name: 'بلالين', c: 1400 }, { id: 'flowers', name: 'ورد معلّق', g: 40, n: 1 },
-  { id: 'flags', name: 'زينة رايات', c: 1200 }, { id: 'crystal', name: 'كريستال', g: 70, lux: 1 },
+  { id: '', name: 'بدون', p: 0 }, { id: 'lanterns', name: 'ستارة نور دهبي', c: 1800, pop: 1 }, { id: 'lights', name: 'أضواء بوكيه', c: 1500, n: 1 },
+  { id: 'moon', name: 'شهب', g: 35, pop: 1 }, { id: 'balloons', name: 'كرات نور', c: 1400 }, { id: 'flowers', name: 'خط نيون', g: 40, n: 1 },
+  { id: 'flags', name: 'ليزر', c: 1200 }, { id: 'crystal', name: 'ثريا كريستال', g: 70, lux: 1 },
 ];
 // sticker packs: big animated stickers in the chat
 export const STICKERS = [
@@ -237,9 +237,9 @@ export const STICKERS = [
 ];
 // royal vehicles: you arrive in it when you enter a room
 export const RIDES = [
-  { id: '', name: 'بدون', p: 0 }, { id: 'sport', name: 'عربية سبور', g: 80, e: '🏎️', pop: 1, lux: 1 }, { id: 'moto', name: 'موتوسيكل', c: 3500, e: '🏍️' },
-  { id: 'heli', name: 'هليكوبتر', g: 110, e: '🚁', lux: 1 }, { id: 'ufo', name: 'طبق طاير', g: 130, e: '🛸', n: 1, lux: 1 }, { id: 'rocket', name: 'صاروخ', g: 150, e: '🚀', lux: 1 },
-  { id: 'horse', name: 'حصان عربي', g: 90, e: '🐎', pop: 1, lux: 1 }, { id: 'camel', name: 'جمل', c: 4000, e: '🐫', n: 1 }, { id: 'yacht', name: 'يخت', g: 160, e: '🛥️', lux: 1 },
+  { id: '', name: 'بدون', p: 0 }, { id: 'sport', name: 'وميض أحمر', g: 80, fx: 'streak', pop: 1, lux: 1 }, { id: 'moto', name: 'نيون سريع', c: 3500, fx: 'neon' },
+  { id: 'heli', name: 'شعاع من السما', g: 110, fx: 'beam', lux: 1 }, { id: 'ufo', name: 'بوابة ضوء', g: 130, fx: 'beam2', n: 1, lux: 1 }, { id: 'rocket', name: 'دفع ناري', g: 150, fx: 'thrust', lux: 1 },
+  { id: 'horse', name: 'غبار دهب', g: 90, fx: 'dust', pop: 1, lux: 1 }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 },
 ];
 export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
 // stickers I can send = every pack I own

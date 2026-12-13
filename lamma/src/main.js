@@ -8,6 +8,8 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
   CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES } from './econ.js';
 import { scene, cover, hang } from './art.js';
+import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
+import { playGift3D } from './gift3d.js';
 import { storeInit, storePage, storeClick, storeSubmit, SH } from './store.js';
 import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { avatar, fxHtml } from './look.js';
@@ -60,15 +62,9 @@ function ask(text, yes, no = 'لا') {
     on($('[data-n]', c), 'click', () => { closeModal(); res(false); });
   });
 }
-function confetti() {
-  const box = $('#confetti'); box.innerHTML = '';
-  const cols = ['#ffc83d', '#ff6b8a', '#7dff9b', '#6bd5ff', '#c08bff'];
-  for (let i = 0; i < 70; i++) {
-    const p = document.createElement('i');
-    p.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * 0.6}s;animation-duration:${1.8 + Math.random() * 1.4}s;transform:rotate(${Math.random() * 360}deg)`;
-    box.appendChild(p);
-  }
-  setTimeout(() => { box.innerHTML = ''; }, 3600);
+function confetti() { // a burst of golden light (no paper confetti)
+  const w = innerWidth, h = innerHeight; burst(w / 2, h * 0.4, true);
+  setTimeout(() => burst(w * 0.25, h * 0.3, false), 220); setTimeout(() => burst(w * 0.75, h * 0.33, false), 420);
 }
 
 // ------------------------------------------------ ads (pretend ad in the browser)
@@ -166,7 +162,7 @@ function mePage() {
     <div class="stats3"><div><b>${n}</b><small>${t('ماتش')}</small></div><div><b>${tot.w}</b><small>${t('فوز')}</small></div><div><b>${n ? Math.round((tot.w / n) * 100) : 0}%</b><small>${t('نسبة الفوز')}</small></div></div>
     <table class="st">${GAMES.map((g) => { const s = P.stats[g.id] || {}; return `<tr><td><span class="gmini" style="--gc:${g.color}">${art(g.id)}</span>${t(g.name)}</td><td>${s.w || 0} ${t('فوز')}</td><td>${s.l || 0} ${t('خسارة')}</td><td>${s.d || 0} ${t('تعادل')}</td></tr>`; }).join('')}</table>
     <div class="stats3"><div><b>💖 ${fmt(P.charm)}</b><small>${t('الجاذبية')}</small></div><div><b>🎁 ${fmt(P.given)}</b><small>${t('الكرم')}</small></div><div><b>${Object.values(P.gifts).reduce((a, b) => a + b, 0)}</b><small>${t('هدايا وصلتلك')}</small></div></div>
-    ${Object.keys(P.gifts).length ? `<div class="gotg">${GIFTS.filter((g) => P.gifts[g.id]).map((g) => `<span>${g.e}<b>×${P.gifts[g.id]}</b></span>`).join('')}</div>` : ''}
+    ${Object.keys(P.gifts).length ? `<div class="gotg">${GIFTS.filter((g) => P.gifts[g.id]).map((g) => `<span>${giftImg(g, 34)}<b>×${P.gifts[g.id]}</b></span>`).join('')}</div>` : ''}
     <h3 class="sec">${t('اللي لعبت معاهم')}</h3>
     <div class="recent">${P.recent.length ? P.recent.map((r) => `<div>${avHtml(r, 40)}<span><b>${esc(r.name)}</b><small>${t('مستوى {n}', { n: r.lv || 1 })} · ${ago(r.t)}</small></span></div>`).join('') : `<p class="note">${t('لسه ملعبتش مع حد.. اعمل أوضة وابعت الكود')}</p>`}</div>
     <button class="btn-ghost" data-go="shop" data-tab="deco">${t('غيّر شكلك من المتجر')}</button></div>`;
@@ -175,7 +171,7 @@ function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
     <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
-    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.6' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
+    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.7' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
   if (roomShown()) { renderRoom(); return; }
@@ -236,12 +232,12 @@ function missionsModal() {
 function giftFx(side, id) {
   const gf = GIFTS.find((x) => x.id === id); if (!gf) return;
   if (side === 1) gotGift(gf);
-  const box = $('#room [data-gfx]'); if (!box) return;
-  const el = document.createElement('div'); el.className = 'gfly ' + (side === 0 ? 'to1' : 'to0') + (gf.g ? ' big' : '');
-  el.innerHTML = `<span>${gf.e}</span>`; box.appendChild(el); setTimeout(() => el.remove(), 2600);
+  if (!$('#room [data-gfx]')) return;
   const from = side === 0 ? (P.name || t('انت')) : RM.them.name, to = side === 0 ? RM.them.name : (P.name || t('انت'));
-  addChatLine(-1, t('{a} بعت {g} لـ{b}', { a: from, g: gf.e, b: to }));
-  sound(gf.g ? 'win' : 'coin'); if (gf.g) confetti();
+  const seat = $(`#room .seat[data-s="${side === 0 ? 1 : 0}"]`), sr = seat && seat.getBoundingClientRect();
+  if (!playGift3D(gf.id, from, { gift: t(gf.n), to })) vfx(gf.fx, !!gf.g, `${t(gf.n)} ← ${from}`, sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null);
+  addChatLine(-1, t('{a} بعت {g} لـ{b}', { a: from, g: t(gf.n), b: to }));
+  sound(gf.g ? 'win' : 'coin');
   renderRoom();
 }
 function entryFx(p) {
@@ -570,7 +566,7 @@ function roomShell() {
     <div class="emos" data-emos>${EMOJI.map((e) => `<button data-e>${e}</button>`).join('')}<i class="sep"></i>${myStickers().map((e) => `<button data-e class="stk">${e}</button>`).join('')}</div>
     <div class="msheet" data-msheet><b>${t('مزيكا للأوضة')}</b><small>${t('كل اللي في الأوضة هيسمعوها')}</small>${TUNES.map((x) => `<button data-tune="${x.id}">${I.music}${esc(t(x.name))}</button>`).join('')}
       <label class="btn-ghost">${I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-song></label><button class="btn-ghost danger" data-mstop>${I.stop}${t('وقّف المزيكا')}</button></div>
-    <div class="gsheet" data-gsheet><b>${t('ابعت هدية')}</b><small>${t('الهدية بتزوّد جاذبية صاحبك')}</small><div class="glist">${GIFTS.map((g) => `<button data-gift="${g.id}"><span>${g.e}</span><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
+    <div class="gsheet" data-gsheet><b>${t('ابعت هدية')}</b><small>${t('الهدية بتزوّد جاذبية صاحبك')}</small><div class="glist">${GIFTS.map((g) => `<button data-gift="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
     <div class="floats" data-floats></div><div class="gfx" data-gfx></div>`;
   r.dataset.built = '1';
 }
@@ -583,7 +579,7 @@ function renderRoom() {
   const r = $('#room'); r.classList.remove('hidden'); if (!r.dataset.built) roomShell();
   const mi = meIdx(), s = RM.gs, sc = s && s.sc ? s.sc : [0, 0], has2 = RM.bot || RM.st === 'lobby' || RM.st === 'game';
   $('[data-rc]', r).textContent = RM.bot ? t('تمرين') : RM.code || '…';
-  const rbg = $('[data-rbg]', r); if (rbg.dataset.k !== P.bg + '|' + P.hang) { rbg.dataset.k = P.bg + '|' + P.hang; rbg.innerHTML = P.bg ? scene(P.bg) : ''; $('[data-rhang]', r).innerHTML = hang(P.hang); }
+  const rbg = $('[data-rbg]', r); if (rbg.dataset.k !== P.bg + '|' + P.hang) { rbg.dataset.k = P.bg + '|' + P.hang; rbg.innerHTML = P.bg ? scene(P.bg, true) : ''; $('[data-rhang]', r).innerHTML = hang(P.hang); }
   // seats (keep the speech bubbles alive)
   const fill = (side, p, score, micOn) => {
     const el = $(`.seat[data-s="${side}"]`, r), key = JSON.stringify([p, score, micOn]);
@@ -813,18 +809,19 @@ const gameName = (gid) => { const g = GAMES.find((x) => x.id === gid); return g 
 const gamesPick = () => GAMES.map((g) => `<button style="--gc:${g.color}" data-mjplay="${g.id}"><span class="gic">${art(g.id)}</span><b>${t(g.name)}</b></button>`).join('');
 function mjSticker(e) { const box = $('#mj [data-mjfx]'); if (!box) return; const x = document.createElement('div'); x.className = 'bigfly'; x.textContent = e; box.appendChild(x); setTimeout(() => x.remove(), 2200); }
 function mjEntry(p) { const box = $('#mj [data-mjfx]'); if (box) rideFx(box, p); sound('join'); }
-function mjGift(gf, to) {
-  const box = $('#mj [data-mjfx]'); if (!box) return; sound(gf.g ? 'win' : 'coin'); if (gf.g) confetti();
+function mjGift(gf, to, from) {
+  if (!$('#mj [data-mjfx]')) return; sound(gf.g ? 'win' : 'coin');
   const seat = [...$$('#mj .mseat')].find((x) => { const n = +x.dataset.ms; const m = n === MJ.seat ? { uid: P.uid } : seatOf(n); return m && m.uid === to; });
-  const el = document.createElement('div'); el.className = 'gfly mj' + (gf.g ? ' big' : ''); el.innerHTML = `<span>${gf.e}</span>`;
-  if (seat) { const r = seat.getBoundingClientRect(), b = box.getBoundingClientRect(); el.style.setProperty('--tx', (r.left + r.width / 2 - b.left) + 'px'); el.style.setProperty('--ty', (r.top + r.height / 2 - b.top) + 'px'); }
-  box.appendChild(el); setTimeout(() => el.remove(), 2400);
+  const r = seat && seat.getBoundingClientRect();
+  const toName = to === P.uid ? (P.name || t('انت')) : ((MJ.mem[to] || {}).name || '');
+  if (!playGift3D(gf.id, from || '', { gift: t(gf.n), to: toName })) vfx(gf.fx, !!gf.g, t(gf.n), r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
 }
 // vehicle + entrance banner (rooms and majlis)
 function rideFx(box, p) {
   const rd = RIDES.find((x) => x.id === p.ride && x.id);
+  if (rd) arriveFx(rd.fx, `${p.name || ''} ${t('وصل')}`);
   const el = document.createElement('div'); el.className = 'arrive' + (rd ? ' ride' : '');
-  el.innerHTML = `${rd ? `<i class="veh">${rd.e}</i>` : ''}<span class="entry en-${esc(p.ent || 'x')}">${avHtml(p, 40)}<b>${esc(p.name)}</b><small>${t('دخل')}</small></span>`;
+  el.innerHTML = `<span class="entry en-${esc(p.ent || 'x')}">${avHtml(p, 40)}<b>${esc(p.name)}</b><small>${t('دخل')}</small></span>`;
   box.appendChild(el); setTimeout(() => el.remove(), rd ? 4200 : 3200);
 }
 on(document, 'click', async (e) => {
@@ -902,3 +899,11 @@ splash();
 render();
 socialStart();
 if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
+// luxury title over the 3D gift stage
+on(window, 'gift-show-start', (e) => {
+  const d = e.detail || {}; let b = $('.gban'); if (!b) { b = document.createElement('div'); b.className = 'gban'; document.body.appendChild(b); }
+  b.className = 'gban t-' + ((d.config && d.config.tier) || 'common');
+  b.innerHTML = `<i class="gb-gem"></i><b>${esc(d.senderName || '')}</b><span>${t('بعت')} <em>${esc(d.gift || '')}</em>${d.to ? ` ${t('لـ')}<b>${esc(d.to)}</b>` : ''}</span>`;
+  void b.offsetWidth; b.classList.add('on');
+});
+on(window, 'gift-show-end', () => { const b = $('.gban'); if (b) b.classList.remove('on'); });

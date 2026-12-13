@@ -7,6 +7,7 @@ import { sub, pub } from './social.js';
 import { OPTS } from './room.js';
 import { P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track } from './econ.js';
 import { scene, hang } from './art.js';
+import { giftImg } from './fx.js';
 import { t } from './i18n.js';
 import { esc } from './games/util.js';
 
@@ -134,15 +135,15 @@ function giftIn(f, d) {
   const v = (gf.c || 0) + (gf.g || 0) * 50; MJ.g += v;
   const x = MJ.top[f.uid] || { name: f.name, sex: f.sex, v: 0 }; x.v += v; MJ.top[f.uid] = x;
   const to = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
-  line(null, t('{a} بعت {g} لـ{b}', { a: f.name, g: gf.e, b: to }));
-  if (d.to === P.uid) { gotGift(gf); addMsg('act', t('هدية من {n}', { n: f.name }), t('{n} بعتلك {g} في المجلس (+{c} جاذبية)', { n: f.name, g: gf.e, c: gf.ch })); }
-  U.mjGift(gf, d.to);
+  line(null, t('{a} بعت {g} لـ{b}', { a: f.name, g: t(gf.n), b: to }));
+  if (d.to === P.uid) { gotGift(gf); addMsg('act', t('هدية من {n}', { n: f.name }), t('{n} بعتلك {g} في المجلس (+{c} جاذبية)', { n: f.name, g: t(gf.n), c: gf.ch })); }
+  U.mjGift(gf, d.to, f.name);
 }
 export function giveGift(gid, to) {
   const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية مش موجودة';
   const err = payGift(gf); if (err) return err;
   const v = (gf.c || 0) + (gf.g || 0) * 50; MJ.g += v; const x = MJ.top[P.uid] || { name: P.name, sex: P.sex, v: 0 }; x.v += v; MJ.top[P.uid] = x;
-  send('gift', { gid, to }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: gf.e, b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to); return '';
+  send('gift', { gid, to }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: t(gf.n), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, P.name); return '';
 }
 
 // ------------------------------------------------ voice (phone to phone)
@@ -214,7 +215,7 @@ export function chatHtml() {
 export function roomView() {
   const i = MJ.info || { name: '…', bg: '', hang: '', flag: '', ann: '' }, ms = members().length + 1;
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 4);
-  return `<div class="mjbg">${scene(i.bg)}</div>${hang(i.hang)}
+  return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
     <div class="mjbar"><button class="ic" data-mjx>⏻</button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjshare>${U.I.share}</button>
       <div class="mjname"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small>ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></div>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
@@ -224,7 +225,7 @@ export function roomView() {
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
     <div class="mjgifts" data-mjgs><b>${t('ابعت هدية لـ')}</b><div class="mjto">${members().filter((m) => m.seat).concat(MJ.seat ? [] : []).map((m) => `<button data-mjto="${m.uid}" class="${MJ.giftTo === m.uid ? 'on' : ''}">${U.avHtml(m, 34)}<small>${esc(m.name)}</small></button>`).join('') || `<small>${t('مفيش حد على الكراسي')}</small>`}</div>
-      <div class="glist">${GIFTS.map((g) => `<button data-mjg="${g.id}"><span>${g.e}</span><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
+      <div class="glist">${GIFTS.map((g) => `<button data-mjg="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
     <div class="mjgames" data-mjgm><b>${t('العب مع حد من المجلس')}</b><div class="pick">${U.gamesPick()}</div></div>
     <div class="mjbot"><button class="ic gift-b" data-mjgift>🎁</button><button class="ic" data-mjgame>🎮</button>
       <form class="mjin" data-mjform><input maxlength="140" placeholder="${t('قول حاجة…')}" data-mjtx></form>

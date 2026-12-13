@@ -3,6 +3,10 @@
 import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CARDS, HANGS, STICKERS, RIDES, FRAMES, DICE, BUBBLES, ENTRIES,
   ID_TIERS, idTier, idPrice, idList, buyId, myId } from './econ.js';
 import { scene, cover, hang, TOK_MARK } from './art.js';
+import { arriveFx, arriveThumb } from './fx.js';
+import { still } from './shaders.js';
+const ID_SH = { common: 'ocean', rare: 'nebula', epic: 'silk', top: 'gold' };
+const plate = (sh, w, h) => { const s = still(sh, w, h); return s ? `background-image:url(${s})` : ''; };
 import { idFree, claimId } from './social.js';
 import { t } from './i18n.js';
 import { esc } from './games/util.js';
@@ -33,7 +37,7 @@ export function look(kind, it, big) {
   if (kind === 'hang') return `<span class="pv-hang">${hang(id0) || `<small>${t('بدون')}</small>`}</span>`;
   if (kind === 'tok') return `<svg class="pv-tok" viewBox="-1.5 -.6 3 1.2">${['#ff5a6e', '#4ee07a', '#ffc83d'].map((c, i) => `<g transform="translate(${i - 1} 0)"><circle r=".42" cy=".08" fill="rgba(0,0,0,.3)"/><circle r=".4" fill="${c}" stroke="#fff" stroke-width=".08"/>${TOK_MARK[id0] || '<circle r=".18" fill="rgba(255,255,255,.55)"/>'}</g>`).join('')}</svg>`;
   if (kind === 'stk') return `<span class="pv-stk">${it.e.slice(0, 4).map((e, i) => `<i style="animation-delay:${i * 0.2}s">${e}</i>`).join('')}</span>`;
-  if (kind === 'ride') return `<span class="pv-ride">${it.e ? `<i>${it.e}</i>` : `<small>${t('بدون')}</small>`}</span>`;
+  if (kind === 'ride') return `<span class="pv-ride">${it.fx ? `<img src="${arriveThumb(it.fx)}" alt="">` : `<small>${t('بدون')}</small>`}</span>`;
   if (kind === 'ent') return `<span class="pv-ent"><span class="entry mini en-${id0 || 'x'}">${U.avHtml({ ...me(), deco: '', vip: false }, 22)}<b>${esc(P.name || t('لاعب'))}</b></span></span>`;
   if (kind === 'frame') return U.avHtml({ ...me(), deco: '', vip: false, frame: id0 }, big ? 80 : 54);
   if (kind === 'dice') return `<span class="dice mini sk-${id0}">${U.pips(5)}</span>`;
@@ -61,10 +65,10 @@ function idsBody() {
   const tabs = [['sug', 'مقترح'], ['top', 'الأفضل'], ['epic', 'ملحمي'], ['rare', 'نادر'], ['common', 'شائع']];
   let list = idList(SH.idSeed + 7 * tabs.findIndex(([k]) => k === SH.idTab));
   if (SH.idTab !== 'sug') { const more = []; for (let k = 1; more.length < 12 && k < 40; k++) for (const v of idList(SH.idSeed + k * 13)) if (idTier(v) === SH.idTab && !more.includes(v)) more.push(v); list = more; }
-  return `<div class="idme"><span class="idav">${U.avHtml(me(), 52)}</span><b>ID: <span class="${P.vid ? 'idgold' : ''}">${esc(myId())}</span></b>${P.vid ? `<small>${t('الـ ID الأصلي')}: ${P.uid}</small>` : ''}</div>
+  return `<div class="idme ${P.vid ? 'vid' : ''}" style="${plate(P.vid ? 'gold' : 'crystal', 360, 150)}"><i class="cv-sweep"></i><span class="idav">${U.avHtml(me(), 52)}</span><b>ID: <span class="${P.vid ? 'idgold' : ''}">${esc(myId())}</span></b>${P.vid ? `<small>${t('الـ ID الأصلي')}: ${P.uid}</small>` : ''}</div>
     <form class="srch" data-idq><input inputmode="numeric" maxlength="10" placeholder="${t('دوّر على الـ ID اللي نفسك فيه')}" data-idv value="${esc(SH.idQ)}"><button class="btn-gold sm">${t('دوّر')}</button></form>
     <div class="chips">${tabs.map(([k, n]) => `<button data-idt="${k}" class="${SH.idTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>
-    <div class="ids">${list.map((v) => { const tr = idTier(v); return `<button class="idc id-${tr}" data-idb="${v}"><b><i>ID</i>${v}</b><em><span class="gem"></span>${U.fmt(idPrice(v))}</em></button>`; }).join('')}</div>
+    <div class="ids">${list.map((v) => { const tr = idTier(v); return `<button class="idc id-${tr}" style="${plate(ID_SH[tr] || 'ocean', 200, 110)}" data-idb="${v}"><i class="cv-sweep"></i><b><i>ID</i><span class="idnum">${v}</span></b><em><span class="gem"></span>${U.fmt(idPrice(v))}</em></button>`; }).join('')}</div>
     <button class="btn-ghost sm" data-idre>↻ ${t('أرقام تانية')}</button>
     <p class="note">${t('الـ ID المميز بيظهر بدل رقمك وصحابك يقدروا يدوروا عليك بيه. الأسعار: شائع {a} · نادر {b} · ملحمي {c} · الأفضل {d} جوهرة', { a: ID_TIERS.common.g, b: ID_TIERS.rare.g, c: ID_TIERS.epic.g, d: ID_TIERS.top.g })}</p>`;
 }
@@ -94,10 +98,10 @@ export function storePage() {
 async function itemOpen(kind, id0) {
   const it = (CATS[kind] || []).find((x) => x.id === id0); if (!it) return;
   const has = owned(kind, id0);
-  const pv = kind === 'bg' ? `<div class="bigpv bg">${scene(id0)}${hang(P.hang)}<div class="bgseats">${[...Array(10)].map(() => '<i></i>').join('')}</div></div>`
+  const pv = kind === 'bg' ? `<div class="bigpv bg">${scene(id0, true)}${hang(P.hang)}<div class="bgseats">${[...Array(10)].map(() => '<i></i>').join('')}</div></div>`
     : kind === 'card' ? `<div class="bigpv">${U.profileCard({ ...me(), card: id0 }, false)}</div>`
-      : kind === 'hang' ? `<div class="bigpv bg">${scene(P.bg)}${hang(id0)}</div>`
-        : kind === 'ride' ? `<div class="bigpv ridepv">${scene(P.bg)}<div class="ridein"><i>${it.e || ''}</i><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div></div>`
+      : kind === 'hang' ? `<div class="bigpv bg">${scene(P.bg, true)}${hang(id0)}</div>`
+        : kind === 'ride' ? `<div class="bigpv ridepv">${it.fx ? `<img class="ridepic" src="${arriveThumb(it.fx, 320, 200)}" alt="">` : scene(P.bg)}${it.fx ? '' : `<div class="ridein"><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div>`}</div>`
           : kind === 'stk' ? `<div class="bigpv stkpv">${it.e.map((e, i) => `<i style="animation-delay:${i * 0.15}s">${e}</i>`).join('')}</div>`
             : `<div class="bigpv sm">${look(kind, it, true)}</div>`;
   const cost = it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${it.g}` : it.c ? `<span class="coin"></span>${U.fmt(it.c)}` : '';
@@ -105,6 +109,7 @@ async function itemOpen(kind, id0) {
     ${has ? (P[kind] === id0 ? `<button class="btn-ghost" data-iun>${t('شيله')}</button>` : `<button class="btn-gold" data-iuse>${t('استخدم')}</button>`) : it.ev ? `<p class="note">${t('بيتاخد من الأحداث وتسجيل الدخول')}</p>` : `<button class="btn-gold" data-ibuy>${t('اشتري')} · ${cost}</button>`}
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   const q = (s) => c.querySelector(s);
+  if (kind === 'ride' && it.fx) setTimeout(() => arriveFx(it.fx, `${P.name || ''} ${t('وصل')}`), 250);
   q('[data-mclose]').onclick = U.closeModal;
   const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('اتلبست ✓')); };
   if (q('[data-iuse]')) q('[data-iuse]').onclick = use;

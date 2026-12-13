@@ -1,6 +1,7 @@
 // Cinematic visual effects on a full-screen canvas: additive light, glow sprites, sparks with motion streaks,
 // shockwaves, light rays, lens flares, and gift objects drawn as real materials (ruby, diamond, polished gold)
 // instead of cartoon pictures. Rendered at the phone's full pixel density.
+import { giftThumbs3D, GIFT_CATALOG } from './gift3d.js';
 const TAU = Math.PI * 2;
 let cv = null, cx = null, W = 0, H = 0, DPR = 1, parts = [], jobs = [], raf = 0, last = 0;
 const sprites = {};
@@ -18,7 +19,7 @@ function ensure() {
 function size() { DPR = Math.min(3, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 function frame(now) {
-  raf = 0; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; // raf stays set while drawing, so emit() inside a job can't start a second loop
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, W, H);
   jobs = jobs.filter((j) => { j.t += dt; const alive = j.t < j.dur; if (alive) j.draw(j, dt); return alive; });
   cx.globalCompositeOperation = 'lighter';
@@ -32,10 +33,11 @@ function frame(now) {
     return true;
   });
   cx.globalCompositeOperation = 'source-over';
-  if (parts.length || jobs.length) raf = requestAnimationFrame(frame);
+  raf = parts.length || jobs.length ? requestAnimationFrame(frame) : 0;
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
 function emit(n, o) {
+  n = Math.min(n, 1600 - parts.length); // keep phones smooth
   for (let i = 0; i < n; i++) {
     const a = o.ang !== undefined ? o.ang + rnd(-o.spread, o.spread) : rnd(0, TAU), v = rnd(o.v0, o.v1);
     const life = rnd(o.l0, o.l1);
@@ -124,12 +126,22 @@ function flare(x, y, k, col = '255,220,170') { // anamorphic lens flare
 }
 function shock(x, y, p, col = '255,215,140') { if (p <= 0 || p >= 1) return; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = `rgba(${col},${(1 - p) * 0.8})`; cx.lineWidth = 10 * (1 - p) + 1; cx.beginPath(); cx.arc(x, y, p * Math.max(W, H) * 0.6, 0, TAU); cx.stroke(); cx.restore(); }
 function vignette(k) { const q = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.75); q.addColorStop(0, `rgba(0,0,0,${0.25 * k})`); q.addColorStop(1, `rgba(0,0,0,${0.8 * k})`); cx.fillStyle = q; cx.fillRect(0, 0, W, H); }
-function banner(text, k, y) { // metallic gold title
-  if (!text || k <= 0) return; cx.save(); cx.globalAlpha = Math.min(1, k); cx.font = `900 ${Math.round(Math.min(W, 520) * 0.062)}px Cairo, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  const w = cx.measureText(text).width + 50, q = cx.createLinearGradient(W / 2 - w / 2, 0, W / 2 + w / 2, 0); q.addColorStop(0, 'rgba(40,20,0,0)'); q.addColorStop(0.15, 'rgba(40,20,0,.75)'); q.addColorStop(0.85, 'rgba(40,20,0,.75)'); q.addColorStop(1, 'rgba(40,20,0,0)');
-  cx.fillStyle = q; cx.fillRect(W / 2 - w / 2, y - 26, w, 52);
-  const gq = cx.createLinearGradient(0, y - 18, 0, y + 18); gq.addColorStop(0, '#fff6cf'); gq.addColorStop(0.5, '#ffc83d'); gq.addColorStop(1, '#b97a12');
-  cx.shadowColor = 'rgba(255,190,80,.8)'; cx.shadowBlur = 16; cx.fillStyle = gq; cx.fillText(text, W / 2, y + 2); cx.restore();
+const banners = {};
+function bannerImg(text) { // the metallic gold title, rendered once per text (blur is costly per frame)
+  const key = text + W; if (banners[key]) return banners[key];
+  const fs = Math.round(Math.min(W, 520) * 0.062), c = document.createElement('canvas'), g = c.getContext('2d');
+  g.font = `900 ${fs}px Cairo, sans-serif`; const w = Math.ceil(g.measureText(text).width + 80), h = 64;
+  c.width = w * DPR; c.height = h * DPR; g.scale(DPR, DPR); g.font = `900 ${fs}px Cairo, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const q = g.createLinearGradient(0, 0, w, 0); q.addColorStop(0, 'rgba(40,20,0,0)'); q.addColorStop(0.15, 'rgba(40,20,0,.75)'); q.addColorStop(0.85, 'rgba(40,20,0,.75)'); q.addColorStop(1, 'rgba(40,20,0,0)');
+  g.fillStyle = q; g.fillRect(0, 6, w, 52);
+  const gq = g.createLinearGradient(0, h / 2 - 18, 0, h / 2 + 18); gq.addColorStop(0, '#fff6cf'); gq.addColorStop(0.5, '#ffc83d'); gq.addColorStop(1, '#b97a12');
+  g.shadowColor = 'rgba(255,190,80,.8)'; g.shadowBlur = 16; g.fillStyle = gq; g.fillText(text, w / 2, h / 2 + 2);
+  const keys = Object.keys(banners); if (keys.length > 30) delete banners[keys[0]];
+  return (banners[key] = { c, w, h });
+}
+function banner(text, k, y) {
+  if (!text || k <= 0) return; const b = bannerImg(text);
+  cx.save(); cx.globalAlpha = Math.min(1, k); cx.drawImage(b.c, W / 2 - b.w / 2, y - b.h / 2, b.w, b.h); cx.restore();
 }
 const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 const GOLD = ['rgba(255,214,120,1)', 'rgba(255,180,60,1)', 'rgba(255,240,200,1)'];
@@ -179,8 +191,9 @@ function storm(text) {
     banner(text, Math.min(1, j.t * 2) * Math.min(1, (2.6 - j.t) * 2), H * 0.72); });
 }
 function bolt() {
-  let x = W * rnd(0.2, 0.8), y = 0; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.strokeStyle = 'rgba(190,230,255,.95)'; cx.shadowColor = '#4fb8ff'; cx.shadowBlur = 24; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x, y);
-  while (y < H * 0.6) { x += rnd(-30, 30); y += rnd(20, 50); cx.lineTo(x, y); } cx.stroke(); cx.restore(); emit(20, { x, y, v0: 50, v1: 200, l0: 0.3, l1: 0.7, s0: 2, s1: 5, cols: ['rgba(150,210,255,1)'], streak: true });
+  let x = W * rnd(0.2, 0.8), y = 0; cx.save(); cx.globalCompositeOperation = 'lighter'; cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(x, y);
+  while (y < H * 0.6) { x += rnd(-30, 30); y += rnd(20, 50); cx.lineTo(x, y); }
+  cx.strokeStyle = 'rgba(80,170,255,.25)'; cx.lineWidth = 16; cx.stroke(); cx.strokeStyle = 'rgba(120,200,255,.5)'; cx.lineWidth = 7; cx.stroke(); cx.strokeStyle = 'rgba(230,245,255,1)'; cx.lineWidth = 2.2; cx.stroke(); cx.restore(); emit(20, { x, y, v0: 50, v1: 200, l0: 0.3, l1: 0.7, s0: 2, s1: 5, cols: ['rgba(150,210,255,1)'], streak: true });
 }
 function galaxy(text) {
   job(3.6, (j) => { const k = Math.min(1, j.t * 1.5) * Math.min(1, (3.6 - j.t) * 1.5); vignette(k);
@@ -190,13 +203,14 @@ function galaxy(text) {
 }
 // ---------------------------------------------------------------- arrivals (vehicles) and small celebrations
 export function arriveFx(kind, text) {
-  ensure(); const y = H * 0.34;
+  ensure(); const y = H * 0.34, alt = /2$/.test(kind); kind = kind.replace(/2$/, '');
+  const BEAM = alt ? '200,170,255' : '160,255,220', DUST = alt ? ['rgba(255,150,80,1)', 'rgba(255,200,140,1)', 'rgba(255,110,60,1)'] : GOLD;
   job(3.4, (j) => { const t = j.t, k = Math.min(1, t * 3) * Math.min(1, (3.4 - t) * 2.5);
     if (kind === 'streak' || kind === 'neon') { const col = kind === 'neon' ? 'rgba(80,200,255,1)' : 'rgba(255,60,60,1)'; for (let i = 0; i < 3; i++) emit(2, { x: W + 20, y: y + rnd(-30, 30), ang: Math.PI, spread: 0.02, v0: 900, v1: 1400, l0: 0.5, l1: 0.9, s0: 2, s1: 4, cols: [col, 'rgba(255,255,255,1)'], streak: true, drag: 1 });
       flare(W * (1 - ease(t / 0.8) * 0.5), y, k, kind === 'neon' ? '120,210,255' : '255,200,200'); }
-    if (kind === 'beam') { cx.save(); cx.globalCompositeOperation = 'lighter'; const q = cx.createLinearGradient(0, 0, 0, y + 60); q.addColorStop(0, `rgba(160,255,220,${0.5 * k})`); q.addColorStop(1, 'rgba(160,255,220,0)'); cx.fillStyle = q; cx.beginPath(); cx.moveTo(W / 2 - 20, 0); cx.lineTo(W / 2 + 20, 0); cx.lineTo(W / 2 + 120, y + 60); cx.lineTo(W / 2 - 120, y + 60); cx.fill(); cx.restore(); if (Math.random() < 0.6) emit(2, { x: W / 2, y: y + 40, jx: 90, ang: -Math.PI / 2, spread: 0.1, v0: 40, v1: 120, l0: 0.6, l1: 1.2, s0: 2, s1: 4, cols: ['rgba(160,255,220,1)'], twinkle: true }); }
+    if (kind === 'beam') { cx.save(); cx.globalCompositeOperation = 'lighter'; const q = cx.createLinearGradient(0, 0, 0, y + 60); q.addColorStop(0, `rgba(${BEAM},${0.5 * k})`); q.addColorStop(1, `rgba(${BEAM},0)`); cx.fillStyle = q; cx.beginPath(); cx.moveTo(W / 2 - 20, 0); cx.lineTo(W / 2 + 20, 0); cx.lineTo(W / 2 + 120, y + 60); cx.lineTo(W / 2 - 120, y + 60); cx.fill(); cx.restore(); if (Math.random() < 0.6) emit(2, { x: W / 2, y: y + 40, jx: 90, ang: -Math.PI / 2, spread: 0.1, v0: 40, v1: 120, l0: 0.6, l1: 1.2, s0: 2, s1: 4, cols: [`rgba(${BEAM},1)`], twinkle: true }); }
     if (kind === 'thrust') { const x = W / 2, yy = H * (1.1 - ease(t / 1.2) * 0.75); emit(8, { x, y: yy + 30, ang: Math.PI / 2, spread: 0.25, v0: 200, v1: 500, l0: 0.3, l1: 0.8, s0: 4, s1: 12, cols: ['rgba(255,160,60,1)', 'rgba(255,240,180,1)', 'rgba(255,90,30,1)'] }); flare(x, yy, k, '255,200,140'); }
-    if (kind === 'dust') { if (Math.random() < 0.9) emit(5, { x: rnd(0, W), y: y + 60, jy: 30, ang: -Math.PI / 2, spread: 0.8, v0: 20, v1: 120, l0: 0.8, l1: 1.6, s0: 1.5, s1: 4, cols: GOLD, twinkle: true }); rays(j, W / 2, y, k * 0.7, 'rgba(255,210,130,A)', 10); }
+    if (kind === 'dust') { if (Math.random() < 0.9) emit(5, { x: rnd(0, W), y: y + 60, jy: 30, ang: -Math.PI / 2, spread: 0.8, v0: 20, v1: 120, l0: 0.8, l1: 1.6, s0: 1.5, s1: 4, cols: DUST, twinkle: true }); rays(j, W / 2, y, k * 0.7, alt ? 'rgba(255,150,90,A)' : 'rgba(255,210,130,A)', 10); }
     if (kind === 'wave') { cx.save(); cx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { cx.strokeStyle = `rgba(120,220,255,${0.4 * k})`; cx.lineWidth = 2; cx.beginPath(); for (let x = 0; x <= W; x += 8) cx.lineTo(x, y + 60 + i * 14 + Math.sin(x / 30 + t * 4 + i) * 8); cx.stroke(); } cx.restore(); if (Math.random() < 0.7) emit(3, { x: rnd(0, W), y: y + 60, ang: -Math.PI / 2, spread: 0.4, v0: 60, v1: 200, l0: 0.4, l1: 0.9, s0: 2, s1: 4, cols: ['rgba(160,230,255,1)', 'rgba(255,255,255,1)'], g: 300 }); }
     banner(text, k * (t > 0.5 ? 1 : 0), y + 120);
   });
@@ -204,10 +218,12 @@ export function arriveFx(kind, text) {
 export function burst(x, y, big) { ensure(); emit(big ? 120 : 50, { x, y, v0: 80, v1: big ? 420 : 260, l0: 0.5, l1: 1.3, s0: 1.5, s1: 5, cols: GOLD, streak: true, drag: 0.95, g: 80, twinkle: true }); }
 // a still frame of an arrival effect (shop card)
 export function arriveThumb(kind, w = 160, h = 100) {
+  if (!kind) return '';
   const key = 'a' + kind + w; if (thumbs[key]) return thumbs[key];
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#07051a'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
-  const col = { streak: 'rgba(255,70,70,1)', neon: 'rgba(80,200,255,1)', beam: 'rgba(160,255,220,1)', thrust: 'rgba(255,160,60,1)', dust: 'rgba(255,214,120,1)', wave: 'rgba(120,220,255,1)' }[kind] || 'rgba(255,214,120,1)';
+  const col = { beam2: 'rgba(200,170,255,1)', dust2: 'rgba(255,150,80,1)', streak: 'rgba(255,70,70,1)', neon: 'rgba(80,200,255,1)', beam: 'rgba(160,255,220,1)', thrust: 'rgba(255,160,60,1)', dust: 'rgba(255,214,120,1)', wave: 'rgba(120,220,255,1)' }[kind] || 'rgba(255,214,120,1)';
   if (kind === 'streak' || kind === 'neon') for (let i = 0; i < 26; i++) { const y = h * 0.5 + rnd(-h * 0.2, h * 0.2), x = rnd(0, w * 0.6), l = rnd(w * 0.2, w * 0.5); const q = g.createLinearGradient(x, 0, x + l, 0); q.addColorStop(0, col.replace('1)', '0)')); q.addColorStop(1, col); g.strokeStyle = q; g.lineWidth = rnd(1, 2.5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y); g.stroke(); }
+  kind = kind.replace(/2$/, '');
   if (kind === 'beam') { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(w / 2 - 6, 0); g.lineTo(w / 2 + 6, 0); g.lineTo(w / 2 + 40, h); g.lineTo(w / 2 - 40, h); g.fill(); }
   if (kind === 'thrust') for (let i = 0; i < 60; i++) dot(g, w / 2 + rnd(-8, 8), h * 0.35 + i * 1.2, rnd(3, 9) * (1 - i / 70), i % 3 ? col : 'rgba(255,240,180,1)');
   if (kind === 'dust') for (let i = 0; i < 60; i++) dot(g, rnd(0, w), rnd(h * 0.3, h), rnd(1.5, 4), col);
@@ -215,3 +231,5 @@ export function arriveThumb(kind, w = 160, h = 100) {
   dot(g, w * 0.78, h * 0.5, h * 0.3, col);
   return (thumbs[key] = c.toDataURL());
 }
+// a gift's picture (rendered material or a still of its light effect)
+export const giftImg = (gf, size = 48) => { if (!gf) return ''; const th = giftThumbs3D(Object.keys(GIFT_CATALOG))[gf.id]; return `<img class="gimg" src="${th || objThumb(gf.fx || 'gem', size * 2)}" alt="" width="${size}" height="${size}">`; };

@@ -9,21 +9,23 @@ const SIL = {
 const okImg = (x) => typeof x === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(x);
 
 // pieces drawn around the picture; each one is animated in CSS
+// pieces drawn around the picture: light only (auras, rings, orbiting sparks), animated in CSS
+const sp = (n, c = '') => [...Array(n)].map((_, i) => `<i class="sp${c}" style="--i:${i};--n:${n}"></i>`).join('');
 const DECO = {
-  halo: '<b class="halo"></b>',
-  cat: '<b class="ear l"></b><b class="ear r"></b>',
-  crown: '<b class="crown">👑</b>',
-  hearts: '<b class="fl f1">💗</b><b class="fl f2">💖</b><b class="fl f3">💗</b>',
-  stars: '<b class="orb"><i>✨</i><i>⭐</i><i>✨</i></b>',
-  sakura: '<b class="pk p1">🌸</b><b class="pk p2">🌸</b><b class="pk p3">🌺</b>',
-  flame: '<b class="glow fire"></b><b class="fm m1">🔥</b><b class="fm m2">🔥</b><b class="fm m3">🔥</b>',
-  snow: '<b class="sn s1">❄️</b><b class="sn s2">❄️</b><b class="sn s3">❄️</b><b class="sn s4">❄️</b>',
-  butterfly: '<b class="orb slow"><i>🦋</i><i>🦋</i></b>',
-  headset: '<b class="hs"></b><b class="cup l"></b><b class="cup r"></b>',
-  moon: '<b class="moon">🌙</b><b class="tw t1">⭐</b><b class="tw t2">✨</b>',
-  bolt: '<b class="glow blue"></b><b class="bz z1">⚡</b><b class="bz z2">⚡</b>',
-  horns: '<b class="horn l"></b><b class="horn r"></b>',
-  royal: '<b class="glow goldr"></b><b class="crown">👑</b><b class="tw t1">✨</b><b class="tw t2">✨</b>',
+  halo: '<b class="lx halo2"></b><b class="lx aura gold"></b>',
+  cat: `<b class="lx orbit pink">${sp(3)}</b><b class="lx aura pink"></b>`,
+  crown: '<b class="lx lcrown"><i></i><i></i><i></i></b><b class="lx aura gold"></b>',
+  hearts: '<b class="lx aura ruby pulse"></b><b class="lx ring ruby"></b>',
+  stars: `<b class="lx orbit white">${sp(4)}</b><b class="lx orbit white rev">${sp(3)}</b>`,
+  sakura: `<b class="lx drift pink">${sp(6)}</b><b class="lx aura pink"></b>`,
+  flame: '<b class="lx fire2"></b><b class="lx aura ember"></b>',
+  snow: `<b class="lx aura ice"></b><b class="lx drift ice">${sp(5)}</b><b class="lx ring ice"></b>`,
+  butterfly: '<b class="lx wing l"></b><b class="lx wing r"></b>',
+  headset: '<b class="lx wavev"></b><b class="lx wavev d2"></b><b class="lx wavev d3"></b>',
+  moon: '<b class="lx eclipse"></b>',
+  bolt: '<b class="lx ring elec"></b><b class="lx aura elec flick2"></b>',
+  horns: '<b class="lx rays crimson"></b><b class="lx aura crimson"></b>',
+  royal: `<b class="lx rays gold"></b><b class="lx lcrown"><i></i><i></i><i></i></b><b class="lx orbit gold">${sp(4)}</b><b class="lx ring gold"></b>`,
 };
 export const decoHtml = (id) => (DECO[id] ? `<i class="dco d-${id}">${DECO[id]}</i>` : '');
 

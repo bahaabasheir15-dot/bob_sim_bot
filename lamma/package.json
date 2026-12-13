@@ -2,7 +2,9 @@
   "name": "lamma",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "build": "./build.sh" },
+  "scripts": {
+    "build": "./build.sh"
+  },
   "dependencies": {
     "@capacitor-community/admob": "^7.0.0",
     "@capacitor/android": "^7.2.0",
@@ -11,6 +13,7 @@
     "@fontsource/cairo": "^5.1.0",
     "esbuild": "^0.24.0",
     "mqtt": "^5.17.0",
-    "peerjs": "^1.5.4"
+    "peerjs": "^1.5.4",
+    "three": "^0.170.0"
   }
 }
