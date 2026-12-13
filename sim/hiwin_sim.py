@@ -36,7 +36,7 @@ DEFAULTS = dict(
     lot_per_1000=0.01, fixed_lot=0.0, max_lot=5.0, max_margin_pct=30.0, max_loss_at_min_lot=5.0,
     recover_at_atr=2.0, recover_tp_atr=0.75, recover_lot_mult=1.0, group_stop_atr=0.0,
     max_positions=2, friday_filter=True, friday_stop_hour=20,
-    sw_fri_cut_h=0, sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
+    sc_calm_atr_pct=0.0, sc_calm_tags=('S1',), sw_fri_cut_h=0, sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
     rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0, rr_trail_atr=0.0, rr_trail_start=1.0, rr_trail_keep_tp=False,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
@@ -361,6 +361,10 @@ class Sim:
             new = abs(price - sl) * lots * self.p['contract']
             if eq <= 0 or self.open_risk_pct(price, price) + new / eq * 100.0 > self.p['pr_cap_pct']:
                 return None
+        if self.p['sc_calm_atr_pct'] > 0 and tag in self.p['sc_calm_tags']:
+            jd = int(np.searchsorted(self.d1t, t, side='right') - 2)
+            if jd >= 1 and self.d1atr[jd] / self.d1c[jd] * 100 < self.p['sc_calm_atr_pct']:
+                return None                      # track B 19: no new scalp on a calm day
         if self.p['sw_fri_cut_h'] > 0 and tag == 'X1' and (int(t) // 86400 + 3) % 7 == 4 and \
                 (int(t) % 86400) // 3600 >= self.p['sw_fri_cut_h']:
             return None                          # track C 18: no fresh X1 late on Friday (weekend gap)
