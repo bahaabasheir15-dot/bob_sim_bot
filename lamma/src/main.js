@@ -168,7 +168,7 @@ function mePage() {
 function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
-    <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: كورة الزراير، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
+    <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
     <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.5' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {

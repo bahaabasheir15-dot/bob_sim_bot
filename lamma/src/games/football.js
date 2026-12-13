@@ -1,11 +1,11 @@
-// كورة الزراير: each side has 6 discs. On your turn drag back from one of your discs and let go to shoot it
+// كرة قدم: each side has 6 discs. On your turn drag back from one of your discs and let go to shoot it
 // (like a slingshot). The discs hit the ball; first to 3 goals wins. Before kick-off each player picks a team,
 // a formation and (the host) the pitch. The host runs the physics; both phones replay the same shot from the
 // same start, with only + - * / and sqrt, so the animation is the same on both.
 import { ring, setRing, esc } from './util.js';
 import { t } from '../i18n.js';
 
-const W = 100, H = 160, GW0 = 35, GW1 = 65, GD = 9, R = 4.4, RB = 2.6, POST = 0.9;
+const W = 100, H = 160, GW0 = 35, GW1 = 65, GD = 9, R = 4.4, RB = 2.6, POST = 1.3, MAXPASS = 4;
 const VMAX = 4.2, FR_P = 0.972, FR_B = 0.979, E_W = 0.75, E_D = 0.9, STEPS = 720;
 const TURN = 15000, SETUP = 30000, GOALP = 2600, TARGET = 3, MAXTURNS = 80;
 export const TEAMS = [
@@ -38,9 +38,10 @@ function kickoff(s) {
 }
 const rad = (i) => (i === 12 ? RB : R), mass = (i) => (i === 12 ? 1 : 3);
 // run one shot to the end; returns { end, steps, goal: -1 none, 0 team 0 scored (top goal), 1 team 1 scored }
+// also returns: touches (discs that hit the ball, in order), posts (steps where the ball hit a post)
 export function simulate(pos, i, vx, vy, onStep) {
   const b = pos.map(([x, y]) => [x, y, 0, 0]); b[i][2] = vx; b[i][3] = vy;
-  const n = b.length; let goal = -1, k = 0;
+  const n = b.length, touches = [], posts = []; let goal = -1, k = 0, after = 0;
   for (; k < STEPS; k++) {
     let moving = false;
     for (let a = 0; a < n; a++) {
@@ -50,15 +51,20 @@ export function simulate(pos, i, vx, vy, onStep) {
       if (o[2] * o[2] + o[3] * o[3] < 0.0009) { o[2] = 0; o[3] = 0; } else moving = true;
       wall(o, rad(a));
     }
-    for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) hit(b[a], b[c], rad(a), rad(c), mass(a), mass(c));
-    for (let a = 0; a < n; a++) { post(b[a], rad(a), GW0, 0); post(b[a], rad(a), GW1, 0); post(b[a], rad(a), GW0, H); post(b[a], rad(a), GW1, H); }
+    for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) if (hit(b[a], b[c], rad(a), rad(c), mass(a), mass(c)) && c === 12 && goal < 0 && touches[touches.length - 1] !== a) touches.push(a);
+    for (let a = 0; a < n; a++) {
+      let hp = post(b[a], rad(a), GW0, 0); hp = post(b[a], rad(a), GW1, 0) || hp; hp = post(b[a], rad(a), GW0, H) || hp; hp = post(b[a], rad(a), GW1, H) || hp;
+      if (hp && a === 12 && (!posts.length || k - posts[posts.length - 1] > 6)) posts.push(k);
+    }
     const ball = b[12];
-    if (ball[1] < -RB) { goal = 0; break; }
-    if (ball[1] > H + RB) { goal = 1; break; }
+    // a goal only when the whole ball is over the line between the posts; then let it run into the net
+    if (goal < 0 && ball[1] < -RB && ball[0] > GW0 && ball[0] < GW1) goal = 0;
+    if (goal < 0 && ball[1] > H + RB && ball[0] > GW0 && ball[0] < GW1) goal = 1;
     if (onStep) onStep(b, k);
+    if (goal >= 0 && ++after > 40) break;
     if (!moving && k > 2) break;
   }
-  return { end: b.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), steps: k + 1, goal };
+  return { end: b.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), steps: k + 1, goal, touches, posts };
 }
 function wall(o, r) {
   if (o[0] < r) { o[0] = r; o[2] = -o[2] * E_W; } else if (o[0] > W - r) { o[0] = W - r; o[2] = -o[2] * E_W; }
@@ -67,24 +73,26 @@ function wall(o, r) {
   if (o[1] > H - r && !inMouth) { o[1] = H - r; o[3] = -o[3] * E_W; }
   if (o[1] < 0 || o[1] > H) { // inside a goal: side nets and back net
     if (o[0] < GW0 + r) { o[0] = GW0 + r; o[2] = -o[2] * 0.4; } else if (o[0] > GW1 - r) { o[0] = GW1 - r; o[2] = -o[2] * 0.4; }
-    if (o[1] < -GD + r) { o[1] = -GD + r; o[3] = -o[3] * 0.3; } else if (o[1] > H + GD - r) { o[1] = H + GD - r; o[3] = -o[3] * 0.3; }
+    if (o[1] < -GD + r) { o[1] = -GD + r; o[3] = -o[3] * 0.15; o[2] *= 0.5; } else if (o[1] > H + GD - r) { o[1] = H + GD - r; o[3] = -o[3] * 0.15; o[2] *= 0.5; }
   }
 }
 function hit(a, c, ra, rc, ma, mc) {
   const dx = c[0] - a[0], dy = c[1] - a[1], d2 = dx * dx + dy * dy, rr = ra + rc;
-  if (d2 >= rr * rr || d2 === 0) return;
+  if (d2 >= rr * rr || d2 === 0) return false;
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, over = rr - d, im = 1 / ma + 1 / mc;
   a[0] -= nx * over * (1 / ma) / im; a[1] -= ny * over * (1 / ma) / im; c[0] += nx * over * (1 / mc) / im; c[1] += ny * over * (1 / mc) / im;
-  const rv = (c[2] - a[2]) * nx + (c[3] - a[3]) * ny; if (rv > 0) return;
+  const rv = (c[2] - a[2]) * nx + (c[3] - a[3]) * ny; if (rv > 0) return true;
   const j = (-(1 + E_D) * rv) / im;
   a[2] -= (j * nx) / ma; a[3] -= (j * ny) / ma; c[2] += (j * nx) / mc; c[3] += (j * ny) / mc;
   if (a[2] === 0 && a[3] === 0) a[2] = 1e-9; if (c[2] === 0 && c[3] === 0) c[2] = 1e-9; // wake both up
+  return true;
 }
 function post(o, r, px, py) {
   const dx = o[0] - px, dy = o[1] - py, d2 = dx * dx + dy * dy, rr = r + POST;
-  if (d2 >= rr * rr || d2 === 0) return;
+  if (d2 >= rr * rr || d2 === 0) return false;
   const d = Math.sqrt(d2), nx = dx / d, ny = dy / d; o[0] = px + nx * rr; o[1] = py + ny * rr;
-  const v = o[2] * nx + o[3] * ny; if (v < 0) { o[2] -= 1.7 * v * nx; o[3] -= 1.7 * v * ny; }
+  const v = o[2] * nx + o[3] * ny; if (v < 0) { o[2] -= 1.7 * v * nx; o[3] -= 1.7 * v * ny; return true; }
+  return false;
 }
 
 // computer player: try many shots with the simulator and keep the best one
@@ -101,6 +109,7 @@ function think(s, team) {
       const r = simulate(s.p, i, ux * VMAX * pw, uy * VMAX * pw), eb = r.end[12];
       let sc = team === 0 ? ball[1] - eb[1] : eb[1] - ball[1];
       if (r.goal === team) sc += 1000; else if (r.goal === 1 - team) sc -= 1000;
+      const tt = r.touches; if (tt.length >= 2 && tt.every((d) => ownOf(d) === team) && new Set(tt).size >= 2) sc += 25;
       const ownY = team === 0 ? H : 0; if (Math.abs(eb[1] - ownY) < 30 && Math.abs(eb[0] - W / 2) < 22) sc -= 40;
       sc += Math.random() * 14;
       if (!best || sc > best.sc) best = { sc, i, vx: ux * VMAX * pw, vy: uy * VMAX * pw };
@@ -108,7 +117,7 @@ function think(s, team) {
   }
   return best;
 }
-function nextTurn(s, api, team) { s.turn = team; s.st = 'aim'; s.dl = api.now() + TURN; s.nt++; }
+function nextTurn(s, api, team, keep) { if (!keep) s.pass = 0; s.turn = team; s.st = 'aim'; s.dl = api.now() + TURN; s.nt++; }
 function start(s, api) {
   for (const w of [0, 1]) { const pk = s.pick[w]; if (!pk.team) pk.team = TEAMS[(w * 7 + 3) % TEAMS.length][0]; if (!pk.form) pk.form = 'a132'; }
   if (s.pick[0].team === s.pick[1].team) s.pick[1].team = TEAMS.find((x) => x[0] !== s.pick[0].team)[0];
@@ -117,9 +126,9 @@ function start(s, api) {
 const ownOf = (i) => (i < 6 ? 0 : i < 12 ? 1 : -1);
 
 export default {
-  id: 'football', name: 'كورة الزراير', icon: '⚽', color: '#2fb35a', botName: 'الكابتن',
-  desc: 'اسحب لاعبك لورا وسيبه يشوط الكورة. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.',
-  init: (api) => ({ st: 'setup', dl: api.now() + SETUP, sc: [0, 0], pick: [{ team: '', form: '', ready: false }, { team: '', form: '', ready: false }], field: 'grass', p: [], turn: 0, nt: 0, shot: null, ev: null, target: TARGET }),
+  id: 'football', name: 'كرة قدم', icon: '⚽', color: '#2fb35a', botName: 'الكابتن',
+  desc: 'اسحب لاعبك لورا وسيبه يشوط الكورة، ولو الكورة راحت لزميلك تشوط تاني. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.',
+  init: (api) => ({ st: 'setup', dl: api.now() + SETUP, sc: [0, 0], pick: [{ team: '', form: '', ready: false }, { team: '', form: '', ready: false }], field: 'grass', p: [], turn: 0, nt: 0, pass: 0, shot: null, ev: null, target: TARGET }),
   tick(s, api) {
     const now = api.now();
     if (s.st === 'setup' && (now >= s.dl + api.grace() || (s.pick[0].ready && s.pick[1].ready))) start(s, api);
@@ -130,7 +139,13 @@ export default {
         s.sc[r.goal]++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'goal', team: r.goal };
         if (s.sc[r.goal] >= TARGET) { s.st = 'over'; s.over = { w: r.goal }; s.dl = 0; return; }
         s.st = 'goal'; s.dl = now + GOALP; s._kick = 1 - r.goal;
-      } else { nextTurn(s, api, 1 - s.turn); if (s.nt > MAXTURNS) end(s); }
+      } else {
+        // a pass: only my players touched the ball, at least two different ones -> I shoot again
+        const tt = r.touches || [], pass = tt.length >= 2 && tt.every((d) => ownOf(d) === s.turn) && new Set(tt).size >= 2;
+        if (pass && s.pass < MAXPASS) { s.pass++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'pass', team: s.turn, n: s.pass }; nextTurn(s, api, s.turn, true); }
+        else nextTurn(s, api, 1 - s.turn);
+        if (s.nt > MAXTURNS) end(s);
+      }
     } else if (s.st === 'goal' && now >= s.dl) { kickoff(s); nextTurn(s, api, s._kick); }
   },
   act(s, who, a, api) {
@@ -154,7 +169,9 @@ export default {
     if (s.st !== 'aim' || s.turn !== 1) return null;
     if (!s._bt || s._bt.n !== s.nt) s._bt = { n: s.nt, at: api.now() + 900 + api.rnd(1200) };
     if (api.now() < s._bt.at) return null;
-    const b = think(s, 1); return b ? { k: 'shot', i: b.i, vx: b.vx, vy: b.vy } : null;
+    const b = think(s, 1); if (!b) return null;
+    const e = (Math.random() - 0.5) * 0.12, c = Math.cos(e), sn = Math.sin(e), m = 0.9 + Math.random() * 0.2; // the computer is not perfect
+    return { k: 'shot', i: b.i, vx: (b.vx * c - b.vy * sn) * m, vy: (b.vx * sn + b.vy * c) * m };
   },
   view,
 };
@@ -165,7 +182,11 @@ const teamOf = (id) => TEAMS.find((x) => x[0] === id) || TEAMS[0];
 const pitchSvg = `<svg viewBox="0 ${-GD} ${W} ${H + 2 * GD}" class="fb-lines" preserveAspectRatio="none">
   <rect x="0.6" y="0.6" width="${W - 1.2}" height="${H - 1.2}" rx="1.5"/><line x1="0" y1="${H / 2}" x2="${W}" y2="${H / 2}"/><circle cx="${W / 2}" cy="${H / 2}" r="13"/><circle cx="${W / 2}" cy="${H / 2}" r="1" class="dot"/>
   <rect x="25" y="0.6" width="50" height="18"/><rect x="25" y="${H - 18.6}" width="50" height="18"/><path d="M38 18.6 A12 9 0 0 0 62 18.6"/><path d="M38 ${H - 18.6} A12 9 0 0 1 62 ${H - 18.6}"/>
-  <rect x="${GW0}" y="${-GD}" width="${GW1 - GW0}" height="${GD}" class="net"/><rect x="${GW0}" y="${H}" width="${GW1 - GW0}" height="${GD}" class="net"/></svg>`;
+  <defs><pattern id="fbnet" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><path d="M0 0L1.6 1.6M1.6 0L0 1.6" stroke="rgba(255,255,255,.55)" stroke-width=".18"/></pattern></defs>
+  <g class="gl" data-net0><rect x="${GW0}" y="${-GD}" width="${GW1 - GW0}" height="${GD}" class="net"/><rect x="${GW0}" y="${-GD}" width="${GW1 - GW0}" height="${GD}" fill="url(#fbnet)" stroke="none"/><path d="M${GW0} 0V${-GD}H${GW1}V0" class="frame"/></g>
+  <g class="gl" data-net1><rect x="${GW0}" y="${H}" width="${GW1 - GW0}" height="${GD}" class="net"/><rect x="${GW0}" y="${H}" width="${GW1 - GW0}" height="${GD}" fill="url(#fbnet)" stroke="none"/><path d="M${GW0} ${H}V${H + GD}H${GW1}V${H}" class="frame"/></g>
+  <line x1="${GW0}" y1="0" x2="${GW1}" y2="0" class="bar"/><line x1="${GW0}" y1="${H}" x2="${GW1}" y2="${H}" class="bar"/>
+  ${[[GW0, 0], [GW1, 0], [GW0, H], [GW1, H]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${POST}" class="post"/>`).join('')}</svg>`;
 function mini(f, on) {
   return `<span class="fb-mini">${FORMS[f].map(([x, y]) => `<i style="left:${x}%;top:${((y - 80) / 80) * 100}%"></i>`).join('')}</span>`;
 }
@@ -173,12 +194,13 @@ function view(el, s, ctx) {
   const me = ctx.me, flip = me === 1;
   if (!el.firstChild) {
     el.innerHTML = `<div class="g-fb"><div class="fb-top"><div class="g-sub" data-sub></div>${ring(52, '<b data-t></b>')}</div>
-      <div class="fb-wrap"><div class="fb-pitch" data-pitch>${pitchSvg}<svg class="fb-aim" viewBox="0 ${-GD} ${W} ${H + 2 * GD}" preserveAspectRatio="none"><line data-al/><circle data-ac r="0"/></svg><div data-bodies></div><div class="fb-goal" data-goal>${t('جووول!')}</div></div></div>
+      <div class="fb-wrap"><div class="fb-pitch" data-pitch>${pitchSvg}<svg class="fb-aim" viewBox="0 ${-GD} ${W} ${H + 2 * GD}" preserveAspectRatio="none"><defs><linearGradient id="fbag" gradientUnits="userSpaceOnUse" data-ag><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" data-ac2 stop-color="#4ee07a"/></linearGradient></defs>
+        <g data-aim style="display:none"><line data-band class="band"/><line data-guide class="guide"/><circle data-pbg class="pbg"/><circle data-pring class="pring"/><polygon data-arrow fill="url(#fbag)" class="arrow"/><text data-pw class="pw"></text></g></svg><div class="fb-flash" data-flash></div><div data-bodies></div><div class="fb-goal" data-goal>${t('جووول!')}</div></div></div>
       <div class="fb-setup" data-setup></div></div>`;
     el._s = { anim: null };
     wireAim(el, ctx);
   }
-  el._flip = flip;
+  el._flip = flip; el._ctx = ctx;
   const pitch = el.querySelector('[data-pitch]'); pitch.className = 'fb-pitch fld-' + s.field + (flip ? ' flip' : '');
   const setup = el.querySelector('[data-setup]');
   if (s.st === 'setup') { setup.classList.add('on'); drawSetup(setup, s, ctx); } else setup.classList.remove('on');
@@ -203,6 +225,7 @@ function view(el, s, ctx) {
     const ev = s.ev;
     if (ev.k === 'goal') { ctx.sound(ev.team === me ? 'win' : 'bad'); const g = el.querySelector('[data-goal]'); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
     if (ev.k === 'late' && ev.team === me) ctx.toast(t('الوقت خلص.. الدور راح'));
+    if (ev.k === 'pass') { ctx.sound('good'); flash(el, ev.team === me ? t('باصة حلوة! شوط تاني') : t('{p} عمل باصة', { p: esc(other) })); }
   }
 }
 function place(el, pos) {
@@ -214,27 +237,48 @@ function place(el, pos) {
   }
 }
 function animate(el, sh) {
-  const frames = []; simulate(sh.from, sh.i, sh.vx, sh.vy, (b) => frames.push(b.map((o) => [o[0], o[1]])));
+  const frames = [], res = simulate(sh.from, sh.i, sh.vx, sh.vy, (b) => frames.push(b.map((o) => [o[0], o[1]]))), ctx = el._ctx;
+  const posts = new Set(res.posts || []); let goalAt = -1;
+  if (res.goal >= 0) goalAt = frames.findIndex((f) => (res.goal === 0 ? f[12][1] < -RB : f[12][1] > H + RB));
+  let last = -1;
   const t0 = performance.now(); el._s.anim = true;
   const step = () => {
     const k = Math.floor(((performance.now() - t0) / 1000) * 60);
     if (k >= frames.length) { el._s.anim = null; const s = el._state; if (s && s.st !== 'move') place(el, s.p); else if (frames.length) place(el, frames[frames.length - 1]); return; }
-    place(el, frames[k]); requestAnimationFrame(step);
+    for (let j = last + 1; j <= k; j++) {
+      if (posts.has(j) && ctx) { ctx.sound('bad'); flash(el, t('القايم!')); }
+      if (j === goalAt) { const n = el.querySelector(`[data-net${res.goal}]`); if (n) { n.classList.remove('rip'); void n.getBoundingClientRect(); n.classList.add('rip'); } }
+    }
+    last = k; place(el, frames[k]); requestAnimationFrame(step);
   };
   if (frames.length) requestAnimationFrame(step); else el._s.anim = null;
 }
 // drag back from your disc and let go
+function flash(el, txt) { const f = el.querySelector('[data-flash]'); if (!f) return; f.textContent = txt; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
 function wireAim(el, ctx) {
-  const pitch = el.querySelector('[data-pitch]'), al = el.querySelector('[data-al]'), ac = el.querySelector('[data-ac]');
+  const pitch = el.querySelector('[data-pitch]'), q = (k) => el.querySelector(`[data-${k}]`);
+  const aim = q('aim'), band = q('band'), guide = q('guide'), pbg = q('pbg'), pring = q('pring'), arrow = q('arrow'), pw = q('pw'), ag = q('ag'), ac2 = q('ac2');
+  const set = (e, o) => { for (const k in o) e.setAttribute(k, o[k]); };
   let drag = null;
   const toPitch = (e) => { const r = pitch.getBoundingClientRect(); let x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * (H + 2 * GD) - GD; if (el._flip) { x = W - x; y = H - y; } return [x, y]; };
   const shotOf = (p) => { const b = el._state.p[drag.i]; let dx = b[0] - p[0], dy = b[1] - p[1]; const L = Math.sqrt(dx * dx + dy * dy), MAXL = 30, k = Math.min(L, MAXL) / MAXL; if (L < 2) return null; return { vx: (dx / L) * VMAX * k, vy: (dy / L) * VMAX * k, k, dx: dx / L, dy: dy / L }; };
-  const show = (sh) => {
-    if (!sh) { al.setAttribute('x1', 0); al.setAttribute('x2', 0); al.setAttribute('y1', 0); al.setAttribute('y2', 0); ac.setAttribute('r', 0); return; }
-    const b = el._state.p[drag.i]; let x1 = b[0], y1 = b[1], x2 = b[0] + sh.dx * (8 + 30 * sh.k), y2 = b[1] + sh.dy * (8 + 30 * sh.k);
-    if (el._flip) { x1 = W - x1; y1 = H - y1; x2 = W - x2; y2 = H - y2; }
-    al.setAttribute('x1', x1); al.setAttribute('y1', y1); al.setAttribute('x2', x2); al.setAttribute('y2', y2); al.style.stroke = sh.k > 0.8 ? '#ff5a6e' : sh.k > 0.45 ? '#ffc83d' : '#fff';
-    ac.setAttribute('cx', x1); ac.setAttribute('cy', y1); ac.setAttribute('r', R + 1 + 5 * sh.k);
+  // a tapered arrow that grows and turns from green to red with the power, a power ring and a faint aim line
+  const show = (sh, finger) => {
+    if (!sh) { aim.style.display = 'none'; return; }
+    aim.style.display = '';
+    const b = el._state.p[drag.i], f = el._flip ? -1 : 1;
+    const cx = el._flip ? W - b[0] : b[0], cy = el._flip ? H - b[1] : b[1], ux = sh.dx * f, uy = sh.dy * f, nx = -uy, ny = ux;
+    const L = 9 + 32 * sh.k, b0 = R + 1, hl = 5.5;
+    const P = (d, w) => `${(cx + ux * d + nx * w).toFixed(2)},${(cy + uy * d + ny * w).toFixed(2)}`;
+    set(arrow, { points: [P(b0, 0.9), P(b0 + L - hl, 1.5), P(b0 + L - hl, 3.6), P(b0 + L, 0), P(b0 + L - hl, -3.6), P(b0 + L - hl, -1.5), P(b0, -0.9)].join(' ') });
+    const col = `hsl(${Math.round(125 - 125 * sh.k)},95%,55%)`;
+    set(ag, { x1: cx + ux * b0, y1: cy + uy * b0, x2: cx + ux * (b0 + L), y2: cy + uy * (b0 + L) }); ac2.setAttribute('stop-color', col);
+    set(guide, { x1: cx + ux * (b0 + L + 1.5), y1: cy + uy * (b0 + L + 1.5), x2: cx + ux * (b0 + L + 30), y2: cy + uy * (b0 + L + 30) });
+    let fx = finger[0], fy = finger[1]; if (el._flip) { fx = W - fx; fy = H - fy; }
+    set(band, { x1: cx, y1: cy, x2: fx, y2: fy });
+    const rr = R + 2.4, c = 2 * Math.PI * rr;
+    set(pbg, { cx, cy, r: rr }); set(pring, { cx, cy, r: rr, 'stroke-dasharray': `${(c * sh.k).toFixed(2)} ${c.toFixed(2)}`, transform: `rotate(-90 ${cx} ${cy})` }); pring.style.stroke = col;
+    set(pw, { x: cx, y: cy - rr - 2.2 }); pw.textContent = Math.round(sh.k * 100) + '%'; pw.style.fill = col;
   };
   pitch.addEventListener('pointerdown', (e) => {
     const s = el._state; if (!s || s.st !== 'aim' || s.turn !== ctx.me) return;
@@ -243,7 +287,7 @@ function wireAim(el, ctx) {
     if (bi < 0 || bd > (R * 2.2) ** 2) return;
     drag = { i: bi }; pitch.setPointerCapture(e.pointerId); e.preventDefault();
   });
-  pitch.addEventListener('pointermove', (e) => { if (drag) show(shotOf(toPitch(e))); });
+  pitch.addEventListener('pointermove', (e) => { if (drag) { const p = toPitch(e); show(shotOf(p), p); } });
   const up = (e) => { if (!drag) return; const sh = shotOf(toPitch(e)); show(null); if (sh && e.type === 'pointerup') { ctx.act({ k: 'shot', i: drag.i, vx: sh.vx, vy: sh.vy }); ctx.sound('tap'); } drag = null; };
   pitch.addEventListener('pointerup', up); pitch.addEventListener('pointercancel', up);
 }

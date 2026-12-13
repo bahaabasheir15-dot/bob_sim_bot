@@ -454,7 +454,13 @@ export const EN = {
 "متصل دلوقتي": "Online now",
 "مستني": "Pending",
 "مستني صاحبك…": "Waiting for your friend…",
-"مفيش طلبات صداقة دلوقتي": "No friend requests"
+"مفيش طلبات صداقة دلوقتي": "No friend requests",
+"كرة قدم": "Football",
+"القايم!": "Post!",
+"باصة حلوة! شوط تاني": "Nice pass! Shoot again",
+"{p} عمل باصة": "{p} made a pass",
+"اسحب لاعبك لورا وسيبه يشوط الكورة، ولو الكورة راحت لزميلك تشوط تاني. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.": "Pull a player back and let go to shoot; if the ball reaches a teammate you shoot again. Pick team, formation and pitch.. first to 3 goals wins.",
+"ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.": "Party games: Football, Ludo, Dominoes, Letters & Words, Name Animal Plant, Quick Quiz, Secret Word, Tic-Tac-Toe."
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -911,5 +917,11 @@ export const IT = {
 "متصل دلوقتي": "Online ora",
 "مستني": "In attesa",
 "مستني صاحبك…": "Aspetto il tuo amico…",
-"مفيش طلبات صداقة دلوقتي": "Nessuna richiesta di amicizia"
+"مفيش طلبات صداقة دلوقتي": "Nessuna richiesta di amicizia",
+"كرة قدم": "Calcio",
+"القايم!": "Palo!",
+"باصة حلوة! شوط تاني": "Bel passaggio! Tira ancora",
+"{p} عمل باصة": "{p} ha fatto un passaggio",
+"اسحب لاعبك لورا وسيبه يشوط الكورة، ولو الكورة راحت لزميلك تشوط تاني. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.": "Tira indietro un giocatore e lascia per tirare; se la palla arriva a un compagno tiri ancora. Scegli squadra, modulo e campo.. vince chi segna 3 gol.",
+"ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.": "Giochi di gruppo: Calcio, Ludo, Domino, Lettere e Parole, Nome Animale Pianta, Chi è più veloce, Parola segreta, Tris."
 };
