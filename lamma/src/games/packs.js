@@ -1,0 +1,40 @@
+// Game content per language. A room's games use the host's language (state.lang); the screen text follows
+// each player's own language.
+import { ANP } from './anpbank.js';
+import { QUESTIONS } from './quizbank.js';
+import { ANP_EN, QUIZ_EN, SECRET_EN, KEYS_LATIN } from './pack_en.js';
+import { ANP_IT, QUIZ_IT, SECRET_IT } from './pack_it.js';
+
+export const normAr = (s) => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
+export const normLat = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const BOT_AR = {
+  ا: 'اسد ارنب اسكندرية امريكا انف ابريق', ب: 'بيت باب بطة بحر برتقان بلح بقرة', ت: 'تفاح تمر تمساح تليفون ترابيزة توت',
+  ج: 'جمل جزر جبنة جبل جزمة جرس', ح: 'حصان حمار حلم حديقة حوت حجر', خ: 'خروف خيار خبز خوخ خاتم خيمة',
+  د: 'دب دجاجة دولاب دبوس دكتور دقيق', ر: 'رمان راديو رجل رصاص رز ريشة', ز: 'زرافة زيتون زر زبدة زهرة',
+  س: 'سمك سيارة سرير سكر سلم سماء', ش: 'شمس شجرة شباك شاي شنطة شوكة', ص: 'صقر صابون صندوق صورة صحن',
+  ط: 'طيارة طماطم طاولة طبق طريق طوب', ع: 'عصفور عنب عربية عسل عين عصير', ف: 'فيل فراولة فلوس فستان فول فرن',
+  ق: 'قطة قلم قمر قميص قلب قهوة', ك: 'كلب كرسي كتاب كورة كوباية', ل: 'لبن ليمون لعبة لحمة لسان',
+  م: 'موز مصر مكتب مفتاح مطبخ مخدة', ن: 'نمر نار نخلة نضارة نجمة نهر', ه: 'هرم هدية هدهد هلال هندسة',
+  و: 'ورد وزة ولد وسادة ورقة', ي: 'يمامة يد يوسفي يخت يوم ياسمين',
+};
+const RAW = 'كتاب قلعة مطار حديد شارع قطار جبال كرسي مكتب بيضة شجرة تفاح نخلة سمكة قمصان بحار سحاب مدرس طبيب نجار ' +
+  'حمام زرار شباك مفتاح ملعب مسجد قهوة زيتون لبنان مغرب عمان يمني سلطة شوكة معلقة طماطم خيار فلفل بصلة جزرة ' +
+  'دجاج عصفر حصان غزال ثعلب ارنب قرود فيلة زرافة نمور اسود ذهبي فضية ساعة هدية حقيبة قميص بنطل حذاء نظارة ' +
+  'مطبخ صالة سرير لحاف بطاطس رمان عنبر مشمش كمون فلوس دفتر قلمي مدرسة جامعة فصول طالب درجة سباق جائزة كورة ' +
+  'ملكة امير قصور حدود سفينة مركب طيار صاروخ نجمة كوكب قمري شمسي غيوم مطرة ثلوج رياح رعود برقي جزيرة صحراء ' +
+  'وادي هضبة بركان زلزل غابة حديقة زهرة وردة ياسمين ريحان نعناع ليمون موزة بلحة توتة فراخ كباب حلوى بسكوت شيكولا';
+const KEYS = ['ض ص ق ف غ ع ه خ ح ج', 'ش س ي ب ل ا ت ن م ك', 'ظ ط ذ د ز ر و ث'].map((r) => r.split(' '));
+const KEYSET = new Set(KEYS.flat());
+const SKIP = new Set(['عصفر', 'بنطل', 'قلمي', 'مطره', 'برقي', 'حلوي', 'زلزل', 'يمني', 'شمسي', 'قمري', 'ذهبي']);
+const SECRET_AR = [...new Set(RAW.split(' ').map(normAr).filter((w) => w.length === 4 && [...w].every((c) => KEYSET.has(c)) && !SKIP.has(w)))];
+
+const rowWords = (bank) => Object.fromEntries(Object.entries(bank).map(([L, row]) => [L, row.join(' ').replace(/\s+/g, ' ').trim()]));
+export const PACKS = {
+  ar: { id: 'ar', dir: 'rtl', norm: normAr, valid: (w) => /^[ء-ي ]+$/.test(w), letters: 'ا ب ت ج ح خ د ر ز س ش ص ط ع ف ق ك ل م ن ه و ي'.split(' '),
+    words: BOT_AR, anp: ANP, quiz: QUESTIONS, secret: SECRET_AR, keys: KEYS, ok: 'ادخل' },
+  en: { id: 'en', dir: 'ltr', norm: normLat, valid: (w) => /^[a-z ]+$/.test(w), letters: Object.keys(ANP_EN),
+    words: rowWords(ANP_EN), anp: ANP_EN, quiz: QUIZ_EN, secret: [...new Set(SECRET_EN)], keys: KEYS_LATIN, ok: 'ENTER' },
+  it: { id: 'it', dir: 'ltr', norm: normLat, valid: (w) => /^[a-z ]+$/.test(w), letters: Object.keys(ANP_IT),
+    words: rowWords(ANP_IT), anp: ANP_IT, quiz: QUIZ_IT, secret: [...new Set(SECRET_IT)], keys: KEYS_LATIN, ok: 'INVIO' },
+};
+export const pack = (l) => PACKS[l] || PACKS.ar;

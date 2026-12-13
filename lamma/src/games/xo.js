@@ -1,5 +1,6 @@
 // إكس أو: best of 5 (first to 3). 15 seconds a move, then a random move is played for you.
 import { ring, setRing } from './util.js';
+import { t } from '../i18n.js';
 
 const MOVE = 15000, PAUSE = 2600, TARGET = 3;
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -65,7 +66,7 @@ export default {
     });
     const myTurn = s.st === 'play' && s.turn === me;
     el.querySelector('[data-t]').textContent = s.st === 'play' ? mark(s.turn) : '•';
-    el.querySelector('[data-sub]').textContent = s.st === 'play' ? (myTurn ? 'دورك! انت ' + mark(me) : 'دور ' + ctx.them() + '…') + ' · جولة ' + s.r : s.st === 'pause' ? (s.line ? (s.ev && s.ev.who === me ? 'كسبت الجولة!' : ctx.them() + ' كسب الجولة') : 'تعادل') : '';
+    el.querySelector('[data-sub]').textContent = s.st === 'play' ? (myTurn ? t('دورك! انت {m}', { m: mark(me) }) : t('دور {p}…', { p: ctx.them() })) + ' · ' + t('جولة {n}', { n: s.r }) : s.st === 'pause' ? (s.line ? (s.ev && s.ev.who === me ? t('كسبت الجولة!') : t('{p} كسب الجولة', { p: ctx.them() })) : t('تعادل')) : '';
     el.querySelector('[data-b]').classList.toggle('mine', myTurn);
     setRing(el, s, s.st === 'play' ? MOVE : 0);
     if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'win') ctx.sound(ev.who === me ? 'good' : 'bad'); }

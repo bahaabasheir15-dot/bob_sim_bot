@@ -1,5 +1,6 @@
 // مين الأسرع: 10 questions, 4 answers, 12 seconds. A right answer scores 100 + up to 50 for speed.
-import { QUESTIONS } from './quizbank.js';
+import { pack } from './packs.js';
+import { t } from '../i18n.js';
 import { shuffle, ring, setRing, esc } from './util.js';
 
 const Q_MS = 12000, SHOW = 3200, COUNT = 10;
@@ -14,7 +15,7 @@ function reveal(s, api) { s.st = 'show'; s.c = s._c; s.dl = api.now() + SHOW; s.
 export default {
   id: 'quiz', name: 'مين الأسرع', icon: '؟', color: '#4dd8ff', botName: 'الفهلوي',
   desc: '10 أسئلة ثقافة عامة.. الإجابة الصح الأسرع بتاخد نقط أكتر.',
-  init: (api) => ({ st: 'pause', dl: api.now() + 1500, i: 0, sc: [0, 0], ph: 1, _qs: shuffle(QUESTIONS).slice(0, COUNT), count: COUNT }),
+  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, i: 0, sc: [0, 0], ph: 1, _qs: shuffle(pack(api.lang).quiz).slice(0, COUNT), count: COUNT }),
   tick(s, api) {
     const now = api.now();
     if ((s.st === 'pause' || s.st === 'show') && now >= s.dl) nextQ(s, api);
@@ -34,7 +35,7 @@ export default {
   view(el, s, ctx) {
     const me = ctx.me, o = 1 - me;
     if (!el.firstChild) {
-      el.innerHTML = `<div class="g-quiz"><div class="qz-top">${ring(58, '<b data-n></b>')}<div class="qz-q" data-q>استعد…</div></div><div class="qz-opts" data-o>${[0, 1, 2, 3].map((i) => `<button data-i="${i}"><i>${'أبجد'[i]}</i><span></span><em></em></button>`).join('')}</div><div class="g-sub" data-sub></div></div>`;
+      el.innerHTML = `<div class="g-quiz" dir="${pack(s.lang).dir}"><div class="qz-top">${ring(58, '<b data-n></b>')}<div class="qz-q" data-q>${t('استعد…')}</div></div><div class="qz-opts" data-o>${[0, 1, 2, 3].map((i) => `<button data-i="${i}"><i>${(s.lang === 'ar' ? 'أبجد' : 'ABCD')[i]}</i><span></span><em></em></button>`).join('')}</div><div class="g-sub" data-sub></div></div>`;
       el.querySelector('[data-o]').addEventListener('click', (e) => { const b = e.target.closest('button'); const st = ctx.state(); if (!b || st.st !== 'q' || st.pick[me] >= 0) return; ctx.act({ k: 'a', i: +b.dataset.i }); b.classList.add('sel'); ctx.sound('tap'); });
     }
     const q = s.q;
@@ -47,8 +48,8 @@ export default {
       if (s.st === 'q' && s.pick[me] === i) b.classList.add('sel');
     });
     const sub = el.querySelector('[data-sub]');
-    if (s.st === 'q') sub.textContent = s.pick[me] >= 0 ? (s.pick[o] >= 0 ? '' : 'مستنيين ' + ctx.them() + '…') : (s.pick[o] >= 0 ? ctx.them() + ' جاوب! اسرع' : 'اختار الإجابة');
-    if (s.st === 'show') sub.innerHTML = (s.got[me] ? '<b class="good">+' + s.got[me] + '</b> ليك' : '<b class="bad">0</b> ليك') + ' · ' + esc(ctx.them()) + ' ' + (s.got[o] ? '+' + s.got[o] : '0');
+    if (s.st === 'q') sub.textContent = s.pick[me] >= 0 ? (s.pick[o] >= 0 ? '' : t('مستنيين {p}…', { p: ctx.them() })) : (s.pick[o] >= 0 ? t('{p} جاوب! اسرع', { p: ctx.them() }) : t('اختار الإجابة'));
+    if (s.st === 'show') sub.innerHTML = (s.got[me] ? '<b class="good">+' + s.got[me] + '</b> ' : '<b class="bad">0</b> ') + t('ليك') + ' · ' + esc(ctx.them()) + ' ' + (s.got[o] ? '+' + s.got[o] : '0');
     if (ctx.newEv(s) && s.ev.k === 'show') ctx.sound(s.got[me] ? 'good' : 'bad');
   },
 };

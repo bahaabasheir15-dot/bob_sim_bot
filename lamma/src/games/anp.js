@@ -1,24 +1,25 @@
 // اسم حيوان نبات جماد بلد: one letter, five boxes, 60 seconds. "خلصت!" gives the other 5 seconds.
 // Then both see each other's answers and can strike out a wrong one. Unique answer 10, same answer 5.
-import { norm, LETTERS, isArabic, ring, setRing, esc } from './util.js';
-import { ANP } from './anpbank.js';
+import { ring, setRing, esc } from './util.js';
+import { pack } from './packs.js';
+import { t } from '../i18n.js';
 
 const CATS = ['اسم', 'حيوان', 'نبات', 'جماد', 'بلد'];
 const FILL = 60000, STOP = 5000, REVIEW = 12000, SCORE = 4500, ROUNDS = 5;
 function newRound(s, api) {
-  let L; do L = api.pick(LETTERS); while (s.letters.includes(L));
+  const P = pack(s.lang); let L; do L = api.pick(P.letters); while (s.letters.includes(L));
   s.r++; s.letter = L; s.letters.push(L); s.st = 'fill'; s.dl = api.now() + FILL; s.ph++; s.done = [false, false];
   s._a = [['', '', '', '', ''], ['', '', '', '', '']]; s.rev = null; s.pts = null;
   s._bot = { at: api.now() + 25000 + api.rnd(25000) };
 }
-const okWord = (w, L) => { w = norm(w); return w.length >= 2 && isArabic(w) && w[0] === norm(L); };
+const okWord = (w, L, P) => { w = P.norm(w); return w.length >= 2 && P.valid(w) && w[0] === P.norm(L); };
 function toReview(s, api) {
-  const auto = s._a.map((row) => row.map((w) => !okWord(w, s.letter)));
+  const P = pack(s.lang), auto = s._a.map((row) => row.map((w) => !okWord(w, s.letter, P)));
   s.rev = { a: s._a.map((row) => row.map((w) => String(w).trim().slice(0, 24))), auto, bad: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]] };
   s.st = 'review'; s.dl = api.now() + REVIEW; s.ph++;
 }
 function score(s, api) {
-  const R = s.rev, ok = (p, i) => !R.auto[p][i] && !R.bad[p][i];
+  const R = s.rev, norm = pack(s.lang).norm, ok = (p, i) => !R.auto[p][i] && !R.bad[p][i];
   s.pts = [0, 1].map((p) => CATS.map((_, i) => (!ok(p, i) ? 0 : ok(1 - p, i) && norm(R.a[0][i]) === norm(R.a[1][i]) ? 5 : 10)));
   for (const p of [0, 1]) s.sc[p] += s.pts[p].reduce((a, b) => a + b, 0);
   s.st = 'score'; s.dl = api.now() + SCORE; s.ph++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'score' };
@@ -26,7 +27,7 @@ function score(s, api) {
 export default {
   id: 'anp', name: 'اسم حيوان نبات', icon: '✎', color: '#7dff9b', botName: 'الشاطر',
   desc: 'حرف واحد و5 خانات: اسم، حيوان، نبات، جماد، بلد. الإجابة اللي محدش كتبها بـ10.',
-  init: (api) => ({ st: 'pause', dl: api.now() + 1500, r: 0, letters: [], sc: [0, 0], ph: 1, rounds: ROUNDS, cats: CATS }),
+  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, r: 0, letters: [], sc: [0, 0], ph: 1, rounds: ROUNDS, cats: CATS }),
   tick(s, api) {
     const now = api.now();
     if (s.st === 'pause' && now >= s.dl) newRound(s, api);
@@ -52,7 +53,7 @@ export default {
   bot(s, api) {
     if ((s.st !== 'fill' && s.st !== 'stop') || s.done[1]) return null;
     if (s.st === 'fill' && api.now() < s._bot.at) return null;
-    const row = ANP[s.letter] || ['', '', '', '', ''];
+    const row = pack(s.lang).anp[s.letter] || ['', '', '', '', ''];
     const a = row.map((list) => { const w = list.split(' ').filter(Boolean); return w.length && Math.random() < 0.8 ? api.pick(w) : ''; });
     return { k: 'done', a };
   },
@@ -60,7 +61,7 @@ export default {
     const me = ctx.me, o = 1 - me;
     if (!el.firstChild) {
       el.innerHTML = `<div class="g-anp"><div class="anp-top">${ring(76, '<div class="tile" data-let>؟</div>')}<div><div class="g-sub" data-sub></div><div class="anp-r" data-r></div></div></div>
-        <div class="anp-fill" data-fill>${CATS.map((c, i) => `<label><span>${c}</span><input maxlength="24" autocomplete="off" data-c="${i}"></label>`).join('')}<button class="btn-gold" data-done>خلصت!</button></div>
+        <div class="anp-fill" data-fill>${CATS.map((c, i) => `<label><span>${t(c)}</span><input maxlength="24" autocomplete="off" data-c="${i}"></label>`).join('')}<button class="btn-gold" data-done>${t('خلصت!')}</button></div>
         <div class="anp-rev hidden" data-rev></div></div>`;
       let tSend = 0;
       const draft = () => [...el.querySelectorAll('[data-c]')].map((x) => x.value);
@@ -69,29 +70,30 @@ export default {
       el.querySelector('[data-rev]').addEventListener('click', (e) => { const b = e.target.closest('[data-flag]'); if (b) { ctx.act({ k: 'flag', i: +b.dataset.flag }); ctx.sound('tap'); } });
       el._draft = draft;
     }
-    const L = el.querySelector('[data-let]'), shown = s.letter && s.st !== 'pause' ? s.letter : '…';
+    const L = el.querySelector('[data-let]'), shown = s.letter && s.st !== 'pause' ? s.letter.toUpperCase() : '…';
     if (L.textContent !== shown) { L.textContent = shown; ctx.pop(L); }
     setRing(el, s, s.st === 'fill' ? FILL : s.st === 'stop' ? STOP : s.st === 'review' ? REVIEW : 0);
-    el.querySelector('[data-r]').textContent = s.r ? 'جولة ' + s.r + ' من ' + s.rounds : '';
+    el.querySelector('[data-r]').textContent = s.r ? t('جولة {n} من {k}', { n: s.r, k: s.rounds }) : '';
     const fill = el.querySelector('[data-fill]'), rev = el.querySelector('[data-rev]');
     const filling = s.st === 'fill' || s.st === 'stop';
-    if (el.dataset.round !== String(s.r) && filling) { el.dataset.round = s.r; el.querySelectorAll('[data-c]').forEach((x) => { x.value = ''; x.placeholder = x.previousElementSibling.textContent + ' بحرف ' + s.letter; }); ctx.sound('letter'); }
+    if (el.dataset.round !== String(s.r) && filling) { el.dataset.round = s.r; el.querySelectorAll('[data-c]').forEach((x) => { x.value = ''; x.placeholder = t('{c} بحرف {L}', { c: x.previousElementSibling.textContent, L: s.letter.toUpperCase() }); }); ctx.sound('letter'); }
     fill.classList.toggle('hidden', !filling && s.st !== 'pause'); rev.classList.toggle('hidden', !(s.st === 'review' || s.st === 'score'));
     const iDone = s.done && s.done[me];
     el.querySelectorAll('[data-c]').forEach((x) => { x.disabled = !filling || iDone; });
     el.querySelector('[data-done]').disabled = !filling || iDone;
     const sub = el.querySelector('[data-sub]');
-    sub.textContent = s.st === 'fill' ? (iDone ? 'مستنيين ' + ctx.them() + '…' : 'املا الخانات بحرف ' + s.letter) : s.st === 'stop' ? (s.by === me ? 'قلت خلصت! ' + ctx.them() + ' معاه ثواني' : ctx.them() + ' خلّص! الحق كمّل') : s.st === 'review' ? 'لو فيه إجابة غلط لـ' + ctx.them() + ' دوس عليها' : s.st === 'score' ? 'نقط الجولة' : 'استعد…';
+    const pp = { p: ctx.them(), L: (s.letter || '').toUpperCase() };
+    sub.textContent = s.st === 'fill' ? (iDone ? t('مستنيين {p}…', pp) : t('املا الخانات بحرف {L}', pp)) : s.st === 'stop' ? (s.by === me ? t('قلت خلصت! {p} معاه ثواني', pp) : t('{p} خلّص! الحق كمّل', pp)) : s.st === 'review' ? t('لو فيه إجابة غلط لـ{p} دوس عليها', pp) : s.st === 'score' ? t('نقط الجولة') : t('استعد…');
     if (s.rev && (s.st === 'review' || s.st === 'score')) {
       const R = s.rev;
-      rev.innerHTML = `<div class="anp-h"><span></span><b>انت</b><b>${esc(ctx.them())}</b></div>` + CATS.map((c, i) => {
+      rev.innerHTML = `<div class="anp-h"><span></span><b>${t('انت')}</b><b>${esc(ctx.them())}</b></div>` + CATS.map((c, i) => {
         const cell = (p, mine) => { const bad = R.auto[p][i] || R.bad[p][i], pts = s.pts ? s.pts[p][i] : null;
           return `<${mine ? 'div' : 'button'} class="anp-c ${bad ? 'bad' : 'ok'}" ${mine ? '' : `data-flag="${i}"`} ${!mine && (R.auto[p][i] || s.st !== 'review') ? 'disabled' : ''}>${esc(R.a[p][i] || '—')}${pts !== null ? `<em>${pts}</em>` : ''}</${mine ? 'div' : 'button'}>`; };
-        return `<div class="anp-row"><span>${c}</span>${cell(me, true)}${cell(o, false)}</div>`;
+        return `<div class="anp-row"><span>${t(c)}</span>${cell(me, true)}${cell(o, false)}</div>`;
       }).join('');
     }
     if (ctx.newEv(s)) {
-      if (s.ev.k === 'stop' && s.ev.who !== me) { ctx.toast(ctx.them() + ' قال خلصت! معاك 5 ثواني'); ctx.sound('bad'); ctx.act({ k: 'draft', a: el._draft() }); }
+      if (s.ev.k === 'stop' && s.ev.who !== me) { ctx.toast(t('{p} قال خلصت! معاك 5 ثواني', { p: ctx.them() })); ctx.sound('bad'); ctx.act({ k: 'draft', a: el._draft() }); }
       if (s.ev.k === 'score') { const m = s.pts[me].reduce((a, b) => a + b, 0), t = s.pts[o].reduce((a, b) => a + b, 0); ctx.sound(m >= t ? 'good' : 'bad'); }
     }
     // last chance: send what I typed just before the boxes close

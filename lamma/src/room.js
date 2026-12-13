@@ -11,6 +11,7 @@ import { Peer } from 'peerjs';
 import { relayOpen } from './relay.js';
 import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
 import { GAMES } from './games/index.js';
+import { t, LANG } from './i18n.js';
 
 const PFX = 'lamma-room-';
 const ICE = { iceServers: [
@@ -22,7 +23,7 @@ const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { deb
 
 export const RM = {
   st: 'idle', // idle | wait (room made, nobody yet) | lobby (both in, picking a game) | game
-  host: false, bot: false, code: '', me: {}, them: { name: 'صاحبك', av: '🙂', frame: '' },
+  host: false, bot: false, code: '', me: {}, them: { name: t('صاحبك'), av: '🙂', frame: '' },
   peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false,
   gameId: '', gs: null, themMic: false, chat: [], ui: null,
 };
@@ -46,6 +47,7 @@ const api = {
   pick: (a) => a[Math.floor(Math.random() * a.length)],
   grace: () => (RM.bot ? 0 : Math.min(1500, NET.rtt + 250)),
   get bot() { return RM.bot; },
+  get lang() { return LANG; },
 };
 const game = () => GAMES.find((g) => g.id === RM.gameId);
 function publicState(s, forGuest) {
@@ -56,7 +58,7 @@ function publicState(s, forGuest) {
 }
 function broadcast(force) {
   if (!RM.gs) return;
-  const pub = publicState(RM.gs, true), body = JSON.stringify(pub);
+  const pub = publicState(RM.gs, true), body = JSON.stringify(publicState(RM.gs, false)); // the time left changes all the time; it is not a change
   const same = body === lastSent; lastSent = body;
   if (!same || force) send({ t: 'snap', seq: ++seq, game: RM.gameId, s: pub, st: RM.st });
   if (!same) ui('render');
@@ -116,8 +118,8 @@ function gone() {
   const c = RM.conn; RM.conn = null; try { if (c) c.close(); } catch (e) { /* closed */ }
   RM.other = ''; RM.remoteId = ''; RM.greeted = false; stopVoice(); if (R.music && R.music.by === 1) musicOff(false);
   RM.gs = null; RM.gameId = '';
-  if (RM.host) { RM.st = 'wait'; addChat(-1, RM.them.name + ' خرج'); ui('toast', RM.them.name + ' خرج — الأوضة لسه مفتوحة بنفس الكود'); }
-  else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', 'صاحبك خرج أو النت قطع عنده'); }
+  if (RM.host) { RM.st = 'wait'; addChat(-1, t('{p} خرج', { p: RM.them.name })); ui('toast', t('{p} خرج — الأوضة لسه مفتوحة بنفس الكود', { p: RM.them.name })); }
+  else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', t('صاحبك خرج أو النت قطع عنده')); }
   ui('render');
 }
 const hello = () => ({ t: 'hi', p: RM.me, pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
@@ -137,7 +139,7 @@ function relayIn(d, from) {
   } else if (from !== RM.other) return;
   lastIn = Date.now(); startBeat(); onData(d);
 }
-const cleanP = (p) => ({ name: String((p && p.name) || 'صاحبك').slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip) });
+const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip) });
 function onData(d) {
   if (!d || typeof d !== 'object') return;
   switch (d.t) {
@@ -156,7 +158,7 @@ function onData(d) {
       RM.greeted = true; clearInterval(tHello);
       if (RM.host) { send(hello()); RM.st = 'lobby'; send({ t: 'lobby' }); } else { RM.st = 'lobby'; ui('status', ''); }
       if (R.music && R.music.by === 0) shareMusic();
-      addChat(-1, RM.them.name + ' دخل الأوضة'); ui('sound', 'join'); ui('render');
+      addChat(-1, t('{p} دخل الأوضة', { p: RM.them.name })); ui('sound', 'join'); ui('render');
       return;
     }
   }
@@ -192,7 +194,7 @@ export function leave() {
   try { if (RM.conn) RM.conn.close(); } catch (e) { /* closed */ }
   try { if (RM.peer) RM.peer.destroy(); } catch (e) { /* gone */ }
   const r = RM.relay; if (r) setTimeout(() => { try { r.close(); } catch (e) { /* gone */ } }, 600);
-  Object.assign(RM, { st: 'idle', host: false, bot: false, code: '', them: { name: 'صاحبك', av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [] });
+  Object.assign(RM, { st: 'idle', host: false, bot: false, code: '', them: { name: t('صاحبك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [] });
   ui('render');
 }
 function keepAlive(peer) {
@@ -205,26 +207,26 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 export function hostRoom(me) {
   leave(); RM.host = true; RM.me = me;
   const code = String(1000 + Math.floor(Math.random() * 9000));
-  ui('status', 'بنعمل الأوضة…');
+  ui('status', t('بنعمل الأوضة…'));
   const ready = () => { if (RM.st !== 'idle' || RM.code) return; clearTimeout(tOpen); RM.code = code; RM.st = 'wait'; ui('status', ''); ui('render'); };
   const rl = RM.relay = relayOpen(code, 'h', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && rl.up()) ready(); });
   const peer = new Peer(PFX + code, OPTS()); RM.peer = peer; listenCalls(peer); keepAlive(peer);
   peer.on('open', ready);
   peer.on('connection', (c) => { if (p2pOn()) { c.close(); return; } wire(c); });
   peer.on('error', () => { /* the relay is enough */ });
-  tOpen = setTimeout(() => { if (!RM.code) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
+  tOpen = setTimeout(() => { if (!RM.code) ui('status', t('السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)')); }, 10000);
 }
 export function joinRoom(me, code) {
   leave(); RM.host = false; RM.me = me; RM.code = code; RM.remoteId = PFX + code;
-  ui('status', 'بنكلم السيرفر…');
+  ui('status', t('بنكلم السيرفر…'));
   const t0 = Date.now();
-  const rl = RM.relay = relayOpen(code, 'g', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && !linked() && rl.up()) ui('status', 'بندور على الأوضة ' + code + '…'); });
+  const rl = RM.relay = relayOpen(code, 'g', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && !linked() && rl.up()) ui('status', t('بندور على الأوضة {c}…', { c: code })); });
   tHello = setInterval(() => {
     if (RM.greeted) { clearInterval(tHello); return; }
     if (RM.relay) RM.relay.send(hello());
     const s = (Date.now() - t0) / 1000;
-    if (s > 20) ui('status', 'لسه مش لاقيين الأوضة ' + code + '. اتأكد من الكود، وإن صاحبك فاتح الأوضة. (بنحاول لوحدنا)');
-    if (s > 180) { clearInterval(tHello); ui('status', 'مالقيناش الأوضة. اعملوا أوضة جديدة وجربوا تاني.'); }
+    if (s > 20) ui('status', t('لسه مش لاقيين الأوضة {c}. اتأكد من الكود، وإن صاحبك فاتح الأوضة. (بنحاول لوحدنا)', { c: code }));
+    if (s > 180) { clearInterval(tHello); ui('status', t('مالقيناش الأوضة. اعملوا أوضة جديدة وجربوا تاني.')); }
   }, 2000);
   const peer = new Peer(OPTS()); RM.peer = peer; listenCalls(peer); keepAlive(peer);
   let tries = 0;
@@ -236,14 +238,15 @@ export function joinRoom(me, code) {
 export function botRoom(me, gameId) {
   leave(); RM.bot = true; RM.host = true; RM.me = me;
   const G = GAMES.find((g) => g.id === gameId);
-  RM.them = { name: (G && G.botName) || 'الكمبيوتر', av: '🤖', frame: '', lv: 1 };
+  RM.them = { name: t((G && G.botName) || 'الكمبيوتر'), av: '🤖', frame: '', lv: 1 };
   startGame(gameId);
 }
 
 // ------------------------------------------------ chat and reactions
-export const QUICK = ['يلا بينا 🔥', 'سهلة دي 😎', 'حظ بس 😂', 'مستحيل!', 'شاطر 👏', 'ماتش كمان؟', 'استنى عليا', 'بالتوفيق 🤝', 'هتخسر 😏', 'GG 🏆'];
+export const QUICK_AR = ['يلا بينا 🔥', 'سهلة دي 😎', 'حظ بس 😂', 'مستحيل!', 'شاطر 👏', 'ماتش كمان؟', 'استنى عليا', 'بالتوفيق 🤝', 'هتخسر 😏', 'GG 🏆'];
 export const EMOJI = ['😂', '😎', '🔥', '👏', '😡', '😭', '❤️', '🤝', '🤯', '😴', '🥳', '👀'];
-const BOT_TALK = ['حظ بس 😂', 'شاطر 👏', 'استنى عليا', 'يلا بينا 🔥', 'هتخسر 😏'];
+export const QUICK = () => QUICK_AR.map((q) => t(q));
+const BOT_TALK = () => ['حظ بس 😂', 'شاطر 👏', 'استنى عليا', 'يلا بينا 🔥', 'هتخسر 😏'].map((q) => t(q));
 function addChat(who, x) {
   if (!x) return; RM.chat.push({ who, x }); if (RM.chat.length > 80) RM.chat.shift();
   ui('chat', who, x);
@@ -251,7 +254,7 @@ function addChat(who, x) {
 export function chat(x) {
   x = String(x || '').trim().slice(0, 140); if (!x) return;
   addChat(0, x); send({ t: 'chat', x });
-  if (RM.bot && Math.random() < 0.5) setTimeout(() => RM.bot && addChat(1, BOT_TALK[Math.floor(Math.random() * BOT_TALK.length)]), 1200 + Math.random() * 1500);
+  if (RM.bot && Math.random() < 0.5) setTimeout(() => RM.bot && addChat(1, (() => { const b = BOT_TALK(); return b[Math.floor(Math.random() * b.length)]; })()), 1200 + Math.random() * 1500);
 }
 export function react(e) { ui('react', 0, e); send({ t: 'react', e }); }
 
@@ -305,17 +308,17 @@ function stopVoice() {
 }
 export async function mic(on) {
   if (!on) { if (R.micStream) R.micStream.getTracks().forEach((t) => { t.enabled = false; }); R.mic = false; send({ t: 'mic', on: false }); ui('render'); return false; }
-  if (RM.bot) { ui('toast', 'المايك للعب مع صاحبك'); return false; }
-  if (!linked()) { ui('toast', 'استنى صاحبك يدخل الأوضة'); return false; }
-  if (!RM.peer || !RM.peer.open || !RM.remoteId) { ui('toast', 'الصوت محتاج اتصال مباشر.. مش متاح على الشبكة دي دلوقتي'); return false; }
-  if (!p2pOn()) ui('toast', 'النت عندكم مش بيسمح باتصال مباشر.. الصوت ممكن مايوصلش');
+  if (RM.bot) { ui('toast', t('المايك للعب مع صاحبك')); return false; }
+  if (!linked()) { ui('toast', t('استنى صاحبك يدخل الأوضة')); return false; }
+  if (!RM.peer || !RM.peer.open || !RM.remoteId) { ui('toast', t('الصوت محتاج اتصال مباشر.. مش متاح على الشبكة دي دلوقتي')); return false; }
+  if (!p2pOn()) ui('toast', t('النت عندكم مش بيسمح باتصال مباشر.. الصوت ممكن مايوصلش'));
   try {
     audio();
     if (!R.micStream) R.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     R.micStream.getTracks().forEach((t) => { t.enabled = true; }); if (!R.meMeter) R.meMeter = meter(R.micStream);
     if (!R.outCall) { R.outCall = RM.peer.call(RM.remoteId, R.micStream, { metadata: { k: 'voice' } }); R.outCall.on('close', () => { R.outCall = null; }); }
     R.mic = true; send({ t: 'mic', on: true }); ui('render'); return true;
-  } catch (e) { ui('toast', 'المايك مش متاح.. اسمح للتطبيق يستخدم المايك'); R.mic = false; ui('render'); return false; }
+  } catch (e) { ui('toast', t('المايك مش متاح.. اسمح للتطبيق يستخدم المايك')); R.mic = false; ui('render'); return false; }
 }
 export function speaker(on) { R.spk = on; for (const a of R.voices) a.muted = !on; ui('render'); }
 export function volume(v) { R.vol = v; if (R.bus) R.bus.gain.value = v; if (R.musicIn) R.musicIn.volume = v; }
@@ -345,14 +348,14 @@ export function song(file) {
   const el = new Audio(); el.src = URL.createObjectURL(file); el.loop = true;
   const src = R.ac.createMediaElementSource(el); src.connect(R.bus);
   R.fileDest = R.ac.createMediaStreamDestination(); src.connect(R.fileDest);
-  R.fileEl = el; el.play().catch(() => ui('toast', 'الملف ده مش بيشتغل'));
-  R.music = { k: 'file', name: String(file.name || 'أغنية').replace(/\.[^.]+$/, '').slice(0, 40), by: 0 }; shareMusic(); ui('render');
+  R.fileEl = el; el.play().catch(() => ui('toast', t('الملف ده مش بيشتغل')));
+  R.music = { k: 'file', name: String(file.name || t('أغنية')).replace(/\.[^.]+$/, '').slice(0, 40), by: 0 }; shareMusic(); ui('render');
 }
 export function musicStop() { musicOff(true); }
 function musicFrom(d) {
   if (d.k === 'off') { musicOff(false); return; }
   tuneStop(); if (R.fileEl) { R.fileEl.pause(); R.fileEl = null; } try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
   if (d.k === 'tune') { audio(); tuneStart(d.id); R.music = { k: 'tune', id: d.id, name: (TUNES.find((x) => x.id === d.id) || {}).name, by: 1 }; }
-  if (d.k === 'file') R.music = { k: 'file', name: String(d.name || 'أغنية').slice(0, 40), by: 1 };
-  ui('toast', RM.them.name + ' شغّل: ' + R.music.name); ui('render');
+  if (d.k === 'file') R.music = { k: 'file', name: String(d.name || t('أغنية')).slice(0, 40), by: 1 };
+  ui('toast', t('{p} شغّل: {m}', { p: RM.them.name, m: t(R.music.name) })); ui('render');
 }
