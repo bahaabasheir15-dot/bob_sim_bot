@@ -142,6 +142,14 @@ export function fetchCard(uid, ms = 5000) {
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
   });
 }
+// everyone's photo, fetched once from their public card (presence beats stay small: no photo inside)
+const PHOTOS = {};
+export function photoOf(uid, onNew) {
+  if (!uid) return ''; if (uid === P.uid) return P.photo || '';
+  if (uid in PHOTOS) return PHOTOS[uid]; PHOTOS[uid] = '';
+  fetchCard(uid).then((c) => { if (c && c.photo) { PHOTOS[uid] = c.photo; if (onNew) onNew(); } });
+  return '';
+}
 export function fetchBoard(ms = 3500) {
   return new Promise((res) => {
     const all = new Map(), month = Date.now() - 30 * 864e5;

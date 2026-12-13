@@ -3,7 +3,7 @@
 // stickers and entrances are plain messages on the room's topic. Voice goes phone to phone (WebRTC): everyone
 // on a seat with the mic on calls every member. Fine for a group of friends; a big public launch needs a server.
 import { Peer } from 'peerjs';
-import { sub, pub } from './social.js';
+import { sub, pub, photoOf } from './social.js';
 import { OPTS } from './room.js';
 import { P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track } from './econ.js';
 import { scene, hang } from './art.js';
@@ -66,7 +66,8 @@ export async function pinRoom(slot) {
 // ------------------------------------------------ inside a room
 function dedup(d) { const k = d && d.id; if (!k || seen.has(k)) return false; seen.add(k); if (seen.size > 400) seen = new Set([...seen].slice(-200)); return true; }
 function send(k, extra) { pub(T.x(MJ.rid), { id: Math.random().toString(36).slice(2, 10), k, from: card(), t: Date.now(), ...(extra || {}) }, false); }
-function presence() { if (!MJ.rid) return; pub(T.mem(MJ.rid, P.uid), { ...card(), seat: MJ.seat, st: MJ.st || 0, mic: MJ.mic, pid: peer && peer.open ? peer.id : '', t: Date.now() }); }
+function presence() { if (!MJ.rid) return; const mu = MJ.music && MJ.music.by === P.uid ? { k: MJ.music.k, id: MJ.music.id || '', name: MJ.music.name, off: Date.now() - MJ.music.at } : null;
+  pub(T.mem(MJ.rid, P.uid), { ...card(), seat: MJ.seat, st: MJ.st || 0, mic: MJ.mic, pid: peer && peer.open ? peer.id : '', mus: mu, t: Date.now() }); }
 function leaderBeat() {
   const ms = members();
   const lead = [P.uid, ...ms.map((m) => m.uid)].sort()[0]; if (lead !== P.uid) return; // one member keeps the count up to date
@@ -83,8 +84,9 @@ export function enter(rid) {
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; if (!MJ.cnt) { MJ.g = Math.max(MJ.g, +d.g || 0); for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
   offs.push(sub(ROOT + 'm/' + rid + '/+', (d, tp) => {
     const u = tp.split('/').pop(); if (!okId(u) || u === P.uid) return;
-    if (!d) { delete MJ.mem[u]; hangUp(u); U.mjRender(); return; }
+    if (!d) { delete MJ.mem[u]; hangUp(u); if (MJ.music && MJ.music.by === u) MJ.music = null; U.mjRender(); return; }
     const m = cleanM(d, u), old = MJ.mem[u]; MJ.mem[u] = m;
+    if (!MJ.music && d.mus && u !== P.uid && live(m)) musicIn(m, { ...d.mus, quiet: true }); // joined while music plays
     if (live(m)) { if (!old || old.pid !== m.pid) callOne(m); }
     if (live(m) && MJ.seat && m.seat === MJ.seat && !(isOwner() && MJ.seat === 1) && (m.uid === MJ.rid || m.st < MJ.st)) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('الكرسي ده اتاخد.. اختار كرسي تاني')); }
     U.mjRender();
@@ -97,6 +99,7 @@ export function enter(rid) {
     if (d.k === 'stk' && !muted) { line(f, '', String(d.e || '').slice(0, 8)); U.mjSticker(String(d.e || '').slice(0, 8)); }
     if (d.k === 'enter' && Date.now() - joinedAt > 1500) { line(null, t('{p} دخل المجلس', { p: f.name })); U.mjEntry(f); }
     if (d.k === 'gift') giftIn(f, d);
+    if (d.k === 'music') musicIn(f, d);
     if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12) });
     if (d.k === 'kick' && d.to === P.uid) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('صاحب المجلس نزّلك من المايك')); }
     U.mjRender();
@@ -111,7 +114,7 @@ export function enter(rid) {
 }
 export function leaveRoom() {
   if (!MJ.rid) return;
-  pub(T.mem(MJ.rid, P.uid), null); micOff();
+  pub(T.mem(MJ.rid, P.uid), null); micOff(); MJ.music = null;
   for (const o of offs) o(); offs = []; clearInterval(beat);
   for (const c of calls.values()) try { c.close(); } catch (e) { /* closed */ } calls.clear();
   for (const k of [...voices.keys()]) stopAudio(k);
@@ -137,13 +140,13 @@ function giftIn(f, d) {
   const to = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
   line(null, t('{a} بعت {g} لـ{b}', { a: f.name, g: t(gf.n), b: to }));
   if (d.to === P.uid) { gotGift(gf); addMsg('act', t('هدية من {n}', { n: f.name }), t('{n} بعتلك {g} في المجلس (+{c} جاذبية)', { n: f.name, g: t(gf.n), c: gf.ch })); }
-  U.mjGift(gf, d.to, f.name);
+  U.mjGift(gf, d.to, f);
 }
 export function giveGift(gid, to) {
   const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية مش موجودة';
   const err = payGift(gf); if (err) return err;
   const v = (gf.c || 0) + (gf.g || 0) * 50; MJ.g += v; const x = MJ.top[P.uid] || { name: P.name, sex: P.sex, v: 0 }; x.v += v; MJ.top[P.uid] = x;
-  send('gift', { gid, to }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: t(gf.n), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, P.name); return '';
+  send('gift', { gid, to }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: t(gf.n), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, { ...card(), photo: P.photo }); return '';
 }
 
 // ------------------------------------------------ voice (phone to phone)
@@ -152,7 +155,45 @@ function stopAudio(pid) { const a = voices.get(pid); if (a) { a.pause(); a.srcOb
 function hangUp(uid) { const c = calls.get(uid); if (c) { try { c.close(); } catch (e) { /* closed */ } calls.delete(uid); } }
 function callOne(m) {
   if (!MJ.mic || !micStream || !peer || !peer.open || !m.pid) return;
-  hangUp(m.uid); try { calls.set(m.uid, peer.call(m.pid, micStream, { metadata: { k: 'mj' } })); } catch (e) { /* later */ }
+  hangUp(m.uid); try { calls.set(m.uid, peer.call(m.pid, outStream(), { metadata: { k: 'mj' } })); } catch (e) { /* later */ }
+}
+// ------------------------------------------------ room music
+// a song from the phone: only someone on the mic; it is mixed into his voice line, so everyone hears it with him
+// a YouTube link: everyone opens the official player at the same second (main.js shows it from MJ.music)
+let mix = null; // { ac, dest, el, url }
+const outStream = () => (mix ? mix.dest.stream : micStream);
+function swapTrack() { const tr = outStream() && outStream().getAudioTracks()[0]; if (!tr) return;
+  for (const c of calls.values()) { try { const sd = c.peerConnection && c.peerConnection.getSenders().find((x) => x.track && x.track.kind === 'audio'); if (sd) sd.replaceTrack(tr); } catch (e) { /* ignore */ } } }
+function stopMix() { if (!mix) return; const m = mix; mix = null; try { m.el.pause(); URL.revokeObjectURL(m.url); m.ac.close(); } catch (e) { /* ignore */ } swapTrack(); }
+export function musicSong(file) {
+  if (!file) return '';
+  if (!MJ.mic || !micStream) return 'افتح المايك الأول عشان الكل يسمع الأغنية';
+  stopMix(); const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(), dest = ac.createMediaStreamDestination();
+  ac.createMediaStreamSource(micStream).connect(dest);
+  const url = URL.createObjectURL(file), el = new Audio(url); el.loop = true; const src = ac.createMediaElementSource(el);
+  const toRoom = ac.createGain(); toRoom.gain.value = 0.55; src.connect(toRoom); toRoom.connect(dest);
+  const me2 = ac.createGain(); me2.gain.value = 0.6; src.connect(me2); me2.connect(ac.destination);
+  mix = { ac, dest, el, url }; el.play().catch(() => {}); ac.resume && ac.resume(); swapTrack();
+  MJ.music = { k: 'file', name: String(file.name || 'أغنية').replace(/\.[^.]+$/, '').slice(0, 40), by: P.uid, at: Date.now() };
+  send('music', { m: 'file', name: MJ.music.name }); presence(); U.mjRender(); return '';
+}
+export function musicYt(id) {
+  if (!/^[\w-]{11}$/.test(String(id))) return 'اللينك ده مش لينك يوتيوب';
+  if (!MJ.seat) return 'اقعد على كرسي الأول';
+  stopMix(); MJ.music = { k: 'yt', id, name: 'YouTube', by: P.uid, at: Date.now() };
+  send('music', { m: 'yt', vid: id }); presence(); U.mjRender(); return '';
+}
+export function musicStop() { stopMix(); if (MJ.music) send('music', { m: 'off' }); MJ.music = null; presence(); U.mjRender(); }
+function musicIn(f, d) {
+  const k = d.m || d.k;
+  if (k === 'off') { if (MJ.music && MJ.music.by === P.uid) stopMix(); MJ.music = null; U.mjRender(); return; }
+  if (MJ.music && MJ.music.by === P.uid) stopMix(); // someone else took over the music
+  const vid = String(d.vid || d.id || '');
+  if (k === 'yt' && /^[\w-]{11}$/.test(vid)) MJ.music = { k: 'yt', id: vid, name: 'YouTube', by: f.uid, at: Date.now() - Math.max(0, Math.min(36e5, +d.off || 0)) };
+  else if (k === 'file') MJ.music = { k: 'file', name: String(d.name || 'أغنية').slice(0, 40), by: f.uid, at: Date.now() };
+  else return;
+  if (!d.quiet) line(null, t('{p} شغّل مزيكا', { p: f.name }));
+  U.mjRender();
 }
 export async function micOn() {
   if (!MJ.seat) return 'اقعد على كرسي الأول';
@@ -165,6 +206,7 @@ export async function micOn() {
   return '';
 }
 export function micOff() {
+  if (mix) { stopMix(); if (MJ.music && MJ.music.by === P.uid) { send('music', { m: 'off' }); MJ.music = null; } }
   MJ.mic = false; for (const c of calls.values()) try { c.close(); } catch (e) { /* closed */ } calls.clear();
   if (micStream) { micStream.getTracks().forEach((x) => x.stop()); micStream = null; }
 }
@@ -202,11 +244,20 @@ export function listPage() {
 export function seatsHtml() {
   let h = '';
   for (let n = 1; n <= SEATS; n++) {
-    const m = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n);
+    const s0 = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n), m = s0 && withPhoto(s0);
     const talk = m && m.uid !== P.uid && m.mic && m.pid && voices.has(m.pid);
     h += `<button class="mseat ${m ? 'full' : ''} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''}" data-ms="${n}">${m ? U.avHtml(m, 50) : `<span class="mic0">${n === 1 ? '👑' : '🎙'}</span>`}<small>${m ? esc(m.name) : n}</small>${m && m.mic ? '<i class="mon">🎙</i>' : ''}${n === 1 ? '<i class="own">★</i>' : ''}</button>`;
   }
   return h;
+}
+// photos: from each person's public card (cached), so every seat, the people bar and the banners show real photos
+const withPhoto = (m) => (m.photo ? m : { ...m, photo: photoOf(m.uid, () => U.mjRender()) });
+// everyone in the room (me first, then newest), with photos
+export function npHtml() { const m = MJ.music; if (!m) return ''; const who = m.by === P.uid ? P.name : (MJ.mem[m.by] || {}).name || '';
+  return `<i class="disc"></i><b>${esc(m.k === 'yt' ? t('يوتيوب') : m.name)}</b><small>${esc(who)}</small><span class="eq"><i></i><i></i><i></i><i></i></span>`; }
+export function peopleHtml() {
+  const all = [{ ...card(), uid: P.uid, photo: P.photo, t: Infinity }, ...members().filter((m) => m.uid !== P.uid).sort((a, b) => (b.st || 0) - (a.st || 0))];
+  return all.map((m) => `<span title="${esc(m.name)}" data-mju="${esc(m.uid)}">${U.avHtml({ ...withPhoto(m), deco: '', vip: false, frame: m.vip ? m.frame : '' }, 30)}</span>`).join('');
 }
 export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('عايز يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" data-mjjoin="${c.game.code}">${c.game.mine ? t('مستنيك') : t('العب معاه')}</button></p>`
@@ -219,15 +270,19 @@ export function roomView() {
     <div class="mjbar"><button class="ic" data-mjx>⏻</button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjshare>${U.I.share}</button>
       <div class="mjname"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small>ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></div>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
-    <div class="mjrow"><span class="mjcount">👤 ${ms}</span><span class="mjtop5">${top.map(([u, x]) => `<span title="${esc(x.name)}">${U.avHtml({ ...x, uid: u }, 26)}</span>`).join('')}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span></div>
+    <div class="mjrow"><span class="mjcount">👤 ${ms}</span><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span></div>
     ${i.ann ? `<div class="mjann">📢 ${esc(i.ann)}</div>` : ''}
+    <div class="mjnp" data-mjnp></div>
     <div class="mseats">${seatsHtml()}</div>
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
-    <div class="mjgifts" data-mjgs><b>${t('ابعت هدية لـ')}</b><div class="mjto">${members().filter((m) => m.seat).concat(MJ.seat ? [] : []).map((m) => `<button data-mjto="${m.uid}" class="${MJ.giftTo === m.uid ? 'on' : ''}">${U.avHtml(m, 34)}<small>${esc(m.name)}</small></button>`).join('') || `<small>${t('مفيش حد على الكراسي')}</small>`}</div>
+    <div class="mjgifts" data-mjgs><b>${t('ابعت هدية لـ')}</b><div class="mjto">${members().filter((m) => m.seat).concat(MJ.seat ? [] : []).map((m) => `<button data-mjto="${m.uid}" class="${MJ.giftTo === m.uid ? 'on' : ''}">${U.avHtml(withPhoto(m), 34)}<small>${esc(m.name)}</small></button>`).join('') || `<small>${t('مفيش حد على الكراسي')}</small>`}</div>
       <div class="glist">${GIFTS.map((g) => `<button data-mjg="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
+    <div class="mjms" data-mjms><b>${t('مزيكا للمجلس')}</b><small>${t('لينك يوتيوب يشتغل عند الكل.. والأغنية من موبايلك بتوصل للكل عن طريق المايك بتاعك')}</small>
+      <form class="ytf" data-mjytf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-mjytu><button class="btn-gold sm">${t('شغّل')}</button></form>
+      <label class="btn-ghost">${U.I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-mjsong></label><button class="btn-ghost danger" data-mjmstop>${U.I.stop}${t('وقّف المزيكا')}</button></div>
     <div class="mjgames" data-mjgm><b>${t('العب مع حد من المجلس')}</b><div class="pick">${U.gamesPick()}</div></div>
-    <div class="mjbot"><button class="ic gift-b" data-mjgift>🎁</button><button class="ic" data-mjgame>🎮</button>
+    <div class="mjbot"><button class="ic gift-b" data-mjgift>🎁</button><button class="ic" data-mjgame>🎮</button><button class="ic" data-mjmus>${U.I.music}</button>
       <form class="mjin" data-mjform><input maxlength="140" placeholder="${t('قول حاجة…')}" data-mjtx></form>
       <button class="ic" data-mjstk>😀</button><button class="ic ${MJ.spkOff ? 'off' : ''}" data-mjspk>${MJ.spkOff ? U.I.spkOff : U.I.spk}</button><button class="ic ${MJ.mic ? 'on' : ''}" data-mjmic>${MJ.mic ? U.I.mic : U.I.micOff}</button></div>
     <div class="gfx" data-mjfx></div>`;

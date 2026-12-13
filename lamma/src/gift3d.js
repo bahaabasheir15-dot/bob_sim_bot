@@ -68,7 +68,7 @@ const diamondGeo = (s) => new THREE.LatheGeometry([[0.001, -0.62], [0.5, 0], [0.
 function giftModel(id) {
   const root = new THREE.Group(); root.userData.tick = null;
   if (id === 'rose') { // crystal rose: faceted pink crystal petals, polished gold stem with curls, crystal leaves
-    const pink = cutCrystal(0xf0306f, 0xd0104e, 0.42); pink.transmission = 0.18, leafM = cutCrystal(0x22c56c, 0x0b8a3e, 0.3);
+    const pink = cutCrystal(0xf0306f, 0xd0104e, 0.42), leafM = cutCrystal(0x22c56c, 0x0b8a3e, 0.3); pink.transmission = 0.18;
     const head = new THREE.Group(); head.position.y = 0.62; const N = 30;
     for (let i = 0; i < N; i++) {
       const t = i / (N - 1), pv = new THREE.Group(); pv.rotation.y = i * 2.39996; // golden angle spiral
@@ -226,49 +226,57 @@ function galaxyPoints(n) {
   const p = new THREE.Points(g, m); p.rotation.x = 0.35; return p;
 }
 
-// ------------------------------------------------------------------ the stage (podium, light pad, beams, swirl, floating crystals)
+// ------------------------------------------------------------------ the stage (approved in lab/gift_lab.js)
+// No podium and no backdrop: the room and the players stay visible. The gift is medium size and floats in the middle,
+// over a light halo base, with two orbit rings around it and a soft violet veil behind so it reads on any room.
+export const STAGE = { giftScale: 0.55, giftY: 0.12, baseY: -0.82, camZ: 9, glowOverRoom: 0.55 };
+function radialTex(stops, size = 128) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
+  const q = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2); for (const [o, col] of stops) q.addColorStop(o, col);
+  g.fillStyle = q; g.fillRect(0, 0, size, size); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function buildStage(theme = LUXURY_THEMES.royal_gold_purple) {
-  TH = theme; const T = textures(), st = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.35, 96), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(theme.secondaryHex).multiplyScalar(0.55), metalness: 0.6, roughness: 0.3, clearcoat: 1, envMapIntensity: 0.12 })); floor.position.y = -1.95;
-  const rim0 = new THREE.Mesh(new THREE.TorusGeometry(3.62, 0.025, 8, 160), glowMat(theme.auraColor, 2.2)); rim0.rotation.x = Math.PI / 2; rim0.position.y = -1.77;
-  const pod = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.22, 96), new THREE.MeshPhysicalMaterial({ color: 0x20124a, metalness: 0.7, roughness: 0.25, clearcoat: 1, envMapIntensity: 0.15 })); pod.position.y = -1.62;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.045, 12, 160), gold()); rim.rotation.x = Math.PI / 2; rim.position.y = -1.5;
-  const rimGlow = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.02, 8, 160), glowMat(0xffc85a, 3)); rimGlow.rotation.x = Math.PI / 2; rimGlow.position.y = -1.49;
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(1.8, 64), new THREE.MeshBasicMaterial({ map: T.pad, color: hot(0xffd28a, 0.9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = -1.48;
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.7, 3.6, 64, 1, true), new THREE.MeshBasicMaterial({ map: T.beam, color: hot(0xffc870, 0.16), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false })); pillar.position.y = 0.3;
-  const pd = podium(theme); pd.scale.setScalar(0.78); pd.position.y = -0.62; st.add(pd); // smaller and lower: the gift stays the hero
-  // golden swirl rings made of light
-  const sw = new THREE.Group(); for (let i = 0; i < 2; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.75 + i * 0.25, 0.01, 6, 200), glowMat(0xffd27a, 1.5, { transparent: true, opacity: 0.55 })); r.rotation.x = Math.PI / 2 - 0.35 - i * 0.12; r.rotation.y = i * 0.4; sw.add(r); }
-  const swp = new Float32Array(240 * 3); for (let i = 0; i < 240; i++) { const a = Math.random() * Math.PI * 2, r = 1.7 + Math.random() * 0.4; swp.set([Math.cos(a) * r, (Math.random() - 0.5) * 0.15, Math.sin(a) * r], i * 3); }
-  const swg = new THREE.BufferGeometry(); swg.setAttribute('position', new THREE.BufferAttribute(swp, 3)); const sparks = new THREE.Points(swg, pointsMat(0xffd27a, 0.06)); sparks.rotation.x = 0.35; sw.add(sparks); st.add(sw);
-  // floating crystals and dust
-  const cr = []; const CC = [0xb07bff, 0xffc94a, 0x7cd8ff, 0xff8ad8];
-  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.06 + Math.random() * 0.07), gem(CC[i % 4], 0.8)); m.scale.y = 1.5; m.userData = { a: Math.random() * 6.28, r: 2 + Math.random() * 1.2, y: -0.5 + Math.random() * 3, s: 0.1 + Math.random() * 0.25 }; cr.push(m); st.add(m); }
-  const dp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) dp.set([(Math.random() - 0.5) * 9, -1.5 + Math.random() * 7, -3 + Math.random() * 4], i * 3);
-  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); const dust = new THREE.Points(dg, pointsMat(0xfff0d0, 0.05)); st.add(dust);
-  st.userData.tick = (dt, t) => { sw.rotation.y += dt * 0.9; for (const m of cr) { const u = m.userData; u.a += dt * u.s; m.position.set(Math.cos(u.a) * u.r, u.y + Math.sin(t + u.a) * 0.15, Math.sin(u.a) * u.r * 0.6 - 0.5); m.rotation.y += dt * 1.5; } dust.material.opacity = 0.65 + Math.sin(t * 3) * 0.3; pad.material.opacity = 0.85 + Math.sin(t * 4) * 0.15; };
+  TH = theme; const st = new THREE.Group(), K = STAGE;
+  const POOL = radialTex([[0, 'rgba(255,236,200,.9)'], [0.35, 'rgba(255,200,120,.35)'], [0.7, 'rgba(190,120,255,.12)'], [1, 'rgba(0,0,0,0)']]);
+  const VEIL = radialTex([[0, 'rgba(16,6,36,.7)'], [0.45, 'rgba(22,8,48,.42)'], [0.75, 'rgba(30,10,60,.12)'], [1, 'rgba(30,10,60,0)']]);
+  const add = (hex, k, extra = {}) => new THREE.MeshBasicMaterial({ color: hot(hex, k), toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...extra });
+  // veil and halo behind the gift
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), new THREE.MeshBasicMaterial({ map: VEIL, transparent: true, depthWrite: false, toneMapped: false }));
+  veil.position.set(0, K.giftY, -1.2); veil.renderOrder = -2;
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), add(0xffb6dc, 0.2, { map: POOL })); halo.position.set(0, K.giftY + 0.25, -1.1); halo.renderOrder = -1;
+  st.add(veil, halo);
+  // light base under the gift
+  const base = new THREE.Group(); base.position.y = K.baseY; st.add(base);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 64), add(0xffffff, 0.55, { map: POOL })); pool.rotation.x = -Math.PI / 2; base.add(pool);
+  const ring = (r, w, hex, k, op) => { const m = new THREE.Mesh(new THREE.RingGeometry(r - w, r, 128), add(hex, k, { opacity: op, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; base.add(m); return m; };
+  const r1 = ring(0.7, 0.012, 0xffd27a, 1.6, 0.9), r2 = ring(0.92, 0.006, theme.auraColor, 1.5, 0.55);
+  const n = 50, mp = new Float32Array(n * 3), sp = [];
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * 0.65; mp.set([Math.cos(a) * r, Math.random() * 1.6, Math.sin(a) * r], i * 3); sp.push(0.25 + Math.random() * 0.35); }
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); const motes = new THREE.Points(mg, pointsMat(0xffe2a8, 0.05)); base.add(motes);
+  // two orbit rings with bright beads and fine dust
+  const orb = new THREE.Group(); orb.position.y = K.giftY + 0.1; st.add(orb); const rings = [];
+  for (const [r, tx, tz, hex, k] of [[1.0, 1.25, 0.25, 0xffd27a, 1.8], [1.12, 1.4, -0.35, 0xffc0e8, 1.5]]) {
+    const piv = new THREE.Group(); piv.rotation.set(tx, 0, tz);
+    piv.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.007, 6, 200), add(hex, k, { opacity: 0.8 })));
+    const bp = new Float32Array(9); for (let i = 0; i < 3; i++) { const a = i * 2.1; bp.set([Math.cos(a) * r, Math.sin(a) * r, 0], i * 3); }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3)); piv.add(new THREE.Points(bg, pointsMat(hex, 0.12)));
+    const dp = new Float32Array(360); for (let i = 0; i < 120; i++) { const a = Math.random() * 6.283, rr = r + (Math.random() - 0.5) * 0.06; dp.set([Math.cos(a) * rr, Math.sin(a) * rr, (Math.random() - 0.5) * 0.04], i * 3); }
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); piv.add(new THREE.Points(dg, pointsMat(hex, 0.03)));
+    orb.add(piv); rings.push(piv);
+  }
+  const fades = []; st.traverse((o) => { if (o.material) { o.material.transparent = true; fades.push([o.material, o.material.opacity]); } });
+  // show: 0..1 (grows in), gone: 0..1 (fades out while the gift flies to the receiver)
+  st.userData.tick = (dt, t, show = 1, gone = 0) => {
+    rings[0].rotation.y += dt * 0.6; rings[1].rotation.y -= dt * 0.45;
+    r1.rotation.z += 0; r2.rotation.z += dt * 0.3;
+    const a = mg.attributes.position; for (let i = 0; i < n; i++) { let y = a.getY(i) + sp[i] * dt; if (y > 1.6) y = 0; a.setY(i, y); } a.needsUpdate = true;
+    orb.scale.setScalar(0.6 + 0.4 * show); base.scale.setScalar(0.5 + 0.5 * show);
+    const k = show * (1 - gone); for (const [m, o] of fades) m.opacity = o * k;
+    halo.material.opacity *= 0.85 + Math.sin(t * 2.2) * 0.15; r1.material.opacity *= 0.85 + Math.sin(t * 3) * 0.15;
+  };
   return st;
 }
 
-// tiered podium: dark lacquer, polished gold trims, purple neon bands, gold studs with gems, a glowing top
-function podium(theme) {
-  const T = textures(), g = new THREE.Group(), au = gold(), dark = new THREE.MeshPhysicalMaterial({ color: 0x1c0a3a, metalness: 0, roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 0.04 });
-  const neon = glowMat(theme.auraColor, 2.6);
-  const tiers = [[2.25, 2.35, 0.34, -2.32], [1.9, 2.0, 0.28, -2.01], [1.62, 1.68, 0.2, -1.77]];
-  for (const [rt, rb, h, y] of tiers) {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 96), dark); c.position.y = y; g.add(c);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(rt + 0.012, rb + 0.012, h * 0.22, 96, 1, true), neon); band.position.y = y - h * 0.05; g.add(band);
-    for (const [r, yy] of [[rt, y + h / 2]]) { const tr = new THREE.Mesh(new THREE.TorusGeometry(r, 0.018, 8, 128), au); tr.rotation.x = Math.PI / 2; tr.position.y = yy; g.add(tr); }
-  }
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2, st = new THREE.Mesh(new THREE.OctahedronGeometry(0.075), au); st.scale.set(1, 1.5, 0.5); st.position.set(Math.cos(a) * 2.33, -2.3, Math.sin(a) * 2.33); st.lookAt(Math.cos(a) * 5, -2.3, Math.sin(a) * 5); g.add(st);
-    const gm = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), gem(theme.auraColor, 1)); gm.position.set(Math.cos(a) * 2.38, -2.3, Math.sin(a) * 2.38); g.add(gm); }
-  const top = new THREE.Mesh(new THREE.CircleGeometry(1.62, 96), new THREE.MeshPhysicalMaterial({ color: 0x140826, metalness: 0, roughness: 0.4, clearcoat: 0.6, envMapIntensity: 0.05 })); top.rotation.x = -Math.PI / 2; top.position.y = -1.665; g.add(top);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.022, 8, 160), glowMat(0xffd27a, 3)); ring.rotation.x = Math.PI / 2; ring.position.y = -1.655; g.add(ring);
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(1.5, 64), new THREE.MeshBasicMaterial({ map: T.pad, color: hot(0xffd28a, 0.16), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = -1.65; g.add(pad);
-  // soft light shafts from above
-  for (const [x, rz, w] of [[0, 0, 1.6], [-1.3, -0.18, 0.7], [1.3, 0.18, 0.7]]) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(w, 7), new THREE.MeshBasicMaterial({ map: T.beam, color: hot(0xd8c0ff, 0.045), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false })); sh.position.set(x, 1.6, -1.6); sh.rotation.z = rz + Math.PI; g.add(sh); }
-  return g;
-}
 // ------------------------------------------------------------------ renderer, bloom and the loop
 let R = null; // { renderer, scene, camera, composer, canvas, stage }
 function setup() {
@@ -279,16 +287,16 @@ function setup() {
   const scene = new THREE.Scene(); // transparent: the gift appears over the real room
   const lights = initLuxuryScene(renderer, scene, LUXURY_THEMES.royal_gold_purple); // tone mapping, soft shadows, environment, key + rim light
   renderer.shadowMap.enabled = false; renderer.setClearColor(0x000000, 0); // nothing to receive a shadow now that the gift floats over the game
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
   const stage = buildStage(); scene.add(stage);
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }); // smooth edges
   const composer = new EffectComposer(renderer, rt);
   const rp = new RenderPass(scene, camera); rp.clearAlpha = 0; composer.addPass(rp);
   const save = new SavePass(new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })); composer.addPass(save); // remember where the objects are (alpha)
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.88); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.35, 0.82); composer.addPass(bloom); composer.addPass(new OutputPass());
   // keep the objects solid and let the glow add light over the game (premultiplied: colour without alpha = added light)
   const keep = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tSave: { value: null } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform sampler2D tDiffuse,tSave;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float a=clamp(texture2D(tSave,vUv).a,0.,1.);gl_FragColor=vec4(c.rgb*mix(.9,1.,a),a);}' });
+    fragmentShader: 'uniform sampler2D tDiffuse,tSave;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);float a=clamp(texture2D(tSave,vUv).a,0.,1.);gl_FragColor=vec4(c.rgb*mix(' + STAGE.glowOverRoom.toFixed(2) + ',1.,a),a);}' });
   keep.uniforms.tSave.value = save.renderTarget.texture; // set after: ShaderPass clones its uniforms
   composer.addPass(keep);
   const dim = document.createElement('div'); dim.className = 'g3dbg'; document.body.appendChild(dim);
@@ -300,7 +308,7 @@ function setup() {
 function fit() {
   if (!R) return; const w = innerWidth, h = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
   R.renderer.setPixelRatio(dpr); R.renderer.setSize(w, h, false); R.composer.setPixelRatio(dpr); R.composer.setSize(w, h); R.save.renderTarget.setSize(w * dpr, h * dpr);
-  R.camera.aspect = w / h; R.camera.position.set(0, 0.55, w / h < 0.7 ? 8.4 : 7); R.camera.lookAt(0, -0.25, 0); R.camera.updateProjectionMatrix();
+  R.camera.aspect = w / h; R.camera.position.set(0, 0.35, w / h < 0.7 ? STAGE.camZ : STAGE.camZ * 0.8); R.camera.lookAt(0, 0, 0); R.camera.updateProjectionMatrix();
   if (ctl) ctl.baseCameraPos.copy(R.camera.position);
 }
 
@@ -318,11 +326,11 @@ export class GiftStageController {
     const { config, senderName, extra } = this.queue.shift();
     const stageGroup = new THREE.Group(), holder = new THREE.Group(), giftMesh = buildGiftMesh(config.id); holder.add(giftMesh); stageGroup.add(holder);
     // ground shockwave
-    const shockwave = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.6, 96), new THREE.MeshBasicMaterial({ color: hot(config.glow, 0.6), side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    shockwave.rotation.x = -Math.PI / 2; shockwave.position.y = -1.9; stageGroup.add(shockwave);
+    const shockwave = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.68, 96), new THREE.MeshBasicMaterial({ color: hot(config.glow, 0.6), side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    shockwave.rotation.x = -Math.PI / 2; shockwave.position.y = STAGE.baseY; stageGroup.add(shockwave);
     // rising sparks
     const n = config.tier === 'mythic' ? 180 : config.tier === 'epic' ? 110 : 55, positions = new Float32Array(n * 3), velocities = [];
-    for (let i = 0; i < n; i++) { positions.set([(Math.random() - 0.5) * 0.6, -1.3 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6], i * 3); velocities.push({ vx: (Math.random() - 0.5) * 2.8, vy: 1.5 + Math.random() * 3.2, vz: (Math.random() - 0.5) * 2.8 }); }
+    for (let i = 0; i < n; i++) { positions.set([(Math.random() - 0.5) * 0.4, STAGE.baseY + Math.random() * 0.2, (Math.random() - 0.5) * 0.4], i * 3); velocities.push({ vx: (Math.random() - 0.5) * 1.4, vy: 0.8 + Math.random() * 1.6, vz: (Math.random() - 0.5) * 1.4 }); }
     const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const particles = new THREE.Points(pGeo, pointsMat(config.glow, config.tier === 'mythic' ? 0.16 : 0.12)); stageGroup.add(particles);
     const spotlight = new THREE.PointLight(config.glow, 4, 6); spotlight.position.set(0, 0.6, 2.2); stageGroup.add(spotlight);
@@ -331,7 +339,7 @@ export class GiftStageController {
     if (R) { R.lights.keyLight.color.setHex(th.glowColor).lerp(new THREE.Color(0xffffff), 0.45); R.lights.rimLight.color.setHex(th.auraColor); R.bloom.strength = th.bloomStrength; }
     window.dispatchEvent(new CustomEvent('gift-show-start', { detail: { config, senderName, ...extra } }));
     // entrance: a burst of light the gift is born from
-    const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(config.glow, 3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(config.glow, 1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     flash.scale.setScalar(0.01); stageGroup.add(flash);
     // where the gift lands: the receiver's seat on screen -> a point in the scene
     let target = null;
@@ -345,11 +353,13 @@ export class GiftStageController {
     // 1. elastic pop-in, float and turn, shrink out at the end
     const inK = Math.min(1, progress / 0.2), back = 1 + 2.2 * Math.pow(inK - 1, 3) + 1.2 * Math.pow(inK - 1, 2); // ease-out-back
     const outK = progress > 0.8 ? Math.min(1, (progress - 0.8) / 0.2) : 0, fly = outK * outK * (3 - 2 * outK);
-    const s = Math.max(0.001, back * (1 - fly * 0.88));
+    const s = Math.max(0.001, back * (1 - fly * 0.88) * STAGE.giftScale);
     show.holder.scale.setScalar(s); show.holder.rotation.y += dt * (show.config.tier === 'mythic' ? 1.4 : 0.8) * (1 - inK * 0.5);
     const bob = Math.sin(elapsed * 0.003) * 0.1;
-    if (show.target && fly > 0) show.holder.position.set(show.target.x * fly, bob * (1 - fly) + show.target.y * fly, 0); else show.holder.position.set(0, bob, 0);
-    const fp = Math.min(1, progress / 0.25); show.flash.scale.setScalar(0.5 + fp * 7); show.flash.material.opacity = (1 - fp) * (1 - fp);
+    const gy = STAGE.giftY + bob * 0.4;
+    if (show.target && fly > 0) show.holder.position.set(show.target.x * fly, gy * (1 - fly) + show.target.y * fly, 0); else show.holder.position.set(0, gy, 0);
+    show.stageShow = Math.min(1, progress / 0.12); show.stageGone = fly;
+    const fp = Math.min(1, progress / 0.25); show.flash.scale.setScalar(0.3 + fp * 3); show.flash.position.y = STAGE.giftY; show.flash.material.opacity = (1 - fp) * (1 - fp);
     if (show.giftMesh.userData.tick) show.giftMesh.userData.tick(dt, elapsed, progress);
     // 2. ground wave
     const wk = Math.min(1, progress / 0.4); show.shockwave.scale.setScalar(0.3 + wk * 1.5); show.shockwave.material.opacity = (1 - wk) * 0.8;
@@ -371,15 +381,15 @@ export class GiftStageController {
 let ctl = null, raf = 0, last = 0, t0 = 0, hideT = 0;
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  ctl.update(dt); R.stage.userData.tick(dt, (now - t0) / 1000); R.composer.render(dt);
+  ctl.update(dt); const sh = ctl.activeShow; R.stage.userData.tick(dt, (now - t0) / 1000, sh ? sh.stageShow ?? 0 : 0, sh ? sh.stageGone ?? 0 : 1); R.composer.render(dt);
   if (ctl.activeShow) raf = requestAnimationFrame(loop);
-  else { raf = 0; R.canvas.classList.remove('on'); R.dim.classList.remove('on'); }
+  else { raf = 0; R.canvas.classList.remove('on'); }
 }
 // public: play a gift on the stage. Returns false when this phone has no WebGL (the caller then uses the 2D effect).
 export function playGift3D(id, senderName, extra) {
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
   if (!ctl) { ctl = new GiftStageController(R.scene, R.camera); fit(); }
-  clearTimeout(hideT); R.canvas.classList.add('on'); R.dim.classList.add('on');
+  clearTimeout(hideT); R.canvas.classList.add('on'); // no dark backdrop: the room stays visible
   ctl.enqueueGift(id, senderName, extra);
   if (!raf) { last = t0 = performance.now(); raf = requestAnimationFrame(loop); }
   return true;

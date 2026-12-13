@@ -748,7 +748,17 @@ export const EN = {
 "لـ": "to ",
 "جوهرة المجرّة": "Galaxy Gem",
 "صندوق الكريستال": "Crystal Box",
-"كرة البرق": "Lightning Orb"
+"كرة البرق": "Lightning Orb",
+"{p} شغّل مزيكا": "{p} started music",
+"أهدى": "gifted",
+"اللينك ده مش لينك يوتيوب": "That's not a YouTube link",
+"حط لينك يوتيوب": "Paste a YouTube link",
+"شغّل": "Play",
+"لينك يوتيوب يشتغل عند الكل.. والأغنية من موبايلك بتوصل للكل عن طريق المايك بتاعك": "A YouTube link plays for everyone.. a song from your phone reaches everyone through your mic",
+"مزيكا للمجلس": "Music for the lounge",
+"وقّف": "Stop",
+"يوتيوب": "YouTube",
+"افتح المايك الأول عشان الكل يسمع الأغنية": "Turn on your mic first so everyone hears the song"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1499,5 +1509,15 @@ export const IT = {
 "لـ": "a ",
 "جوهرة المجرّة": "Gemma galattica",
 "صندوق الكريستال": "Scrigno di cristallo",
-"كرة البرق": "Sfera di fulmini"
+"كرة البرق": "Sfera di fulmini",
+"{p} شغّل مزيكا": "{p} ha avviato la musica",
+"أهدى": "ha regalato",
+"اللينك ده مش لينك يوتيوب": "Questo non è un link di YouTube",
+"حط لينك يوتيوب": "Incolla un link di YouTube",
+"شغّل": "Riproduci",
+"لينك يوتيوب يشتغل عند الكل.. والأغنية من موبايلك بتوصل للكل عن طريق المايك بتاعك": "Un link di YouTube suona per tutti.. una canzone dal telefono arriva a tutti tramite il tuo microfono",
+"مزيكا للمجلس": "Musica per la sala",
+"وقّف": "Ferma",
+"يوتيوب": "YouTube",
+"افتح المايك الأول عشان الكل يسمع الأغنية": "Accendi prima il microfono così tutti sentono la canzone"
 };

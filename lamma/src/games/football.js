@@ -53,11 +53,15 @@ export function simulate(pos, i, vx, vy, onStep, canCatch) {
       wall(o, rad(a));
     }
     for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) {
-      if (!hit(b[a], b[c], rad(a), rad(c), mass(a), mass(c)) || c !== 12 || goal >= 0 || a === caught) continue;
+      // once a team-mate has trapped the ball, it stays glued to his feet: the ball and he don't move any more,
+      // anyone who runs into them just bounces off (before, the shooter's own disc could knock it away and kill the pass)
+      const fa = caught >= 0 && (a === 12 || a === caught), fc = caught >= 0 && (c === 12 || c === caught);
+      if (fa && fc) continue;
+      if (fa || fc) { if (hit(b[a], b[c], rad(a), rad(c), fa ? 1e9 : mass(a), fc ? 1e9 : mass(c))) { const fx = fa ? b[a] : b[c]; fx[2] = 0; fx[3] = 0; } continue; }
+      if (!hit(b[a], b[c], rad(a), rad(c), mass(a), mass(c)) || c !== 12 || goal >= 0) continue;
       if (touches[touches.length - 1] !== a) touches.push(a);
-      if (ownOf(a) !== team) { opp = true; caught = -1; continue; }
-      if (caught >= 0) caught = -1; // knocked away from the one holding it
-      else if (canCatch && !opp && touches.length >= 2 && a !== touches[0]) { // trap: ball and player stop, ball at his feet
+      if (ownOf(a) !== team) { opp = true; continue; }
+      if (canCatch && !opp && touches.length >= 2 && a !== touches[0]) { // trap: ball and player stop, ball at his feet
         const o = b[a], bl = b[12]; let dx = bl[0] - o[0], dy = bl[1] - o[1]; const d = Math.sqrt(dx * dx + dy * dy) || 1;
         bl[0] = o[0] + (dx / d) * (R + RB + 0.02); bl[1] = o[1] + (dy / d) * (R + RB + 0.02); bl[2] = 0; bl[3] = 0; o[2] = 0; o[3] = 0; caught = a;
       }
@@ -242,7 +246,7 @@ function view(el, s, ctx) {
   el._state = s;
   const sh = s.shot;
   if (s.st === 'move' && sh && el._s.shotN !== sh.n + ':' + s.nt + ':' + sh.i) { el._s.shotN = sh.n + ':' + s.nt + ':' + sh.i; animate(el, sh); }
-  else if (s.st !== 'move' && !el._s.anim) place(el, s.p);
+  else if (s.st !== 'move' && !el._s.anim) settle(el, s);
   const mine = s.st === 'aim' && s.turn === me, other = ctx.them();
   el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : s.st === 'goal' ? t('جووول!') : s.st === 'move' ? '…' : mine ? `<b class="fb-you">${s.hold ? t('الكورة معاك! اسحب عشان تلف حواليها وشوط') : t('دورك! اسحب لاعب لورا وسيبه')}</b>` : t('دور {p}…', { p: esc(other) });
   setRing(el, s, s.st === 'aim' ? TURN : 0);
@@ -253,8 +257,26 @@ function view(el, s, ctx) {
     if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! الكورة مع زميلك.. شوط تاني') : t('{p} عمل تمريرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
   }
 }
+// after a shot: if a team-mate trapped the ball, he swings around it to face the other goal (an arc, not a jump)
+function settle(el, s) {
+  if (el._s.orbit) return;
+  const key = s.hold ? s.nt + ':' + s.pass + ':' + s.hold.i : '';
+  if (!key || el._s.holdK === key || !el._pos) { el._s.holdK = key; place(el, s.p); return; }
+  el._s.holdK = key; const i = s.hold.i, from = el._pos.map((q) => q.slice()), to = s.p, ball = to[12];
+  const a0 = Math.atan2(from[i][1] - ball[1], from[i][0] - ball[0]), a1 = Math.atan2(to[i][1] - ball[1], to[i][0] - ball[0]);
+  let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+  const r0 = Math.hypot(from[i][0] - ball[0], from[i][1] - ball[1]), r1 = Math.hypot(to[i][0] - ball[0], to[i][1] - ball[1]);
+  const t0 = performance.now(), D = 520; el._s.orbit = true;
+  const step = () => {
+    const u = Math.min(1, (performance.now() - t0) / D), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    const cur = to.map((q, j) => (j === i ? [ball[0] + Math.cos(a0 + da * e) * (r0 + (r1 - r0) * e), ball[1] + Math.sin(a0 + da * e) * (r0 + (r1 - r0) * e)] : j === 12 ? ball : (from[j] || q)));
+    place(el, cur);
+    if (u < 1) requestAnimationFrame(step); else { el._s.orbit = false; place(el, (el._state || s).p); }
+  };
+  requestAnimationFrame(step);
+}
 function place(el, pos) {
-  const bd = el.querySelector('[data-bodies]'); if (!bd || !pos || !pos.length) return;
+  const bd = el.querySelector('[data-bodies]'); if (!bd || !pos || !pos.length) return; el._pos = pos;
   const flip = el._flip;
   for (let i = 0; i < 13; i++) {
     let [x, y] = pos[i]; if (flip) { x = W - x; y = H - y; }
@@ -269,7 +291,7 @@ function animate(el, sh) {
   const t0 = performance.now(); el._s.anim = true;
   const step = () => {
     const k = Math.floor(((performance.now() - t0) / 1000) * 60);
-    if (k >= frames.length) { el._s.anim = null; const s = el._state; if (s && s.st !== 'move') place(el, s.p); else if (frames.length) place(el, frames[frames.length - 1]); return; }
+    if (k >= frames.length) { el._s.anim = null; const s = el._state; if (s && s.st !== 'move') settle(el, s); else if (frames.length) place(el, frames[frames.length - 1]); return; }
     for (let j = last + 1; j <= k; j++) {
       if (posts.has(j) && ctx) { ctx.sound('bad'); flash(el, t('القايم!')); }
       if (j === goalAt) { const n = el.querySelector(`[data-net${res.goal}]`); if (n) { n.classList.remove('rip'); void n.getBoundingClientRect(); n.classList.add('rip'); } }

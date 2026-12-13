@@ -344,6 +344,7 @@ function shareMusic() {
   const m = R.music; if (!m) return;
   if (m.k === 'tune') send({ t: 'music', k: 'tune', id: m.id });
   if (m.k === 'file') { send({ t: 'music', k: 'file', name: m.name }); streamFile(); }
+  if (m.k === 'yt') send({ t: 'music', k: 'yt', id: m.id, off: Date.now() - m.at });
 }
 function streamFile() {
   if (!R.fileDest || !linked() || !RM.peer || !RM.peer.open || !RM.remoteId) return;
@@ -363,10 +364,16 @@ export function song(file) {
   R.music = { k: 'file', name: String(file.name || t('أغنية')).replace(/\.[^.]+$/, '').slice(0, 40), by: 0 }; shareMusic(); ui('render');
 }
 export function musicStop() { musicOff(true); }
+// a YouTube link: both phones open the official player at the same second
+export function ytMusic(id) {
+  if (!/^[\w-]{11}$/.test(String(id))) return; musicOff(false);
+  R.music = { k: 'yt', id, at: Date.now(), name: 'YouTube', by: 0 }; shareMusic(); ui('render');
+}
 function musicFrom(d) {
   if (d.k === 'off') { musicOff(false); return; }
   tuneStop(); if (R.fileEl) { R.fileEl.pause(); R.fileEl = null; } try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
   if (d.k === 'tune') { audio(); tuneStart(d.id); R.music = { k: 'tune', id: d.id, name: (TUNES.find((x) => x.id === d.id) || {}).name, by: 1 }; }
   if (d.k === 'file') R.music = { k: 'file', name: String(d.name || t('أغنية')).slice(0, 40), by: 1 };
+  if (d.k === 'yt') { if (!/^[\w-]{11}$/.test(String(d.id))) return; R.music = { k: 'yt', id: String(d.id), at: Date.now() - Math.max(0, Math.min(36e5, +d.off || 0)), name: 'YouTube', by: 1 }; }
   ui('toast', t('{p} شغّل: {m}', { p: RM.them.name, m: t(R.music.name) })); ui('render');
 }

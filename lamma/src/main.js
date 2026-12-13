@@ -1,6 +1,7 @@
 // لَمّة — the app shell: home, shop, profile, settings, the room screen and the match result.
 import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
-  audio, talking, mic, speaker, volume, tune, song, musicStop, chat, react, gift, muteThem } from './room.js';
+  audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem } from './room.js';
+import { ytId, ytShow, ytHide } from './yt.js';
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
@@ -10,10 +11,11 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D } from './gift3d.js';
+import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, SH } from './store.js';
-import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { avatar, fxHtml } from './look.js';
-import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen } from './social.js';
+import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -234,6 +236,8 @@ function giftFx(side, id) {
   if (side === 1) gotGift(gf);
   if (!$('#room [data-gfx]')) return;
   const from = side === 0 ? (P.name || t('انت')) : RM.them.name, to = side === 0 ? RM.them.name : (P.name || t('انت'));
+  const fromP = side === 0 ? me() : RM.them, toP = side === 0 ? RM.them : me();
+  giftCard(fromP, toP, gf, giftImg(gf, 62));
   const seat = $(`#room .seat[data-s="${side === 0 ? 1 : 0}"]`), sr = seat && seat.getBoundingClientRect();
   if (!playGift3D(gf.id, from, { gift: t(gf.n), to, toXY: sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null })) vfx(gf.fx, !!gf.g, `${t(gf.n)} ← ${from}`, sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null);
   addChatLine(-1, t('{a} بعت {g} لـ{b}', { a: from, g: t(gf.n), b: to }));
@@ -242,9 +246,7 @@ function giftFx(side, id) {
 }
 function entryFx(p) {
   const box = $('#room [data-gfx]'); if (!box || !p) return;
-  if (p.ride) { rideFx(box, p); return; }
-  const el = document.createElement('div'); el.className = 'entry en-' + (p.ent || 'x');
-  el.innerHTML = `${avHtml(p, 44)}<b>${esc(p.name)}</b><small>${t('دخل الأوضة')}</small>`; box.appendChild(el); setTimeout(() => el.remove(), 3200);
+  rideFx(box, p);
 }
 
 // ------------------------------------------------ profile: card, registration, edit, birthday
@@ -565,6 +567,7 @@ function roomShell() {
       <form class="cin" data-cform><input maxlength="140" placeholder="${t('اكتب رسالة…')}" data-cin><button class="btn-gold sm">${t('ابعت')}</button></form></div>
     <div class="emos" data-emos>${EMOJI.map((e) => `<button data-e>${e}</button>`).join('')}<i class="sep"></i>${myStickers().map((e) => `<button data-e class="stk">${e}</button>`).join('')}</div>
     <div class="msheet" data-msheet><b>${t('مزيكا للأوضة')}</b><small>${t('كل اللي في الأوضة هيسمعوها')}</small>${TUNES.map((x) => `<button data-tune="${x.id}">${I.music}${esc(t(x.name))}</button>`).join('')}
+      <form class="ytf" data-ytf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-ytu><button class="btn-gold sm">${t('شغّل')}</button></form>
       <label class="btn-ghost">${I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-song></label><button class="btn-ghost danger" data-mstop>${I.stop}${t('وقّف المزيكا')}</button></div>
     <div class="gsheet" data-gsheet><b>${t('ابعت هدية')}</b><small>${t('الهدية بتزوّد جاذبية صاحبك')}</small><div class="glist">${GIFTS.map((g) => `<button data-gift="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
     <div class="floats" data-floats></div><div class="gfx" data-gfx></div>`;
@@ -592,6 +595,7 @@ function renderRoom() {
   $('[data-mic]', r).classList.toggle('on', AUDIO.mic); $('[data-mic]', r).innerHTML = AUDIO.mic ? I.mic : I.micOff;
   $('[data-spk]', r).innerHTML = AUDIO.spk ? I.spk : I.spkOff; $('[data-spk]', r).classList.toggle('off', !AUDIO.spk);
   $('[data-music]', r).classList.toggle('on', !!AUDIO.music);
+  if (AUDIO.music && AUDIO.music.k === 'yt') ytShow(AUDIO.music.id, (Date.now() - AUDIO.music.at) / 1000, () => musicStop()); else ytHide();
   $$('[data-mic],[data-spk],[data-music]', r).forEach((b) => { b.disabled = RM.bot && b.dataset.mic !== undefined; });
   // status / waiting / lobby / game
   const rs = $('[data-rs]', r), lob = $('[data-lobby]', r), gv = $('[data-gv]', r);
@@ -637,7 +641,7 @@ async function result(gid) {
 }
 async function exitRoom() {
   if (RM.st === 'game' && RM.gs && RM.gs.st !== 'over' && !(await ask(t('تخرج من الماتش؟'), t('اخرج'), t('كمّل')))) return;
-  musicStop(); leave(); statusTxt = ''; pendingGame = ''; chatOpen = false; unread = 0;
+  musicStop(); ytHide(); clearRoomFx(); leave(); statusTxt = ''; pendingGame = ''; chatOpen = false; unread = 0;
   const r = $('#room'); r.innerHTML = ''; delete r.dataset.built; if (!MJ.rid) page = 'home'; else MJ.open = true; render();
 }
 function addChatLine(who, x) {
@@ -683,8 +687,11 @@ on(document, 'click', async (e) => {
   const tn = tg.closest('[data-tune]'); if (tn) { tune(tn.dataset.tune); $('[data-msheet]', r).classList.remove('on'); return; }
   if (tg.closest('[data-mstop]')) { musicStop(); $('[data-msheet]', r).classList.remove('on'); return; }
 });
-on(document, 'submit', (e) => { if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim()) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
-on(document, 'change', (e) => { if (e.target.matches('[data-song]')) { song(e.target.files[0]); $('#room [data-msheet]').classList.remove('on'); } });
+on(document, 'submit', (e) => { if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
+  if (e.target.matches('[data-ytf]')) { e.preventDefault(); const id = ytId($('[data-ytu]', e.target).value); if (!id) { toast(t('اللينك ده مش لينك يوتيوب')); return; } ytMusic(id); $('[data-ytu]', e.target).value = ''; $('#room [data-msheet]').classList.remove('on'); return; }
+  if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim()) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
+on(document, 'change', (e) => { if (e.target.matches('[data-mjsong]')) { const err = mjSong(e.target.files[0]); e.target.value = ''; if (err) toast(t(err)); else $('#mj [data-mjms]').classList.remove('on'); return; }
+  if (e.target.matches('[data-song]')) { song(e.target.files[0]); $('#room [data-msheet]').classList.remove('on'); } });
 
 RM.ui = {
   status: (x) => { statusTxt = x || ''; render(); },
@@ -782,13 +789,15 @@ function renderMj() {
   $('#app').classList.add('hidden'); $('#room').classList.add('hidden');
   const el = $('#mj'); el.classList.remove('hidden');
   const key = JSON.stringify([MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
-  if (mjLast !== key || !el.firstChild) { mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
+  if (mjLast !== key || !el.firstChild) { mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
     el.innerHTML = roomView(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
-  else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); }
+  else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } }
+  const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
+  if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }
 }
 function mjOpen(rid) { audio(); mjEnter(rid); mjLast = ''; render(); }
-function mjExit() { mjLeave(); mjLast = ''; $('#mj').classList.add('hidden'); page = 'mj'; render(); }
+function mjExit() { mjLeave(); clearRoomFx(); ytHide(); mjLast = ''; $('#mj').classList.add('hidden'); page = 'mj'; render(); }
 function mjCreate() {
   const c = modal(`<div class="mjnew"><h2>${t('مجلسك')}</h2><label>${t('اسم المجلس')}<input maxlength="24" data-mjn value="${esc(P.mjName || t('مجلس {n}', { n: P.name || '' }))}"></label>
     <label>${t('الترحيب / القوانين')}<input maxlength="80" data-mja value="${esc(P.mjAnn || '')}" placeholder="${t('أهلا بيكم.. احترامك سر جمالك')}"></label>
@@ -811,6 +820,9 @@ function mjSticker(e) { const box = $('#mj [data-mjfx]'); if (!box) return; cons
 function mjEntry(p) { const box = $('#mj [data-mjfx]'); if (box) rideFx(box, p); sound('join'); }
 function mjGift(gf, to, from) {
   if (!$('#mj [data-mjfx]')) return; sound(gf.g ? 'win' : 'coin');
+  const fromP = typeof from === 'string' ? { name: from } : { ...from, photo: photoOf(from.uid) }; from = fromP.name;
+  const toP = to === P.uid ? me() : { ...(MJ.mem[to] || { name: '' }), photo: photoOf(to) };
+  giftCard(fromP, toP, gf, giftImg(gf, 62));
   const seat = [...$$('#mj .mseat')].find((x) => { const n = +x.dataset.ms; const m = n === MJ.seat ? { uid: P.uid } : seatOf(n); return m && m.uid === to; });
   const r = seat && seat.getBoundingClientRect();
   const toName = to === P.uid ? (P.name || t('انت')) : ((MJ.mem[to] || {}).name || '');
@@ -820,9 +832,7 @@ function mjGift(gf, to, from) {
 function rideFx(box, p) {
   const rd = RIDES.find((x) => x.id === p.ride && x.id);
   if (rd) arriveFx(rd.fx, `${p.name || ''} ${t('وصل')}`);
-  const el = document.createElement('div'); el.className = 'arrive' + (rd ? ' ride' : '');
-  el.innerHTML = `<span class="entry en-${esc(p.ent || 'x')}">${avHtml(p, 40)}<b>${esc(p.name)}</b><small>${t('دخل')}</small></span>`;
-  box.appendChild(el); setTimeout(() => el.remove(), rd ? 4200 : 3200);
+  entryBanner(p.uid && !p.photo ? { ...p, photo: photoOf(p.uid) } : p); // glass banner with the photo (roomfx.js)
 }
 on(document, 'click', async (e) => {
   const tg = e.target;
@@ -842,8 +852,9 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-mjx]')) { mjExit(); return; }
   if (tg.closest('[data-mjshare]')) { const msg = t('تعالى مجلسي في لَمّة! ID: {c}', { c: myIdFor() }); try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast(t('الرسالة اتنسخت')); } } catch (er) { /* cancelled */ } return; }
   if (tg.closest('[data-mjfol]')) { toast(mjFollow() ? t('بقيت متابع المجلس ❤') : t('لغيت المتابعة')); mjLast = ''; render(); return; }
-  const sheets = { '[data-mjgift]': '[data-mjgs]', '[data-mjstk]': '[data-mjstks]', '[data-mjgame]': '[data-mjgm]' };
-  for (const [btn, sh] of Object.entries(sheets)) if (tg.closest(btn)) { const x = $(sh, r), was = x.classList.contains('on'); $$('[data-mjgs],[data-mjstks],[data-mjgm]', r).forEach((y) => y.classList.remove('on')); x.classList.toggle('on', !was); return; }
+  const sheets = { '[data-mjgift]': '[data-mjgs]', '[data-mjstk]': '[data-mjstks]', '[data-mjgame]': '[data-mjgm]', '[data-mjmus]': '[data-mjms]' };
+  for (const [btn, sh] of Object.entries(sheets)) if (tg.closest(btn)) { const x = $(sh, r), was = x.classList.contains('on'); $$('[data-mjgs],[data-mjstks],[data-mjgm],[data-mjms]', r).forEach((y) => y.classList.remove('on')); x.classList.toggle('on', !was); return; }
+  if (tg.closest('[data-mjmstop]')) { mjMusicStop(); $('[data-mjms]', r).classList.remove('on'); return; }
   const ms = tg.closest('[data-ms]');
   if (ms) {
     const n = +ms.dataset.ms, m = n === MJ.seat ? null : seatOf(n);
@@ -899,11 +910,4 @@ splash();
 render();
 socialStart();
 if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
-// luxury title over the 3D gift stage
-on(window, 'gift-show-start', (e) => {
-  const d = e.detail || {}; let b = $('.gban'); if (!b) { b = document.createElement('div'); b.className = 'gban'; document.body.appendChild(b); }
-  b.className = 'gban t-' + ((d.config && d.config.tier) || 'common');
-  b.innerHTML = `<i class="gb-gem"></i><b>${esc(d.senderName || '')}</b><span>${t('بعت')} <em>${esc(d.gift || '')}</em>${d.to ? ` ${t('لـ')}<b>${esc(d.to)}</b>` : ''}</span>`;
-  void b.offsetWidth; b.classList.add('on');
-});
-on(window, 'gift-show-end', () => { const b = $('.gban'); if (b) b.classList.remove('on'); });
+// the gift card (roomfx.js) now names the sender and receiver; no title banner over the 3D show
