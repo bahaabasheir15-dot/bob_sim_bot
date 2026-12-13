@@ -83,7 +83,7 @@ DEFAULTS = dict(
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
     use_x3=False, x3_n=120, x3_buf=0.2, x3_sl_pct=0.45, x3_tp_pct=3.0, x3_be_pct=0.3, x3_be_lock_pct=0.02, x3_risk_pct=0.25, x3_max_minlot_risk=2.0, x3_no_x1=False, sw_stale_h4=0, sw_stale_loss=0.0, sw_td_n=0, sw_td_profit=True,
-    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False, af_half_h=0.0, af_half_frac=0.5,
+    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False, af_half_h=0.0, af_bal_d1=0.0, af_half_frac=0.5,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
@@ -2287,6 +2287,8 @@ class Sim:
         r = rng / self.d1atr[j - 1]
         if r > P['af_max_d1'] or r < P['af_min_d1']:
             return
+        if P['af_bal_d1'] > 0 and abs((st[1] + st[2]) / 2 - self.d1c[j - 1]) > P['af_bal_d1'] * self.d1atr[j - 1]:
+            return                              # track C 19: Asian range not centred on yesterday's close
         buf = P['af_buf'] * rng
         d = -1 if bid >= st[1] + buf else 1 if bid <= st[2] - buf else 0
         if d == 0 or d in st[3] or any(x.tag == 'AF' for x in self.pos):
