@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+cd "$(dirname "$0")"
+mkdir -p dist/fonts
+npx esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/app.js
+cp index.html dist/index.html
+cp assets/icon.png dist/icon.png
+for w in 700 900; do for s in arabic latin; do cp node_modules/@fontsource/cairo/files/cairo-$s-$w-normal.woff2 dist/fonts/cairo-$s-$w.woff2; done; done

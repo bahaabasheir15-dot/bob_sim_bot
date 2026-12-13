@@ -1,0 +1,6 @@
+{
+  "appId": "com.lamma.games",
+  "appName": "لمّة",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#160f33" }
+}

@@ -1,0 +1,358 @@
+// The room: two players, one of them (the host) runs the game and sends the other a snapshot of it.
+// Link: the direct WebRTC channel when the networks allow it, else a relay over public MQTT brokers.
+// On top: chat, emoji reactions, voice (direct link only), room music, ping, and a practice bot.
+//
+// A game module is plain logic that only the host runs:
+//   init(api) -> state            act(state, who, action, api)        tick(state, api)
+//   bot(state, api) -> action|null (practice mode, plays as player 1)
+// and a view that both phones run: view(el, state, ctx). Timers use state.dl (a deadline on the host's
+// clock); the guest gets it as time left. Keys starting with "_" stay on the host (answers, secret words).
+import { Peer } from 'peerjs';
+import { relayOpen } from './relay.js';
+import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
+import { GAMES } from './games/index.js';
+
+const PFX = 'lamma-room-';
+const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+], sdpSemantics: 'unified-plan' };
+const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0, config: ICE, pingInterval: 4000 };
+
+export const RM = {
+  st: 'idle', // idle | wait (room made, nobody yet) | lobby (both in, picking a game) | game
+  host: false, bot: false, code: '', me: {}, them: { name: 'صاحبك', av: '🙂', frame: '' },
+  peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false,
+  gameId: '', gs: null, themMic: false, chat: [], ui: null,
+};
+export const NET = { rtt: 0, last: 0 };
+const ui = (k, ...a) => RM.ui && RM.ui[k] && RM.ui[k](...a);
+export const meIdx = () => (RM.host || RM.bot ? 0 : 1);
+export const p2pOn = () => !!(RM.conn && RM.conn.open);
+const linked = () => p2pOn() || !!RM.other;
+export const roomOn = () => RM.bot || linked();
+const send = (o) => {
+  if (p2pOn()) try { RM.conn.send(o); return; } catch (e) { /* fall back */ }
+  if (RM.relay && RM.other) RM.relay.send(o);
+};
+let beat = null, loop = null, tHello = null, tJoin = null, tOpen = null, lastIn = 0, seq = 0, gotSeq = -1, lastSent = '';
+const seenAt = {}; // guest: when each game phase first showed up here (for fair reaction times)
+
+// ------------------------------------------------ the game loop (host)
+const api = {
+  now: () => Date.now(),
+  rnd: (n) => Math.floor(Math.random() * n),
+  pick: (a) => a[Math.floor(Math.random() * a.length)],
+  grace: () => (RM.bot ? 0 : Math.min(1500, NET.rtt + 250)),
+  get bot() { return RM.bot; },
+};
+const game = () => GAMES.find((g) => g.id === RM.gameId);
+function publicState(s, forGuest) {
+  const o = {};
+  for (const k in s) if (k[0] !== '_') o[k] = s[k];
+  if (forGuest && s.dl) o.dlLeft = Math.max(0, s.dl - Date.now());
+  return o;
+}
+function broadcast(force) {
+  if (!RM.gs) return;
+  const pub = publicState(RM.gs, true), body = JSON.stringify(pub);
+  const same = body === lastSent; lastSent = body;
+  if (!same || force) send({ t: 'snap', seq: ++seq, game: RM.gameId, s: pub, st: RM.st });
+  if (!same) ui('render');
+}
+function startGame(id) {
+  const G = GAMES.find((g) => g.id === id); if (!G) return;
+  RM.gameId = id; RM.st = 'game'; RM.gs = G.init(api); RM.gs.sc = RM.gs.sc || [0, 0]; RM.gs.ph = RM.gs.ph || 1; RM.gs.phT = Date.now(); RM.gs.gid = Math.random().toString(36).slice(2, 8);
+  lastSent = ''; broadcast(true); ui('render');
+  clearInterval(loop);
+  loop = setInterval(() => {
+    const g = game(); if (!g || !RM.gs) return;
+    const ph = RM.gs.ph;
+    g.tick(RM.gs, api);
+    if (RM.bot && !RM.gs.over && g.bot) { const a = g.bot(RM.gs, api); if (a) doAct(1, a, Date.now() - RM.gs.phT); }
+    if (RM.gs.ph !== ph) RM.gs.phT = Date.now();
+    broadcast(false);
+  }, 150);
+}
+function doAct(who, a, rt) {
+  const g = game(); if (!g || !RM.gs || !a || typeof a !== 'object') return;
+  const ph = RM.gs.ph;
+  g.act(RM.gs, who, Object.assign({}, a, { rt: Math.max(0, +rt || 0) }), api);
+  if (RM.gs.ph !== ph) RM.gs.phT = Date.now();
+  broadcast(false);
+}
+// what the screen calls when this player does something in the game
+export function act(a) {
+  if (!RM.gs || RM.st !== 'game') return;
+  if (RM.host || RM.bot) doAct(0, a, Date.now() - RM.gs.phT);
+  else send({ t: 'act', a, ph: RM.gs.ph, rt: Date.now() - (seenAt[RM.gs.ph] || Date.now()) });
+}
+// pick a game in the room (either player; the host starts it)
+export function pickGame(id) {
+  if (RM.host || RM.bot) startGame(id); else send({ t: 'pick', id });
+}
+export function toLobby() {
+  clearInterval(loop); RM.gs = null; RM.gameId = '';
+  if (RM.bot) { leave(); return; }
+  RM.st = 'lobby'; if (RM.host) send({ t: 'lobby' }); else send({ t: 'tolobby' });
+  ui('render');
+}
+
+// ------------------------------------------------ link
+function startBeat() {
+  if (beat) return;
+  beat = setInterval(() => {
+    if (!linked()) return;
+    send({ t: 'ping', ts: Date.now() });
+    if (RM.host && RM.st === 'game') broadcast(true);
+    if (RM.host && RM.st === 'lobby') send({ t: 'lobby' });
+    ui('net');
+    if (lastIn && Date.now() - lastIn > 15000) gone();
+  }, 1000);
+}
+function gone() {
+  lastIn = 0; clearInterval(loop);
+  const c = RM.conn; RM.conn = null; try { if (c) c.close(); } catch (e) { /* closed */ }
+  RM.other = ''; RM.remoteId = ''; RM.greeted = false; stopVoice(); if (R.music && R.music.by === 1) musicOff(false);
+  RM.gs = null; RM.gameId = '';
+  if (RM.host) { RM.st = 'wait'; addChat(-1, RM.them.name + ' خرج'); ui('toast', RM.them.name + ' خرج — الأوضة لسه مفتوحة بنفس الكود'); }
+  else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', 'صاحبك خرج أو النت قطع عنده'); }
+  ui('render');
+}
+const hello = () => ({ t: 'hi', p: RM.me, pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
+function wire(conn) {
+  const old = RM.conn; RM.conn = conn;
+  if (old && old !== conn) try { old.close(); } catch (e) { /* closed */ }
+  conn.on('open', () => { if (RM.conn !== conn) return; if (!RM.host) conn.send(hello()); startBeat(); ui('net'); });
+  conn.on('data', (d) => { if (RM.conn !== conn) return; lastIn = Date.now(); onData(d); });
+  conn.on('close', () => { if (RM.conn !== conn) return; RM.conn = null; if (!linked()) gone(); else ui('net'); });
+  conn.on('error', () => { /* the relay keeps going */ });
+}
+function relayIn(d, from) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hi') {
+    if (RM.host && RM.other && RM.other !== from && lastIn && Date.now() - lastIn < 15000) return; // full
+    RM.other = from;
+  } else if (from !== RM.other) return;
+  lastIn = Date.now(); startBeat(); onData(d);
+}
+const cleanP = (p) => ({ name: String((p && p.name) || 'صاحبك').slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip) });
+function onData(d) {
+  if (!d || typeof d !== 'object') return;
+  switch (d.t) {
+    case 'ping': send({ t: 'pong', ts: d.ts }); return;
+    case 'pong': { const r = Date.now() - d.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; NET.last = Date.now(); ui('net'); return; }
+    case 'bye': gone(); return;
+    case 'pid': if (RM.host && d.pid) RM.remoteId = String(d.pid); return;
+    case 'chat': addChat(1, String(d.x || '').slice(0, 140)); return;
+    case 'react': ui('react', 1, String(d.e || '').slice(0, 4)); return;
+    case 'mic': RM.themMic = !!d.on; if (!d.on) R.themTalk = false; ui('render'); return;
+    case 'vt': R.themTalk = !!d.on; R.themTalkT = performance.now() + 4000; return;
+    case 'music': musicFrom(d); return;
+    case 'hi': {
+      RM.them = cleanP(d.p); if (RM.host && d.pid) RM.remoteId = String(d.pid);
+      if (RM.greeted) { if (RM.host) send(hello()); ui('render'); return; }
+      RM.greeted = true; clearInterval(tHello);
+      if (RM.host) { send(hello()); RM.st = 'lobby'; send({ t: 'lobby' }); } else { RM.st = 'lobby'; ui('status', ''); }
+      if (R.music && R.music.by === 0) shareMusic();
+      addChat(-1, RM.them.name + ' دخل الأوضة'); ui('sound', 'join'); ui('render');
+      return;
+    }
+  }
+  if (RM.host) {
+    if (d.t === 'act' && RM.gs && d.ph === RM.gs.ph) doAct(1, d.a, d.rt);
+    else if (d.t === 'act' && RM.gs) doAct(1, d.a, 1e9); // from an older phase: the game ignores it as late
+    if (d.t === 'pick') startGame(String(d.id));
+    if (d.t === 'tolobby' && RM.st === 'game' && RM.gs && RM.gs.over) { clearInterval(loop); RM.gs = null; RM.gameId = ''; RM.st = 'lobby'; send({ t: 'lobby' }); ui('render'); }
+    return;
+  }
+  // guest: mirror the host
+  if (d.t === 'lobby') { if (RM.st !== 'lobby') { RM.st = 'lobby'; RM.gs = null; RM.gameId = ''; ui('render'); } return; }
+  if (d.t === 'snap') {
+    if (d.seq <= gotSeq) return;
+    gotSeq = d.seq;
+    const s = d.s;
+    if (s.dlLeft !== undefined) s.dl = Date.now() + s.dlLeft - NET.rtt / 2;
+    if (!RM.gs || RM.gs.gid !== s.gid) for (const k in seenAt) delete seenAt[k]; // a new match
+    if (!seenAt[s.ph]) seenAt[s.ph] = Date.now();
+    const same = RM.gs && JSON.stringify(Object.assign({}, RM.gs, { dl: 0, dlLeft: 0 })) === JSON.stringify(Object.assign({}, s, { dl: 0, dlLeft: 0 }));
+    // keep my own clock unless it drifted
+    if (RM.gs && s.dl && RM.gs.dl && Math.abs(RM.gs.dl - s.dl) < 400 && RM.gs.ph === s.ph) s.dl = RM.gs.dl;
+    RM.gameId = d.game; RM.st = 'game'; RM.gs = s;
+    if (!same) ui('render');
+  }
+}
+
+export function leave() {
+  if (linked()) send({ t: 'bye' });
+  clearInterval(beat); beat = null; clearInterval(loop); clearInterval(tHello); clearTimeout(tJoin); clearTimeout(tOpen);
+  NET.rtt = 0; NET.last = 0; gotSeq = -1; lastIn = 0;
+  stopVoice(); musicOff(false);
+  try { if (RM.conn) RM.conn.close(); } catch (e) { /* closed */ }
+  try { if (RM.peer) RM.peer.destroy(); } catch (e) { /* gone */ }
+  const r = RM.relay; if (r) setTimeout(() => { try { r.close(); } catch (e) { /* gone */ } }, 600);
+  Object.assign(RM, { st: 'idle', host: false, bot: false, code: '', them: { name: 'صاحبك', av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [] });
+  ui('render');
+}
+function keepAlive(peer) {
+  peer.on('disconnected', () => { if (RM.peer === peer && !peer.destroyed) setTimeout(() => { try { if (peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) { /* later */ } }, 600); });
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  const p = RM.peer; if (!document.hidden && p && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { /* ignore */ }
+});
+
+export function hostRoom(me) {
+  leave(); RM.host = true; RM.me = me;
+  const code = String(1000 + Math.floor(Math.random() * 9000));
+  ui('status', 'بنعمل الأوضة…');
+  const ready = () => { if (RM.st !== 'idle' || RM.code) return; clearTimeout(tOpen); RM.code = code; RM.st = 'wait'; ui('status', ''); ui('render'); };
+  const rl = RM.relay = relayOpen(code, 'h', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && rl.up()) ready(); });
+  const peer = new Peer(PFX + code, OPTS()); RM.peer = peer; listenCalls(peer); keepAlive(peer);
+  peer.on('open', ready);
+  peer.on('connection', (c) => { if (p2pOn()) { c.close(); return; } wire(c); });
+  peer.on('error', () => { /* the relay is enough */ });
+  tOpen = setTimeout(() => { if (!RM.code) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
+}
+export function joinRoom(me, code) {
+  leave(); RM.host = false; RM.me = me; RM.code = code; RM.remoteId = PFX + code;
+  ui('status', 'بنكلم السيرفر…');
+  const t0 = Date.now();
+  const rl = RM.relay = relayOpen(code, 'g', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && !linked() && rl.up()) ui('status', 'بندور على الأوضة ' + code + '…'); });
+  tHello = setInterval(() => {
+    if (RM.greeted) { clearInterval(tHello); return; }
+    if (RM.relay) RM.relay.send(hello());
+    const s = (Date.now() - t0) / 1000;
+    if (s > 20) ui('status', 'لسه مش لاقيين الأوضة ' + code + '. اتأكد من الكود، وإن صاحبك فاتح الأوضة. (بنحاول لوحدنا)');
+    if (s > 180) { clearInterval(tHello); ui('status', 'مالقيناش الأوضة. اعملوا أوضة جديدة وجربوا تاني.'); }
+  }, 2000);
+  const peer = new Peer(OPTS()); RM.peer = peer; listenCalls(peer); keepAlive(peer);
+  let tries = 0;
+  const direct = () => { if (RM.peer !== peer || p2pOn() || ++tries > 3) return; wire(peer.connect(PFX + code, { reliable: true })); tJoin = setTimeout(direct, 8000); };
+  peer.on('open', () => { direct(); if (RM.other) send({ t: 'pid', pid: peer.id }); });
+  peer.on('error', () => { /* the relay is enough */ });
+}
+// practice: the phone plays as player 2
+export function botRoom(me, gameId) {
+  leave(); RM.bot = true; RM.host = true; RM.me = me;
+  const G = GAMES.find((g) => g.id === gameId);
+  RM.them = { name: (G && G.botName) || 'الكمبيوتر', av: '🤖', frame: '', lv: 1 };
+  startGame(gameId);
+}
+
+// ------------------------------------------------ chat and reactions
+export const QUICK = ['يلا بينا 🔥', 'سهلة دي 😎', 'حظ بس 😂', 'مستحيل!', 'شاطر 👏', 'ماتش كمان؟', 'استنى عليا', 'بالتوفيق 🤝', 'هتخسر 😏', 'GG 🏆'];
+export const EMOJI = ['😂', '😎', '🔥', '👏', '😡', '😭', '❤️', '🤝', '🤯', '😴', '🥳', '👀'];
+const BOT_TALK = ['حظ بس 😂', 'شاطر 👏', 'استنى عليا', 'يلا بينا 🔥', 'هتخسر 😏'];
+function addChat(who, x) {
+  if (!x) return; RM.chat.push({ who, x }); if (RM.chat.length > 80) RM.chat.shift();
+  ui('chat', who, x);
+}
+export function chat(x) {
+  x = String(x || '').trim().slice(0, 140); if (!x) return;
+  addChat(0, x); send({ t: 'chat', x });
+  if (RM.bot && Math.random() < 0.5) setTimeout(() => RM.bot && addChat(1, BOT_TALK[Math.floor(Math.random() * BOT_TALK.length)]), 1200 + Math.random() * 1500);
+}
+export function react(e) { ui('react', 0, e); send({ t: 'react', e }); }
+
+// ------------------------------------------------ voice and music
+const R = { ac: null, bus: null, vol: 0.5, spk: true, mic: false, micStream: null, outCall: null, inCalls: [], voices: [], meMeter: null, themMeter: null, myTalk: false, hangT: 0, themTalk: false, themTalkT: 0,
+  music: null, fileEl: null, fileDest: null, fileCall: null, musicIn: null };
+export const AUDIO = R;
+export { TUNES };
+export function audio() {
+  if (!R.ac) {
+    const AC = window.AudioContext || window.webkitAudioContext; R.ac = new AC();
+    R.bus = R.ac.createGain(); R.bus.gain.value = R.vol; R.bus.connect(R.ac.destination); tunesInit(R.ac, R.bus);
+  }
+  if (R.ac.state === 'suspended') R.ac.resume().catch(() => {});
+  return R.ac;
+}
+function meter(stream) {
+  try { const src = audio().createMediaStreamSource(stream), an = R.ac.createAnalyser(); an.fftSize = 512; src.connect(an); return { an, buf: new Uint8Array(512) }; } catch (e) { return null; }
+}
+function level(m) {
+  if (!m) return 0; m.an.getByteTimeDomainData(m.buf);
+  let s = 0; for (let i = 0; i < m.buf.length; i++) { const v = (m.buf[i] - 128) / 128; s += v * v; } return Math.sqrt(s / m.buf.length);
+}
+export function talking() {
+  const now = performance.now();
+  if (R.mic && level(R.meMeter) > 0.03) R.hangT = now + 350;
+  const t = now < R.hangT; if (t !== R.myTalk) { R.myTalk = t; send({ t: 'vt', on: t }); }
+  if (R.themTalk && now > R.themTalkT) R.themTalk = false;
+  return { me: R.myTalk, them: R.spk && RM.themMic && (R.themTalk || level(R.themMeter) > 0.02) };
+}
+function listenCalls(peer) {
+  peer.on('call', (call) => {
+    call.answer();
+    const k = (call.metadata && call.metadata.k) || 'voice';
+    call.on('stream', (st) => {
+      const a = new Audio(); a.srcObject = st; a.autoplay = true;
+      if (k === 'music') { if (R.musicIn) { R.musicIn.pause(); R.musicIn.srcObject = null; } R.musicIn = a; a.volume = R.vol; }
+      else { a.muted = !R.spk; R.voices.push(a); R.themMeter = meter(st); }
+      a.play().catch(() => {});
+    });
+    R.inCalls.push(call);
+  });
+}
+function stopVoice() {
+  try { if (R.outCall) R.outCall.close(); } catch (e) { /* closed */ }
+  for (const c of R.inCalls) try { c.close(); } catch (e) { /* closed */ }
+  R.inCalls.length = 0; R.outCall = null;
+  for (const a of R.voices) { a.pause(); a.srcObject = null; } R.voices.length = 0; R.themMeter = R.meMeter = null;
+  if (R.micStream) { R.micStream.getTracks().forEach((t) => t.stop()); R.micStream = null; }
+  R.mic = false; RM.themMic = false;
+}
+export async function mic(on) {
+  if (!on) { if (R.micStream) R.micStream.getTracks().forEach((t) => { t.enabled = false; }); R.mic = false; send({ t: 'mic', on: false }); ui('render'); return false; }
+  if (RM.bot) { ui('toast', 'المايك للعب مع صاحبك'); return false; }
+  if (!linked()) { ui('toast', 'استنى صاحبك يدخل الأوضة'); return false; }
+  if (!RM.peer || !RM.peer.open || !RM.remoteId) { ui('toast', 'الصوت محتاج اتصال مباشر.. مش متاح على الشبكة دي دلوقتي'); return false; }
+  if (!p2pOn()) ui('toast', 'النت عندكم مش بيسمح باتصال مباشر.. الصوت ممكن مايوصلش');
+  try {
+    audio();
+    if (!R.micStream) R.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    R.micStream.getTracks().forEach((t) => { t.enabled = true; }); if (!R.meMeter) R.meMeter = meter(R.micStream);
+    if (!R.outCall) { R.outCall = RM.peer.call(RM.remoteId, R.micStream, { metadata: { k: 'voice' } }); R.outCall.on('close', () => { R.outCall = null; }); }
+    R.mic = true; send({ t: 'mic', on: true }); ui('render'); return true;
+  } catch (e) { ui('toast', 'المايك مش متاح.. اسمح للتطبيق يستخدم المايك'); R.mic = false; ui('render'); return false; }
+}
+export function speaker(on) { R.spk = on; for (const a of R.voices) a.muted = !on; ui('render'); }
+export function volume(v) { R.vol = v; if (R.bus) R.bus.gain.value = v; if (R.musicIn) R.musicIn.volume = v; }
+function musicOff(tell) {
+  tuneStop();
+  if (R.fileEl) { R.fileEl.pause(); try { URL.revokeObjectURL(R.fileEl.src); } catch (e) { /* ignore */ } R.fileEl = null; }
+  try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ } R.fileCall = null;
+  if (R.musicIn) { R.musicIn.pause(); R.musicIn.srcObject = null; R.musicIn = null; }
+  R.music = null; if (tell) send({ t: 'music', k: 'off' }); ui('render');
+}
+function shareMusic() {
+  const m = R.music; if (!m) return;
+  if (m.k === 'tune') send({ t: 'music', k: 'tune', id: m.id });
+  if (m.k === 'file') { send({ t: 'music', k: 'file', name: m.name }); streamFile(); }
+}
+function streamFile() {
+  if (!R.fileDest || !linked() || !RM.peer || !RM.peer.open || !RM.remoteId) return;
+  try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
+  R.fileCall = RM.peer.call(RM.remoteId, R.fileDest.stream, { metadata: { k: 'music' } });
+}
+export function tune(id) {
+  musicOff(false); audio(); tuneStart(id);
+  R.music = { k: 'tune', id, name: (TUNES.find((x) => x.id === id) || {}).name, by: 0 }; shareMusic(); ui('render');
+}
+export function song(file) {
+  if (!file) return; musicOff(false); audio();
+  const el = new Audio(); el.src = URL.createObjectURL(file); el.loop = true;
+  const src = R.ac.createMediaElementSource(el); src.connect(R.bus);
+  R.fileDest = R.ac.createMediaStreamDestination(); src.connect(R.fileDest);
+  R.fileEl = el; el.play().catch(() => ui('toast', 'الملف ده مش بيشتغل'));
+  R.music = { k: 'file', name: String(file.name || 'أغنية').replace(/\.[^.]+$/, '').slice(0, 40), by: 0 }; shareMusic(); ui('render');
+}
+export function musicStop() { musicOff(true); }
+function musicFrom(d) {
+  if (d.k === 'off') { musicOff(false); return; }
+  tuneStop(); if (R.fileEl) { R.fileEl.pause(); R.fileEl = null; } try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
+  if (d.k === 'tune') { audio(); tuneStart(d.id); R.music = { k: 'tune', id: d.id, name: (TUNES.find((x) => x.id === d.id) || {}).name, by: 1 }; }
+  if (d.k === 'file') R.music = { k: 'file', name: String(d.name || 'أغنية').slice(0, 40), by: 1 };
+  ui('toast', RM.them.name + ' شغّل: ' + R.music.name); ui('render');
+}
