@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gift lab - rendered video</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#120826}
+#room{position:fixed;inset:0;background:url(room.png) center/cover no-repeat}
+/* approved size and place: a square about the width of the screen, centred a little above the middle */
+#gift{position:fixed;left:50%;top:46%;width:min(92vw,52vh);aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none}
+</style></head>
+<body><div id="room"></div><video id="gift" src="rose.webm" autoplay muted playsinline></video>
+<script>const b=new URLSearchParams(location.search).get('bg');if(b)document.getElementById('room').style.backgroundImage='url('+b+')';
+const v=document.getElementById('gift');const t=+new URLSearchParams(location.search).get('t');if(t){v.pause();v.currentTime=t;}window.labReady=true;</script>
+</body></html>
