@@ -58,7 +58,7 @@ export function initWordsUI({ $, click, Snd, G, getName, openMenu, show, quiet }
     $('wrLobby').classList.toggle('hidden', inRoom); $('wrRoom').classList.toggle('hidden', !inRoom);
     if (!inRoom) { closeAll(); $('wrOver').classList.add('hidden'); return; }
     const m = wMe(), o = 1 - m, waiting = !wOn();
-    $('wrCode').textContent = W.bot ? 'تمرين' : 'أوضة ' + W.code;
+    $('wrCode').textContent = W.bot ? 'تمرين' : 'أوضة ' + W.code + (waiting ? '  ⧉' : '');
     for (const [id, who, name] of [['wrMe', m, W.name || 'انت'], ['wrThem', o, waiting ? 'مستني صاحبك…' : W.them]]) {
       const S = $(id), sc = W.sc[who] || 0;
       S.querySelector('.wr-av b').textContent = waiting && who === o ? '?' : (name.trim()[0] || '?');
@@ -72,7 +72,7 @@ export function initWordsUI({ $, click, Snd, G, getName, openMenu, show, quiet }
     const L = $('wdLet'), shown = W.st === 'round' ? W.letter : W.st === 'over' ? (W.winner === m ? '🏆' : '✖') : waiting ? '…' : '؟';
     if (L.textContent !== shown) { L.textContent = shown; L.classList.remove('flip'); void L.offsetWidth; L.classList.add('flip'); if (W.st === 'round' && shown !== lastLetter) { Snd.coin(); $('wdErr').textContent = ''; } lastLetter = shown; }
     L.classList.toggle('dim', W.st !== 'round');
-    $('wdRound').textContent = waiting ? 'ابعت الكود ' + W.code + ' لصاحبك' : W.st === 'over' ? 'خلص الماتش' : W.n ? 'جولة ' + W.n + ' · أول واحد يوصل ' + TARGET : 'استعد…';
+    $('wdRound').textContent = waiting ? 'دوس على الكود فوق تنسخه، ابعته لصاحبك وارجع هنا على طول' : W.st === 'over' ? 'خلص الماتش' : W.n ? 'جولة ' + W.n + ' · أول واحد يوصل ' + TARGET : 'استعد…';
     const canCh = W.last && W.last.who === o && W.ch[m] > 0 && W.last.n >= W.n - (W.st === 'round' ? 1 : 0);
     $('wdCh').classList.toggle('hidden', !canCh); $('wdCh').textContent = 'اعترض على «' + (W.last ? W.last.w : '') + '»: مش كلمة (' + W.ch[m] + ')';
     const sent = W.st === 'round' && W.sent === W.n, inp = $('wdIn'); inp.disabled = W.st !== 'round' || sent;
@@ -115,6 +115,11 @@ export function initWordsUI({ $, click, Snd, G, getName, openMenu, show, quiet }
   click('wdCh', () => wChallenge());
   click('wdAgain', () => { $('wdFeed').textContent = ''; wAgain(); });
   click('wrOvChat', () => open('wrChat'));
+  click('wrCode', () => {
+    if (W.bot || !W.code) return;
+    const done = () => toast('اتنسخ الكود ' + W.code + ' — ابعته وارجع للعبة');
+    try { navigator.clipboard.writeText(W.code).then(done, () => toast('الكود: ' + W.code)); } catch (e) { toast('الكود: ' + W.code); }
+  });
   // chat and reactions
   $('wrQuick').innerHTML = QUICK.map((q) => '<button>' + q + '</button>').join('');
   $('wrQuick').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') { Snd.click(); wChat(e.target.textContent); } });

@@ -7,7 +7,22 @@ import { Peer } from 'peerjs';
 import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
 
 const PFX = 'dashgrab-words-';
-const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0 };
+// more ways through home routers and mobile networks: several STUN servers plus the free PeerJS relay
+export const ICE = { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+], sdpSemantics: 'unified-plan' };
+const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0, config: ICE, pingInterval: 4000 };
+let tJoin = null, tOpen = null;
+// Android pauses the app while you send the code on WhatsApp: the link to the broker drops. Reconnect it
+// (same room code) as soon as the player is back.
+function keepAlive(peer) {
+  peer.on('disconnected', () => { if (W.peer === peer && !peer.destroyed) setTimeout(() => { try { if (peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) { /* retry next time */ } }, 600); });
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+  const p = W.peer; if (!document.hidden && p && p.disconnected && !p.destroyed) try { p.reconnect(); } catch (e) { /* ignore */ }
+});
 export const LETTERS = 'ا ب ت ج ح خ د ر ز س ش ص ط ع ف ق ك ل م ن ه و ي'.split(' ');
 export const TARGET = 5, ROUND_S = 20, PAUSE_S = 4, CHALLENGES = 2;
 
@@ -61,7 +76,7 @@ function startBeat() {
 }
 
 export function wLeave() {
-  clearT(); clearInterval(beat); NET.rtt = 0; NET.last = 0; gotSeq = -1; pend.length = 0;
+  clearT(); clearInterval(beat); clearTimeout(tJoin); clearTimeout(tOpen); NET.rtt = 0; NET.last = 0; gotSeq = -1; pend.length = 0;
   stopVoice(); musicOff(false);
   try { if (W.conn) W.conn.close(); } catch (e) { /* closed */ }
   try { if (W.peer) W.peer.destroy(); } catch (e) { /* gone */ }
@@ -69,29 +84,54 @@ export function wLeave() {
   ui('render');
 }
 function wire(conn) {
-  W.conn = conn;
-  conn.on('open', () => { if (!W.host) send({ t: 'hi', name: W.name }); startBeat(); }); // the host answers the guest's hello
-  conn.on('data', onData);
-  conn.on('close', () => { clearT(); W.conn = null; stopVoice(); if (R.music && R.music.by === 1) musicOff(false); if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج'); ui('render'); } });
-  conn.on('error', () => ui('status', 'الاتصال وقع، جرّب تاني'));
+  const old = W.conn; W.conn = conn;
+  if (old && old !== conn) try { old.close(); } catch (e) { /* closed */ }
+  conn.on('open', () => { if (W.conn !== conn) return; clearTimeout(tJoin); if (!W.host) { ui('status', 'اتوصلنا!'); send({ t: 'hi', name: W.name }); } startBeat(); }); // the host answers the guest's hello
+  conn.on('data', (d) => { if (W.conn === conn) onData(d); });
+  conn.on('close', () => { if (W.conn !== conn) return; clearT(); W.conn = null; stopVoice(); if (R.music && R.music.by === 1) musicOff(false); if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج'); ui('render'); } });
+  conn.on('error', () => { if (W.conn === conn && conn.open) ui('status', 'الاتصال وقع، جرّب تاني'); });
 }
 const errMsg = (e) => (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'مفيش نت أو السيرفر مش راد' : e.type === 'browser-incompatible' ? 'الجهاز ده مش بيدعم اللعب مع صاحب' : 'حصلت مشكلة: ' + e.type);
 
 export function wHost(name) {
   wLeave(); W.host = true; W.name = name;
   const code = String(1000 + Math.floor(Math.random() * 9000));
-  ui('status', 'بنعمل الأوضة…');
-  const peer = new Peer(PFX + code, OPTS()); W.peer = peer; listenCalls(peer);
-  peer.on('open', () => { W.code = code; W.st = 'wait'; ui('status', 'الكود: ' + code + ' — ابعته لصاحبك واستنى'); ui('render'); });
-  peer.on('connection', (c) => { if (W.conn) { c.close(); return; } wire(c); });
-  peer.on('error', (e) => { if (e.type === 'unavailable-id') wHost(name); else ui('status', errMsg(e)); });
+  ui('status', 'بنكلم السيرفر ونعمل الأوضة…');
+  const peer = new Peer(PFX + code, OPTS()); W.peer = peer; listenCalls(peer); keepAlive(peer);
+  tOpen = setTimeout(() => { if (W.peer === peer && !W.code) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
+  peer.on('open', () => { if (W.st === 'wait' || W.conn) return; clearTimeout(tOpen); W.code = code; W.st = 'wait'; ui('status', ''); ui('render'); });
+  // a friend may try a few times while the link settles: take the newest try unless one is already working
+  peer.on('connection', (c) => { if (W.conn && W.conn.open) { c.close(); return; } wire(c); });
+  peer.on('error', (e) => { if (e.type === 'unavailable-id' && !W.code) wHost(name); else if (e.type !== 'peer-unavailable') ui('status', errMsg(e)); });
 }
 export function wJoin(name, code) {
   wLeave(); W.host = false; W.name = name; W.code = code;
-  ui('status', 'بندور على الأوضة…');
-  const peer = new Peer(OPTS()); W.peer = peer; listenCalls(peer);
-  peer.on('open', () => wire(peer.connect(PFX + code, { reliable: true })));
-  peer.on('error', (e) => ui('status', e.type === 'peer-unavailable' ? 'مفيش أوضة بالكود ده' : errMsg(e)));
+  ui('status', 'بنكلم السيرفر…');
+  const peer = new Peer(OPTS()); W.peer = peer; listenCalls(peer); keepAlive(peer);
+  let tries = 0, missing = 0;
+  const MAX = 6;
+  const fail = () => ui('status', 'مش عارفين نوصل بصاحبك. جربوا: صاحب الأوضة يفضل فاتح شاشة الأوضة، وواحد فيكم يغيّر من واي فاي لداتا أو العكس، أو اعملوا أوضة جديدة.');
+  const attempt = () => {
+    clearTimeout(tJoin);
+    if (W.peer !== peer || (W.conn && W.conn.open)) return;
+    if (++tries > MAX) { fail(); return; }
+    if (peer.disconnected) try { peer.reconnect(); } catch (e) { /* next try */ }
+    ui('status', tries === 1 ? 'لقينا السيرفر.. بنوصل بصاحبك…' : 'لسه بنحاول نوصل (' + tries + '/' + MAX + ')… خلّي صاحبك فاتح اللعبة على شاشة الأوضة');
+    wire(peer.connect(PFX + code, { reliable: true }));
+    tJoin = setTimeout(attempt, 8000);
+  };
+  tOpen = setTimeout(() => { if (W.peer === peer && !tries) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
+  peer.on('open', () => { clearTimeout(tOpen); if (!tries) attempt(); });
+  peer.on('error', (e) => {
+    if (W.peer !== peer) return;
+    if (e.type === 'peer-unavailable') {
+      // the room is not on the server right now (wrong code, or the host's phone is in the background)
+      if (++missing >= 4) { clearTimeout(tJoin); ui('status', 'مفيش أوضة بالكود ده دلوقتي. اتأكد من الكود، وخلّي صاحبك يرجع للعبة.'); return; }
+      ui('status', 'مش لاقيين الأوضة.. بنحاول تاني (اتأكد من الكود وإن صاحبك فاتح اللعبة)');
+      clearTimeout(tJoin); tJoin = setTimeout(attempt, 3500); return;
+    }
+    ui('status', errMsg(e));
+  });
 }
 // practice against the phone
 export function wBot(name) { wLeave(); W.bot = true; W.host = true; W.name = name; W.them = 'الكمبيوتر'; startMatch(); }
