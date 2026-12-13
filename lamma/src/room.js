@@ -139,7 +139,8 @@ function relayIn(d, from) {
   } else if (from !== RM.other) return;
   lastIn = Date.now(); startBeat(); onData(d);
 }
-const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip) });
+const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
+  dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0) });
 function onData(d) {
   if (!d || typeof d !== 'object') return;
   switch (d.t) {
@@ -152,13 +153,14 @@ function onData(d) {
     case 'mic': RM.themMic = !!d.on; if (!d.on) R.themTalk = false; ui('render'); return;
     case 'vt': R.themTalk = !!d.on; R.themTalkT = performance.now() + 4000; return;
     case 'music': musicFrom(d); return;
+    case 'gift': ui('gift', 1, String(d.id || '').slice(0, 12)); return;
     case 'hi': {
       RM.them = cleanP(d.p); if (RM.host && d.pid) RM.remoteId = String(d.pid);
       if (RM.greeted) { if (RM.host) send(hello()); ui('render'); return; }
       RM.greeted = true; clearInterval(tHello);
       if (RM.host) { send(hello()); RM.st = 'lobby'; send({ t: 'lobby' }); } else { RM.st = 'lobby'; ui('status', ''); }
       if (R.music && R.music.by === 0) shareMusic();
-      addChat(-1, t('{p} دخل الأوضة', { p: RM.them.name })); ui('sound', 'join'); ui('render');
+      addChat(-1, t('{p} دخل الأوضة', { p: RM.them.name })); ui('sound', 'join'); ui('enter', RM.them); ui('render');
       return;
     }
   }
@@ -257,6 +259,7 @@ export function chat(x) {
   if (RM.bot && Math.random() < 0.5) setTimeout(() => RM.bot && addChat(1, (() => { const b = BOT_TALK(); return b[Math.floor(Math.random() * b.length)]; })()), 1200 + Math.random() * 1500);
 }
 export function react(e) { ui('react', 0, e); send({ t: 'react', e }); }
+export function gift(id) { ui('gift', 0, id); send({ t: 'gift', id }); }
 
 // ------------------------------------------------ voice and music
 const R = { ac: null, bus: null, vol: 0.5, spk: true, mic: false, micStream: null, outCall: null, inCalls: [], voices: [], meMeter: null, themMeter: null, myTalk: false, hangT: 0, themTalk: false, themTalkT: 0,

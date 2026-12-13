@@ -20,6 +20,8 @@ export const I = {
   play: sv('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/>'),
   door: sv('<path d="M5 20.5h14M7 20.5V4.5h10v16"/><path d="M14 12.5h.01" stroke-width="2.8"/>'),
   key: sv('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2.5"/>'),
+  wheel: sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7M5.6 5.6l5 5M13.4 13.4l5 5M18.4 5.6l-5 5M10.6 13.4l-5 5"/>'),
+  task: sv('<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 9l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h1.5M15 15.5h1.5"/>'),
   gift: sv('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v-3.5h-19zM12 5.5v15"/><path d="M12 5.5S10.5 2.5 8 3.2C6 3.8 7 5.5 7 5.5M12 5.5s1.5-3 4-2.3c2 .6 1 2.3 1 2.3"/>'),
   crown: sv('<path d="M3.5 8l4 4 4.5-6.5 4.5 6.5 4-4-1.8 10.5H5.3z"/><path d="M5.5 21h13"/>'),
   globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.6 3.6 8.5S14.6 17.9 12 20.5C9.4 17.9 8.4 15 8.4 12S9.4 6.1 12 3.5z"/>'),
@@ -30,6 +32,9 @@ export const I = {
 // game pictures (drawn white on the game's colour tile)
 const gs = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
 export const GAME_ART = {
+  ludo: gs('<rect x="5" y="5" width="38" height="38" rx="6" fill="#fff"/><rect x="5" y="5" width="15" height="15" rx="4" fill="#ff5a6e"/><rect x="28" y="5" width="15" height="15" rx="4" fill="#4ee07a"/><rect x="28" y="28" width="15" height="15" rx="4" fill="#ffc83d"/><rect x="5" y="28" width="15" height="15" rx="4" fill="#4dd8ff"/><rect x="17" y="17" width="14" height="14" rx="3" fill="#2a1f66"/><circle cx="21" cy="21" r="1.8" fill="#fff"/><circle cx="27" cy="27" r="1.8" fill="#fff"/><circle cx="24" cy="24" r="1.8" fill="#fff"/>'),
+  ludo4: gs('<rect x="5" y="5" width="38" height="38" rx="6" fill="#fff"/><path d="M24 24L5 5h38z" fill="#4ee07a"/><path d="M24 24L43 5v38z" fill="#ffc83d"/><path d="M24 24L43 43H5z" fill="#4dd8ff"/><path d="M24 24L5 43V5z" fill="#ff5a6e"/><circle cx="24" cy="24" r="7" fill="#fff"/><text x="24" y="28" text-anchor="middle" font-size="11" font-weight="900" fill="#2a1f66" font-family="sans-serif">4</text>'),
+  domino: gs('<g transform="rotate(-14 24 24)"><rect x="14" y="4" width="20" height="40" rx="4" fill="#fff" stroke="#2a1f66" stroke-width="2"/><path d="M16 24h16" stroke="#2a1f66" stroke-width="2"/><circle cx="19" cy="10" r="2" fill="#2a1f66"/><circle cx="24" cy="14" r="2" fill="#2a1f66"/><circle cx="29" cy="18" r="2" fill="#2a1f66"/><circle cx="19" cy="30" r="2" fill="#2a1f66"/><circle cx="29" cy="30" r="2" fill="#2a1f66"/><circle cx="19" cy="38" r="2" fill="#2a1f66"/><circle cx="29" cy="38" r="2" fill="#2a1f66"/></g>'),
   words: gs('<rect x="7" y="9" width="20" height="20" rx="5" fill="#fff" opacity=".95"/><text x="17" y="25" text-anchor="middle" font-size="15" font-weight="900" fill="#b97a00" font-family="Cairo,sans-serif">ح</text><rect x="21" y="21" width="20" height="20" rx="5" fill="#fff6d6" stroke="#b97a00" stroke-width="2"/><path d="M26 31h10M26 35h6" stroke="#b97a00" stroke-width="2.4" stroke-linecap="round"/><path d="M36 8l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" fill="#fff"/>'),
   anp: gs('<rect x="10" y="6" width="28" height="36" rx="5" fill="#fff"/><path d="M15 15h13M15 22h18M15 29h10M15 36h15" stroke="#2c8f4a" stroke-width="2.6" stroke-linecap="round"/><path d="M33 26l8-8 3 3-8 8-4 1z" fill="#1f6b37"/>'),
   quiz: gs('<path d="M27 4L12 27h10l-3 17 17-24H26z" fill="#fff"/><circle cx="38" cy="10" r="6" fill="#fff" opacity=".9"/><text x="38" y="13.5" text-anchor="middle" font-size="10" font-weight="900" fill="#1185b0" font-family="sans-serif">?</text>'),

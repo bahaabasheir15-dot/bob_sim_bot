@@ -1,9 +1,10 @@
 // لَمّة — the app shell: home, shop, profile, settings, the room screen and the match result.
 import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
-  audio, talking, mic, speaker, volume, tune, song, musicStop, chat, react } from './room.js';
+  audio, talking, mic, speaker, volume, tune, song, musicStop, chat, react, gift } from './room.js';
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
-  AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial } from './econ.js';
+  AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
+  DICE, BUBBLES, ENTRIES, GIFTS, payGift, gotGift, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer } from './econ.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -104,6 +105,11 @@ function homePage() {
       <div class="dots">${DAILY.map((x, i) => `<i class="${i < d.day - (d.claimed ? 0 : 1) ? 'got' : i === d.day - 1 && !d.claimed ? 'now' : ''}">${x.g ? '💎' : i + 1}</i>`).join('')}</div>
       ${d.claimed ? '' : `<button class="btn-gold sm">${t('خد الهدية')}</button>`}
     </div>
+    <div class="banners" data-ban><div class="btrack">${banners()}</div><div class="bdots">${[0, 1, 2].map((i) => `<i class="${i === banIdx ? 'on' : ''}"></i>`).join('')}</div></div>
+    <div class="quickrow"><button data-wheel><span class="qic" style="--qc:#ff8a3d">${I.wheel}</span>${t('عجلة الحظ')}${wheelState().free ? '<i class="badge">1</i>' : ''}</button>
+      <button data-mis><span class="qic" style="--qc:#4ee07a">${I.task}</span>${t('المهام')}${missionsReady() ? `<i class="badge">${missionsReady()}</i>` : ''}</button>
+      <button data-go="shop" data-tab="vip"><span class="qic" style="--qc:#ffc83d">${I.crown}</span>VIP</button>
+      <button data-go="shop" data-tab="dice"><span class="qic" style="--qc:#c08bff">${I.shop}</span>${t('جديد')}</button></div>
     <div class="play2">
       <button class="big-btn host" data-host><span class="bic">${I.door}</span><b>${t('اعمل أوضة')}</b><small>${t('وابعت الكود لصاحبك')}</small></button>
       <form class="big-btn join" data-join><span class="bic">${I.key}</span><b>${t('ادخل أوضة')}</b><input inputmode="numeric" maxlength="4" placeholder="${t('الكود')}" data-code><button class="btn-gold sm">${t('ادخل')}</button></form>
@@ -116,18 +122,21 @@ function homePage() {
 }
 function shopItems(kind, list) {
   return `<div class="items">${list.map((it) => {
-    const has = owned(kind, it.id), cur = kind === 'av' ? P.av === it.id : kind === 'frame' ? P.frame === it.id : P.theme === it.id;
-    const look = kind === 'av' ? avHtml({ av: it.id, frame: P.frame }, 54) : kind === 'frame' ? avHtml({ av: P.av, frame: it.id }, 54)
+    const has = owned(kind, it.id), cur = kind === 'av' ? P.av === it.id : kind === 'frame' ? P.frame === it.id : kind === 'theme' ? P.theme === it.id : P[kind] === it.id;
+    const look = kind === 'dice' ? `<span class="dice mini sk-${it.id}">${pipsHtml(5)}</span>` : kind === 'bubble' ? `<span class="bubp bb-${it.id}">${t('أهلا!')}</span>` : kind === 'ent' ? `<span class="entp en-${it.id}">${I.door}</span>` : kind === 'av' ? avHtml({ av: it.id, frame: P.frame }, 54) : kind === 'frame' ? avHtml({ av: P.av, frame: it.id }, 54)
       : `<span class="tile mini" style="--t1:${it.c3[0]};--t2:${it.c3[1]};--t3:${it.c3[2]};--t4:${it.c3[3]}">${LANG === 'ar' ? 'ل' : 'L'}</span>`;
     const price = has ? (cur ? `<em class="cur">${t('لابسه')}</em>` : `<em>${t('استخدم')}</em>`) : it.vip ? '<em class="vipp">VIP</em>' : it.g ? `<em><span class="gem"></span>${it.g}</em>` : it.c ? `<em><span class="coin"></span>${fmt(it.c)}</em>` : `<em>${t('مجاني')}</em>`;
     return `<button class="item ${cur ? 'sel' : ''}" data-item="${kind}|${it.id}">${look}${it.name ? `<small>${t(it.name)}</small>` : ''}${price}</button>`; }).join('')}</div>`;
 }
 function shopPage() {
-  const tabs = [['av', t('الوشوش')], ['frame', t('الإطارات')], ['theme', t('شكل الحروف')], ['coins', t('عملات')], ['gems', t('جواهر')], ['vip', 'VIP 👑']];
+  const tabs = [['av', t('الوشوش')], ['frame', t('الإطارات')], ['dice', t('الزهر')], ['bubble', t('فقاعات الشات')], ['ent', t('دخلة الأوضة')], ['theme', t('شكل الحروف')], ['coins', t('عملات')], ['gems', t('جواهر')], ['vip', 'VIP 👑']];
   let body = '';
   if (shopTab === 'av') body = shopItems('av', AVATARS);
   if (shopTab === 'frame') body = shopItems('frame', FRAMES);
   if (shopTab === 'theme') body = shopItems('theme', THEMES);
+  if (shopTab === 'dice') body = shopItems('dice', DICE) + `<p class="note">${t('شكل الزهر في اللودو.. صاحبك بيشوفه كمان')}</p>`;
+  if (shopTab === 'bubble') body = shopItems('bubble', BUBBLES) + `<p class="note">${t('لون رسايلك في الشات وفوق راسك')}</p>`;
+  if (shopTab === 'ent') body = shopItems('ent', ENTRIES) + `<p class="note">${t('أول ما تدخل أوضة صاحبك يشوف دخلتك')}</p>`;
   if (shopTab === 'coins') body = `<button class="free-coins" data-ad>${I.play}<span>${t('إعلان = {n} عملة ببلاش', { n: `<b>${AD_COINS}</b>` })} <small>(${adsLeft()})</small></span></button>
     <div class="packs">${COIN_PACKS.map((p, i) => `<button class="pack" data-cpack="${i}"><span class="coin big"></span><b>${fmt(p.c)}</b><em><span class="gem"></span>${p.g}</em></button>`).join('')}</div>
     <p class="note">${t('العملات بتكسبها من اللعب (الفوز = 60) والهدية اليومية والإعلانات.')}</p>`;
@@ -147,13 +156,17 @@ function mePage() {
     <div class="lvbig"><b>${t('مستوى {n}', { n: level() })}</b><i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i><small>${P.xp} XP · ${t('كل مستوى جديد = 5 جواهر')}</small></div>
     <div class="stats3"><div><b>${n}</b><small>${t('ماتش')}</small></div><div><b>${tot.w}</b><small>${t('فوز')}</small></div><div><b>${n ? Math.round((tot.w / n) * 100) : 0}%</b><small>${t('نسبة الفوز')}</small></div></div>
     <table class="st">${GAMES.map((g) => { const s = P.stats[g.id] || {}; return `<tr><td><span class="gmini" style="--gc:${g.color}">${art(g.id)}</span>${t(g.name)}</td><td>${s.w || 0} ${t('فوز')}</td><td>${s.l || 0} ${t('خسارة')}</td><td>${s.d || 0} ${t('تعادل')}</td></tr>`; }).join('')}</table>
+    <div class="stats3"><div><b>💖 ${fmt(P.charm)}</b><small>${t('الجاذبية')}</small></div><div><b>🎁 ${fmt(P.given)}</b><small>${t('الكرم')}</small></div><div><b>${Object.values(P.gifts).reduce((a, b) => a + b, 0)}</b><small>${t('هدايا وصلتلك')}</small></div></div>
+    ${Object.keys(P.gifts).length ? `<div class="gotg">${GIFTS.filter((g) => P.gifts[g.id]).map((g) => `<span>${g.e}<b>×${P.gifts[g.id]}</b></span>`).join('')}</div>` : ''}
+    <h3 class="sec">${t('اللي لعبت معاهم')}</h3>
+    <div class="recent">${P.recent.length ? P.recent.map((r) => `<div>${avHtml(r, 40)}<span><b>${esc(r.name)}</b><small>${t('مستوى {n}', { n: r.lv || 1 })} · ${ago(r.t)}</small></span></div>`).join('') : `<p class="note">${t('لسه ملعبتش مع حد.. اعمل أوضة وابعت الكود')}</p>`}</div>
     <button class="btn-ghost" data-go="shop" data-tab="av">${t('غيّر شكلك من المتجر')}</button></div>`;
 }
 function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
     <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
-    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.2' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
+    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.3' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
   if (roomShown()) { renderRoom(); return; }
@@ -164,12 +177,74 @@ function render() {
 }
 
 const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<');
+const pipsHtml = (d) => { const P5 = { 5: [0, 2, 4, 6, 8] }[d] || []; return '<i class="pp">' + Array.from({ length: 9 }, (_, k) => `<b class="${P5.includes(k) ? 'on' : ''}"></b>`).join('') + '</i>'; };
+function ago(ts) { const m = Math.round((Date.now() - ts) / 60000); return m < 60 ? t('من {n} دقيقة', { n: m }) : m < 1440 ? t('من {n} ساعة', { n: Math.round(m / 60) }) : t('من {n} يوم', { n: Math.round(m / 1440) }); }
+// home banners (auto slide)
+let banIdx = 0;
+function banners() {
+  return [
+    `<div class="ban b1" data-wheel><div><b>${t('لف العجلة ببلاش!')}</b><small>${t('لفة مجانية كل يوم.. لحد 500 عملة')}</small></div><span class="bart">${I.wheel}</span></div>`,
+    `<div class="ban b2" data-bot="ludo"><div><b>${t('لودو ودومينو وصلوا!')}</b><small>${t('العبهم مع صاحبك أو ضد الكمبيوتر')}</small></div><span class="bart">${GAME_ART.ludo}</span></div>`,
+    `<div class="ban b3" data-go="shop" data-tab="vip"><div><b>${t('بقى VIP')}</b><small>${t('مكافآت مضاعفة وشكل مميز')}</small></div><span class="bart">${I.crown}</span></div>`,
+  ].join('');
+}
+setInterval(() => { const tr = document.querySelector('.btrack'); if (!tr || document.hidden) return; banIdx = (banIdx + 1) % 3; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * banIdx * 100}%)`; document.querySelectorAll('.bdots i').forEach((x, i) => x.classList.toggle('on', i === banIdx)); }, 4500);
+// lucky wheel
+function wheelModal() {
+  const w = wheelState(), n = WHEEL.length;
+  const cols = ['#ff5a6e', '#ffc83d', '#4dd8ff', '#4ee07a', '#c08bff', '#ff8a3d', '#ff6bd6', '#7a5cff'];
+  const sl = WHEEL.map((x, i) => { const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2;
+    return `<path d="M50 50 L${50 + 48 * Math.cos(a0)} ${50 + 48 * Math.sin(a0)} A48 48 0 0 1 ${50 + 48 * Math.cos(a1)} ${50 + 48 * Math.sin(a1)}Z" fill="${cols[i]}"/><g transform="translate(${50 + 32 * Math.cos(am)} ${50 + 32 * Math.sin(am)}) rotate(${(am * 180) / Math.PI + 90})"><text text-anchor="middle" y="2" class="wtx">${x.c || x.g}</text><text text-anchor="middle" y="10" class="wic">${x.c ? '🪙' : '💎'}</text></g>`; }).join('');
+  const c = modal(`<div class="wheelbox"><h2>${I.wheel} ${t('عجلة الحظ')}</h2><div class="wheel"><svg viewBox="0 0 100 100" data-wsvg><circle cx="50" cy="50" r="49.5" fill="#fff"/>${sl}<circle cx="50" cy="50" r="7" fill="#fff" stroke="#2a1f66" stroke-width="2"/></svg><i class="wptr"></i></div>
+    <div class="wbtns">${w.free ? `<button class="btn-gold" data-spin="free">${t('لفّة ببلاش')}</button>` : ''}${w.ad ? `<button class="btn-ad" data-spin="ad">${I.play}${t('لفّة بإعلان')}</button>` : ''}<button class="btn-ghost" data-spin="gems"><span class="gem"></span>${SPIN_GEMS} ${t('لفّة')}</button></div>
+    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
+  on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
+  let busy = false, rot = 0;
+  on($('.wbtns', c), 'click', async (e) => {
+    const b = e.target.closest('[data-spin]'); if (!b || busy) return; const how = b.dataset.spin;
+    if (how === 'ad' && !(await watchAd())) return;
+    const r = spin(how); if (!r) { toast(how === 'gems' ? t('الجواهر مش كفاية') : t('خلصت النهارده')); return; }
+    busy = true; sound('tap');
+    rot += 360 * 5 + (360 - (r.i + 0.5) * (360 / n)) - (rot % 360);
+    const svg = $('[data-wsvg]', c); svg.style.transform = `rotate(${rot}deg)`;
+    setTimeout(() => { busy = false; sound('win'); confetti(); toast(r.g ? t('+{c} جواهر', { c: r.g }) : t('+{c} عملة', { c: r.c })); topbar(); wheelModal(); $('[data-wsvg]').style.transition = 'none'; $('[data-wsvg]').style.transform = `rotate(${rot}deg)`; }, 4200);
+  });
+}
+// daily missions
+function missionsModal() {
+  const m = missions();
+  const c = modal(`<div class="misbox"><h2>${I.task} ${t('مهام النهارده')}</h2>${MISSIONS.map((x) => { const v = Math.min(x.n, m.c[x.id] || 0), got = m.got.includes(x.id);
+    return `<div class="mis ${got ? 'got' : ''}"><div><b>${t(x.name)}</b><i class="lv"><i style="width:${(v / x.n) * 100}%"></i></i><small>${v}/${x.n}</small></div>${got ? '<em>✓</em>' : `<button class="btn-gold sm" data-claim="${x.id}" ${v < x.n ? 'disabled' : ''}><span class="coin"></span>${x.c}</button>`}</div>`; }).join('')}
+    <div class="mis bonus"><div><b>${t('خلّص كل المهام')}</b><small>${m.got.length}/${MISSIONS.length}</small></div>${m.bonus ? '<em>✓</em>' : `<button class="btn-gold sm" data-claim="bonus" ${m.got.length < MISSIONS.length ? 'disabled' : ''}><span class="gem"></span>${MISSION_BONUS}</button>`}</div>
+    <p class="note">${t('المهام بتتجدد كل يوم')}</p><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
+  on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
+  on(c, 'click', (e) => { const b = e.target.closest('[data-claim]'); if (!b) return; const v = b.dataset.claim === 'bonus' ? claimBonus() : claimMission(b.dataset.claim); if (v) { sound('coin'); toast(b.dataset.claim === 'bonus' ? t('+{c} جواهر', { c: v }) : t('+{c} عملة', { c: v })); topbar(); missionsModal(); } });
+}
+// gift and entrance effects in the room
+function giftFx(side, id) {
+  const gf = GIFTS.find((x) => x.id === id); if (!gf) return;
+  if (side === 1) gotGift(gf);
+  const box = $('#room [data-gfx]'); if (!box) return;
+  const el = document.createElement('div'); el.className = 'gfly ' + (side === 0 ? 'to1' : 'to0') + (gf.g ? ' big' : '');
+  el.innerHTML = `<span>${gf.e}</span>`; box.appendChild(el); setTimeout(() => el.remove(), 2600);
+  const from = side === 0 ? (P.name || t('انت')) : RM.them.name, to = side === 0 ? RM.them.name : (P.name || t('انت'));
+  addChatLine(-1, t('{a} بعت {g} لـ{b}', { a: from, g: gf.e, b: to }));
+  sound(gf.g ? 'win' : 'coin'); if (gf.g) confetti();
+  renderRoom();
+}
+function entryFx(p) {
+  const box = $('#room [data-gfx]'); if (!box || !p) return;
+  const el = document.createElement('div'); el.className = 'entry en-' + (p.ent || 'x');
+  el.innerHTML = `${avHtml(p, 44)}<b>${esc(p.name)}</b><small>${t('دخل الأوضة')}</small>`; box.appendChild(el); setTimeout(() => el.remove(), 3200);
+}
 // hidden owner switch: tap the version 7 times -> Google test ads on this phone
 let verTaps = 0, verT = 0;
 // page actions
 on(document, 'click', async (e) => {
   const tg = e.target;
   const lb = tg.closest('[data-lang]'); if (lb) { setLang(lb.dataset.lang); const r = $('#room'); r.innerHTML = ''; delete r.dataset.built; sound('tap'); render(); return; }
+  if (tg.closest('[data-wheel]')) { sound('tap'); wheelModal(); return; }
+  if (tg.closest('[data-mis]')) { sound('tap'); missionsModal(); return; }
   if (tg.closest('[data-ver]')) { clearTimeout(verT); verT = setTimeout(() => { verTaps = 0; }, 1500); if (++verTaps >= 7) { verTaps = 0; setTestAds(!testAds()); toast(testAds() ? t('إعلانات التجربة اشتغلت على الموبايل ده') : t('رجعت الإعلانات الحقيقية')); render(); } return; }
   if (tg.closest('[data-daily] .btn-gold')) { const r = claimDaily(); if (r) { sound('coin'); toast(r.g ? t('+{c} عملة و{g} جواهر', { c: r.c, g: r.g }) : t('+{c} عملة', { c: r.c })); render(); } return; }
   const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; hostRoom(me()); render(); return; }
@@ -178,7 +253,7 @@ on(document, 'click', async (e) => {
   const tab = tg.closest('[data-stab]'); if (tab) { shopTab = tab.dataset.stab; sound('tap'); render(); return; }
   const it = tg.closest('[data-item]');
   if (it) {
-    const [kind, id] = it.dataset.item.split('|'), list = kind === 'av' ? AVATARS : kind === 'frame' ? FRAMES : THEMES, item = list.find((x) => x.id === id);
+    const [kind, id] = it.dataset.item.split('|'), list = { av: AVATARS, frame: FRAMES, theme: THEMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES }[kind], item = list.find((x) => x.id === id);
     if (!owned(kind, id)) {
       if (item.vip && !isVip()) { shopTab = 'vip'; render(); toast(t('ده للـ VIP')); return; }
       const cost = item.g ? t('{n} جوهرة', { n: item.g }) : item.c ? t('{n} عملة', { n: item.c }) : '';
@@ -186,7 +261,7 @@ on(document, 'click', async (e) => {
       const err = buy(kind, item); if (err) { toast(t(err)); return; }
       sound('coin');
     }
-    if (kind === 'av') P.av = id; else if (kind === 'frame') P.frame = id; else { P.theme = id; applyTheme(); }
+    if (kind === 'av') P.av = id; else if (kind === 'frame') P.frame = id; else if (kind === 'theme') { P.theme = id; applyTheme(); } else P[kind] = id;
     save(); render(); return;
   }
   const cp = tg.closest('[data-cpack]'); if (cp) { const p = COIN_PACKS[+cp.dataset.cpack]; if (!(await ask(t('تبدّل {g} جوهرة بـ {c} عملة؟', { g: p.g, c: p.c }), t('بدّل')))) return; const err = coinPack(p); if (err) toast(t(err)); else { sound('coin'); render(); } return; }
@@ -216,11 +291,13 @@ const ctx = {
   sound,
   toast,
   them: () => RM.them.name,
+  skin: (who) => (who === meIdx() ? P.dice : who === 1 - meIdx() ? RM.them.dice : '') || '',
   bubble: (who, text) => bubble(who === meIdx() ? 0 : 1, text),
   newEv: (s) => { if (!s.ev) return false; const k = s.gid + ':' + s.ev.id; if (ctx._ev === k) return false; ctx._ev = k; return true; },
 };
 function bubble(side, text) {
   const seat = $(`#room .seat[data-s="${side}"] .bub`); if (!seat) return;
+  seat.className = 'bub bb-' + ((side === 0 ? P.bubble : RM.them.bubble) || 'x');
   seat.textContent = text; seat.classList.remove('on'); void seat.offsetWidth; seat.classList.add('on');
 }
 function roomShell() {
@@ -229,14 +306,15 @@ function roomShell() {
       <span class="net" data-net><i></i><i></i><i></i><i></i><small></small></span><button class="ic" data-music>${I.music}</button></div>
     <div class="seats"><div class="seat" data-s="0"></div><div class="vs" data-vs>VS</div><div class="seat" data-s="1"></div></div>
     <div class="stage"><div class="rstat" data-rs></div><div class="gview" data-gv></div><div class="lobby" data-lobby></div></div>
-    <div class="rbar"><button class="ic" data-mic>${I.micOff}</button><button class="ic" data-spk>${I.spk}</button><button class="ic chat-b" data-chat>${I.chat}<i data-unread></i></button><button class="ic" data-emo>${I.smile}</button></div>
+    <div class="rbar"><button class="ic" data-mic>${I.micOff}</button><button class="ic" data-spk>${I.spk}</button><button class="ic chat-b" data-chat>${I.chat}<i data-unread></i></button><button class="ic" data-emo>${I.smile}</button><button class="ic gift-b" data-gifts>${I.gift}</button></div>
     <div class="drawer" data-drawer><div class="dhead"><b>${t('الشات')}</b><button class="ic" data-dclose>${I.close}</button></div><div class="log" data-log></div>
       <div class="quick">${QUICK().map((q) => `<button data-qk>${esc(q)}</button>`).join('')}</div>
       <form class="cin" data-cform><input maxlength="140" placeholder="${t('اكتب رسالة…')}" data-cin><button class="btn-gold sm">${t('ابعت')}</button></form></div>
     <div class="emos" data-emos>${EMOJI.map((e) => `<button data-e>${e}</button>`).join('')}</div>
     <div class="msheet" data-msheet><b>${t('مزيكا للأوضة')}</b><small>${t('كل اللي في الأوضة هيسمعوها')}</small>${TUNES.map((x) => `<button data-tune="${x.id}">${I.music}${esc(t(x.name))}</button>`).join('')}
       <label class="btn-ghost">${I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-song></label><button class="btn-ghost danger" data-mstop>${I.stop}${t('وقّف المزيكا')}</button></div>
-    <div class="floats" data-floats></div>`;
+    <div class="gsheet" data-gsheet><b>${t('ابعت هدية')}</b><small>${t('الهدية بتزوّد جاذبية صاحبك')}</small><div class="glist">${GIFTS.map((g) => `<button data-gift="${g.id}"><span>${g.e}</span><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
+    <div class="floats" data-floats></div><div class="gfx" data-gfx></div>`;
   r.dataset.built = '1';
 }
 function seatHtml(p, side, score, micOn) {
@@ -310,7 +388,7 @@ async function exitRoom() {
 }
 function addChatLine(who, x) {
   const log = $('#room [data-log]'); if (!log) return;
-  const d = document.createElement('p'); d.className = who === -1 ? 'sys' : who === 0 ? 'mine' : 'theirs';
+  const d = document.createElement('p'); d.className = who === -1 ? 'sys' : (who === 0 ? 'mine bb-' + (P.bubble || 'x') : 'theirs bb-' + (RM.them.bubble || 'x'));
   d.innerHTML = who === -1 ? esc(x) : `<b>${esc(who === 0 ? P.name || t('انت') : RM.them.name)}</b>${esc(x)}`;
   log.appendChild(d); log.scrollTop = log.scrollHeight;
   if (who === 1) { bubble(1, x); sound('msg'); if (!chatOpen) { unread++; const u = $('#room [data-unread]'); if (u) u.textContent = unread; } }
@@ -335,14 +413,22 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-spk]')) { speaker(!AUDIO.spk); return; }
   if (tg.closest('[data-chat]')) { chatOpen = !chatOpen; $('[data-drawer]', r).classList.toggle('on', chatOpen); unread = 0; $('[data-unread]', r).textContent = ''; $('[data-emos]', r).classList.remove('on'); return; }
   if (tg.closest('[data-dclose]')) { chatOpen = false; $('[data-drawer]', r).classList.remove('on'); return; }
-  if (tg.closest("[data-qk]")) { chat(tg.closest("[data-qk]").textContent); bubble(0, tg.closest("[data-qk]").textContent); return; }
+  if (tg.closest("[data-qk]")) { track('chat'); chat(tg.closest("[data-qk]").textContent); bubble(0, tg.closest("[data-qk]").textContent); return; }
+  if (tg.closest('[data-gifts]')) { $('[data-gsheet]', r).classList.toggle('on'); $('[data-emos]', r).classList.remove('on'); $('[data-msheet]', r).classList.remove('on'); return; }
+  const gb = tg.closest('[data-gift]');
+  if (gb) {
+    const gf = GIFTS.find((x) => x.id === gb.dataset.gift); if (!gf) return;
+    if (!RM.bot && !(RM.st === 'lobby' || RM.st === 'game')) { toast(t('استنى صاحبك يدخل الأوضة')); return; }
+    const err = payGift(gf); if (err) { toast(t(err)); return; }
+    gift(gf.id); $('[data-gsheet]', r).classList.remove('on'); return;
+  }
   if (tg.closest('[data-emo]')) { $('[data-emos]', r).classList.toggle('on'); $('[data-msheet]', r).classList.remove('on'); return; }
   if (tg.closest('[data-e]')) { react(tg.closest('[data-e]').textContent); $('[data-emos]', r).classList.remove('on'); return; }
   if (tg.closest('[data-music]')) { $('[data-msheet]', r).classList.toggle('on'); $('[data-emos]', r).classList.remove('on'); return; }
   const tn = tg.closest('[data-tune]'); if (tn) { tune(tn.dataset.tune); $('[data-msheet]', r).classList.remove('on'); return; }
   if (tg.closest('[data-mstop]')) { musicStop(); $('[data-msheet]', r).classList.remove('on'); return; }
 });
-on(document, 'submit', (e) => { if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim()) { chat(i.value); bubble(0, i.value.trim()); } i.value = ''; } });
+on(document, 'submit', (e) => { if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim()) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
 on(document, 'change', (e) => { if (e.target.matches('[data-song]')) { song(e.target.files[0]); $('#room [data-msheet]').classList.remove('on'); } });
 
 RM.ui = {
@@ -350,6 +436,8 @@ RM.ui = {
   render: () => render(),
   toast,
   chat: addChatLine,
+  gift: giftFx,
+  enter: (p) => { metPlayer(p); entryFx(p); },
   react: floatEmoji,
   sound,
   net,

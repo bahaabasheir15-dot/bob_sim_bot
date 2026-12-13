@@ -3,4 +3,6 @@ import anp from './anp.js';
 import xo from './xo.js';
 import quiz from './quiz.js';
 import secret from './secret.js';
-export const GAMES = [words, anp, quiz, secret, xo];
+import domino from './domino.js';
+import { ludo, ludo4 } from './ludo.js';
+export const GAMES = [ludo, ludo4, domino, words, anp, quiz, secret, xo];
