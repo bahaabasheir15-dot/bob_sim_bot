@@ -2,6 +2,7 @@
 // reaching home gives another roll, three sixes lose the turn. 12 seconds a step, then the game plays for you.
 // Two versions: 1 vs 1 (opposite corners), or the two players + two computer colours.
 import { t } from '../i18n.js';
+import { TOK_MARK } from '../art.js';
 import { ring, setRing } from './util.js';
 
 const STEP = 12000, ROLL_SHOW = 900, END = 56;
@@ -125,7 +126,7 @@ function make(id, four) {
       for (const c of s.cols) s.tok[c].forEach((p, i) => { const [x, y] = cell(c, p, i); const k = p < 0 || p >= END ? 'u' + c + i : x + ',' + y; (spots[k] = spots[k] || []).push([c, i, x, y]); });
       for (const k in spots) spots[k].forEach(([c, i, x, y], n, a) => { const off = a.length > 1 ? (n - (a.length - 1) / 2) * 0.32 : 0; out.push([c, i, x + off, y - (a.length > 1 ? 0.08 : 0)]); });
       const g = el.querySelector('[data-tk]');
-      if (!g._b) { g._b = 1; g.innerHTML = s.cols.map((c) => [0, 1, 2, 3].map((i) => `<g class="ltok" data-t="${c},${i}"><circle r=".42" class="lsh" cy=".1"/><circle r=".4" style="fill:${COLORS[c]}"/><circle r=".18" class="lcore"/></g>`).join('')).join(''); }
+      if (!g._b) { g._b = 1; g.innerHTML = s.cols.map((c) => [0, 1, 2, 3].map((i) => `<g class="ltok" data-t="${c},${i}"><circle r=".42" class="lsh" cy=".1"/><circle r=".4" style="fill:${COLORS[c]}"/>${(ctx.tok && TOK_MARK[ctx.tok(s.own[c])]) || '<circle r=".18" class="lcore"/>'}</g>`).join('')).join(''); }
       for (const [c, i, x, y] of out) { const tk = g.querySelector(`[data-t="${c},${i}"]`); tk.style.transform = `translate(${x}px,${y}px)`; tk.classList.toggle('can', s.turn === c && can.includes(i)); }
       const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]'), bb = BASE[s.turn];
       dw.style.left = ((bb[0] + 1.5) / 15) * 100 + '%'; dw.style.top = ((bb[1] + 1.5) / 15) * 100 + '%'; dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');

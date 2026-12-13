@@ -5,7 +5,7 @@
 import { ring, setRing, esc } from './util.js';
 import { t } from '../i18n.js';
 
-const W = 100, H = 160, GW0 = 35, GW1 = 65, GD = 9, R = 4.4, RB = 2.6, POST = 1.3, MAXPASS = 4;
+const W = 100, H = 160, GW0 = 35, GW1 = 65, GD = 9, R = 4.4, RB = 2.6, POST = 1.3, MAXPASS = 30; // passes in a row: practically no limit
 const VMAX = 4.2, FR_P = 0.972, FR_B = 0.979, E_W = 0.75, E_D = 0.9, STEPS = 720;
 const TURN = 15000, SETUP = 30000, GOALP = 2600, TARGET = 3, MAXTURNS = 80;
 export const TEAMS = [
@@ -140,7 +140,7 @@ function think(s, team) {
   }
   return best;
 }
-function nextTurn(s, api, team, keep) { if (!keep) { s.pass = 0; s.hold = null; } s.turn = team; s.st = 'aim'; s.dl = api.now() + TURN; s.nt++; }
+function nextTurn(s, api, team, keep) { if (!keep) { s.pass = 0; s.hold = null; } s.turn = team; s.st = 'aim'; s.dl = api.now() + TURN; if (!keep) s.nt++; }
 function start(s, api) {
   for (const w of [0, 1]) { const pk = s.pick[w]; if (!pk.team) pk.team = TEAMS[(w * 7 + 3) % TEAMS.length][0]; if (!pk.form) pk.form = 'a132'; }
   if (s.pick[0].team === s.pick[1].team) s.pick[1].team = TEAMS.find((x) => x[0] !== s.pick[0].team)[0];
@@ -250,7 +250,7 @@ function view(el, s, ctx) {
     const ev = s.ev;
     if (ev.k === 'goal') { ctx.sound(ev.team === me ? 'win' : 'bad'); const g = el.querySelector('[data-goal]'); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
     if (ev.k === 'late' && ev.team === me) ctx.toast(t('الوقت خلص.. الدور راح'));
-    if (ev.k === 'pass') { ctx.sound('good'); flash(el, ev.team === me ? t('باصة حلوة! الكورة مع زميلك') : t('{p} عمل باصة', { p: esc(other) })); }
+    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! الكورة مع زميلك.. شوط تاني') : t('{p} عمل تمريرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
   }
 }
 function place(el, pos) {

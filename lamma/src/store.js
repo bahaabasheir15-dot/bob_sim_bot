@@ -1,0 +1,131 @@
+// The store hub: a shelf of categories (like a real shop), each with filters, try-before-you-buy previews,
+// the purchase history, pretty IDs and pinning a majlis to the top.
+import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CARDS, HANGS, STICKERS, RIDES, FRAMES, DICE, BUBBLES, ENTRIES,
+  ID_TIERS, idTier, idPrice, idList, buyId, myId } from './econ.js';
+import { scene, cover, hang, TOK_MARK } from './art.js';
+import { idFree, claimId } from './social.js';
+import { t } from './i18n.js';
+import { esc } from './games/util.js';
+
+let U = null; // helpers from the app shell
+export function storeInit(u) { U = u; }
+export const SH = { cat: '', filt: 'all', bgTier: 'b', idTab: 'sug', idSeed: Date.now() % 9973, idQ: '' };
+
+const SHELF = [
+  ['dice', '🎲', 'الزهر'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الشات'],
+  ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['hang', '🏮', 'المعلقات'],
+  ['bg', '🎨', 'ثيم الأوضة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
+  ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
+  ['deco', '💫', 'زينة وخلفيات'], ['hist', '🧾', 'السجل'],
+];
+const FILTERS = [['all', 'الكل'], ['gems', 'الماس'], ['ev', 'الأحداث'], ['lux', 'الفاخر'], ['rec', 'الموصى به']];
+const priceTag = (it, kind) => {
+  if (owned(kind, it.id)) { const e = expiresIn(kind, it.id); return (P[kind] === it.id ? `<em class="cur">${t('مستخدم')}</em>` : `<em>${t('استخدم')}</em>`) + (e ? `<i class="exp">${t('{n} يوم', { n: e })}</i>` : ''); }
+  if (it.ev) return `<em class="evp">${t('من الأحداث')}</em>`;
+  if (it.vip) return '<em class="vipp">VIP</em>';
+  return it.g ? `<em><span class="gem"></span>${it.g}</em>` : it.c ? `<em><span class="coin"></span>${U.fmt(it.c)}</em>` : `<em>${t('مجاني')}</em>`;
+};
+// how one item looks on a shelf card
+export function look(kind, it, big) {
+  const id0 = it.id;
+  if (kind === 'bg') return `<span class="pv-bg">${scene(id0)}${it.r ? '<i class="crownb">👑</i>' : ''}</span>`;
+  if (kind === 'card') return `<span class="pv-card">${cover(id0) || '<span class="cv-plain"></span>'}<span class="pv-av">${U.avHtml({ ...me(), deco: '', vip: false }, big ? 46 : 30)}</span></span>`;
+  if (kind === 'hang') return `<span class="pv-hang">${hang(id0) || `<small>${t('بدون')}</small>`}</span>`;
+  if (kind === 'tok') return `<svg class="pv-tok" viewBox="-1.5 -.6 3 1.2">${['#ff5a6e', '#4ee07a', '#ffc83d'].map((c, i) => `<g transform="translate(${i - 1} 0)"><circle r=".42" cy=".08" fill="rgba(0,0,0,.3)"/><circle r=".4" fill="${c}" stroke="#fff" stroke-width=".08"/>${TOK_MARK[id0] || '<circle r=".18" fill="rgba(255,255,255,.55)"/>'}</g>`).join('')}</svg>`;
+  if (kind === 'stk') return `<span class="pv-stk">${it.e.slice(0, 4).map((e, i) => `<i style="animation-delay:${i * 0.2}s">${e}</i>`).join('')}</span>`;
+  if (kind === 'ride') return `<span class="pv-ride">${it.e ? `<i>${it.e}</i>` : `<small>${t('بدون')}</small>`}</span>`;
+  if (kind === 'ent') return `<span class="pv-ent"><span class="entry mini en-${id0 || 'x'}">${U.avHtml({ ...me(), deco: '', vip: false }, 22)}<b>${esc(P.name || t('لاعب'))}</b></span></span>`;
+  if (kind === 'frame') return U.avHtml({ ...me(), deco: '', vip: false, frame: id0 }, big ? 80 : 54);
+  if (kind === 'dice') return `<span class="dice mini sk-${id0}">${U.pips(5)}</span>`;
+  if (kind === 'bubble') return `<span class="bubp bb-${id0}">${t('أهلا!')}</span>`;
+  return '';
+}
+function pass(it) {
+  const f = SH.filt;
+  if (f === 'gems') return !!it.g; if (f === 'ev') return !!it.ev; if (f === 'lux') return !!(it.lux || it.vip || it.r || (it.g || 0) >= 80); if (f === 'rec') return !!(it.pop || it.n);
+  return true;
+}
+function shelf(kind) {
+  let list = CATS[kind] || [];
+  if (kind === 'bg') list = list.filter((x) => (SH.bgTier === 'r' ? x.r : !x.r));
+  list = list.filter(pass);
+  const filt = kind === 'bg' ? `<div class="seg2"><button data-bgt="b" class="${SH.bgTier === 'b' ? 'on' : ''}">${t('الثيم الأساسي')}</button><button data-bgt="r" class="${SH.bgTier === 'r' ? 'on' : ''}">👑 ${t('ثيم رويال')}</button></div>` : '';
+  const chips = `<div class="chips">${FILTERS.map(([k, n]) => `<button data-sfl="${k}" class="${SH.filt === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+  const wide = kind === 'bg' ? 'tall' : kind === 'card' || kind === 'ent' || kind === 'hang' ? 'wide' : '';
+  return filt + chips + (list.length ? `<div class="shelf ${wide}">${list.map((it) => `<button class="sitem ${P[kind] === it.id && owned(kind, it.id) ? 'sel' : ''} ${it.n ? 'isnew' : ''}" data-sit="${kind}|${it.id}">
+      <b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${look(kind, it)}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`).join('')}</div>` : `<p class="note">${t('مفيش حاجة هنا دلوقتي')}</p>`)
+    + (kind === 'bg' ? `<p class="note">${t('الثيم بيبقى خلفية أوضتك ومجلسك.. واللي بيدخلوا بيشوفوه')}</p>` : kind === 'stk' ? `<p class="note">${t('الملصقات بتتبعت كبيرة ومتحركة في الشات')}</p>` : kind === 'ride' ? `<p class="note">${t('أول ما تدخل أي أوضة أو مجلس بتدخل بمركبتك')}</p>` : '');
+}
+// ------------------------------------------------ pretty IDs
+function idsBody() {
+  const tabs = [['sug', 'مقترح'], ['top', 'الأفضل'], ['epic', 'ملحمي'], ['rare', 'نادر'], ['common', 'شائع']];
+  let list = idList(SH.idSeed + 7 * tabs.findIndex(([k]) => k === SH.idTab));
+  if (SH.idTab !== 'sug') { const more = []; for (let k = 1; more.length < 12 && k < 40; k++) for (const v of idList(SH.idSeed + k * 13)) if (idTier(v) === SH.idTab && !more.includes(v)) more.push(v); list = more; }
+  return `<div class="idme"><span class="idav">${U.avHtml(me(), 52)}</span><b>ID: <span class="${P.vid ? 'idgold' : ''}">${esc(myId())}</span></b>${P.vid ? `<small>${t('الـ ID الأصلي')}: ${P.uid}</small>` : ''}</div>
+    <form class="srch" data-idq><input inputmode="numeric" maxlength="10" placeholder="${t('دوّر على الـ ID اللي نفسك فيه')}" data-idv value="${esc(SH.idQ)}"><button class="btn-gold sm">${t('دوّر')}</button></form>
+    <div class="chips">${tabs.map(([k, n]) => `<button data-idt="${k}" class="${SH.idTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>
+    <div class="ids">${list.map((v) => { const tr = idTier(v); return `<button class="idc id-${tr}" data-idb="${v}"><b><i>ID</i>${v}</b><em><span class="gem"></span>${U.fmt(idPrice(v))}</em></button>`; }).join('')}</div>
+    <button class="btn-ghost sm" data-idre>↻ ${t('أرقام تانية')}</button>
+    <p class="note">${t('الـ ID المميز بيظهر بدل رقمك وصحابك يقدروا يدوروا عليك بيه. الأسعار: شائع {a} · نادر {b} · ملحمي {c} · الأفضل {d} جوهرة', { a: ID_TIERS.common.g, b: ID_TIERS.rare.g, c: ID_TIERS.epic.g, d: ID_TIERS.top.g })}</p>`;
+}
+async function idBuy(v) {
+  v = String(v).replace(/\D/g, ''); if (v.length < 5 || v.length > 10 || v[0] === '0') { U.toast(t('الـ ID من 5 لـ 10 أرقام ومايبدأش بصفر')); return; }
+  if (v === P.vid) { U.toast(t('ده الـ ID بتاعك')); return; }
+  const tr = idTier(v), g = idPrice(v);
+  U.toast(t('بنشوف لو متاح…'));
+  const free = await idFree(v); if (!free) { U.toast(t('الـ ID ده محجوز.. جرّب غيره')); return; }
+  if (!(await U.ask(t('ID {v} ({k}) متاح! تشتريه بـ {g} جوهرة؟', { v, k: t(ID_TIERS[tr].name), g }), t('اشتري')))) return;
+  const err = buyId(v); if (err) { U.toast(t(err)); return; }
+  claimId(v); U.sound('win'); U.confetti(); U.toast(t('مبروك! الـ ID بتاعك بقى {v}', { v })); U.render();
+}
+// ------------------------------------------------ the page
+export function storePage() {
+  if (!SH.cat) return `<div class="hub">${SHELF.map(([k, e, n]) => `<button class="hubi" data-scat="${k}"><span class="hub-e">${e}</span><b>${t(n)}</b></button>`).join('')}</div>
+    <div class="row2"><button class="btn-ghost" data-stab="coins"><span class="coin"></span>${t('عملات')}</button><button class="btn-ghost" data-stab="gems"><span class="gem"></span>${t('جواهر')}</button><button class="btn-ghost" data-stab="vip">VIP 👑</button></div>`;
+  const nm = (SHELF.find(([k]) => k === SH.cat) || [])[2] || '';
+  const head = `<div class="shead"><button class="ic" data-scat="">${U.I.back}</button><b>${t(nm)}</b></div>`;
+  if (SH.cat === 'id') return head + idsBody();
+  if (SH.cat === 'pin') return head + U.pinPage();
+  if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لسه مشتريتش حاجة')}</p>`);
+  if (SH.cat === 'deco') return head + U.decoShop();
+  return head + shelf(SH.cat);
+}
+// a bigger preview before buying
+async function itemOpen(kind, id0) {
+  const it = (CATS[kind] || []).find((x) => x.id === id0); if (!it) return;
+  const has = owned(kind, id0);
+  const pv = kind === 'bg' ? `<div class="bigpv bg">${scene(id0)}${hang(P.hang)}<div class="bgseats">${[...Array(10)].map(() => '<i></i>').join('')}</div></div>`
+    : kind === 'card' ? `<div class="bigpv">${U.profileCard({ ...me(), card: id0 }, false)}</div>`
+      : kind === 'hang' ? `<div class="bigpv bg">${scene(P.bg)}${hang(id0)}</div>`
+        : kind === 'ride' ? `<div class="bigpv ridepv">${scene(P.bg)}<div class="ridein"><i>${it.e || ''}</i><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div></div>`
+          : kind === 'stk' ? `<div class="bigpv stkpv">${it.e.map((e, i) => `<i style="animation-delay:${i * 0.15}s">${e}</i>`).join('')}</div>`
+            : `<div class="bigpv sm">${look(kind, it, true)}</div>`;
+  const cost = it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${it.g}` : it.c ? `<span class="coin"></span>${U.fmt(it.c)}` : '';
+  const c = U.modal(`<div class="ocv"><h2>${t(it.name)}</h2>${pv}
+    ${has ? (P[kind] === id0 ? `<button class="btn-ghost" data-iun>${t('شيله')}</button>` : `<button class="btn-gold" data-iuse>${t('استخدم')}</button>`) : it.ev ? `<p class="note">${t('بيتاخد من الأحداث وتسجيل الدخول')}</p>` : `<button class="btn-gold" data-ibuy>${t('اشتري')} · ${cost}</button>`}
+    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
+  const q = (s) => c.querySelector(s);
+  q('[data-mclose]').onclick = U.closeModal;
+  const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('اتلبست ✓')); };
+  if (q('[data-iuse]')) q('[data-iuse]').onclick = use;
+  if (q('[data-iun]')) q('[data-iun]').onclick = () => { wear(kind, ''); U.closeModal(); U.render(); };
+  if (q('[data-ibuy]')) q('[data-ibuy]').onclick = () => {
+    if (it.vip && !isVip()) { U.closeModal(); U.goShop('vip'); U.toast(t('ده للـ VIP')); return; }
+    const err = buy(kind, it); if (err) { U.toast(t(err)); return; }
+    U.sound('coin'); U.confetti(); use();
+  };
+}
+export function storeClick(tg) {
+  const sc = tg.closest('[data-scat]'); if (sc) { SH.cat = sc.dataset.scat; SH.filt = 'all'; U.sound('tap'); U.render(); U.top(); return true; }
+  const fl = tg.closest('[data-sfl]'); if (fl) { SH.filt = fl.dataset.sfl; U.render(); return true; }
+  const bt = tg.closest('[data-bgt]'); if (bt) { SH.bgTier = bt.dataset.bgt; U.render(); return true; }
+  const si = tg.closest('[data-sit]'); if (si) { const [k, id0] = si.dataset.sit.split('|'); U.sound('tap'); itemOpen(k, id0); return true; }
+  const it2 = tg.closest('[data-idt]'); if (it2) { SH.idTab = it2.dataset.idt; U.render(); return true; }
+  if (tg.closest('[data-idre]')) { SH.idSeed = (SH.idSeed * 7 + 13) % 9973; U.render(); return true; }
+  const ib = tg.closest('[data-idb]'); if (ib) { idBuy(ib.dataset.idb); return true; }
+  return false;
+}
+export function storeSubmit(f) {
+  if (!f.matches('[data-idq]')) return false;
+  const v = f.querySelector('[data-idv]').value.replace(/\D/g, ''); SH.idQ = v; if (v) idBuy(v); return true;
+}

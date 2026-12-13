@@ -19,7 +19,7 @@ const ICE = { iceServers: [
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
 ], sdpSemantics: 'unified-plan' };
-const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0, config: ICE, pingInterval: 4000 };
+export const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) || { debug: 0, config: ICE, pingInterval: 4000 };
 
 export const RM = {
   st: 'idle', // idle | wait (room made, nobody yet) | lobby (both in, picking a game) | game
@@ -141,7 +141,8 @@ function relayIn(d, from) {
 }
 const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
   dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0),
-  uid: String((p && p.uid) || '').replace(/\D/g, '').slice(0, 10), sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday) });
+  uid: String((p && p.uid) || '').replace(/\D/g, '').slice(0, 10), sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday),
+  ...Object.fromEntries(['bg', 'tok', 'card', 'hang', 'ride'].map((k) => [k, String((p && p[k]) || '').replace(/[^a-z0-9]/g, '').slice(0, 12)])), vid: String((p && p.vid) || '').replace(/\D/g, '').slice(0, 10) });
 const okPhoto = (x) => typeof x === 'string' && x.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 function onData(d) {
   if (!d || typeof d !== 'object') return;

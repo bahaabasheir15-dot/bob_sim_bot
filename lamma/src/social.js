@@ -14,7 +14,7 @@ let clients = [], timer = 0;
 const subs = new Map(); // topic -> Set of callbacks
 const fire = (k, ...a) => { if (SOC.ui && SOC.ui[k]) SOC.ui[k](...a); };
 const okUid = (u) => /^\d{6,10}$/.test(String(u || ''));
-export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.charm, deco: P.deco, frame: P.frame, vip: m.vip }; };
+export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.charm, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '' }; };
 
 function onMsg(topic, buf) {
   const txt = buf.toString(); let d = null;
@@ -22,12 +22,12 @@ function onMsg(topic, buf) {
   const set = subs.get(topic); if (set) for (const f of set) f(d, topic);
   for (const [k, fs] of subs) if (k.endsWith('/+') && topic.startsWith(k.slice(0, -1)) && topic.indexOf('/', k.length - 1) < 0) for (const f of fs) f(d, topic);
 }
-function sub(topic, f) {
+export function sub(topic, f) {
   if (!subs.has(topic)) { subs.set(topic, new Set()); for (const c of clients) if (c.connected) c.subscribe(topic, { qos: 0 }); }
   subs.get(topic).add(f);
   return () => { const s = subs.get(topic); if (!s) return; s.delete(f); if (!s.size) { subs.delete(topic); for (const c of clients) if (c.connected) try { c.unsubscribe(topic); } catch (e) { /* gone */ } } };
 }
-function pub(topic, obj, retain = true) {
+export function pub(topic, obj, retain = true) {
   const s = obj === null ? '' : JSON.stringify(obj);
   for (const c of clients) if (c.connected) try { c.publish(topic, s, { qos: 0, retain }); } catch (e) { /* next broker */ }
 }
@@ -56,6 +56,24 @@ export function publishMe(onlyOnline) {
   if (onlyOnline) return;
   pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', t });
   pub(T.lb(P.uid), { ...sm, t });
+  if (P.vid) pub(ROOT + 'id/' + P.vid, { uid: P.uid, t });
+}
+// is a pretty ID still free? (somebody active in the last 60 days owns it -> taken)
+export function idFree(v, ms = 2500) {
+  return new Promise((res) => {
+    let got = null; const off = sub(ROOT + 'id/' + v, (d) => { if (d && d.uid) got = d; });
+    const off2 = sub(T.card(v), (d) => { if (d && d.name) got = got || { uid: v, t: +d.t || Date.now() }; });
+    setTimeout(() => { off(); off2(); res(!got || got.uid === P.uid || Date.now() - (+got.t || 0) > 60 * 864e5); }, ms);
+  });
+}
+export function claimId(v) { pub(ROOT + 'id/' + v, { uid: P.uid, t: Date.now() }); publishMe(); }
+// a typed ID: a player's own ID, or a pretty ID someone bought
+export function resolveId(v, ms = 3000) {
+  return new Promise((res) => {
+    let done = false; const fin = (u) => { if (done) return; done = true; off(); res(u); };
+    const off = sub(ROOT + 'id/' + v, (d) => { if (d && okUid(d.uid)) fin(String(d.uid)); });
+    setTimeout(() => fin(v), ms);
+  });
 }
 
 // ------------------------------------------------ friends
@@ -78,7 +96,7 @@ function mailbox(d, topic) {
     SOC.invites = SOC.invites.filter((x) => x.uid !== from); SOC.invites.unshift({ ...who, code: String(d.code), t: d.t }); fire('invite', SOC.invites[0]);
   }
 }
-const clean = (x) => ({ uid: String(x.uid), name: String(x.name || '?').slice(0, 16), sex: x.sex === 'f' || x.sex === 'm' ? x.sex : '', lv: +x.lv || 1, deco: String(x.deco || '').slice(0, 12), frame: String(x.frame || '').slice(0, 20), vip: !!x.vip, age: +x.age || 0 });
+const clean = (x) => ({ uid: String(x.uid), name: String(x.name || '?').slice(0, 16), sex: x.sex === 'f' || x.sex === 'm' ? x.sex : '', lv: +x.lv || 1, deco: String(x.deco || '').slice(0, 12), frame: String(x.frame || '').slice(0, 20), vip: !!x.vip, age: +x.age || 0, vid: String(x.vid || '').replace(/\D/g, '').slice(0, 10) });
 function send(to, k, extra) { pub(T.mb(to, P.uid), { k, t: Date.now(), from: summary(), ...(extra || {}) }); }
 export const isFriend = (u) => P.friends.some((x) => x.uid === u);
 function addFriend(x) {
@@ -120,7 +138,7 @@ export const lastSeen = (u) => SOC.online[u] || 0;
 export function fetchCard(uid, ms = 5000) {
   return new Promise((res) => {
     if (!okUid(uid)) { res(null); return; }
-    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
+    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
   });
 }

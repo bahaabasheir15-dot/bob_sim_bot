@@ -9,6 +9,7 @@ export const AVATARS = [
 export const FRAMES = [
   { id: '', name: 'بدون', p: 0 }, { id: 'gold', name: 'دهبي', c: 500 }, { id: 'mint', name: 'نعناعي', c: 400 }, { id: 'neon', name: 'نيون', c: 900 },
   { id: 'fire', name: 'نار', c: 1500 }, { id: 'rainbow', name: 'قوس قزح', g: 60 }, { id: 'galaxy', name: 'مجرّة', g: 90 }, { id: 'diamond', name: 'ماسي', vip: true },
+  { id: 'month', name: 'إطار الشهر (30 يوم)', ev: 1 }, { id: 'chest', name: 'إطار الصندوق', ev: 1 },
 ];
 export const THEMES = [
   { id: 'gold', name: 'دهبي', p: 0, c3: ['#ffe48a', '#ffc83d', '#e8a419', '#3b2500'] },
@@ -30,6 +31,9 @@ export const BUBBLES = [
 export const ENTRIES = [
   { id: '', name: 'بدون', p: 0 }, { id: 'spark', name: 'شرار', c: 1500 }, { id: 'fire', name: 'نار', g: 50 },
   { id: 'star', name: 'نجوم', g: 80 }, { id: 'royal', name: 'ملكي', vip: true },
+  { id: 'butterfly', name: 'الفراشة', c: 2500, n: 1 }, { id: 'crystal', name: 'الكريستال الأزرق', g: 60, n: 1 }, { id: 'light', name: 'تيار النور', g: 70, pop: 1 },
+  { id: 'green', name: 'الخضرة', c: 2200 }, { id: 'rose', name: 'عهد الورد', g: 65, pop: 1 }, { id: 'fireworks', name: 'ألعاب نارية', g: 90, n: 1 },
+  { id: 'pearl', name: 'لؤلؤة', c: 3000 }, { id: 'ghost', name: 'شبح لطيف', c: 2600, n: 1 },
 ];
 // gifts sent in a room: they cost the sender and add "charm" to the one who gets them
 export const GIFTS = [
@@ -138,10 +142,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 function fresh() {
   return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', uid: '', friends: [], reqIn: [], reqOut: [], blocked: [], muted: [], dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
+    bg: '', tok: '', card: '', hang: '', stk: '', ride: '', vid: '', exp: {}, hist: [], inbox: [], ci: { m: '' }, follow: [], mjName: '', mjAnn: '', mjFlag: '🇪🇬',
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
-for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
+for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
 if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
 for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted']) if (!Array.isArray(P[k])) P[k] = [];
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } }
@@ -150,7 +155,7 @@ export const lvlProgress = () => { const l = level(), a = 120 * (l - 1) ** 2, b 
 export const totals = () => Object.values(P.stats).reduce((a, s) => { a.w += s.w || 0; a.n += (s.w || 0) + (s.l || 0) + (s.d || 0); return a; }, { w: 0, n: 0 });
 export const isVip = () => P.vip > Date.now();
 export const vipDays = () => Math.max(0, Math.ceil((P.vip - Date.now()) / 864e5));
-export const me = () => ({ name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo, uid: P.uid });
+export const me = () => ({ bg: P.bg, tok: P.tok, card: P.card, hang: P.hang, ride: P.ride, vid: P.vid, name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo, uid: P.uid });
 // the profile picture travels separately (it is a few KB)
 export const myPhoto = () => P.photo || '';
 
@@ -178,13 +183,147 @@ export function claimDaily() {
 }
 export function adsLeft() { if (P.ads.d !== today()) P.ads = { d: today(), n: 0 }; return AD_MAX - P.ads.n; }
 export function adWatched() { adsLeft(); P.ads.n++; track('ad'); save(); }
-export const owned = (kind, id) => P.owned[kind].includes(id);
+export const owned = (kind, id) => { const k = kind + '|' + id; if (P.exp[k] && P.exp[k] < Date.now()) return false; return (P.owned[kind] || []).includes(id); };
+export const expiresIn = (kind, id) => { const x = P.exp[kind + '|' + id]; return x ? Math.max(0, Math.ceil((x - Date.now()) / 864e5)) : 0; };
+function logBuy(kind, item, c, g) { P.hist.unshift({ k: kind, id: item.id, name: item.name || item.id, c: c || 0, g: g || 0, t: Date.now() }); P.hist = P.hist.slice(0, 60); }
 export function buy(kind, item) {
   if (owned(kind, item.id)) return 'عندك';
-  if (item.vip) return isVip() ? (P.owned[kind].push(item.id), save(), '') : 'للـ VIP بس';
+  if (item.vip) return isVip() ? ((P.owned[kind] = P.owned[kind] || ['']).push(item.id), save(), '') : 'للـ VIP بس';
   if (item.c && P.coins < item.c) return 'العملات مش كفاية';
   if (item.g && P.gems < item.g) return 'الجواهر مش كفاية';
-  P.coins -= item.c || 0; P.gems -= item.g || 0; P.owned[kind].push(item.id); save(); return '';
+  if (item.ev) return 'من الأحداث بس';
+  if (!P.owned[kind]) P.owned[kind] = [''];
+  P.coins -= item.c || 0; P.gems -= item.g || 0; P.owned[kind].push(item.id); logBuy(kind, item, item.c, item.g); save(); return '';
 }
 export function coinPack(pk) { if (P.gems < pk.g) return 'الجواهر مش كفاية'; P.gems -= pk.g; P.coins += pk.c; save(); return ''; }
 export function vipTrial() { if (P.vipTrial) return false; P.vipTrial = true; P.vip = Math.max(Date.now(), P.vip) + 864e5; save(); return true; }
+
+// ------------------------------------------------ more cosmetics (v1.6)
+// room themes: the background of your room and of your majlis (basic + royal)
+export const BGS = [
+  { id: '', name: 'الأساسي', p: 0 },
+  { id: 'sunset', name: 'غروب البحيرة', c: 2500, pop: 1 }, { id: 'peaks', name: 'قمم التلج', c: 2500 }, { id: 'camp', name: 'ليلة الشعلة', c: 3000, n: 1 },
+  { id: 'falls', name: 'شلال الجبل', c: 3000, pop: 1 }, { id: 'galaxy', name: 'المجرة السحرية', g: 60, n: 1 }, { id: 'sakura', name: 'شارع الربيع', g: 50, pop: 1 },
+  { id: 'mooncat', name: 'قطة القمر', g: 45, n: 1 }, { id: 'lagoon', name: 'بحيرة صافية', c: 2800 },
+  { id: 'neon', name: 'مدينة نيون', g: 90, r: 1, lux: 1 }, { id: 'palace', name: 'قلعة النافورة', g: 120, r: 1, lux: 1, pop: 1 }, { id: 'desert', name: 'فارس الشفق', g: 100, r: 1, lux: 1 },
+  { id: 'royal', name: 'عرش لمّة', vip: true, r: 1, lux: 1 },
+];
+// Ludo pieces
+export const TOKENS = [
+  { id: '', name: 'كلاسيك', p: 0 }, { id: 'star', name: 'نجمة', c: 1200 }, { id: 'heart', name: 'قلب', c: 1200, pop: 1 }, { id: 'crown', name: 'تاج', g: 40, lux: 1 },
+  { id: 'gem', name: 'ماسة', g: 50, n: 1 }, { id: 'flame', name: 'شعلة', g: 45, pop: 1 }, { id: 'ball', name: 'كورة', c: 1500, n: 1 }, { id: 'moon', name: 'هلال', c: 1500 },
+];
+// profile card covers (the banner at the top of your card)
+export const CARDS = [
+  { id: '', name: 'الكلاسيكي', p: 0 }, { id: 'match', name: 'ماتش كورة', c: 2000, n: 1 }, { id: 'blue', name: 'الظلال الزرقا', c: 1800 },
+  { id: 'luck', name: 'كل التوفيق', g: 30, pop: 1 }, { id: 'lemon', name: 'ليمون أخضر', c: 1600 }, { id: 'waves', name: 'راقصة المية', g: 40 },
+  { id: 'dragon', name: 'تنين السما', g: 90, lux: 1, n: 1 }, { id: 'dragonx', name: 'تنين السما (فاخر)', g: 160, lux: 1 }, { id: 'vip', name: 'دهب VIP', vip: true, lux: 1 },
+];
+// wall hangings: hang at the top of your room
+export const HANGS = [
+  { id: '', name: 'بدون', p: 0 }, { id: 'lanterns', name: 'فوانيس', c: 1800, pop: 1 }, { id: 'lights', name: 'لمبات ملونة', c: 1500, n: 1 },
+  { id: 'moon', name: 'هلال ونجوم', g: 35, pop: 1 }, { id: 'balloons', name: 'بلالين', c: 1400 }, { id: 'flowers', name: 'ورد معلّق', g: 40, n: 1 },
+  { id: 'flags', name: 'زينة رايات', c: 1200 }, { id: 'crystal', name: 'كريستال', g: 70, lux: 1 },
+];
+// sticker packs: big animated stickers in the chat
+export const STICKERS = [
+  { id: '', name: 'الأساسية', p: 0, e: ['😂', '👍', '❤️', '🔥', '😎', '🙏'] },
+  { id: 'cats', name: 'قطط', c: 900, pop: 1, e: ['😺', '😹', '😻', '🙀', '😿', '😼'] },
+  { id: 'party', name: 'حفلة', c: 1100, n: 1, e: ['🥳', '🎉', '🎊', '🪩', '🎂', '🍾'] },
+  { id: 'love', name: 'حب', g: 25, pop: 1, e: ['💘', '😍', '🥰', '💋', '💞', '🌹'] },
+  { id: 'food', name: 'أكل', c: 800, e: ['🍕', '🍔', '🍟', '🌯', '🍩', '🧋'] },
+  { id: 'wild', name: 'حيوانات', g: 30, n: 1, e: ['🦁', '🐸', '🐵', '🐼', '🦊', '🐧'] },
+  { id: 'royal', name: 'ملكية', g: 60, lux: 1, e: ['👑', '💎', '🏆', '🦅', '⚜️', '🗡️'] },
+];
+// royal vehicles: you arrive in it when you enter a room
+export const RIDES = [
+  { id: '', name: 'بدون', p: 0 }, { id: 'sport', name: 'عربية سبور', g: 80, e: '🏎️', pop: 1, lux: 1 }, { id: 'moto', name: 'موتوسيكل', c: 3500, e: '🏍️' },
+  { id: 'heli', name: 'هليكوبتر', g: 110, e: '🚁', lux: 1 }, { id: 'ufo', name: 'طبق طاير', g: 130, e: '🛸', n: 1, lux: 1 }, { id: 'rocket', name: 'صاروخ', g: 150, e: '🚀', lux: 1 },
+  { id: 'horse', name: 'حصان عربي', g: 90, e: '🐎', pop: 1, lux: 1 }, { id: 'camel', name: 'جمل', c: 4000, e: '🐫', n: 1 }, { id: 'yacht', name: 'يخت', g: 160, e: '🛥️', lux: 1 },
+];
+export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
+// stickers I can send = every pack I own
+export const myStickers = () => STICKERS.filter((x) => owned('stk', x.id)).flatMap((x) => x.e);
+export function wear(kind, id) { if (kind === 'av') P.av = id; else P[kind] = id; save(); }
+// expired limited items are taken off
+for (const k of Object.keys(P.exp || {})) if (P.exp[k] < Date.now()) { const [kind, id] = k.split('|'); if (P[kind] === id) P[kind] = ''; }
+function giveLimited(kind, id, days) {
+  if (!P.owned[kind].includes(id)) P.owned[kind].push(id);
+  P.exp[kind + '|' + id] = Math.max(Date.now(), P.exp[kind + '|' + id] || 0) + days * 864e5;
+}
+
+// ------------------------------------------------ inbox: system / activity messages (kept on this phone)
+export function addMsg(k, title, text, gift) {
+  P.inbox.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), k, title, text, gift: gift || null, got: 0, read: 0, t: Date.now() });
+  P.inbox = P.inbox.slice(0, 80); save();
+}
+export const unreadMsgs = (k) => P.inbox.filter((m) => !m.read && (!k || m.k === k)).length;
+export function readMsgs(k) { for (const m of P.inbox) if (m.k === k) m.read = 1; save(); }
+export function takeMsgGift(id) {
+  const m = P.inbox.find((x) => x.id === id); if (!m || !m.gift || m.got) return null;
+  m.got = 1; P.coins += m.gift.c || 0; P.gems += m.gift.g || 0; save(); return m.gift;
+}
+if (!P.inbox.length && P.name) addMsg('sys', 'أهلا بيك في لمّة 👋', 'خد هدية الترحيب، وجرّب المجلس والألعاب مع صحابك.', { c: 100 });
+
+// ------------------------------------------------ check-in calendar: 4 weeks of 7 days, chests by total days, a monthly frame
+export const CI_DAYS = [{ c: 150 }, { g: 2 }, { c: 200 }, { c: 250 }, { g: 5 }, { c: 300 }, { c: 500, g: 10 }];
+export const CI_WEEK = [1, 1.2, 1.5, 2];
+export const CI_CHESTS = [{ at: 2, c: 300 }, { at: 7, c: 800, g: 10 }, { at: 15, c: 1500, g: 25 }, { at: 25, g: 60 }];
+export const CI_MAKEUP = 3;
+const month = () => new Date().toISOString().slice(0, 7);
+export function ciState() {
+  if (P.ci.m !== month()) P.ci = { m: month(), n: 0, last: '', mk: 0, ch: [], fr: 0 };
+  const c = P.ci, dom = new Date().getUTCDate(), claimed = c.last === today(), missed = Math.max(0, dom - 1 - (c.n - (claimed ? 1 : 0)));
+  const daysLeft = Math.ceil((Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1) - Date.now()) / 1000);
+  return { ...c, claimed, missed, canMake: !claimed ? 0 : Math.min(missed, CI_MAKEUP - c.mk), week: Math.min(3, Math.floor((c.n - (claimed ? 1 : 0)) / 7)), slot: (c.n - (claimed ? 1 : 0)) % 7, left: daysLeft };
+}
+const ciGift = (n) => { const d = CI_DAYS[n % 7], w = CI_WEEK[Math.min(3, Math.floor(n / 7))], k = isVip() ? 2 : 1; return { c: Math.round((d.c || 0) * w) * k, g: Math.round((d.g || 0) * w) * k }; };
+export const ciPreview = (n) => ciGift(n);
+function ciTake(makeup) {
+  const st = ciState(); if (P.ci.n >= 28) return null;
+  const r = ciGift(P.ci.n); P.coins += r.c; P.gems += r.g; P.ci.n++; if (makeup) P.ci.mk++; else P.ci.last = today();
+  P.daily = { last: today(), streak: P.daily.last === yesterday() ? P.daily.streak + 1 : P.daily.last === today() ? P.daily.streak : 1 };
+  save(); return r;
+}
+export function ciClaim() { if (ciState().claimed) return null; return ciTake(false); }
+export function ciMakeup() { const st = ciState(); if (!st.canMake) return null; return ciTake(true); }
+export function ciChest(i) {
+  const ch = CI_CHESTS[i], st = ciState(); if (!ch || st.n < ch.at || P.ci.ch.includes(i)) return null;
+  P.ci.ch.push(i); P.coins += ch.c || 0; P.gems += ch.g || 0;
+  if (i === CI_CHESTS.length - 1) giveLimited('frame', 'chest', 30);
+  save(); return ch;
+}
+export function ciFrame() { const st = ciState(); if (st.fr || st.n < 1) return false; P.ci.fr = 1; giveLimited('frame', 'month', 30); addMsg('sys', 'إطار الشهر وصلك 🎁', 'إطار محدود لمدة 30 يوم.. البسه من المتجر أو من هنا.'); save(); return true; }
+export const ciReady = () => { const st = ciState(); return (st.claimed ? 0 : 1) + CI_CHESTS.filter((c, i) => st.n >= c.at && !P.ci.ch.includes(i)).length + (!st.fr && st.n >= 1 ? 1 : 0); };
+
+// ------------------------------------------------ unique (pretty) IDs bought with gems
+export const ID_TIERS = { top: { name: 'الأفضل', g: 2500 }, epic: { name: 'ملحمي', g: 1200 }, rare: { name: 'نادر', g: 600 }, common: { name: 'شائع', g: 250 } };
+export function idTier(v) {
+  v = String(v); const L = v.length, uniq = new Set(v).size;
+  const seq = '0123456789', rseq = '9876543210';
+  if (L <= 6 && (uniq <= 2 || seq.includes(v) || rseq.includes(v))) return 'top';
+  if (L <= 6 || uniq <= 2 || /(\d)\1{4,}/.test(v)) return 'epic';
+  if (/(\d)\1{2,}/.test(v) || v === v.split('').reverse().join('') || /^(\d\d)\1+/.test(v) || /^(\d{3,4})\1/.test(v)) return 'rare';
+  return 'common';
+}
+export const idPrice = (v) => ID_TIERS[idTier(v)].g;
+// a fresh list of nice numbers (changes each refresh)
+export function idList(seed) {
+  let x = (seed * 9301 + 49297) % 233280; const rnd = () => (x = (x * 9301 + 49297) % 233280) / 233280;
+  const d = () => String(Math.floor(rnd() * 9) + 1), out = new Set();
+  const make = [
+    () => { const a = d(), b = d(); return a + a + a + b + b + b; }, () => { const a = d(), b = d(); return (a + b).repeat(3); },
+    () => { const a = d(); return a.repeat(6); }, () => { const s0 = Math.floor(rnd() * 4) + 1; return '123456789'.slice(s0 - 1, s0 + 5); },
+    () => { const a = d(), b = d(); return a.repeat(4) + b.repeat(4); }, () => { const a = d(), b = d(), c = d(); return a + b + c + c + b + a; },
+    () => { const a = d(), b = d(); return a + '0000' + b + b + b; }, () => { const a = d() + d() + d() + d(); return a + a; },
+    () => { const a = d(); return a + a + d() + d() + d() + a + a + a; }, () => { const a = d(), b = d(); return a + b + b + b + b + b + b + a; },
+    () => { const a = d(); return d() + a.repeat(5) + d() + d(); }, () => { const a = d() + d(); return a + '0' + a + '0' + d(); },
+  ];
+  while (out.size < 24) out.add(make[Math.floor(rnd() * make.length)]());
+  return [...out].filter((v) => v !== P.uid && v !== P.vid);
+}
+export function buyId(v) {
+  const g = idPrice(v); if (P.gems < g) return 'الجواهر مش كفاية';
+  P.gems -= g; P.vid = String(v); logBuy('id', { id: v, name: 'ID ' + v }, 0, g); save(); return '';
+}
+export const myId = () => P.vid || P.uid;
