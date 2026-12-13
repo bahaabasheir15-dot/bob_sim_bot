@@ -4,7 +4,7 @@ import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoo
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial } from './econ.js';
-import { showRewarded } from './ads.js';
+import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -151,7 +151,7 @@ function setPage() {
   return `<div class="sets"><label class="sw"><span>المؤثرات الصوتية</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl"><span>صوت الأوضة (الكلام والمزيكا)</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
     <div class="about"><b>لَمّة</b><small>ألعاب جماعية بالعربي: حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.</small>
-    <small>اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.</small><small>نسخة 1.0</small></div></div>`;
+    <small>اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.</small><small data-ver>نسخة 1.1${testAds() ? ' · إعلانات تجربة' : ''}</small></div></div>`;
 }
 function render() {
   if (roomShown()) { renderRoom(); return; }
@@ -161,9 +161,12 @@ function render() {
   $$('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.go === page));
 }
 
+// hidden owner switch: tap the version 7 times -> Google test ads on this phone
+let verTaps = 0, verT = 0;
 // page actions
 on(document, 'click', async (e) => {
   const t = e.target;
+  if (t.closest('[data-ver]')) { clearTimeout(verT); verT = setTimeout(() => { verTaps = 0; }, 1500); if (++verTaps >= 7) { verTaps = 0; setTestAds(!testAds()); toast(testAds() ? 'إعلانات التجربة اشتغلت على الموبايل ده' : 'رجعت الإعلانات الحقيقية'); render(); } return; }
   if (t.closest('[data-daily] .btn-gold')) { const r = claimDaily(); if (r) { sound('coin'); toast('+' + r.c + ' عملة' + (r.g ? ' و' + r.g + ' جواهر' : '')); render(); } return; }
   const host = t.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; hostRoom(me()); render(); return; }
   const bot = t.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }

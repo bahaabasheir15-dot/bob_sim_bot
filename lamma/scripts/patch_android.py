@@ -6,7 +6,7 @@ root = sys.argv[1] if len(sys.argv) > 1 else 'android'
 app = os.path.join(root, 'app', 'src', 'main')
 here = os.path.dirname(os.path.abspath(__file__))
 # AdMob app id: Google's public TEST id until the owner creates an AdMob account (then put the real one here)
-ADMOB_APP_ID = os.environ.get('ADMOB_APP_ID', 'ca-app-pub-3940256099942544~3347511713')
+ADMOB_APP_ID = os.environ.get('ADMOB_APP_ID', 'ca-app-pub-3490411768228502~5673426552')
 
 man = os.path.join(app, 'AndroidManifest.xml')
 s = open(man, encoding='utf-8').read()
