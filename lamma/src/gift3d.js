@@ -8,17 +8,19 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+// the project's visual reference: themes, materials, lighting and the asset registry
+import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
 
 // how strong each gift's show is (keyed by the gift id of econ.js GIFTS)
 export const GIFT_CATALOG = {
-  rose: { tier: 'common', glow: 0xf43f5e, duration: 3200, shake: 0.02 },
-  tea: { tier: 'common', glow: 0x7cc8ff, duration: 3200, shake: 0.04 },
-  heart: { tier: 'common', glow: 0xff2a55, duration: 3200, shake: 0.03 },
-  cake: { tier: 'epic', glow: 0xb07bff, duration: 3800, shake: 0.06 },
-  crown: { tier: 'epic', glow: 0xf59e0b, duration: 3800, shake: 0.06 },
-  car: { tier: 'epic', glow: 0x38bdf8, duration: 3800, shake: 0.08 },
-  ring: { tier: 'epic', glow: 0xfde68a, duration: 3800, shake: 0.06 },
-  rocket: { tier: 'mythic', glow: 0x0ea5e9, duration: 5200, shake: 0.14 },
+  rose: { tier: 'common', glow: 0xf43f5e, duration: 3200, shake: 0.02, theme: 'royal_gold_purple' },
+  tea: { tier: 'common', glow: 0x7cc8ff, duration: 3200, shake: 0.04, theme: 'celestial_sapphire' },
+  heart: { tier: 'common', glow: 0xff2a55, duration: 3200, shake: 0.03, theme: 'royal_gold_purple' },
+  cake: { tier: 'epic', glow: 0xb07bff, duration: 3800, shake: 0.06, theme: 'royal_gold_purple' },
+  crown: { tier: 'epic', glow: 0xf59e0b, duration: 3800, shake: 0.06, theme: 'royal_gold_purple' },
+  car: { tier: 'epic', glow: 0x38bdf8, duration: 3800, shake: 0.08, theme: 'celestial_sapphire' },
+  ring: { tier: 'epic', glow: 0xfde68a, duration: 3800, shake: 0.06, theme: 'imperial_emerald' },
+  rocket: { tier: 'mythic', glow: 0x0ea5e9, duration: 5200, shake: 0.14, theme: 'celestial_sapphire' },
 };
 
 // ------------------------------------------------------------------ textures drawn once in code
@@ -37,8 +39,11 @@ function textures() {
 }
 
 // ------------------------------------------------------------------ materials
-const gold = () => new THREE.MeshPhysicalMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.16, clearcoat: 0.6, clearcoatRoughness: 0.1, emissive: 0x4a2a00, emissiveIntensity: 0.35, envMapIntensity: 1.6 });
-const gem = (color, glow = 0.45) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.15, roughness: 0.04, clearcoat: 1, flatShading: true, emissive: color, emissiveIntensity: glow, envMapIntensity: 2.6, iridescence: 0.35, specularIntensity: 1 });
+let TH = LUXURY_THEMES.royal_gold_purple; // theme of the model being built
+// polished gold: the engine's metal material, always gold, with a little inner warmth so bloom catches it
+const gold = () => { const m = createMetalMaterial(TH, '#ffc94a'); m.emissive = new THREE.Color(0x4a2a00); m.emissiveIntensity = 0.3; m.envMapIntensity = 1.5; return m; };
+// cut gem: the engine's gem material (glowing, light passes through), with flat facets
+const gem = (color, glow = 0.5) => { const m = createGemMaterial(color); m.flatShading = true; m.emissiveIntensity = glow; m.envMapIntensity = 2.2; return m; };
 const hot = (hex, k) => { const c = new THREE.Color(hex); return c.multiplyScalar(k); }; // HDR colour: brighter than white, so bloom catches it
 const glowMat = (hex, k = 2.5, extra = {}) => new THREE.MeshBasicMaterial({ color: hot(hex, k), toneMapped: false, ...extra });
 // faceted crystal: a normal map of random cut facets drawn in code, so flat faces sparkle like cut glass
@@ -51,12 +56,12 @@ function facetMap() {
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * (N + 1) + x; tri(P[i], P[i + 1], P[i + N + 2]); tri(P[i], P[i + N + 2], P[i + N + 1]); }
   FACETS = new THREE.CanvasTexture(c); FACETS.wrapS = FACETS.wrapT = THREE.RepeatWrapping; return FACETS;
 }
-const crystal = (color, glow) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.25, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, normalMap: facetMap(), normalScale: new THREE.Vector2(1.2, 1.2), emissive: color, emissiveIntensity: glow, envMapIntensity: 3, iridescence: 0.6, iridescenceIOR: 1.6, specularIntensity: 1 });
+const crystal = (color, glow, map = null) => new THREE.MeshPhysicalMaterial({ color, map, metalness: 0.25, roughness: 0.03, clearcoat: 1, clearcoatRoughness: 0.02, normalMap: facetMap(), normalScale: new THREE.Vector2(1.2, 1.2), emissive: color, emissiveIntensity: glow, envMapIntensity: 3, iridescence: 0.6, iridescenceIOR: 1.6, specularIntensity: 1 });
 // brilliant-cut diamond (faceted lathe)
 const diamondGeo = (s) => new THREE.LatheGeometry([[0.001, -0.62], [0.5, 0], [0.56, 0.06], [0.4, 0.26], [0.001, 0.26]].map(([x, y]) => new THREE.Vector2(x * s, y * s)), 8);
 
 // ------------------------------------------------------------------ the gift models (each about 1 unit in radius)
-function buildGiftMesh(id) {
+function giftModel(id) {
   const root = new THREE.Group(); root.userData.tick = null;
   if (id === 'rose') { // crystal rose: layered ruby petals on a gold stem, in a gold ring
     const petal = new THREE.SphereGeometry(0.5, 20, 14, 0, Math.PI * 0.85, 0, Math.PI * 0.55);
@@ -80,10 +85,10 @@ function buildGiftMesh(id) {
     return root;
   }
   if (id === 'cake') { // crystal gift box with gold ribbons: the lid pops and fireworks fly out
-    const box = new THREE.Mesh(new RoundedBoxGeometry(1.3, 1.1, 1.3, 3, 0.06), crystal(0x7a4fe0, 0.3)); box.position.y = -0.25;
+    const orn = createOrnamentTexture(TH, 'diamonds'); const box = new THREE.Mesh(new RoundedBoxGeometry(1.3, 1.1, 1.3, 3, 0.06), crystal(0xffffff, 0.15, orn)); box.position.y = -0.25;
     const rib = gold(); const r1 = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.12, 0.2), rib), r2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.12, 1.34), rib); r1.position.y = r2.position.y = -0.25;
     const lid = new THREE.Group(); lid.position.y = 0.38;
-    const lb = new THREE.Mesh(new RoundedBoxGeometry(1.45, 0.3, 1.45, 3, 0.05), crystal(0x7a4fe0, 0.3)); const l1 = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.32, 0.2), rib), l2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 1.48), rib);
+    const lb = new THREE.Mesh(new RoundedBoxGeometry(1.45, 0.3, 1.45, 3, 0.05), crystal(0xffffff, 0.15, orn)); const l1 = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.32, 0.2), rib), l2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 1.48), rib);
     const bowG = new THREE.TorusGeometry(0.22, 0.07, 12, 32); const b1 = new THREE.Mesh(bowG, rib), b2 = new THREE.Mesh(bowG, rib); b1.position.set(-0.2, 0.3, 0); b2.position.set(0.2, 0.3, 0); b1.rotation.y = b2.rotation.y = Math.PI / 2; b1.rotation.z = 0.5; b2.rotation.z = -0.5;
     const knot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), rib); knot.position.y = 0.22; lid.add(lb, l1, l2, b1, b2, knot);
     const inner = new THREE.PointLight(0xd0a0ff, 0, 6); inner.position.y = 0.2;
@@ -152,6 +157,14 @@ function buildGiftMesh(id) {
   root.userData.tick = (dt) => { ring1.rotation.x += dt * 3; ring2.rotation.z -= dt * 2.5; gal.rotation.y += dt * 0.8; core.rotation.y -= dt; };
   return root;
 }
+// every gift is registered in the engine's ASSET_BUILDERS as gift_<id> and built with buildLuxuryAsset
+for (const id of ['rose', 'tea', 'heart', 'cake', 'crown', 'car', 'ring', 'rocket']) registerAsset('gift_' + id, (theme) => { TH = theme; return giftModel(id); });
+function buildGiftMesh(id) {
+  const theme = LUXURY_THEMES[(GIFT_CATALOG[id] || {}).theme] || LUXURY_THEMES.royal_gold_purple;
+  const m = buildLuxuryAsset('gift_' + id, theme);
+  m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return m;
+}
 // ------------------------------------------------------------------ particle helpers
 function pointsMat(color, size) { return new THREE.PointsMaterial({ color: hot(color, 1.6), size, map: textures().dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, vertexColors: false }); }
 function burstPoints(n, cols, size) { // fireworks out of the box
@@ -181,18 +194,18 @@ function galaxyPoints(n) {
 }
 
 // ------------------------------------------------------------------ the stage (podium, light pad, beams, swirl, floating crystals)
-function buildStage() {
-  const T = textures(), st = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.35, 96), new THREE.MeshPhysicalMaterial({ color: 0x1a0e3c, metalness: 0.6, roughness: 0.3, clearcoat: 1, envMapIntensity: 0.12 })); floor.position.y = -1.95;
-  const rim0 = new THREE.Mesh(new THREE.TorusGeometry(3.62, 0.025, 8, 160), glowMat(0xb07bff, 2.2)); rim0.rotation.x = Math.PI / 2; rim0.position.y = -1.77;
-  const pod = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.22, 96), new THREE.MeshPhysicalMaterial({ color: 0x20124a, metalness: 0.7, roughness: 0.25, clearcoat: 1, envMapIntensity: 0.15 })); pod.position.y = -1.62;
+function buildStage(theme = LUXURY_THEMES.royal_gold_purple) {
+  TH = theme; const T = textures(), st = new THREE.Group();
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.8, 0.35, 96), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(theme.secondaryHex).multiplyScalar(0.55), metalness: 0.6, roughness: 0.3, clearcoat: 1, envMapIntensity: 0.12 })); floor.position.y = -1.95;
+  const rim0 = new THREE.Mesh(new THREE.TorusGeometry(3.62, 0.025, 8, 160), glowMat(theme.auraColor, 2.2)); rim0.rotation.x = Math.PI / 2; rim0.position.y = -1.77;
+  const pod = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.22, 96), new THREE.MeshPhysicalMaterial({ color: 0x20124a, metalness: 0.7, roughness: 0.25, clearcoat: 1, envMapIntensity: 0.15 })); pod.position.y = -1.62; pod.receiveShadow = true; floor.receiveShadow = true;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.045, 12, 160), gold()); rim.rotation.x = Math.PI / 2; rim.position.y = -1.5;
   const rimGlow = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.02, 8, 160), glowMat(0xffc85a, 3)); rimGlow.rotation.x = Math.PI / 2; rimGlow.position.y = -1.49;
   const pad = new THREE.Mesh(new THREE.CircleGeometry(1.8, 64), new THREE.MeshBasicMaterial({ map: T.pad, color: hot(0xffd28a, 0.9), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); pad.rotation.x = -Math.PI / 2; pad.position.y = -1.48;
   const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.7, 3.6, 64, 1, true), new THREE.MeshBasicMaterial({ map: T.beam, color: hot(0xffc870, 0.16), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false })); pillar.position.y = 0.3;
   st.add(floor, rim0, pod, rim, rimGlow, pad, pillar);
   for (const sx of [-1, 1]) { // purple spot beams from the corners
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 1.4, 7.5, 32, 1, true), new THREE.MeshBasicMaterial({ map: T.beam, color: hot(0xa070ff, 0.18), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 1.4, 7.5, 32, 1, true), new THREE.MeshBasicMaterial({ map: T.beam, color: hot(theme.auraColor, 0.18), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
     b.position.set(sx * 2.6, 1.8, -1.2); b.rotation.z = sx * 0.55; b.rotation.x = 0.15; st.add(b);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), glowMat(0xd0b0ff, 4)); lamp.position.set(sx * 2.4, -1.5, 1.4); st.add(lamp);
   }
@@ -215,18 +228,16 @@ function setup() {
   if (R) return R;
   const canvas = document.createElement('canvas'); canvas.className = 'g3d';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(); scene.background = textures().bg;
-  const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); scene.environmentIntensity = 0.55;
-  scene.add(new THREE.AmbientLight(0x8070c0, 0.35));
-  const key = new THREE.DirectionalLight(0xfff0dd, 2.4); key.position.set(2, 4, 5); scene.add(key);
-  const rimL = new THREE.DirectionalLight(0xa080ff, 2); rimL.position.set(-3, 2, -4); scene.add(rimL);
+  const lights = initLuxuryScene(renderer, scene, LUXURY_THEMES.royal_gold_purple); // tone mapping, soft shadows, environment, key + rim light
+  lights.keyLight.shadow.mapSize.set(1024, 1024); lights.keyLight.shadow.bias = -0.0005;
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
   const stage = buildStage(); scene.add(stage);
   const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.5, 0.85); composer.addPass(bloom); composer.addPass(new OutputPass());
   document.body.appendChild(canvas);
-  R = { renderer, scene, camera, composer, canvas, stage, bloom };
+  R = { renderer, scene, camera, composer, canvas, stage, bloom, lights };
   addEventListener('resize', fit); fit();
   return R;
 }
@@ -260,6 +271,8 @@ export class GiftStageController {
     const particles = new THREE.Points(pGeo, pointsMat(config.glow, config.tier === 'mythic' ? 0.16 : 0.12)); stageGroup.add(particles);
     const spotlight = new THREE.PointLight(config.glow, 9, 14); spotlight.position.set(0, 2.2, 2.5); stageGroup.add(spotlight);
     this.scene.add(stageGroup);
+    const th = LUXURY_THEMES[config.theme] || LUXURY_THEMES.royal_gold_purple;
+    if (R) { R.lights.keyLight.color.setHex(th.glowColor).lerp(new THREE.Color(0xffffff), 0.45); R.lights.rimLight.color.setHex(th.auraColor); R.bloom.strength = th.bloomStrength; }
     window.dispatchEvent(new CustomEvent('gift-show-start', { detail: { config, senderName, ...extra } }));
     this.activeShow = { config, stageGroup, holder, giftMesh, shockwave, particles, velocities, startTime: performance.now() };
   }
@@ -313,9 +326,8 @@ export function giftThumbs3D(ids, size = 128) {
   let r;
   try {
     const c = document.createElement('canvas'); r = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.setSize(size, size, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0);
-    const sc = new THREE.Scene(); const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    sc.add(new THREE.AmbientLight(0x8070c0, 0.8)); const k = new THREE.DirectionalLight(0xfff0dd, 2.6); k.position.set(2, 4, 5); sc.add(k);
+    r.setSize(size, size, false); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0);
+    const sc = new THREE.Scene(); const L = initLuxuryScene(r, sc, LUXURY_THEMES.royal_gold_purple); r.shadowMap.enabled = false; L.keyLight.color.lerp(new THREE.Color(0xffffff), 0.45);
     const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 0.6, 5.6); cam.lookAt(0, 0, 0);
     for (const id of ids) {
       const m = buildGiftMesh(id); m.rotation.y = -0.5; if (id === 'tea' && m.userData.tick) m.userData.tick(0.016, 2000, 1);
