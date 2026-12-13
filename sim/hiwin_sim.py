@@ -86,7 +86,7 @@ DEFAULTS = dict(
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
     use_x3=False, x3_n=120, x3_buf=0.2, x3_sl_pct=0.45, x3_tp_pct=3.0, x3_be_pct=0.3, x3_be_lock_pct=0.02, x3_risk_pct=0.25, x3_max_minlot_risk=2.0, x3_no_x1=False, sw_stale_h4=0, sw_stale_loss=0.0, sw_td_n=0, sw_td_profit=True,
-    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False, af_half_h=0.0, af_bal_d1=0.0, af_half_frac=0.5,
+    use_afade=False, af_start=1, af_end=7, af_last=16, af_close=20, af_max_d1=0.5, af_min_d1=0.1, af_sl=1.0, af_tp=0.5, af_risk_pct=0.25, af_buf=0.0, af_need_flat=False, af_skip_sc_sl=False, af_loss_stop=False, af_half_h=0.0, af_bal_d1=0.0, af_re_h=0.0, af_re_mult=0.5, af_half_frac=0.5,
     sc_day_max_sl=0, sc_part_atr=0.0, sc_part_frac=0.5,
     night_tp_pct=0.0,
     wk_keep_pct=0.0, wk_keep_mult=0.5,
@@ -439,6 +439,8 @@ class Sim:
             self.sc_stop_day = int(t) // 86400
         if x.tag == 'AF' and g < 0:
             self.af_loss_day = int(t) // 86400
+        if x.tag == 'AF' and why == 'sl' and not getattr(x, 'af_re', False):
+            self.af_re = [int(t) // 86400, 1 if x.buy else -1, t, False]   # track A 19
         if why == 'sl' and x.tag != 'H':
             for h in self.pos:
                 if h.tag == 'H' and h.parent == x.id:
@@ -2427,6 +2429,24 @@ class Sim:
         if P['af_bal_d1'] > 0 and abs((st[1] + st[2]) / 2 - self.d1c[j - 1]) > P['af_bal_d1'] * self.d1atr[j - 1]:
             return                              # track C 19: Asian range not centred on yesterday's close
         buf = P['af_buf'] * rng
+        re = getattr(self, 'af_re', None)
+        if P['af_re_h'] > 0 and re and re[0] == day and not re[3] and t - re[2] <= P['af_re_h'] * 3600 \
+                and not any(x.tag == 'AF' for x in self.pos):
+            d0 = re[1]
+            back = (d0 == -1 and ask < st[1]) or (d0 == 1 and bid > st[2])
+            if back:
+                re[3] = True
+                entry = ask if d0 == 1 else bid
+                sld = rng * P['af_sl']
+                tp = entry + d0 * max(rng * P['af_tp'], 0.1)
+                lot = self.equity(bid, ask) * P['af_risk_pct'] * P['af_re_mult'] / 100.0 / (sld * P['contract'])
+                if P['fixed_lot'] > 0:
+                    lot = P['fixed_lot']
+                lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+                xo = self.open_pos('AF', d0 == 1, lot, entry, round(entry - d0 * sld, 2), round(tp, 2), t, sld)
+                if xo is not None:
+                    xo.af_re = True
+                return
         d = -1 if bid >= st[1] + buf else 1 if bid <= st[2] - buf else 0
         if d == 0 or d in st[3] or any(x.tag == 'AF' for x in self.pos):
             return
