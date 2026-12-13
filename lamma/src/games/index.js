@@ -5,4 +5,5 @@ import quiz from './quiz.js';
 import secret from './secret.js';
 import domino from './domino.js';
 import { ludo, ludo4 } from './ludo.js';
-export const GAMES = [ludo, ludo4, domino, words, anp, quiz, secret, xo];
+import football from './football.js';
+export const GAMES = [football, ludo, ludo4, domino, words, anp, quiz, secret, xo];

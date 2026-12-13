@@ -1,0 +1,133 @@
+// Friends, search by ID and the leaderboard without our own server: every phone keeps its public card as a
+// "retained" message on the same free MQTT brokers the rooms use (the broker hands the last copy to anyone who
+// asks). Friend requests and invites go to a mailbox topic per pair of players. This works for testing with
+// friends, but anyone could write fake cards: a real server is needed before a public launch.
+import mqtt from 'mqtt/dist/mqtt.esm';
+import { P, save, me, level, totals } from './econ.js';
+
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const urls = () => (typeof window !== 'undefined' && window.__relayUrls) || BROKERS;
+const ROOT = 'lamma/s1/';
+const T = { card: (u) => ROOT + 'p/' + u, lb: (u) => ROOT + 'lb/' + u, on: (u) => ROOT + 'on/' + u, mb: (to, from) => ROOT + 'mb/' + to + '/' + from };
+export const SOC = { up: false, online: {}, invites: [], ui: null };
+let clients = [], timer = 0;
+const subs = new Map(); // topic -> Set of callbacks
+const fire = (k, ...a) => { if (SOC.ui && SOC.ui[k]) SOC.ui[k](...a); };
+const okUid = (u) => /^\d{6,10}$/.test(String(u || ''));
+export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.charm, deco: P.deco, frame: P.frame, vip: m.vip }; };
+
+function onMsg(topic, buf) {
+  const txt = buf.toString(); let d = null;
+  if (txt) try { d = JSON.parse(txt); } catch (e) { return; }
+  const set = subs.get(topic); if (set) for (const f of set) f(d, topic);
+  for (const [k, fs] of subs) if (k.endsWith('/+') && topic.startsWith(k.slice(0, -1)) && topic.indexOf('/', k.length - 1) < 0) for (const f of fs) f(d, topic);
+}
+function sub(topic, f) {
+  if (!subs.has(topic)) { subs.set(topic, new Set()); for (const c of clients) if (c.connected) c.subscribe(topic, { qos: 0 }); }
+  subs.get(topic).add(f);
+  return () => { const s = subs.get(topic); if (!s) return; s.delete(f); if (!s.size) { subs.delete(topic); for (const c of clients) if (c.connected) try { c.unsubscribe(topic); } catch (e) { /* gone */ } } };
+}
+function pub(topic, obj, retain = true) {
+  const s = obj === null ? '' : JSON.stringify(obj);
+  for (const c of clients) if (c.connected) try { c.publish(topic, s, { qos: 0, retain }); } catch (e) { /* next broker */ }
+}
+
+// start once when the app opens
+export function socialStart() {
+  if (clients.length) return;
+  clients = urls().map((u) => {
+    let c; try { c = mqtt.connect(u, { clientId: 'ls_' + P.uid + '_' + Math.random().toString(36).slice(2, 6), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 8000 }); } catch (e) { return null; }
+    c.on('connect', () => { for (const k of subs.keys()) c.subscribe(k, { qos: 0 }); SOC.up = true; publishMe(); fire('change'); });
+    c.on('close', () => { SOC.up = clients.some((x) => x && x.connected); });
+    c.on('error', () => { /* retries by itself */ });
+    c.on('message', onMsg);
+    return c;
+  }).filter(Boolean);
+  sub(ROOT + 'mb/' + P.uid + '/+', mailbox);
+  watchFriends();
+  clearInterval(timer); timer = setInterval(() => publishMe(true), 60000);
+  save();
+}
+// my public card (with the photo), my leaderboard line and "I am online"
+export function publishMe(onlyOnline) {
+  if (!P.name || !clients.length) return;
+  const sm = summary(), t = Date.now();
+  pub(T.on(P.uid), { ...sm, t });
+  if (onlyOnline) return;
+  pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', t });
+  pub(T.lb(P.uid), { ...sm, t });
+}
+
+// ------------------------------------------------ friends
+const seen = new Set();
+function mailbox(d, topic) {
+  const from = topic.split('/').pop(); if (!d || !okUid(from) || from === P.uid) return;
+  const key = from + ':' + d.k + ':' + d.t; if (seen.has(key)) return; seen.add(key);
+  pub(T.mb(P.uid, from), null); // read: clear it
+  if (P.blocked.includes(from)) return;
+  const who = { ...(d.from || {}), uid: from };
+  if (d.k === 'req') {
+    if (isFriend(from)) { send(from, 'acc'); return; }
+    if (P.reqOut.some((x) => x.uid === from)) { addFriend(who); send(from, 'acc'); return; } // both asked
+    if (!P.reqIn.some((x) => x.uid === from)) { P.reqIn.unshift(clean(who)); save(); fire('request', who); }
+  } else if (d.k === 'acc') {
+    if (P.reqOut.some((x) => x.uid === from) || isFriend(from)) { addFriend(who); fire('accepted', who); }
+  } else if (d.k === 'del') {
+    P.friends = P.friends.filter((x) => x.uid !== from); P.reqOut = P.reqOut.filter((x) => x.uid !== from); save(); fire('change');
+  } else if (d.k === 'inv' && Date.now() - (+d.t || 0) < 180000 && /^\d{4}$/.test(String(d.code))) {
+    SOC.invites = SOC.invites.filter((x) => x.uid !== from); SOC.invites.unshift({ ...who, code: String(d.code), t: d.t }); fire('invite', SOC.invites[0]);
+  }
+}
+const clean = (x) => ({ uid: String(x.uid), name: String(x.name || '?').slice(0, 16), sex: x.sex === 'f' || x.sex === 'm' ? x.sex : '', lv: +x.lv || 1, deco: String(x.deco || '').slice(0, 12), frame: String(x.frame || '').slice(0, 20), vip: !!x.vip, age: +x.age || 0 });
+function send(to, k, extra) { pub(T.mb(to, P.uid), { k, t: Date.now(), from: summary(), ...(extra || {}) }); }
+export const isFriend = (u) => P.friends.some((x) => x.uid === u);
+function addFriend(x) {
+  P.friends = [clean(x), ...P.friends.filter((f) => f.uid !== x.uid)];
+  P.reqIn = P.reqIn.filter((r) => r.uid !== x.uid); P.reqOut = P.reqOut.filter((r) => r.uid !== x.uid);
+  save(); watchFriends(); fire('change');
+}
+export function askFriend(x) {
+  if (!okUid(x.uid) || x.uid === P.uid || isFriend(x.uid)) return false;
+  if (P.reqIn.some((r) => r.uid === x.uid)) { acceptFriend(x.uid); return true; }
+  P.reqOut = [clean(x), ...P.reqOut.filter((r) => r.uid !== x.uid)]; save(); send(x.uid, 'req'); fire('change'); return true;
+}
+export function acceptFriend(uid) { const r = P.reqIn.find((x) => x.uid === uid); if (!r) return; addFriend(r); send(uid, 'acc'); }
+export function declineFriend(uid) { P.reqIn = P.reqIn.filter((x) => x.uid !== uid); save(); fire('change'); }
+export function removeFriend(uid) { P.friends = P.friends.filter((x) => x.uid !== uid); P.reqOut = P.reqOut.filter((x) => x.uid !== uid); save(); send(uid, 'del'); fire('change'); }
+export function invite(uid, code) { send(uid, 'inv', { code }); }
+export function block(x) {
+  if (!P.blocked.includes(x.uid)) P.blocked.push(x.uid);
+  if (isFriend(x.uid)) removeFriend(x.uid);
+  P.reqIn = P.reqIn.filter((r) => r.uid !== x.uid); P.blockedInfo = { ...(P.blockedInfo || {}), [x.uid]: x.name }; save(); fire('change');
+}
+export function unblock(uid) { P.blocked = P.blocked.filter((u) => u !== uid); save(); fire('change'); }
+export function toggleMute(uid) { const i = P.muted.indexOf(uid); if (i < 0) P.muted.push(uid); else P.muted.splice(i, 1); save(); return i < 0; }
+
+// who of my friends is online (their "online" line is younger than 2.5 minutes)
+let friendSubs = [];
+function watchFriends() {
+  for (const u of friendSubs) u(); friendSubs = [];
+  for (const f of P.friends) friendSubs.push(sub(T.on(f.uid), (d) => {
+    if (!d) return; SOC.online[f.uid] = +d.t || 0;
+    const x = P.friends.find((y) => y.uid === f.uid); if (x) Object.assign(x, clean({ ...d, uid: f.uid }));
+    fire('presence');
+  }));
+}
+export const isOnline = (u) => Date.now() - (SOC.online[u] || 0) < 150000;
+export const lastSeen = (u) => SOC.online[u] || 0;
+
+// ------------------------------------------------ look up a card / the leaderboard
+export function fetchCard(uid, ms = 5000) {
+  return new Promise((res) => {
+    if (!okUid(uid)) { res(null); return; }
+    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
+    setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
+  });
+}
+export function fetchBoard(ms = 3500) {
+  return new Promise((res) => {
+    const all = new Map(), month = Date.now() - 30 * 864e5;
+    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, w: +d.w || 0, charm: +d.charm || 0 }); });
+    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, w: totals().w, charm: P.charm }; all.set(P.uid, me1); res([...all.values()]); }, ms);
+  });
+}

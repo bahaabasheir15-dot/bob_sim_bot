@@ -137,17 +137,20 @@ export const AD_COINS = 40, AD_MAX = 6;
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 function fresh() {
-  return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
+  return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', uid: '', friends: [], reqIn: [], reqOut: [], blocked: [], muted: [], dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
 for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
+if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
+for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted']) if (!Array.isArray(P[k])) P[k] = [];
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } }
 export const level = (xp = P.xp) => Math.floor(Math.sqrt(xp / 120)) + 1;
 export const lvlProgress = () => { const l = level(), a = 120 * (l - 1) ** 2, b = 120 * l ** 2; return (P.xp - a) / (b - a); };
+export const totals = () => Object.values(P.stats).reduce((a, s) => { a.w += s.w || 0; a.n += (s.w || 0) + (s.l || 0) + (s.d || 0); return a; }, { w: 0, n: 0 });
 export const isVip = () => P.vip > Date.now();
 export const vipDays = () => Math.max(0, Math.ceil((P.vip - Date.now()) / 864e5));
-export const me = () => ({ name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo });
+export const me = () => ({ name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo, uid: P.uid });
 // the profile picture travels separately (it is a few KB)
 export const myPhoto = () => P.photo || '';
 

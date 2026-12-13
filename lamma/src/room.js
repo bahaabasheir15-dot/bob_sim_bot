@@ -141,7 +141,7 @@ function relayIn(d, from) {
 }
 const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
   dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0),
-  sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday) });
+  uid: String((p && p.uid) || '').replace(/\D/g, '').slice(0, 10), sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday) });
 const okPhoto = (x) => typeof x === 'string' && x.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 function onData(d) {
   if (!d || typeof d !== 'object') return;
@@ -150,14 +150,15 @@ function onData(d) {
     case 'pong': { const r = Date.now() - d.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; NET.last = Date.now(); ui('net'); return; }
     case 'bye': gone(); return;
     case 'pid': if (RM.host && d.pid) RM.remoteId = String(d.pid); return;
-    case 'chat': addChat(1, String(d.x || '').slice(0, 140)); return;
-    case 'react': ui('react', 1, String(d.e || '').slice(0, 4)); return;
+    case 'chat': if (!RM.mutedThem) addChat(1, String(d.x || '').slice(0, 140)); return;
+    case 'react': if (!RM.mutedThem) ui('react', 1, String(d.e || '').slice(0, 4)); return;
     case 'mic': RM.themMic = !!d.on; if (!d.on) R.themTalk = false; ui('render'); return;
     case 'vt': R.themTalk = !!d.on; R.themTalkT = performance.now() + 4000; return;
     case 'music': musicFrom(d); return;
     case 'gift': ui('gift', 1, String(d.id || '').slice(0, 12)); return;
     case 'ph': if (okPhoto(d.d)) { RM.them.photo = d.d; ui('photo'); } return;
     case 'hi': {
+      if (RM.blocked && d.p && RM.blocked(String(d.p.uid || ''))) { send({ t: 'bye' }); if (!RM.host) { leave(); ui('status', t('انت عامل بلوك للشخص ده')); ui('render'); } return; }
       const ph = RM.greeted ? RM.them.photo : ''; RM.them = cleanP(d.p); RM.them.photo = ph; if (RM.host && d.pid) RM.remoteId = String(d.pid);
       if (RM.me && RM.me.photo) setTimeout(() => send({ t: 'ph', d: RM.me.photo }), 400);
       if (RM.greeted) { if (RM.host) send(hello()); ui('render'); return; }
@@ -200,7 +201,7 @@ export function leave() {
   try { if (RM.conn) RM.conn.close(); } catch (e) { /* closed */ }
   try { if (RM.peer) RM.peer.destroy(); } catch (e) { /* gone */ }
   const r = RM.relay; if (r) setTimeout(() => { try { r.close(); } catch (e) { /* gone */ } }, 600);
-  Object.assign(RM, { st: 'idle', host: false, bot: false, code: '', them: { name: t('صاحبك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [] });
+  Object.assign(RM, { st: 'idle', host: false, bot: false, code: '', them: { name: t('صاحبك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [], mutedThem: false });
   ui('render');
 }
 function keepAlive(peer) {
@@ -299,7 +300,7 @@ function listenCalls(peer) {
     call.on('stream', (st) => {
       const a = new Audio(); a.srcObject = st; a.autoplay = true;
       if (k === 'music') { if (R.musicIn) { R.musicIn.pause(); R.musicIn.srcObject = null; } R.musicIn = a; a.volume = R.vol; }
-      else { a.muted = !R.spk; R.voices.push(a); R.themMeter = meter(st); }
+      else { a.muted = !R.spk || RM.mutedThem; R.voices.push(a); R.themMeter = meter(st); }
       a.play().catch(() => {});
     });
     R.inCalls.push(call);
@@ -327,7 +328,9 @@ export async function mic(on) {
     R.mic = true; send({ t: 'mic', on: true }); ui('render'); return true;
   } catch (e) { ui('toast', t('المايك مش متاح.. اسمح للتطبيق يستخدم المايك')); R.mic = false; ui('render'); return false; }
 }
-export function speaker(on) { R.spk = on; for (const a of R.voices) a.muted = !on; ui('render'); }
+export function speaker(on) { R.spk = on; for (const a of R.voices) a.muted = !on || RM.mutedThem; ui('render'); }
+// mute the other player: no voice, chat or reactions from them
+export function muteThem(on) { RM.mutedThem = !!on; for (const a of R.voices) a.muted = !R.spk || RM.mutedThem; ui('render'); }
 export function volume(v) { R.vol = v; if (R.bus) R.bus.gain.value = v; if (R.musicIn) R.musicIn.volume = v; }
 function musicOff(tell) {
   tuneStop();

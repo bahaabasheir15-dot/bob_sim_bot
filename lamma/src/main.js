@@ -1,12 +1,13 @@
 // لَمّة — the app shell: home, shop, profile, settings, the room screen and the match result.
 import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
-  audio, talking, mic, speaker, volume, tune, song, musicStop, chat, react, gift } from './room.js';
+  audio, talking, mic, speaker, volume, tune, song, musicStop, chat, react, gift, muteThem } from './room.js';
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
   DICE, BUBBLES, ENTRIES, GIFTS, payGift, gotGift, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT } from './econ.js';
 import { avatar, fxHtml } from './look.js';
+import { SOC, socialStart, publishMe, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -111,7 +112,7 @@ function homePage() {
     <div class="quickrow"><button data-wheel><span class="qic" style="--qc:#ff8a3d">${I.wheel}</span>${t('عجلة الحظ')}${wheelState().free ? '<i class="badge">1</i>' : ''}</button>
       <button data-mis><span class="qic" style="--qc:#4ee07a">${I.task}</span>${t('المهام')}${missionsReady() ? `<i class="badge">${missionsReady()}</i>` : ''}</button>
       <button data-go="shop" data-tab="vip"><span class="qic" style="--qc:#ffc83d">${I.crown}</span>VIP</button>
-      <button data-go="shop" data-tab="dice"><span class="qic" style="--qc:#c08bff">${I.shop}</span>${t('جديد')}</button></div>
+      <button data-golb><span class="qic" style="--qc:#c08bff">🏆</span>${t('المتصدرين')}</button></div>
     <div class="play2">
       <button class="big-btn host" data-host><span class="bic">${I.door}</span><b>${t('اعمل أوضة')}</b><small>${t('وابعت الكود لصاحبك')}</small></button>
       <form class="big-btn join" data-join><span class="bic">${I.key}</span><b>${t('ادخل أوضة')}</b><input inputmode="numeric" maxlength="4" placeholder="${t('الكود')}" data-code><button class="btn-gold sm">${t('ادخل')}</button></form>
@@ -167,15 +168,16 @@ function mePage() {
 function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
-    <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
-    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.4' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
+    <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: كورة الزراير، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
+    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.5' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
   if (roomShown()) { renderRoom(); return; }
   $('#room').classList.add('hidden'); $('#app').classList.remove('hidden');
   topbar();
-  $('#page').innerHTML = page === 'shop' ? shopPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : homePage();
-  $('#nav').innerHTML = [['home', I.home, 'الرئيسية'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'بروفايلي'], ['set', I.gear, 'الإعدادات']].map(([k, ic, n]) => `<button data-go="${k}" class="${page === k ? 'on' : ''}">${ic}<span>${t(n)}</span></button>`).join('');
+  $('#page').innerHTML = page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : homePage();
+  const nb = P.reqIn.length; setTimeout(() => { const b = document.querySelector('#nav [data-go="fr"]'); if (b && nb) b.insertAdjacentHTML('beforeend', `<i class="badge">${nb}</i>`); });
+  $('#nav').innerHTML = [['home', I.home, 'الرئيسية'], ['fr', I.users, 'صحابي'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'بروفايلي'], ['set', I.gear, 'الإعدادات']].map(([k, ic, n]) => `<button data-go="${k}" class="${page === k ? 'on' : ''}">${ic}<span>${t(n)}</span></button>`).join('');
 }
 
 const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<');
@@ -246,15 +248,107 @@ function profileCard(p, mine) {
   const age = mine ? ageOf(P.birth) : p.age, z = mine ? zodiac(P.birth) : null;
   return `<div class="pcard">${fxHtml(p.fx)}<div class="pc-in">
     <div class="pc-av">${avHtml(p, 96)}${mine ? `<button class="pc-cam" data-photo>${I.cam}</button>` : ''}</div>
-    <b class="pc-nm">${esc(p.name)} ${sexIc(p.sex)}${p.bday ? ' 🎂' : ''}</b>
-    <div class="pc-tags">${age ? `<span>${t('{n} سنة', { n: age })}</span>` : ''}${z ? `<span>${z[1]} ${t(z[0])}</span>` : ''}<span>${t('مستوى {n}', { n: p.lv || 1 })}</span>${p.charm ? `<span>💖 ${fmt(p.charm)}</span>` : ''}</div>
+    <b class="pc-nm">${esc(p.name)} ${sexIc(p.sex)}${p.bday ? ' 🎂' : ''}</b>${p.uid ? `<button class="pc-id" data-cpid="${esc(p.uid)}">ID: ${esc(p.uid)} ${I.copy}</button>` : ''}
+    <div class="pc-tags">${age ? `<span>${t('{n} سنة', { n: age })}</span>` : ''}${z ? `<span>${z[1]} ${t(z[0])}</span>` : ''}<span>${t('مستوى {n}', { n: p.lv || 1 })}</span>${p.charm ? `<span>💖 ${fmt(p.charm)}</span>` : ''}${!mine && p.n ? `<span>🏆 ${t('{w} فوز من {n}', { w: p.w || 0, n: p.n })}</span>` : ''}</div>
     ${mine ? `<button class="btn-ghost sm" data-edit>${I.gear}${t('عدّل بياناتك')}</button>` : ''}</div></div>`;
 }
 function playerCard(p, other) {
-  const c = modal(`${profileCard(p, !other)}${other && !RM.bot ? `<button class="btn-gold" data-pgift>${I.gift}${t('ابعت هدية')}</button>` : ''}<button class="btn-ghost sm" data-mclose>${t('رجوع')}</button>`, 'pmodal');
+  if (other && !RM.bot && p.uid) { otherProfile(p, true); return; }
+  const c = modal(`${profileCard(p, !other)}<button class="btn-ghost sm" data-mclose>${t('رجوع')}</button>`, 'pmodal');
+  on($('[data-mclose]', c), 'click', closeModal);
+}
+// another player's profile: from the room or from a search / the friends list / the leaderboard
+function otherProfile(p, inRoom) {
+  const fr = isFriend(p.uid), sent = P.reqOut.some((x) => x.uid === p.uid), muted = P.muted.includes(p.uid), blk = P.blocked.includes(p.uid), mine = p.uid === P.uid;
+  const c = modal(`<div class="opf">${profileCard(p, false)}${mine ? '' : `<button class="opf-menu" data-omenu>⋮</button>
+    <div class="opf-sheet" data-osheet>
+      ${fr ? `<button data-oact="unfriend">${I.user}${t('شيله من صحابي')}</button>` : sent ? `<button disabled>${I.user}${t('الطلب اتبعت')}</button>` : `<button data-oact="friend">${I.user}${t('ضيفه صاحب')}</button>`}
+      <button data-oact="mute">${muted ? I.spk : I.spkOff}${muted ? t('شيل الكتم') : t('كتم (مش هتسمعه ولا تشوف رسايله)')}</button>
+      <button data-oact="block" class="danger">⛔ ${blk ? t('شيل البلوك') : t('بلوك')}</button>
+      <button data-oact="copy">${I.copy}${t('انسخ الـ ID')}</button></div>`}
+    <div class="opf-btns">${mine ? '' : fr ? `<span class="opf-st">${isOnline(p.uid) ? `<i class="on"></i>${t('متصل دلوقتي')}` : t('صاحبك')}</span>` : sent ? `<span class="opf-st">${t('الطلب اتبعت')}</span>` : `<button class="btn-gold" data-oact="friend">${I.user}${t('ضيفه صاحب')}</button>`}
+    ${inRoom ? `<button class="btn-gold" data-pgift>${I.gift}${t('ابعت هدية')}</button>` : fr && isOnline(p.uid) ? `<button class="btn-gold" data-oact="invite">${I.door}${t('اعزمه على أوضة')}</button>` : ''}</div>
+    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', closeModal);
   on($('[data-pgift]', c), 'click', () => { closeModal(); $('#room [data-gsheet]').classList.add('on'); });
+  on($('[data-omenu]', c), 'click', () => $('[data-osheet]', c).classList.toggle('on'));
+  on(c, 'click', async (e) => {
+    const b = e.target.closest('[data-oact]'); if (!b) return; const k = b.dataset.oact;
+    if (k === 'friend') { if (askFriend(p)) toast(isFriend(p.uid) ? t('بقيتوا صحاب ✓') : t('طلب الصداقة اتبعت')); }
+    if (k === 'unfriend') { if (!(await ask(t('تشيل {n} من صحابك؟', { n: p.name }), t('شيله')))) return; removeFriend(p.uid); }
+    if (k === 'mute') { const m = toggleMute(p.uid); if (inRoom && RM.them.uid === p.uid) muteThem(m); toast(m ? t('اتكتم') : t('اتشال الكتم')); }
+    if (k === 'block') {
+      if (P.blocked.includes(p.uid)) { unblock(p.uid); toast(t('اتشال البلوك')); }
+      else { if (!(await ask(t('تعمل بلوك لـ{n}؟ مش هيقدر يدخل أوضتك ولا يبعتلك طلبات.', { n: p.name }), t('بلوك')))) return; block(p); toast(t('اتعمله بلوك')); if (inRoom && RM.them.uid === p.uid) { closeModal(); leave(); render(); return; } }
+    }
+    if (k === 'copy') { copyId(p.uid); return; }
+    if (k === 'invite') { inviteFriend(p); return; }
+    otherProfile(p, inRoom); render();
+  });
 }
+function copyId(u) { try { navigator.clipboard.writeText(String(u)); } catch (e) { /* old phone */ } toast(t('الـ ID اتنسخ')); }
+async function openUid(uid) {
+  const f = P.friends.find((x) => x.uid === uid) || P.reqIn.find((x) => x.uid === uid) || {};
+  toast(t('بندوّر…'));
+  const c = await fetchCard(uid);
+  if (!c) { if (f.uid) otherProfile(f, false); else toast(t('مالقيناش حد بالـ ID ده')); return; }
+  const fr = P.friends.find((x) => x.uid === uid); if (fr) { Object.assign(fr, { name: c.name, sex: c.sex, lv: c.lv, deco: c.deco, frame: c.frame, vip: c.vip }); save(); }
+  otherProfile(c, false);
+}
+function inviteFriend(p) {
+  closeModal(); audio(); pendingGame = ''; hostRoom(me()); render();
+  const go = (n) => { if (RM.code) { invite(p.uid, RM.code); toast(t('العزومة اتبعتت لـ{n}', { n: p.name })); } else if (n < 40) setTimeout(() => go(n + 1), 500); };
+  go(0);
+}
+
+// ------------------------------------------------ friends page: my ID, search, friends, requests, leaderboard
+let frTab = 'list', lbKind = 'xp', board = null, boardAt = 0;
+function friendsPage() {
+  const nOn = P.friends.filter((f) => isOnline(f.uid)).length;
+  const head = `<div class="myid"><span>${t('الـ ID بتاعك')}</span><b>${P.uid}</b><button class="btn-ghost sm" data-cpid="${P.uid}">${I.copy}${t('انسخ')}</button></div>
+    <form class="srch" data-srch><input inputmode="numeric" maxlength="10" placeholder="${t('دوّر على حد بالـ ID')}" data-sid><button class="btn-gold sm">${t('دوّر')}</button></form>
+    <div class="tabs fr-tabs"><button data-ftb="list" class="${frTab === 'list' ? 'on' : ''}">${t('صحابي')} (${P.friends.length})</button><button data-ftb="req" class="${frTab === 'req' ? 'on' : ''}">${t('الطلبات')}${P.reqIn.length ? ` <i class="badge in">${P.reqIn.length}</i>` : ''}</button><button data-ftb="lb" class="${frTab === 'lb' ? 'on' : ''}">${t('المتصدرين')}</button></div>`;
+  let body = '';
+  const row = (f, right) => `<div class="frow" data-uid="${esc(f.uid)}">${avHtml(f, 46)}<span class="frx"><b>${esc(f.name)} ${sexIc(f.sex)}</b><small>${isOnline(f.uid) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(f.uid) ? t('آخر ظهور') + ' ' + ago(lastSeen(f.uid)) : t('مستوى {n}', { n: f.lv || 1 })}</small></span>${right || ''}</div>`;
+  if (frTab === 'list') {
+    const list = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0));
+    body = list.length ? `<p class="note">${t('{n} متصلين دلوقتي', { n: nOn })}</p>` + list.map((f) => row(f, isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('اعزمه')}</button>` : '')).join('')
+      : `<p class="note">${t('لسه معندكش صحاب. ابعت الـ ID بتاعك لصاحبك، أو دوّر بالـ ID بتاعه، أو دوس على صورة اللي بتلعب معاه في الأوضة.')}</p>`;
+    if (P.reqOut.length) body += `<h3 class="sec">${t('طلبات بعتها')}</h3>` + P.reqOut.map((f) => row(f, `<em class="wait">${t('مستني')}</em>`)).join('');
+    if (P.blocked.length) body += `<h3 class="sec">${t('عاملهم بلوك')}</h3>` + P.blocked.map((u) => `<div class="frow"><span class="frx"><b>${esc((P.blockedInfo || {})[u] || u)}</b><small>ID ${esc(u)}</small></span><button class="btn-ghost sm" data-unblk="${esc(u)}">${t('شيل البلوك')}</button></div>`).join('');
+  }
+  if (frTab === 'req') body = P.reqIn.length ? P.reqIn.map((f) => row(f, `<button class="btn-gold sm" data-racc="${esc(f.uid)}">✓</button><button class="btn-ghost sm" data-rdec="${esc(f.uid)}">✕</button>`)).join('') : `<p class="note">${t('مفيش طلبات صداقة دلوقتي')}</p>`;
+  if (frTab === 'lb') {
+    const kinds = [['xp', t('المستوى')], ['w', t('الفوز')], ['charm', t('الجاذبية')]];
+    body = `<div class="lbk">${kinds.map(([k, n]) => `<button data-lbk="${k}" class="${lbKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    if (!board) { body += `<p class="note">${t('بنجيب القايمة…')}</p>`; loadBoard(); }
+    else {
+      const list = [...board].sort((a, b) => (b[lbKind] || 0) - (a[lbKind] || 0)).slice(0, 100), mi = list.findIndex((x) => x.uid === P.uid);
+      const val = (x) => (lbKind === 'xp' ? t('مستوى {n}', { n: x.lv }) : lbKind === 'w' ? t('{n} فوز', { n: x.w }) : '💖 ' + fmt(x.charm));
+      body += list.map((x, i) => `<div class="frow lbr ${x.uid === P.uid ? 'me' : ''}" data-uid="${esc(x.uid)}"><b class="rk">${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</b>${avHtml(x, 42)}<span class="frx"><b>${esc(x.name)} ${sexIc(x.sex)}</b><small>${val(x)}</small></span></div>`).join('')
+        + `<p class="note">${t('ترتيبك: {n} من {m}', { n: mi + 1, m: list.length })} · <button class="lnk" data-lbre>${t('حدّث')}</button></p>`;
+    }
+  }
+  return head + `<div class="frl">${body}</div>`;
+}
+let boardBusy = false;
+async function loadBoard() { if (boardBusy) return; boardBusy = true; board = await fetchBoard(); boardAt = Date.now(); boardBusy = false; if (page === 'fr' && !roomShown()) render(); }
+// invitations, requests and accepted requests show up wherever you are
+SOC.ui = {
+  change: () => { if (page === 'fr' && !roomShown() && !$('#modal').classList.contains('on')) render(); },
+  presence: () => { if (page === 'fr' && frTab === 'list' && !roomShown() && !$('#modal').classList.contains('on')) render(); },
+  request: (w) => { sound('join'); toast(t('{n} عايز يبقى صاحبك', { n: w.name })); if (!roomShown()) render(); },
+  accepted: (w) => { sound('coin'); toast(t('{n} قبل طلب الصداقة ✓', { n: w.name })); },
+  invite: (iv) => {
+    sound('join');
+    if (roomShown() && (RM.st === 'lobby' || RM.st === 'game')) { toast(t('{n} عازمك على أوضة {c}', { n: iv.name, c: iv.code })); return; }
+    const c = modal(`<div class="invm">${avHtml(iv, 72)}<h2>${t('{n} عازمك تلعبوا!', { n: esc(iv.name) })}</h2><p>${t('أوضة {c}', { c: iv.code })}</p>
+      <div class="row2"><button class="btn-gold" data-ij>${t('ادخل')}</button><button class="btn-ghost" data-mclose>${t('بعدين')}</button></div></div>`);
+    on($('[data-mclose]', c), 'click', closeModal);
+    on($('[data-ij]', c), 'click', () => { closeModal(); audio(); joinRoom(me(), iv.code); render(); });
+  },
+};
+
 const reg = { photo: null };
 function regForm() {
   const maxD = new Date(Date.now() - 5 * 365.25 * 864e5).toISOString().slice(0, 10);
@@ -276,7 +370,7 @@ function regSave(c) {
   if (!n) { toast(t('اكتب اسمك الأول')); return false; }
   if (!k.sx) { toast(t('اختار ذكر ولا أنثى')); return false; }
   const a = ageOf(k.bd); if (!k.bd || a < 5 || a > 100) { toast(t('اكتب تاريخ ميلادك صح')); return false; }
-  P.name = n.slice(0, 16); P.sex = k.sx; P.birth = k.bd; if (reg.photo !== null) P.photo = reg.photo; reg.photo = null; save(); return true;
+  P.name = n.slice(0, 16); P.sex = k.sx; P.birth = k.bd; if (reg.photo !== null) P.photo = reg.photo; reg.photo = null; save(); publishMe(); return true;
 }
 function editProfile(first) {
   reg.photo = null;
@@ -299,7 +393,7 @@ function pickPhoto(done, keep) {
         const m = Math.min(img.width, img.height), cx = cv.getContext('2d');
         cx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
         let q = 0.82, d = cv.toDataURL('image/jpeg', q); while (d.length > 30000 && q > 0.3) { q -= 0.12; d = cv.toDataURL('image/jpeg', q); }
-        if (!keep) { P.photo = d; save(); toast(t('الصورة اتغيرت')); render(); }
+        if (!keep) { P.photo = d; save(); publishMe(); toast(t('الصورة اتغيرت')); render(); }
         done(d);
       };
       img.onerror = () => toast(t('الصورة دي مش نافعة'));
@@ -374,6 +468,16 @@ on(document, 'click', async (e) => {
   const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; hostRoom(me()); render(); return; }
   const bot = tg.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); toast(t('+{c} عملة', { c: AD_COINS })); render(); } return; }
+  if (tg.closest('[data-golb]')) { frTab = 'lb'; board = null; go('fr'); return; }
+  const cpi = tg.closest('[data-cpid]'); if (cpi) { copyId(cpi.dataset.cpid); return; }
+  const ftb = tg.closest('[data-ftb]'); if (ftb) { frTab = ftb.dataset.ftb; if (frTab === 'lb' && Date.now() - boardAt > 60000) board = null; sound('tap'); render(); return; }
+  const lbk = tg.closest('[data-lbk]'); if (lbk) { lbKind = lbk.dataset.lbk; render(); return; }
+  if (tg.closest('[data-lbre]')) { board = null; render(); return; }
+  const fi = tg.closest('[data-finv]'); if (fi) { const f = P.friends.find((x) => x.uid === fi.dataset.finv); if (f) inviteFriend(f); return; }
+  const ra = tg.closest('[data-racc]'); if (ra) { acceptFriend(ra.dataset.racc); sound('coin'); toast(t('بقيتوا صحاب ✓')); render(); return; }
+  const rd = tg.closest('[data-rdec]'); if (rd) { declineFriend(rd.dataset.rdec); render(); return; }
+  const ub = tg.closest('[data-unblk]'); if (ub) { unblock(ub.dataset.unblk); render(); return; }
+  const fu = tg.closest('.frow[data-uid]'); if (fu && !roomShown()) { sound('tap'); openUid(fu.dataset.uid); return; }
   const fv = tg.closest('[data-fav]'); if (fv) { const on1 = toggleFav(fv.dataset.fav); sound('tap'); toast(on1 ? t('اتضافت للمفضلة') : t('اتشالت من المفضلة')); render(); return; }
   const oc = tg.closest('[data-oc]'); if (oc) { sound('tap'); ocOpen(oc.dataset.oc); return; }
   const unw = tg.closest('[data-unw]'); if (unw) { P[unw.dataset.unw] = ''; save(); render(); return; }
@@ -399,6 +503,7 @@ on(document, 'click', async (e) => {
 });
 on(document, 'submit', (e) => {
   const f = e.target;
+  if (f.matches('[data-srch]')) { e.preventDefault(); const u = $('[data-sid]', f).value.replace(/\D/g, ''); if (u.length < 6) { toast(t('الـ ID أرقام بس (8 أرقام)')); return; } if (u === P.uid) { toast(t('ده الـ ID بتاعك 😄')); return; } openUid(u); return; }
   if (f.matches('[data-join]')) { e.preventDefault(); const c = $('[data-code]', f).value.replace(/\D/g, ''); if (c.length !== 4) { toast(t('الكود 4 أرقام')); return; } audio(); joinRoom(me(), c); render(); }
   if (f.matches('[data-name]')) { e.preventDefault(); const n = $('[data-nm]', f).value.trim(); if (!n) return; P.name = n.slice(0, 16); save(); toast(t('اتحفظ')); render(); }
 });
@@ -496,7 +601,7 @@ function net() {
 async function result(gid) {
   const s = RM.gs; if (!s || s.gid !== gid || s.st !== 'over' || !s.over) { resultFor = ''; return; }
   const mi = meIdx(), w = s.over.w, res = w === -1 ? 'draw' : w === mi ? 'win' : 'lose', gm = G();
-  const rw = reward(gm.id, res);
+  const rw = reward(gm.id, res); publishMe();
   if (res === 'win') { sound('win'); confetti(); } else sound('lose');
   const head = res === 'win' ? '🏆 ' + t('كسبت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t('خسرت');
   const c = modal(`<div class="res ${res}"><h2>${head}</h2><div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(RM.them, 52)}<b>${s.sc[1 - mi]}</b></span></div>
@@ -568,7 +673,7 @@ RM.ui = {
   chat: addChatLine,
   gift: giftFx,
   photo: () => { metPlayer(RM.them); renderRoom(); },
-  enter: (p) => { metPlayer(p); entryFx(p); },
+  enter: (p) => { metPlayer(p); entryFx(p); if (p.uid && P.muted.includes(p.uid)) muteThem(true); },
   react: floatEmoji,
   sound,
   net,
@@ -598,8 +703,10 @@ function welcome() {
   regWire(c);
   on($('[data-wgo]', c), 'click', () => { if (!regSave(c)) return; setLang(LANG); save(); closeModal(); sound('coin'); render(); bdayCheck(); });
 }
-window.__lamma = { RM, P, GAMES, render };
+RM.blocked = (u) => P.blocked.includes(u);
+window.__lamma = { RM, P, GAMES, render, SOC };
 applyDir();
 applyTheme();
 render();
+socialStart();
 if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
