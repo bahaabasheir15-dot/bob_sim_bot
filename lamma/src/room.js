@@ -122,7 +122,7 @@ function gone() {
   else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', t('صاحبك خرج أو النت قطع عنده')); }
   ui('render');
 }
-const hello = () => ({ t: 'hi', p: RM.me, pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
+const hello = () => ({ t: 'hi', p: Object.assign({}, RM.me, { photo: undefined }), pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
 function wire(conn) {
   const old = RM.conn; RM.conn = conn;
   if (old && old !== conn) try { old.close(); } catch (e) { /* closed */ }
@@ -140,7 +140,9 @@ function relayIn(d, from) {
   lastIn = Date.now(); startBeat(); onData(d);
 }
 const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
-  dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0) });
+  dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0),
+  sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday) });
+const okPhoto = (x) => typeof x === 'string' && x.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 function onData(d) {
   if (!d || typeof d !== 'object') return;
   switch (d.t) {
@@ -154,8 +156,10 @@ function onData(d) {
     case 'vt': R.themTalk = !!d.on; R.themTalkT = performance.now() + 4000; return;
     case 'music': musicFrom(d); return;
     case 'gift': ui('gift', 1, String(d.id || '').slice(0, 12)); return;
+    case 'ph': if (okPhoto(d.d)) { RM.them.photo = d.d; ui('photo'); } return;
     case 'hi': {
-      RM.them = cleanP(d.p); if (RM.host && d.pid) RM.remoteId = String(d.pid);
+      const ph = RM.greeted ? RM.them.photo : ''; RM.them = cleanP(d.p); RM.them.photo = ph; if (RM.host && d.pid) RM.remoteId = String(d.pid);
+      if (RM.me && RM.me.photo) setTimeout(() => send({ t: 'ph', d: RM.me.photo }), 400);
       if (RM.greeted) { if (RM.host) send(hello()); ui('render'); return; }
       RM.greeted = true; clearInterval(tHello);
       if (RM.host) { send(hello()); RM.st = 'lobby'; send({ t: 'lobby' }); } else { RM.st = 'lobby'; ui('status', ''); }

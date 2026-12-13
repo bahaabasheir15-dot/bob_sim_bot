@@ -22,6 +22,7 @@ export const I = {
   key: sv('<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2.5"/>'),
   wheel: sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7M5.6 5.6l5 5M13.4 13.4l5 5M18.4 5.6l-5 5M10.6 13.4l-5 5"/>'),
   task: sv('<rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 9l1.5 1.5 3-3M8.5 15l1.5 1.5 3-3M15 9.5h1.5M15 15.5h1.5"/>'),
+  cam: sv('<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v11H4z"/><circle cx="12" cy="13.5" r="3.6"/>'),
   gift: sv('<rect x="3.5" y="9" width="17" height="11.5" rx="1.5"/><path d="M2.5 9h19v-3.5h-19zM12 5.5v15"/><path d="M12 5.5S10.5 2.5 8 3.2C6 3.8 7 5.5 7 5.5M12 5.5s1.5-3 4-2.3c2 .6 1 2.3 1 2.3"/>'),
   crown: sv('<path d="M3.5 8l4 4 4.5-6.5 4.5 6.5 4-4-1.8 10.5H5.3z"/><path d="M5.5 21h13"/>'),
   globe: sv('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 3.6 5.6 3.6 8.5S14.6 17.9 12 20.5C9.4 17.9 8.4 15 8.4 12S9.4 6.1 12 3.5z"/>'),

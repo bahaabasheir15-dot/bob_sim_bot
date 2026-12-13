@@ -76,9 +76,57 @@ export const missionsReady = () => { const m = missions(); return MISSIONS.filte
 // people I played with (kept on this phone)
 export function metPlayer(p) {
   if (!p || !p.name) return;
-  const k = p.name + '|' + p.av, r = P.recent.filter((x) => x.k !== k);
-  r.unshift({ k, name: p.name, av: p.av, frame: p.frame, lv: p.lv, vip: p.vip, t: Date.now() });
+  const k = p.name + '|' + (p.sex || p.av), old = P.recent.find((x) => x.k === k), r = P.recent.filter((x) => x.k !== k);
+  r.unshift({ k, name: p.name, av: p.av, frame: p.frame, deco: p.deco, sex: p.sex, age: p.age, photo: p.photo || (old && old.photo) || '', lv: p.lv, vip: p.vip, t: Date.now() });
   P.recent = r.slice(0, 30); save();
+}
+// avatar decorations (drawn around the profile picture) and profile effects (animated card backgrounds)
+export const DECOS = [
+  { id: '', name: 'بدون', p: 0 },
+  { id: 'halo', name: 'هالة نور', c: 1200, pop: 1 }, { id: 'cat', name: 'ودان قطة', c: 1500, pop: 1 }, { id: 'crown', name: 'تاج صغير', g: 40, pop: 1 },
+  { id: 'hearts', name: 'قلوب طايرة', g: 35, n: 1 }, { id: 'stars', name: 'نجوم بتلف', g: 45, n: 1 }, { id: 'sakura', name: 'ورد ربيع', c: 1800, pop: 1 },
+  { id: 'flame', name: 'لهب', g: 50, pop: 1 }, { id: 'snow', name: 'تلج', c: 1600 }, { id: 'butterfly', name: 'فراشات', g: 55, n: 1 },
+  { id: 'headset', name: 'سماعة جيمر', c: 2000, pop: 1 }, { id: 'moon', name: 'هلال ونجمة', g: 40, n: 1 }, { id: 'bolt', name: 'برق', g: 60, n: 1 },
+  { id: 'horns', name: 'قرون شقية', c: 1400 }, { id: 'royal', name: 'ملك لمّة', vip: true },
+];
+export const EFFECTS = [
+  { id: '', name: 'بدون', p: 0 },
+  { id: 'aurora', name: 'شفق', g: 50, n: 1 }, { id: 'night', name: 'سما بالليل', g: 45, pop: 1 }, { id: 'petals', name: 'بتلات طايرة', g: 55, n: 1 },
+  { id: 'bubbles', name: 'فقاعات', c: 2500 }, { id: 'gold', name: 'مطر دهب', g: 70, pop: 1 }, { id: 'love', name: 'قلوب', c: 3000, pop: 1 },
+  { id: 'waves', name: 'موج', c: 2200 }, { id: 'neon', name: 'نيون', g: 60, n: 1 }, { id: 'ember', name: 'جمر', g: 65, pop: 1 }, { id: 'frost', name: 'شتا', c: 2600 },
+  { id: 'vip', name: 'دهب VIP', vip: true },
+];
+// a bundle = one decoration + one effect, cheaper than buying both
+export const BUNDLES = [
+  { id: 'b_love', name: 'حزمة الحب', deco: 'hearts', fx: 'love', g: 70, off: 15 },
+  { id: 'b_night', name: 'حزمة الليل', deco: 'moon', fx: 'night', g: 70, off: 15 },
+  { id: 'b_spring', name: 'حزمة الربيع', deco: 'butterfly', fx: 'petals', g: 90, off: 18 },
+  { id: 'b_fire', name: 'حزمة النار', deco: 'flame', fx: 'ember', g: 95, off: 17 },
+  { id: 'b_space', name: 'حزمة الفضا', deco: 'stars', fx: 'aurora', g: 80, off: 15 },
+];
+const itemCost = (it) => it.g || Math.ceil((it.c || 0) / 50);
+export function bundleFull(b) { return itemCost(DECOS.find((x) => x.id === b.deco)) + itemCost(EFFECTS.find((x) => x.id === b.fx)); }
+export function buyBundle(b) {
+  if (owned('deco', b.deco) && owned('fx', b.fx)) return 'عندك';
+  if (P.gems < b.g) return 'الجواهر مش كفاية';
+  P.gems -= b.g; for (const [k, id] of [['deco', b.deco], ['fx', b.fx]]) if (!owned(k, id)) P.owned[k].push(id);
+  save(); return '';
+}
+export function toggleFav(key) { const i = P.fav.indexOf(key); if (i < 0) P.fav.push(key); else P.fav.splice(i, 1); save(); return i < 0; }
+// age, zodiac and birthday from the birth date (YYYY-MM-DD)
+export function ageOf(b) {
+  if (!b) return 0; const [y, m, d] = b.split('-').map(Number), n = new Date();
+  return n.getFullYear() - y - (n.getMonth() + 1 < m || (n.getMonth() + 1 === m && n.getDate() < d) ? 1 : 0);
+}
+const ZOD = [['الجدي', '♑'], ['الدلو', '♒'], ['الحوت', '♓'], ['الحمل', '♈'], ['الثور', '♉'], ['الجوزاء', '♊'], ['السرطان', '♋'], ['الأسد', '♌'], ['العذراء', '♍'], ['الميزان', '♎'], ['العقرب', '♏'], ['القوس', '♐']];
+const ZCUT = [20, 19, 21, 20, 21, 21, 23, 23, 23, 23, 22, 22];
+export function zodiac(b) { if (!b) return null; const [, m, d] = b.split('-').map(Number); return ZOD[(d >= ZCUT[m - 1] ? m : m - 1) % 12]; }
+export function isBirthday(b = P.birth) { if (!b) return false; const n = new Date(); return b.slice(5) === String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); }
+export const BDAY_GIFT = { c: 500, g: 20 };
+export function birthdayGift() {
+  const y = String(new Date().getFullYear());
+  if (!isBirthday() || P.bdayGot === y) return null;
+  P.bdayGot = y; P.coins += BDAY_GIFT.c; P.gems += BDAY_GIFT.g; save(); return BDAY_GIFT;
 }
 export const GEM_PACKS = [{ g: 100, price: '$0.99' }, { g: 550, price: '$4.99', tag: '+10%' }, { g: 1200, price: '$9.99', tag: '+20%' }, { g: 3000, price: '$19.99', tag: 'الأوفر' }];
 export const COIN_PACKS = [{ c: 1000, g: 20 }, { c: 6000, g: 100 }, { c: 15000, g: 220 }];
@@ -89,17 +137,19 @@ export const AD_COINS = 40, AD_MAX = 6;
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 function fresh() {
-  return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''] }, dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
+  return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
-for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
+for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } }
 export const level = (xp = P.xp) => Math.floor(Math.sqrt(xp / 120)) + 1;
 export const lvlProgress = () => { const l = level(), a = 120 * (l - 1) ** 2, b = 120 * l ** 2; return (P.xp - a) / (b - a); };
 export const isVip = () => P.vip > Date.now();
 export const vipDays = () => Math.max(0, Math.ceil((P.vip - Date.now()) / 864e5));
-export const me = () => ({ name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm });
+export const me = () => ({ name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo });
+// the profile picture travels separately (it is a few KB)
+export const myPhoto = () => P.photo || '';
 
 // after a match: coins and XP (VIP +50% coins)
 export function reward(gameId, res) {

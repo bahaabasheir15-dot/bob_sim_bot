@@ -4,7 +4,9 @@ import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoo
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
-  DICE, BUBBLES, ENTRIES, GIFTS, payGift, gotGift, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer } from './econ.js';
+  DICE, BUBBLES, ENTRIES, GIFTS, payGift, gotGift, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer,
+  DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT } from './econ.js';
+import { avatar, fxHtml } from './look.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -82,7 +84,7 @@ async function watchAd() {
 }
 
 // ------------------------------------------------ avatar markup
-const avHtml = (p, size = 48) => `<span class="av fr-${esc(p.frame || 'none')}" style="--as:${size}px"><span>${esc(p.av || '🙂')}</span>${p.vip ? '<em class="vipb">VIP</em>' : ''}</span>`;
+const avHtml = avatar;
 function applyTheme() {
   const th = THEMES.find((x) => x.id === P.theme) || THEMES[0], r = document.documentElement.style;
   ['--t1', '--t2', '--t3', '--t4'].forEach((k, i) => r.setProperty(k, th.c3[i]));
@@ -94,7 +96,7 @@ function topbar() {
     <button class="money" data-go="shop" data-tab="coins"><span class="coin"></span>${fmt(P.coins)}<em>+</em></button>
     <button class="money gem-m" data-go="shop" data-tab="gems"><span class="gem"></span>${fmt(P.gems)}<em>+</em></button>`;
 }
-let page = 'home', shopTab = 'av';
+let page = 'home', shopTab = 'deco';
 function go(p, tab) { page = p; if (tab) shopTab = tab; render(); $('#page').scrollTop = 0; sound('tap'); }
 on(document, 'click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go, b.dataset.tab); });
 
@@ -123,15 +125,15 @@ function homePage() {
 function shopItems(kind, list) {
   return `<div class="items">${list.map((it) => {
     const has = owned(kind, it.id), cur = kind === 'av' ? P.av === it.id : kind === 'frame' ? P.frame === it.id : kind === 'theme' ? P.theme === it.id : P[kind] === it.id;
-    const look = kind === 'dice' ? `<span class="dice mini sk-${it.id}">${pipsHtml(5)}</span>` : kind === 'bubble' ? `<span class="bubp bb-${it.id}">${t('أهلا!')}</span>` : kind === 'ent' ? `<span class="entp en-${it.id}">${I.door}</span>` : kind === 'av' ? avHtml({ av: it.id, frame: P.frame }, 54) : kind === 'frame' ? avHtml({ av: P.av, frame: it.id }, 54)
+    const look = kind === 'dice' ? `<span class="dice mini sk-${it.id}">${pipsHtml(5)}</span>` : kind === 'bubble' ? `<span class="bubp bb-${it.id}">${t('أهلا!')}</span>` : kind === 'ent' ? `<span class="entp en-${it.id}">${I.door}</span>` : kind === 'av' ? avHtml({ av: it.id, frame: P.frame }, 54) : kind === 'frame' ? avHtml({ ...me(), deco: '', vip: false, frame: it.id }, 54)
       : `<span class="tile mini" style="--t1:${it.c3[0]};--t2:${it.c3[1]};--t3:${it.c3[2]};--t4:${it.c3[3]}">${LANG === 'ar' ? 'ل' : 'L'}</span>`;
     const price = has ? (cur ? `<em class="cur">${t('لابسه')}</em>` : `<em>${t('استخدم')}</em>`) : it.vip ? '<em class="vipp">VIP</em>' : it.g ? `<em><span class="gem"></span>${it.g}</em>` : it.c ? `<em><span class="coin"></span>${fmt(it.c)}</em>` : `<em>${t('مجاني')}</em>`;
     return `<button class="item ${cur ? 'sel' : ''}" data-item="${kind}|${it.id}">${look}${it.name ? `<small>${t(it.name)}</small>` : ''}${price}</button>`; }).join('')}</div>`;
 }
 function shopPage() {
-  const tabs = [['av', t('الوشوش')], ['frame', t('الإطارات')], ['dice', t('الزهر')], ['bubble', t('فقاعات الشات')], ['ent', t('دخلة الأوضة')], ['theme', t('شكل الحروف')], ['coins', t('عملات')], ['gems', t('جواهر')], ['vip', 'VIP 👑']];
+  const tabs = [['deco', t('الزينة')], ['frame', t('الإطارات')], ['dice', t('الزهر')], ['bubble', t('فقاعات الشات')], ['ent', t('دخلة الأوضة')], ['theme', t('شكل الحروف')], ['coins', t('عملات')], ['gems', t('جواهر')], ['vip', 'VIP 👑']];
   let body = '';
-  if (shopTab === 'av') body = shopItems('av', AVATARS);
+  if (shopTab === 'deco' || shopTab === 'av') body = decoShop();
   if (shopTab === 'frame') body = shopItems('frame', FRAMES);
   if (shopTab === 'theme') body = shopItems('theme', THEMES);
   if (shopTab === 'dice') body = shopItems('dice', DICE) + `<p class="note">${t('شكل الزهر في اللودو.. صاحبك بيشوفه كمان')}</p>`;
@@ -143,7 +145,7 @@ function shopPage() {
   if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<span class="gem big"></span><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
     <p class="note">${t('الدفع بيتفعّل لما التطبيق ينزل على جوجل بلاي.')}</p>`;
   if (shopTab === 'vip') body = `<div class="vip-card"><h2>${I.crown} ${t('لمّة VIP')}</h2>
-    <ul>${['من غير إعلانات: المكافأة المضاعفة بدوسة', 'عملات أكتر ×1.5 في كل ماتش', 'الهدية اليومية ×2', 'إطار ماسي + وش 💎 + شكل حروف أسود ودهب', 'علامة VIP جنب اسمك في الأوضة'].map((x) => `<li>${t(x)}</li>`).join('')}</ul>
+    <ul>${['من غير إعلانات: المكافأة المضاعفة بدوسة', 'عملات أكتر ×1.5 في كل ماتش', 'الهدية اليومية ×2', 'زينة «ملك لمّة» + خلفية دهب + إطار ماسي', 'علامة VIP جنب اسمك في الأوضة'].map((x) => `<li>${t(x)}</li>`).join('')}</ul>
     ${isVip() ? `<p class="vip-on">${t('انت VIP — باقي {n} يوم', { n: vipDays() })}</p>` : ''}
     <button class="btn-gold" data-vip>${t('اشترك {p}', { p: VIP_PRICE.replace('/ شهر', t('/ شهر')) })}</button>
     ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوم ببلاش')}</button>`}</div>`;
@@ -152,7 +154,7 @@ function shopPage() {
 function mePage() {
   const tot = GAMES.reduce((a, g) => { const s = P.stats[g.id] || {}; a.w += s.w || 0; a.l += s.l || 0; a.d += s.d || 0; return a; }, { w: 0, l: 0, d: 0 });
   const n = tot.w + tot.l + tot.d;
-  return `<div class="prof">${avHtml(me(), 96)}<form data-name><input maxlength="16" value="${esc(P.name)}" placeholder="${t('اسمك')}" data-nm><button class="btn-gold sm">${t('حفظ')}</button></form>
+  return `<div class="prof">${profileCard(me(), true)}
     <div class="lvbig"><b>${t('مستوى {n}', { n: level() })}</b><i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i><small>${P.xp} XP · ${t('كل مستوى جديد = 5 جواهر')}</small></div>
     <div class="stats3"><div><b>${n}</b><small>${t('ماتش')}</small></div><div><b>${tot.w}</b><small>${t('فوز')}</small></div><div><b>${n ? Math.round((tot.w / n) * 100) : 0}%</b><small>${t('نسبة الفوز')}</small></div></div>
     <table class="st">${GAMES.map((g) => { const s = P.stats[g.id] || {}; return `<tr><td><span class="gmini" style="--gc:${g.color}">${art(g.id)}</span>${t(g.name)}</td><td>${s.w || 0} ${t('فوز')}</td><td>${s.l || 0} ${t('خسارة')}</td><td>${s.d || 0} ${t('تعادل')}</td></tr>`; }).join('')}</table>
@@ -160,13 +162,13 @@ function mePage() {
     ${Object.keys(P.gifts).length ? `<div class="gotg">${GIFTS.filter((g) => P.gifts[g.id]).map((g) => `<span>${g.e}<b>×${P.gifts[g.id]}</b></span>`).join('')}</div>` : ''}
     <h3 class="sec">${t('اللي لعبت معاهم')}</h3>
     <div class="recent">${P.recent.length ? P.recent.map((r) => `<div>${avHtml(r, 40)}<span><b>${esc(r.name)}</b><small>${t('مستوى {n}', { n: r.lv || 1 })} · ${ago(r.t)}</small></span></div>`).join('') : `<p class="note">${t('لسه ملعبتش مع حد.. اعمل أوضة وابعت الكود')}</p>`}</div>
-    <button class="btn-ghost" data-go="shop" data-tab="av">${t('غيّر شكلك من المتجر')}</button></div>`;
+    <button class="btn-ghost" data-go="shop" data-tab="deco">${t('غيّر شكلك من المتجر')}</button></div>`;
 }
 function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
     <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
-    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.3' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
+    <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.4' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
   if (roomShown()) { renderRoom(); return; }
@@ -237,6 +239,128 @@ function entryFx(p) {
   const el = document.createElement('div'); el.className = 'entry en-' + (p.ent || 'x');
   el.innerHTML = `${avHtml(p, 44)}<b>${esc(p.name)}</b><small>${t('دخل الأوضة')}</small>`; box.appendChild(el); setTimeout(() => el.remove(), 3200);
 }
+
+// ------------------------------------------------ profile: card, registration, edit, birthday
+const sexIc = (x) => (x === 'f' ? '<i class="sxi f">♀</i>' : x === 'm' ? '<i class="sxi m">♂</i>' : '');
+function profileCard(p, mine) {
+  const age = mine ? ageOf(P.birth) : p.age, z = mine ? zodiac(P.birth) : null;
+  return `<div class="pcard">${fxHtml(p.fx)}<div class="pc-in">
+    <div class="pc-av">${avHtml(p, 96)}${mine ? `<button class="pc-cam" data-photo>${I.cam}</button>` : ''}</div>
+    <b class="pc-nm">${esc(p.name)} ${sexIc(p.sex)}${p.bday ? ' 🎂' : ''}</b>
+    <div class="pc-tags">${age ? `<span>${t('{n} سنة', { n: age })}</span>` : ''}${z ? `<span>${z[1]} ${t(z[0])}</span>` : ''}<span>${t('مستوى {n}', { n: p.lv || 1 })}</span>${p.charm ? `<span>💖 ${fmt(p.charm)}</span>` : ''}</div>
+    ${mine ? `<button class="btn-ghost sm" data-edit>${I.gear}${t('عدّل بياناتك')}</button>` : ''}</div></div>`;
+}
+function playerCard(p, other) {
+  const c = modal(`${profileCard(p, !other)}${other && !RM.bot ? `<button class="btn-gold" data-pgift>${I.gift}${t('ابعت هدية')}</button>` : ''}<button class="btn-ghost sm" data-mclose>${t('رجوع')}</button>`, 'pmodal');
+  on($('[data-mclose]', c), 'click', closeModal);
+  on($('[data-pgift]', c), 'click', () => { closeModal(); $('#room [data-gsheet]').classList.add('on'); });
+}
+const reg = { photo: null };
+function regForm() {
+  const maxD = new Date(Date.now() - 5 * 365.25 * 864e5).toISOString().slice(0, 10);
+  return `<div class="regf"><div class="rg-ph"><span data-rgav>${avHtml({ photo: reg.photo ?? P.photo, sex: P.sex }, 84)}</span><button class="btn-ghost sm" data-rgph>${I.cam}${t('حط صورتك')}</button>${(reg.photo ?? P.photo) ? `<button class="lnk" data-rgdel>${t('شيل الصورة')}</button>` : ''}</div>
+    <input maxlength="16" placeholder="${t('اكتب اسمك')}" data-wn value="${esc(P.name)}">
+    <div class="rg-sx"><button data-sx="m" class="${P.sex === 'm' ? 'on' : ''}">${avHtml({ sex: 'm' }, 40)}${t('ذكر')}</button><button data-sx="f" class="${P.sex === 'f' ? 'on' : ''}">${avHtml({ sex: 'f' }, 40)}${t('أنثى')}</button></div>
+    <label class="rg-bd"><span>${t('تاريخ الميلاد')}</span><input type="date" min="1930-01-01" max="${maxD}" value="${esc(P.birth)}" data-bd></label></div>`;
+}
+function regRead(c) { const s = $('.rg-sx .on', c); return { n: $('[data-wn]', c).value, sx: s ? s.dataset.sx : '', bd: $('[data-bd]', c).value }; }
+function regFill(c, k) { $('[data-wn]', c).value = k.n; $('[data-bd]', c).value = k.bd; $$('[data-sx]', c).forEach((b) => b.classList.toggle('on', b.dataset.sx === k.sx)); regAv(c); }
+function regAv(c) { const k = regRead(c); $('[data-rgav]', c).innerHTML = avHtml({ photo: reg.photo ?? P.photo, sex: k.sx }, 84); }
+function regWire(c) {
+  on($('.rg-sx', c), 'click', (e) => { const b = e.target.closest('[data-sx]'); if (!b) return; $$('[data-sx]', c).forEach((x) => x.classList.toggle('on', x === b)); regAv(c); sound('tap'); });
+  on($('[data-rgph]', c), 'click', () => pickPhoto((d) => { reg.photo = d; regAv(c); }, true));
+  on($('[data-rgdel]', c), 'click', (e) => { reg.photo = ''; regAv(c); e.target.remove(); });
+}
+function regSave(c) {
+  const k = regRead(c), n = k.n.trim();
+  if (!n) { toast(t('اكتب اسمك الأول')); return false; }
+  if (!k.sx) { toast(t('اختار ذكر ولا أنثى')); return false; }
+  const a = ageOf(k.bd); if (!k.bd || a < 5 || a > 100) { toast(t('اكتب تاريخ ميلادك صح')); return false; }
+  P.name = n.slice(0, 16); P.sex = k.sx; P.birth = k.bd; if (reg.photo !== null) P.photo = reg.photo; reg.photo = null; save(); return true;
+}
+function editProfile(first) {
+  reg.photo = null;
+  const c = modal(`<div class="welcome"><h2>${first ? t('كمّل بياناتك') : t('عدّل بياناتك')}</h2>${first ? `<p>${t('النوع وتاريخ الميلاد بيظهروا لصحابك في الأوضة (السن بس، مش التاريخ)')}</p>` : ''}${regForm()}
+    <button class="btn-gold" data-rsave>${t('حفظ')}</button>${first ? '' : `<button class="btn-ghost sm" data-mclose>${t('رجوع')}</button>`}</div>`, first ? 'sticky' : '');
+  regWire(c);
+  on($('[data-mclose]', c), 'click', () => { reg.photo = null; closeModal(); });
+  on($('[data-rsave]', c), 'click', () => { if (!regSave(c)) return; closeModal(); toast(t('اتحفظ')); sound('coin'); render(); bdayCheck(); });
+}
+// pick a picture from the phone, crop it square and shrink it (it is sent to the other player)
+function pickPhoto(done, keep) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const S = 160, cv = document.createElement('canvas'); cv.width = cv.height = S;
+        const m = Math.min(img.width, img.height), cx = cv.getContext('2d');
+        cx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, S, S);
+        let q = 0.82, d = cv.toDataURL('image/jpeg', q); while (d.length > 30000 && q > 0.3) { q -= 0.12; d = cv.toDataURL('image/jpeg', q); }
+        if (!keep) { P.photo = d; save(); toast(t('الصورة اتغيرت')); render(); }
+        done(d);
+      };
+      img.onerror = () => toast(t('الصورة دي مش نافعة'));
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
+function bdayCheck() {
+  const g = birthdayGift(); if (!g) return;
+  confetti(); sound('win');
+  const c = modal(`<div class="bday"><div class="cake">🎂</div><h2>${t(P.sex === 'f' ? 'كل سنة وانتي طيبة يا {n}!' : 'كل سنة وانت طيب يا {n}!', { n: esc(P.name) })}</h2><p>${t('هدية عيد ميلادك')}</p>
+    <div class="row2"><b><span class="coin"></span>${g.c}</b><b><span class="gem"></span>${g.g}</b></div><button class="btn-gold" data-mclose>${t('شكرًا')}</button></div>`);
+  on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
+}
+
+// ------------------------------------------------ decorations shop (cards with preview, favourites, bundles)
+const DKIND = { deco: DECOS, fx: EFFECTS };
+function ocard(kind, it) {
+  const key = kind + '|' + it.id, fav = P.fav.includes(key);
+  let pv, price, has, off = '';
+  if (kind === 'b') {
+    has = owned('deco', it.deco) && owned('fx', it.fx);
+    pv = `${fxHtml(it.fx)}${avHtml({ ...me(), vip: false, deco: it.deco }, 64)}`;
+    price = has ? `<em class="cur">${t('عندك')}</em>` : `<em><span class="gem"></span>${it.g} <s>${bundleFull(it)}</s> <i class="off">-${it.off}%</i></em>`;
+  } else {
+    has = owned(kind, it.id); const cur = P[kind] === it.id;
+    pv = kind === 'fx' ? `${fxHtml(it.id)}${avHtml({ ...me(), vip: false, deco: P.deco }, 56)}` : `<div class="fx fx-plain"></div>${avHtml({ ...me(), vip: false, deco: it.id }, 64)}`;
+    price = has ? (cur ? `<em class="cur">${t('لابسه')}</em>` : `<em>${t('استخدم')}</em>`) : it.vip ? '<em class="vipp">VIP</em>' : it.g ? `<em><span class="gem"></span>${it.g}</em>` : `<em><span class="coin"></span>${fmt(it.c)}</em>`;
+  }
+  return `<div class="oc ${kind === 'b' ? 'bund' : ''}" data-oc="${key}"><div class="oc-pv">${pv}<button class="oc-fav ${fav ? 'on' : ''}" data-fav="${key}">${fav ? '♥' : '♡'}</button>${kind === 'b' ? `<i class="oc-tag">${t('حزمة')}</i>` : kind === 'fx' ? `<i class="oc-tag">${t('خلفية')}</i>` : ''}</div>
+    <div class="oc-tx"><b>${t(it.name)}</b>${price}</div></div>`;
+}
+function decoShop() {
+  const all = [...DECOS.filter((x) => x.id).map((x) => ['deco', x]), ...EFFECTS.filter((x) => x.id).map((x) => ['fx', x])];
+  const favs = P.fav.map((k) => { const [kind, id] = k.split('|'); if (kind === 'b') { const b = BUNDLES.find((x) => x.id === id); return b && ['b', b]; } const it = (DKIND[kind] || []).find((x) => x.id === id); return it && [kind, it]; }).filter(Boolean);
+  const sec = (title, list, sub) => list.length ? `<h3 class="sec">${title}${sub ? `<small>${sub}</small>` : ''}</h3><div class="ocs">${list.map(([k, it]) => ocard(k, it)).join('')}</div>` : '';
+  const mine = `<div class="oc-me">${profileCard(me(), true)}<div class="oc-rm">${P.deco ? `<button class="btn-ghost sm" data-unw="deco">${t('شيل الزينة')}</button>` : ''}${P.fx ? `<button class="btn-ghost sm" data-unw="fx">${t('شيل الخلفية')}</button>` : ''}</div></div>`;
+  return mine + sec(t('مفضلتي'), favs) + sec(t('الحزم'), BUNDLES.map((b) => ['b', b]), t('زينة + خلفية بسعر أقل')) + sec(t('جديد'), all.filter(([, x]) => x.n))
+    + sec(t('الأكثر طلبًا'), all.filter(([, x]) => x.pop)) + sec(t('زينة الصورة'), all.filter(([k]) => k === 'deco'), t('بتظهر حوالين صورتك في كل حتة'))
+    + sec(t('خلفيات البروفايل'), all.filter(([k]) => k === 'fx'), t('صاحبك بيشوفها لما يدوس على صورتك'));
+}
+async function ocOpen(key) {
+  const [kind, id] = key.split('|');
+  const it = kind === 'b' ? BUNDLES.find((x) => x.id === id) : DKIND[kind].find((x) => x.id === id); if (!it) return;
+  const tryP = { ...me(), ...(kind === 'b' ? { deco: it.deco, fx: it.fx } : { [kind]: id }) };
+  const has = kind === 'b' ? owned('deco', it.deco) && owned('fx', it.fx) : owned(kind, id);
+  const cost = kind === 'b' ? `<span class="gem"></span>${it.g}` : it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${it.g}` : `<span class="coin"></span>${fmt(it.c)}`;
+  const c = modal(`<div class="ocv"><h2>${t(it.name)}</h2>${profileCard(tryP, false)}
+    ${has ? `<button class="btn-gold" data-ouse>${t('استخدم')}</button>` : `<button class="btn-gold" data-obuy>${t('اشتري')} · ${cost}</button>`}
+    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
+  on($('[data-mclose]', c), 'click', closeModal);
+  const use = () => { if (kind === 'b') { P.deco = it.deco; P.fx = it.fx; } else P[kind] = id; save(); closeModal(); render(); toast(t('اتلبست ✓')); };
+  on($('[data-ouse]', c), 'click', use);
+  on($('[data-obuy]', c), 'click', () => {
+    if (kind !== 'b' && it.vip && !isVip()) { closeModal(); shopTab = 'vip'; render(); toast(t('ده للـ VIP')); return; }
+    const err = kind === 'b' ? buyBundle(it) : buy(kind, it); if (err) { toast(t(err)); return; }
+    sound('coin'); confetti(); use();
+  });
+}
 // hidden owner switch: tap the version 7 times -> Google test ads on this phone
 let verTaps = 0, verT = 0;
 // page actions
@@ -250,6 +374,11 @@ on(document, 'click', async (e) => {
   const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; hostRoom(me()); render(); return; }
   const bot = tg.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); toast(t('+{c} عملة', { c: AD_COINS })); render(); } return; }
+  const fv = tg.closest('[data-fav]'); if (fv) { const on1 = toggleFav(fv.dataset.fav); sound('tap'); toast(on1 ? t('اتضافت للمفضلة') : t('اتشالت من المفضلة')); render(); return; }
+  const oc = tg.closest('[data-oc]'); if (oc) { sound('tap'); ocOpen(oc.dataset.oc); return; }
+  const unw = tg.closest('[data-unw]'); if (unw) { P[unw.dataset.unw] = ''; save(); render(); return; }
+  if (tg.closest('[data-edit]')) { editProfile(false); return; }
+  if (tg.closest('[data-photo]')) { pickPhoto(() => {}); return; }
   const tab = tg.closest('[data-stab]'); if (tab) { shopTab = tab.dataset.stab; sound('tap'); render(); return; }
   const it = tg.closest('[data-item]');
   if (it) {
@@ -318,7 +447,7 @@ function roomShell() {
   r.dataset.built = '1';
 }
 function seatHtml(p, side, score, micOn) {
-  return `${avHtml(p, 58)}<b>${esc(p.name)}</b><small>${t('مستوى {n}', { n: p.lv || 1 })}${micOn ? ' · 🎙' : ''}</small><span class="score">${score}</span><span class="bub"></span>`;
+  return `${avHtml(p, 58)}<b>${esc(p.name)}${p.bday ? ' 🎂' : ''}</b><small>${t('مستوى {n}', { n: p.lv || 1 })}${micOn ? ' · 🎙' : ''}</small><span class="score">${score}</span><span class="bub"></span>`;
 }
 let shownGid = '', resultFor = '', tResult = 0;
 function renderRoom() {
@@ -414,6 +543,7 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-chat]')) { chatOpen = !chatOpen; $('[data-drawer]', r).classList.toggle('on', chatOpen); unread = 0; $('[data-unread]', r).textContent = ''; $('[data-emos]', r).classList.remove('on'); return; }
   if (tg.closest('[data-dclose]')) { chatOpen = false; $('[data-drawer]', r).classList.remove('on'); return; }
   if (tg.closest("[data-qk]")) { track('chat'); chat(tg.closest("[data-qk]").textContent); bubble(0, tg.closest("[data-qk]").textContent); return; }
+  const st = tg.closest('.seat'); if (st && !st.classList.contains('empty') && !tg.closest('.bub')) { playerCard(st.dataset.s === '0' ? me() : RM.them, st.dataset.s === '1'); return; }
   if (tg.closest('[data-gifts]')) { $('[data-gsheet]', r).classList.toggle('on'); $('[data-emos]', r).classList.remove('on'); $('[data-msheet]', r).classList.remove('on'); return; }
   const gb = tg.closest('[data-gift]');
   if (gb) {
@@ -437,6 +567,7 @@ RM.ui = {
   toast,
   chat: addChatLine,
   gift: giftFx,
+  photo: () => { metPlayer(RM.them); renderRoom(); },
   enter: (p) => { metPlayer(p); entryFx(p); },
   react: floatEmoji,
   sound,
@@ -461,15 +592,14 @@ setInterval(() => {
 // ------------------------------------------------ first run
 function welcome() {
   const c = modal(`<div class="welcome"><div class="logo">${t('لَمّة')}</div><div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>
-    <p>${t('ألعاب حلوة تلعبها مع صحابك')}</p><input maxlength="16" placeholder="${t('اكتب اسمك')}" data-wn>
-    <div class="wav">${AVATARS.filter((a) => a.p === 0).map((a) => `<button data-wa="${a.id}" class="${P.av === a.id ? 'sel' : ''}">${a.id}</button>`).join('')}</div>
+    <p>${t('ألعاب حلوة تلعبها مع صحابك')}</p>${regForm()}
     <button class="btn-gold" data-wgo>${t('يلا نبدأ')}</button><small>${t('هدية البداية: 300 عملة و20 جوهرة')}</small></div>`, 'sticky');
-  on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const n = $('[data-wn]', c).value; setLang(b.dataset.wl); render(); welcome(); $('[data-wn]', $('#modal .card')).value = n; });
-  on($('.wav', c), 'click', (e) => { const b = e.target.closest('[data-wa]'); if (!b) return; P.av = b.dataset.wa; $$('[data-wa]', c).forEach((x) => x.classList.toggle('sel', x === b)); });
-  on($('[data-wgo]', c), 'click', () => { const n = $('[data-wn]', c).value.trim(); if (!n) { toast(t('اكتب اسمك الأول')); return; } P.name = n.slice(0, 16); setLang(LANG); save(); closeModal(); sound('coin'); render(); });
+  on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const keep = regRead(c); setLang(b.dataset.wl); render(); welcome(); regFill($('#modal .card'), keep); });
+  regWire(c);
+  on($('[data-wgo]', c), 'click', () => { if (!regSave(c)) return; setLang(LANG); save(); closeModal(); sound('coin'); render(); bdayCheck(); });
 }
 window.__lamma = { RM, P, GAMES, render };
 applyDir();
 applyTheme();
 render();
-if (!P.name) welcome();
+if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
