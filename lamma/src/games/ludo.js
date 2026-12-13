@@ -17,7 +17,7 @@ const BASE = [[1.5, 1.5], [9.5, 1.5], [9.5, 9.5], [1.5, 9.5]];
 const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const abs = (c, p) => (c * 13 + p) % 52;
 export function cell(c, p, i) {
-  if (p < 0) { const b = BASE[c]; return [b[0] + (i % 2) * 2 + 0.5, b[1] + Math.floor(i / 2) * 2 + 0.5]; }
+  if (p < 0) { const b = BASE[c]; return [b[0] + (i % 2) * 2.7 + 0.15, b[1] + Math.floor(i / 2) * 2.7 + 0.15]; }
   if (p >= END) { const o = [[-0.45, 0], [0, -0.45], [0.45, 0], [0, 0.45]][c]; return [7.5 + o[0] + ((i % 2) - 0.5) * 0.35, 7.5 + o[1] + (Math.floor(i / 2) - 0.5) * 0.35]; }
   if (p > 50) { const h = HOME[c][p - 51]; return [h[0] + 0.5, h[1] + 0.5]; }
   const q = TRACK[abs(c, p)]; return [q[0] + 0.5, q[1] + 0.5];
@@ -113,10 +113,10 @@ function make(id, four) {
         TRACK.forEach(([x, y], k) => { const c = [0, 1, 2, 3].find((q) => q * 13 === k); sq.push(`<rect x="${x}" y="${y}" width="1" height="1" class="lt${c !== undefined ? ' st' : ''}" ${c !== undefined ? `style="fill:${COLORS[c]}"` : ''}/>${SAFE.has(k) && c === undefined ? `<text x="${x + 0.5}" y="${y + 0.72}" class="lstar">★</text>` : ''}`); });
         HOME.forEach((h, c) => h.forEach(([x, y]) => sq.push(`<rect x="${x}" y="${y}" width="1" height="1" class="lt" style="fill:${COLORS[c]};opacity:.75"/>`)));
         const bases = BASE.map((b, c) => `<rect x="${b[0] - 1.5}" y="${b[1] - 1.5}" width="6" height="6" rx=".6" style="fill:${COLORS[c]}" class="lbase"/><rect x="${b[0] - 0.6}" y="${b[1] - 0.6}" width="4.2" height="4.2" rx=".5" class="lbin"/>` +
-          [0, 1, 2, 3].map((i) => `<circle cx="${b[0] + (i % 2) * 2 + 0.5}" cy="${b[1] + Math.floor(i / 2) * 2 + 0.5}" r=".55" class="lhole" style="stroke:${COLORS[c]}"/>`).join('')).join('');
+          [0, 1, 2, 3].map((i) => `<circle cx="${b[0] + (i % 2) * 2.7 + 0.15}" cy="${b[1] + Math.floor(i / 2) * 2.7 + 0.15}" r=".55" class="lhole" style="stroke:${COLORS[c]}"/>`).join('')).join('');
         const mid = `<polygon points="6,6 7.5,7.5 6,9" style="fill:${COLORS[0]}"/><polygon points="6,6 7.5,7.5 9,6" style="fill:${COLORS[1]}"/><polygon points="9,6 7.5,7.5 9,9" style="fill:${COLORS[2]}"/><polygon points="6,9 7.5,7.5 9,9" style="fill:${COLORS[3]}"/>`;
-        el.innerHTML = `<div class="g-ludo"><div class="lboard"><svg viewBox="0 0 15 15">${bases}${sq.join('')}${mid}<g data-tk></g></svg></div>
-          <div class="lbar"><div class="g-sub" data-sub></div>${ring(78, '<button class="dice" data-dice><span data-dv></span></button>')}</div></div>`;
+        el.innerHTML = `<div class="g-ludo"><div class="lboard"><div class="lin"><svg viewBox="0 0 15 15">${bases}${sq.join('')}${mid}<g data-tk></g></svg><div class="ldw" data-ldw>${ring(60, '<button class="dice" data-dice><span data-dv></span></button>')}</div></div></div>
+          <div class="lbar"><div class="g-sub" data-sub></div></div></div>`;
         el.querySelector('[data-dice]').addEventListener('click', () => { const st = ctx.state(); if (st.st === 'roll' && st.own[st.turn] === ctx.me) { ctx.act({ k: 'roll' }); ctx.sound('tap'); } });
         el.querySelector('[data-tk]').addEventListener('click', (e) => { const g = e.target.closest('[data-t]'); if (!g) return; const [c, i] = g.dataset.t.split(',').map(Number); const st = ctx.state(); if (st.st === 'move' && st.turn === c && st.own[c] === ctx.me) ctx.act({ k: 'mv', i }); });
       }
@@ -127,9 +127,10 @@ function make(id, four) {
       const g = el.querySelector('[data-tk]');
       if (!g._b) { g._b = 1; g.innerHTML = s.cols.map((c) => [0, 1, 2, 3].map((i) => `<g class="ltok" data-t="${c},${i}"><circle r=".42" class="lsh" cy=".1"/><circle r=".4" style="fill:${COLORS[c]}"/><circle r=".18" class="lcore"/></g>`).join('')).join(''); }
       for (const [c, i, x, y] of out) { const tk = g.querySelector(`[data-t="${c},${i}"]`); tk.style.transform = `translate(${x}px,${y}px)`; tk.classList.toggle('can', s.turn === c && can.includes(i)); }
-      const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]');
+      const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]'), bb = BASE[s.turn];
+      dw.style.left = ((bb[0] + 1.5) / 15) * 100 + '%'; dw.style.top = ((bb[1] + 1.5) / 15) * 100 + '%'; dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
       dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
-      if (dv.dataset.d !== String(s.d) + s.rolls) { dv.dataset.d = String(s.d) + s.rolls; dv.innerHTML = pips(s.d); if (s.d) ctx.pop(dice); }
+      if (dv.dataset.d !== String(s.d) + s.rolls) { dv.dataset.d = String(s.d) + s.rolls; dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); }
       const who = s.own[s.turn], name = who === me ? t('انت') : who === 'b' ? t('الكمبيوتر') : ctx.them();
       el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : `<i class="ldot" style="background:${COLORS[s.turn]}"></i>` + (s.st === 'roll' ? (mine ? (s.tries ? t('حاول تاني ({n}/3)', { n: s.tries + 1 }) : t('دورك! ارمي الزهر')) : t('دور {p}…', { p: name })) : s.st === 'move' ? (mine ? t('اختار حجر تحرّكه') : t('{p} بيحرّك…', { p: name })) : t('مفيش حركة'));
       if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'roll') ctx.sound('tap'); if (ev.k === 'cap') ctx.sound(s.own[ev.c] === me ? 'good' : 'bad'); if (ev.k === 'home') ctx.sound('good'); }

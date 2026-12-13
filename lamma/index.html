@@ -217,6 +217,11 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}table.st td{padding:
 .g-ludo{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
 .lboard{width:min(94vw,420px);aspect-ratio:1;background:#fff;border-radius:16px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 .lboard svg{width:100%;height:100%;display:block}
+.lin{position:relative;width:100%;height:100%}
+.ldw{position:absolute;width:19%;aspect-ratio:1;transform:translate(-50%,-50%);transition:left .45s cubic-bezier(.5,0,.3,1.3),top .45s cubic-bezier(.5,0,.3,1.3);z-index:3}.ldw.hide{display:none}
+.pp.idle{opacity:.3}
+.ldw .ring{width:100%;height:100%;margin:0}.ldw .ring-in{inset:11%}.ldw .ring .bg{stroke:rgba(0,0,0,.12)}
+.ldw .dice{box-shadow:inset 0 -4px 0 rgba(0,0,0,.15),0 0 0 2px var(--dc,#fff),0 3px 8px rgba(0,0,0,.35)}.ldw .dice.go{box-shadow:inset 0 -4px 0 rgba(0,0,0,.15),0 0 0 3px var(--dc),0 0 16px var(--dc)}
 .lt{fill:#f4f1ff;stroke:#c9c2e8;stroke-width:.04}.lt.st{opacity:.9}
 .lstar{font-size:.62px;fill:#b0a6d6;text-anchor:middle}
 .lbase{opacity:.95}.lbin{fill:#fff}.lhole{fill:#f4f1ff;stroke-width:.08}
