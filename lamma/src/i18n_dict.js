@@ -460,7 +460,9 @@ export const EN = {
 "باصة حلوة! شوط تاني": "Nice pass! Shoot again",
 "{p} عمل باصة": "{p} made a pass",
 "اسحب لاعبك لورا وسيبه يشوط الكورة، ولو الكورة راحت لزميلك تشوط تاني. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.": "Pull a player back and let go to shoot; if the ball reaches a teammate you shoot again. Pick team, formation and pitch.. first to 3 goals wins.",
-"ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.": "Party games: Football, Ludo, Dominoes, Letters & Words, Name Animal Plant, Quick Quiz, Secret Word, Tic-Tac-Toe."
+"ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.": "Party games: Football, Ludo, Dominoes, Letters & Words, Name Animal Plant, Quick Quiz, Secret Word, Tic-Tac-Toe.",
+"الكورة معاك! اسحب عشان تلف حواليها وشوط": "The ball is yours! Drag to turn around it and shoot",
+"باصة حلوة! الكورة مع زميلك": "Nice pass! Your teammate has the ball"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -923,5 +925,7 @@ export const IT = {
 "باصة حلوة! شوط تاني": "Bel passaggio! Tira ancora",
 "{p} عمل باصة": "{p} ha fatto un passaggio",
 "اسحب لاعبك لورا وسيبه يشوط الكورة، ولو الكورة راحت لزميلك تشوط تاني. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.": "Tira indietro un giocatore e lascia per tirare; se la palla arriva a un compagno tiri ancora. Scegli squadra, modulo e campo.. vince chi segna 3 gol.",
-"ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.": "Giochi di gruppo: Calcio, Ludo, Domino, Lettere e Parole, Nome Animale Pianta, Chi è più veloce, Parola segreta, Tris."
+"ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.": "Giochi di gruppo: Calcio, Ludo, Domino, Lettere e Parole, Nome Animale Pianta, Chi è più veloce, Parola segreta, Tris.",
+"الكورة معاك! اسحب عشان تلف حواليها وشوط": "Palla tua! Trascina per girarle intorno e tirare",
+"باصة حلوة! الكورة مع زميلك": "Bel passaggio! Palla al compagno"
 };
