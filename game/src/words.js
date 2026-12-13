@@ -5,6 +5,7 @@
 // can object to a word ("مش كلمة") twice per match, which cancels that point.
 import { Peer } from 'peerjs';
 import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
+import { relayOpen } from './relay.js';
 
 const PFX = 'dashgrab-words-';
 // more ways through home routers and mobile networks: several STUN servers plus the free PeerJS relay
@@ -50,7 +51,7 @@ export function check(word, letter, used) {
 }
 
 export const W = {
-  peer: null, conn: null, host: false, bot: false, code: '', name: '', them: 'صاحبك',
+  peer: null, conn: null, relay: null, other: '', remoteId: '', host: false, bot: false, code: '', name: '', them: 'صاحبك',
   st: 'idle', // idle | wait (room made) | ready | round | pause | over
   themMic: false, chat: [],
   sc: [0, 0], n: 0, letter: '', endsAt: 0, used: [], last: null, ch: [CHALLENGES, CHALLENGES], winner: -1,
@@ -58,80 +59,100 @@ export const W = {
 };
 const me = () => (W.host || W.bot ? 0 : 1); // the host is player 0
 const ui = (k, ...a) => W.ui && W.ui[k] && W.ui[k](...a);
-const send = (o) => { if (W.conn && W.conn.open) try { W.conn.send(o); } catch (e) { /* dropped */ } };
+// two ways to reach the friend: the direct WebRTC channel (fast, but many networks block it) and the relay
+export const p2pOn = () => !!(W.conn && W.conn.open);
+const linked = () => p2pOn() || !!W.other;
+const send = (o) => {
+  if (p2pOn()) try { W.conn.send(o); return; } catch (e) { /* fall back to the relay */ }
+  if (W.relay && W.other) W.relay.send(o);
+};
 let tRound = null, tNext = null, tBot = null;
-let tJudge = null, beat = null, seq = 0, gotSeq = -1;
+let tJudge = null, beat = null, seq = 0, gotSeq = -1, lastIn = 0, tHello = null;
 const clearT = () => { clearTimeout(tRound); clearTimeout(tNext); clearTimeout(tBot); clearTimeout(tJudge); tJudge = null; };
 // network: round-trip time measured with pings both ways (shown in the room and used to be fair)
 export const NET = { rtt: 0, last: 0 };
 const grace = () => Math.min(1500, NET.rtt + 250);
 function startBeat() {
-  clearInterval(beat);
+  if (beat) return;
   beat = setInterval(() => {
-    if (!(W.conn && W.conn.open)) return;
+    if (!linked()) return;
     send({ t: 'ping', ts: Date.now() });
     if (W.host && W.st !== 'idle' && W.st !== 'wait') share(null, true); // the guest re-syncs every second even if a message was late
     ui('net');
+    if (lastIn && Date.now() - lastIn > 15000) gone(); // nothing heard for 15 s: the friend is gone
   }, 1000);
+}
+// the friend left or the link died
+function gone() {
+  clearT(); lastIn = 0;
+  const c = W.conn; W.conn = null; try { if (c) c.close(); } catch (e) { /* closed */ }
+  W.other = ''; W.remoteId = ''; W.greeted = false; stopVoice(); if (R.music && R.music.by === 1) musicOff(false);
+  if (W.host) { W.st = 'wait'; Object.assign(W, { sc: [0, 0], n: 0, used: [], last: null, winner: -1 }); ui('toast', W.them + ' خرج — الأوضة لسه مفتوحة بنفس الكود'); addChat(-1, W.them + ' خرج'); ui('render'); }
+  else if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج أو النت قطع عنده'); ui('render'); }
 }
 
 export function wLeave() {
-  clearT(); clearInterval(beat); clearTimeout(tJoin); clearTimeout(tOpen); NET.rtt = 0; NET.last = 0; gotSeq = -1; pend.length = 0;
+  if (linked()) send({ t: 'bye' });
+  clearT(); clearInterval(beat); beat = null; clearInterval(tHello); clearTimeout(tJoin); clearTimeout(tOpen); NET.rtt = 0; NET.last = 0; gotSeq = -1; lastIn = 0; pend.length = 0;
   stopVoice(); musicOff(false);
   try { if (W.conn) W.conn.close(); } catch (e) { /* closed */ }
   try { if (W.peer) W.peer.destroy(); } catch (e) { /* gone */ }
-  Object.assign(W, { them: 'صاحبك', themMic: false, chat: [], peer: null, conn: null, bot: false, st: 'idle', sc: [0, 0], n: 0, letter: '', used: [], last: null, winner: -1 });
+  const r = W.relay; if (r) setTimeout(() => { try { r.close(); } catch (e) { /* gone */ } }, 600); // let the goodbye out first
+  Object.assign(W, { them: 'صاحبك', themMic: false, chat: [], peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, bot: false, st: 'idle', code: '', sc: [0, 0], n: 0, letter: '', used: [], last: null, winner: -1 });
   ui('render');
 }
+function hello() { return { t: 'hi', name: W.name, pid: W.peer && W.peer.open ? W.peer.id : '' }; }
 function wire(conn) {
   const old = W.conn; W.conn = conn;
   if (old && old !== conn) try { old.close(); } catch (e) { /* closed */ }
-  conn.on('open', () => { if (W.conn !== conn) return; clearTimeout(tJoin); if (!W.host) { ui('status', 'اتوصلنا!'); send({ t: 'hi', name: W.name }); } startBeat(); }); // the host answers the guest's hello
-  conn.on('data', (d) => { if (W.conn === conn) onData(d); });
-  conn.on('close', () => { if (W.conn !== conn) return; clearT(); W.conn = null; stopVoice(); if (R.music && R.music.by === 1) musicOff(false); if (W.st !== 'idle') { W.st = 'idle'; ui('status', 'صاحبك خرج'); ui('render'); } });
-  conn.on('error', () => { if (W.conn === conn && conn.open) ui('status', 'الاتصال وقع، جرّب تاني'); });
+  conn.on('open', () => { if (W.conn !== conn) return; if (!W.host) conn.send(hello()); startBeat(); ui('net'); });
+  conn.on('data', (d) => { if (W.conn !== conn) return; lastIn = Date.now(); onData(d); });
+  // the direct channel closed: carry on over the relay if we still have it
+  conn.on('close', () => { if (W.conn !== conn) return; W.conn = null; if (!linked()) gone(); else ui('net'); });
+  conn.on('error', () => { /* the relay keeps the game going */ });
+}
+function relayIn(d, from) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hi') {
+    if (W.host && W.other && W.other !== from && lastIn && Date.now() - lastIn < 15000) return; // the room is full
+    W.other = from;
+  } else if (from !== W.other) return; // an old guest or another room with the same code
+  lastIn = Date.now(); startBeat();
+  onData(d);
 }
 const errMsg = (e) => (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'مفيش نت أو السيرفر مش راد' : e.type === 'browser-incompatible' ? 'الجهاز ده مش بيدعم اللعب مع صاحب' : 'حصلت مشكلة: ' + e.type);
 
 export function wHost(name) {
   wLeave(); W.host = true; W.name = name;
   const code = String(1000 + Math.floor(Math.random() * 9000));
-  ui('status', 'بنكلم السيرفر ونعمل الأوضة…');
+  ui('status', 'بنعمل الأوضة…');
+  const ready = () => { if (W.st !== 'idle' || W.code) return; clearTimeout(tOpen); W.code = code; W.st = 'wait'; ui('status', ''); ui('render'); };
+  const rl = W.relay = relayOpen(code, 'h', (d, f) => { if (W.relay === rl) relayIn(d, f); }, () => { if (W.relay === rl && rl.up()) ready(); });
+  // the direct way too, when the networks allow it (also needed for voice)
   const peer = new Peer(PFX + code, OPTS()); W.peer = peer; listenCalls(peer); keepAlive(peer);
-  tOpen = setTimeout(() => { if (W.peer === peer && !W.code) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
-  peer.on('open', () => { if (W.st === 'wait' || W.conn) return; clearTimeout(tOpen); W.code = code; W.st = 'wait'; ui('status', ''); ui('render'); });
-  // a friend may try a few times while the link settles: take the newest try unless one is already working
-  peer.on('connection', (c) => { if (W.conn && W.conn.open) { c.close(); return; } wire(c); });
-  peer.on('error', (e) => { if (e.type === 'unavailable-id' && !W.code) wHost(name); else if (e.type !== 'peer-unavailable') ui('status', errMsg(e)); });
+  peer.on('open', ready);
+  peer.on('connection', (c) => { if (p2pOn()) { c.close(); return; } wire(c); });
+  peer.on('error', () => { /* the relay is enough to play */ });
+  tOpen = setTimeout(() => { if (!W.code) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
 }
 export function wJoin(name, code) {
-  wLeave(); W.host = false; W.name = name; W.code = code;
+  wLeave(); W.host = false; W.name = name; W.code = code; W.remoteId = PFX + code;
   ui('status', 'بنكلم السيرفر…');
+  const t0 = Date.now();
+  const rl = W.relay = relayOpen(code, 'g', (d, f) => { if (W.relay === rl) relayIn(d, f); }, () => { if (W.relay === rl && !linked() && rl.up()) ui('status', 'بندور على الأوضة ' + code + '…'); });
+  // say hello every 2 s until the host answers (it may be in WhatsApp right now)
+  tHello = setInterval(() => {
+    if (linked()) { clearInterval(tHello); return; }
+    if (W.relay) W.relay.send(hello());
+    const s = (Date.now() - t0) / 1000;
+    if (s > 20) ui('status', 'لسه مش لاقيين الأوضة ' + code + '. اتأكد من الكود، وإن صاحبك فاتح اللعبة على شاشة الأوضة. (بنحاول لوحدنا)');
+    if (s > 180) { clearInterval(tHello); ui('status', 'مالقيناش الأوضة. اعملوا أوضة جديدة وجربوا تاني.'); }
+  }, 2000);
   const peer = new Peer(OPTS()); W.peer = peer; listenCalls(peer); keepAlive(peer);
-  let tries = 0, missing = 0;
-  const MAX = 6;
-  const fail = () => ui('status', 'مش عارفين نوصل بصاحبك. جربوا: صاحب الأوضة يفضل فاتح شاشة الأوضة، وواحد فيكم يغيّر من واي فاي لداتا أو العكس، أو اعملوا أوضة جديدة.');
-  const attempt = () => {
-    clearTimeout(tJoin);
-    if (W.peer !== peer || (W.conn && W.conn.open)) return;
-    if (++tries > MAX) { fail(); return; }
-    if (peer.disconnected) try { peer.reconnect(); } catch (e) { /* next try */ }
-    ui('status', tries === 1 ? 'لقينا السيرفر.. بنوصل بصاحبك…' : 'لسه بنحاول نوصل (' + tries + '/' + MAX + ')… خلّي صاحبك فاتح اللعبة على شاشة الأوضة');
-    wire(peer.connect(PFX + code, { reliable: true }));
-    tJoin = setTimeout(attempt, 8000);
-  };
-  tOpen = setTimeout(() => { if (W.peer === peer && !tries) ui('status', 'السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)'); }, 10000);
-  peer.on('open', () => { clearTimeout(tOpen); if (!tries) attempt(); });
-  peer.on('error', (e) => {
-    if (W.peer !== peer) return;
-    if (e.type === 'peer-unavailable') {
-      // the room is not on the server right now (wrong code, or the host's phone is in the background)
-      if (++missing >= 4) { clearTimeout(tJoin); ui('status', 'مفيش أوضة بالكود ده دلوقتي. اتأكد من الكود، وخلّي صاحبك يرجع للعبة.'); return; }
-      ui('status', 'مش لاقيين الأوضة.. بنحاول تاني (اتأكد من الكود وإن صاحبك فاتح اللعبة)');
-      clearTimeout(tJoin); tJoin = setTimeout(attempt, 3500); return;
-    }
-    ui('status', errMsg(e));
-  });
+  let tries = 0;
+  const direct = () => { if (W.peer !== peer || p2pOn() || ++tries > 3) return; wire(peer.connect(PFX + code, { reliable: true })); tJoin = setTimeout(direct, 8000); };
+  peer.on('open', () => { direct(); if (W.other) send({ t: 'pid', pid: peer.id }); });
+  peer.on('error', () => { /* the relay is enough to play */ });
 }
 // practice against the phone
 export function wBot(name) { wLeave(); W.bot = true; W.host = true; W.name = name; W.them = 'الكمبيوتر'; startMatch(); }
@@ -150,9 +171,14 @@ function onData(d) {
   if (d.t === 'ping') { send({ t: 'pong', ts: d.ts }); return; }
   if (d.t === 'pong') { const r = Date.now() - d.ts; NET.rtt = NET.rtt ? NET.rtt * 0.7 + r * 0.3 : r; NET.last = Date.now(); ui('net'); return; }
   if (room(d)) return;
+  if (d.t === 'bye') { gone(); return; }
+  if (d.t === 'pid') { if (W.host && d.pid) W.remoteId = String(d.pid); return; }
   if (d.t === 'hi') {
     W.them = String(d.name || 'صاحبك').slice(0, 16);
-    if (W.host) { send({ t: 'hi', name: W.name }); startMatch(); } else { ui('status', 'متوصل مع ' + W.them); ui('render'); }
+    if (W.host && d.pid) W.remoteId = String(d.pid);
+    if (W.greeted) { if (W.host) send(hello()); return; } // the same hello again (sent both ways or repeated)
+    W.greeted = true; clearInterval(tHello);
+    if (W.host) { send(hello()); startMatch(); } else { ui('status', 'متوصل مع ' + W.them); ui('render'); }
     if (R.music && R.music.by === 0) shareMusic(); // a friend who joins hears what is already playing
     addChat(-1, W.them + ' دخل الأوضة');
     return;
@@ -254,7 +280,7 @@ export function wChallenge() {
 }
 export function wAgain() { if (W.host) startMatch(); else send({ t: 'again' }); }
 export const wMe = me;
-export const wOn = () => W.bot || !!(W.conn && W.conn.open);
+export const wOn = () => W.bot || linked();
 
 // ------------------------------------------------ room: chat
 export const QUICK = ['يلا بينا 🔥', 'سهلة دي 😎', 'حظ بس 😂', 'مستحيل!', 'شاطر 👏', 'ماتش كمان؟', 'استنى عليا', 'بالتوفيق 🤝'];
@@ -320,12 +346,14 @@ function stopVoice() {
 }
 export async function wMic(on) {
   if (!on) { if (R.micStream) R.micStream.getTracks().forEach((t) => { t.enabled = false; }); R.mic = false; send({ t: 'mic', on: false }); ui('render'); return false; }
-  if (!(W.conn && W.conn.open)) { ui('toast', W.bot ? 'المايك للعب مع صاحبك بس' : 'استنى صاحبك يدخل الأوضة'); return false; }
+  if (!linked()) { ui('toast', W.bot ? 'المايك للعب مع صاحبك بس' : 'استنى صاحبك يدخل الأوضة'); return false; }
+  if (!W.peer || !W.peer.open || !W.remoteId) { ui('toast', 'الصوت محتاج اتصال مباشر.. مش متاح على الشبكة دي دلوقتي'); return false; }
+  if (!p2pOn()) ui('toast', 'النت عندكم مش بيسمح باتصال مباشر.. الصوت ممكن مايوصلش');
   try {
     audio();
     if (!R.micStream) R.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     R.micStream.getTracks().forEach((t) => { t.enabled = true; }); if (!R.meMeter) R.meMeter = meter(R.micStream);
-    if (!R.outCall) { R.outCall = W.peer.call(W.conn.peer, R.micStream, { metadata: { k: 'voice' } }); R.outCall.on('close', () => { R.outCall = null; }); }
+    if (!R.outCall) { R.outCall = W.peer.call(W.remoteId, R.micStream, { metadata: { k: 'voice' } }); R.outCall.on('close', () => { R.outCall = null; }); }
     R.mic = true; send({ t: 'mic', on: true }); ui('render'); return true;
   } catch (e) { ui('toast', 'المايك مش متاح.. اسمح للعبة تستخدم المايك'); R.mic = false; ui('render'); return false; }
 }
@@ -348,9 +376,9 @@ function shareMusic() {
   if (m.k === 'file') { send({ t: 'music', k: 'file', name: m.name }); streamFile(); }
 }
 function streamFile() {
-  if (!R.fileDest || !(W.conn && W.conn.open)) return;
+  if (!R.fileDest || !linked() || !W.peer || !W.peer.open || !W.remoteId) return;
   try { if (R.fileCall) R.fileCall.close(); } catch (e) { /* closed */ }
-  R.fileCall = W.peer.call(W.conn.peer, R.fileDest.stream, { metadata: { k: 'music' } });
+  R.fileCall = W.peer.call(W.remoteId, R.fileDest.stream, { metadata: { k: 'music' } });
 }
 export function wTune(id) {
   musicOff(false); audio(); tuneStart(id);

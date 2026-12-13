@@ -1,5 +1,5 @@
 // The words room screen: lobby, the two seats, the letter board, chat, reactions, voice and music.
-import { NET, W, ROOM, QUICK, EMOJI, TUNES, ROUND_S, TARGET, CHALLENGES, wHost, wJoin, wBot, wLeave, wSend, wChallenge, wAgain, wMe, wOn, wChat, wReact, wMic, wSpeaker, wVolume, wTune, wSong, wMusicOff, wTalking } from './words.js';
+import { p2pOn, NET, W, ROOM, QUICK, EMOJI, TUNES, ROUND_S, TARGET, CHALLENGES, wHost, wJoin, wBot, wLeave, wSend, wChallenge, wAgain, wMe, wOn, wChat, wReact, wMic, wSpeaker, wVolume, wTune, wSong, wMusicOff, wTalking } from './words.js';
 
 const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const MIC_OFF = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg>';
@@ -49,7 +49,7 @@ export function initWordsUI({ $, click, Snd, G, getName, openMenu, show, quiet }
     net: () => {
       const e = $('wrNet'); if (W.bot || !wOn()) { e.style.display = 'none'; return; } e.style.display = '';
       const stale = NET.last && Date.now() - NET.last > 4000, r = Math.round(NET.rtt);
-      e.className = 'wr-net ' + (stale || r > 600 ? 'b' : r > 250 ? 'm' : 'g'); e.querySelector('b').textContent = stale ? 'النت ضعيف' : r ? r + 'ms' : '';
+      e.className = 'wr-net ' + (stale || r > 600 ? 'b' : r > 250 ? 'm' : 'g'); e.querySelector('b').textContent = stale ? 'النت ضعيف' : (r ? r + 'ms' : '') + (p2pOn() ? '' : ' · وسيط');
     },
   };
 
