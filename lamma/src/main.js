@@ -11,6 +11,8 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
+import { AudioManager } from './audio.js';
+import { skel, empty, errorBox } from './states.js';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, SH } from './store.js';
 import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
@@ -28,27 +30,8 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const on = (el, ev, f) => el && el.addEventListener(ev, f);
 const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'K' : String(n));
 
-// ------------------------------------------------ sounds
-function beep(f, d = 0.12, type = 'sine', v = 0.18, when = 0) {
-  if (!P.sound) return;
-  try {
-    const ac = audio(), t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
-  } catch (e) { /* no audio */ }
-}
-const SND = {
-  tap: () => beep(660, 0.05, 'triangle', 0.1),
-  letter: () => { beep(523, 0.09, 'triangle'); beep(784, 0.14, 'triangle', 0.18, 0.08); },
-  good: () => { beep(659, 0.1, 'square', 0.08); beep(880, 0.1, 'square', 0.08, 0.09); beep(1319, 0.2, 'square', 0.08, 0.18); },
-  bad: () => { beep(330, 0.14, 'sawtooth', 0.08); beep(220, 0.24, 'sawtooth', 0.08, 0.12); },
-  join: () => { beep(440, 0.08); beep(660, 0.14, 'sine', 0.18, 0.08); },
-  coin: () => { beep(988, 0.06, 'square', 0.07); beep(1319, 0.16, 'square', 0.07, 0.06); },
-  msg: () => beep(880, 0.06, 'sine', 0.1),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.18, 'triangle', 0.16, i * 0.12)),
-  lose: () => [392, 330, 262].forEach((f, i) => beep(f, 0.22, 'triangle', 0.14, i * 0.15)),
-};
-const sound = (k) => SND[k] && SND[k]();
+// ------------------------------------------------ sounds (all through the AudioManager)
+const sound = (k) => AudioManager.playSfx(k);
 
 // ------------------------------------------------ toast, modal
 let tToast = 0;
@@ -99,12 +82,28 @@ function applyTheme() {
 function topbar() {
   $('#top').innerHTML = `<button class="me-chip" data-go="me">${avHtml(me(), 40)}<span><b>${esc(P.name || t('لاعب'))}</b><small>${t('مستوى {n}', { n: level() })} <i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i></small></span></button>
     <button class="money" data-go="shop" data-tab="coins"><span class="coin"></span>${fmt(P.coins)}<em>+</em></button>
-    <button class="money gem-m" data-go="shop" data-tab="gems"><span class="gem"></span>${fmt(P.gems)}<em>+</em></button><button class="ic topset" data-go="set">${I.gear}</button>`;
+    <button class="money gem-m" data-go="shop" data-tab="gems"><span class="gem"></span>${fmt(P.gems)}<em>+</em></button><button class="ic topfr" data-go="fr" aria-label="${t('صحابي')}">${I.users}${frBadge() ? `<i class="badge">${frBadge()}</i>` : ''}</button>`;
 }
 let page = 'home', shopTab = 'hub';
+// navigation: five main tabs; friends and settings open on top of a tab and have a back button.
+// Each page keeps its scroll place, so coming back puts you where you were.
+const TABS = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], ['home', I.home, 'الألعاب'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'حسابي']];
+const TITLES = { ev: 'الأحداث', mj: 'المجلس', home: 'الألعاب', shop: 'المتجر', me: 'حسابي', fr: 'صحابي', set: 'الإعدادات' };
+const SUB = { fr: 1, set: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
+const frBadge = () => P.reqIn.length + unreadMsgs();
 function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco') ? tab : ''; SH.filt = 'all'; } }
-function go(p, tab) { page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = 0; sound('tap'); }
+function go(p, tab) { if (p === page && !tab) { $('#page').scrollTo({ top: 0, behavior: 'smooth' }); return; } SCROLL[page] = $('#page').scrollTop; if (SUB[p] && !SUB[page]) backTo = page; page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = tab ? 0 : SCROLL[p] || 0; sound('tap'); }
 on(document, 'click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go, b.dataset.tab); });
+// connection state: a bar on top when the phone has no internet, with a retry button
+function netBar() {
+  let b = document.getElementById('netbar'); if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
+  const off = navigator.onLine === false; b.classList.toggle('on', off);
+  b.innerHTML = off ? `<span>📡 ${t('مفيش اتصال بالنت.. اللعب مع الكمبيوتر شغال')}</span><button data-netre>${t('حاول تاني')}</button>` : '';
+}
+addEventListener('offline', netBar); addEventListener('online', () => { netBar(); toast(t('النت رجع ✓')); if (page === 'mj') { MJ.list = null; render(); } });
+on(document, 'click', (e) => { if (e.target.closest('[data-netre]')) { netBar(); if (navigator.onLine !== false) { MJ.list = null; board = null; render(); } else { sound('error'); toast(t('لسه مفيش نت')); } } });
+addEventListener('asset-error', () => toast(t('في ملف متحمّلش.. هنعرض شكل بديل')));
+netBar();
 
 function homePage() {
   const d = ciState();
@@ -163,6 +162,7 @@ function mePage() {
   const n = tot.w + tot.l + tot.d;
   return `<div class="prof">${profileCard(me(), true)}
     <div class="lvbig"><b>${t('مستوى {n}', { n: level() })}</b><i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i><small>${P.xp} XP · ${t('كل مستوى جديد = 5 جواهر')}</small></div>
+    <div class="melinks"><button class="btn-ghost" data-go="fr">${I.users}${t('صحابي')}${frBadge() ? `<i class="badge">${frBadge()}</i>` : ''}</button><button class="btn-ghost" data-go="set">${I.gear}${t('الإعدادات')}</button></div>
     <div class="stats3"><div><b>${n}</b><small>${t('ماتش')}</small></div><div><b>${tot.w}</b><small>${t('فوز')}</small></div><div><b>${n ? Math.round((tot.w / n) * 100) : 0}%</b><small>${t('نسبة الفوز')}</small></div></div>
     <table class="st">${GAMES.map((g) => { const s = P.stats[g.id] || {}; return `<tr><td><span class="gmini" style="--gc:${g.color}">${art(g.id)}</span>${t(g.name)}</td><td>${s.w || 0} ${t('فوز')}</td><td>${s.l || 0} ${t('خسارة')}</td><td>${s.d || 0} ${t('تعادل')}</td></tr>`; }).join('')}</table>
     <div class="stats3"><div><b>💖 ${fmt(P.charm)}</b><small>${t('الجاذبية')}</small></div><div><b>🎁 ${fmt(P.given)}</b><small>${t('الكرم')}</small></div><div><b>${Object.values(P.gifts).reduce((a, b) => a + b, 0)}</b><small>${t('هدايا وصلتلك')}</small></div></div>
@@ -172,8 +172,11 @@ function mePage() {
     <button class="btn-ghost" data-go="shop" data-tab="deco">${t('غيّر شكلك من المتجر')}</button></div>`;
 }
 function setPage() {
-  return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
-    <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
+  return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><div class="sgroup"><h4>${t('الصوت')}</h4>
+    <label class="sl"><span>${t('الصوت العام')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.masterVolume}" data-mvol></label>
+    <label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
+    <label class="sl ${P.sound ? '' : 'is-dis'}"><span>${t('صوت المؤثرات والهدايا')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.sfxVolume}" data-svol></label>
+    <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label></div>
     <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
     <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.7' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
@@ -183,9 +186,11 @@ function render() {
   topbar();
   if (MJ.open) { renderMj(); return; }
   $('#mj').classList.add('hidden');
-  $('#page').innerHTML = page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : homePage();
-  const badge = { fr: P.reqIn.length + unreadMsgs(), ev: ciReady() + missionsReady() + (wheelState().free ? 1 : 0) };
-  $('#nav').innerHTML = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], ['home', I.home, 'الألعاب'], ['fr', I.users, 'صحابي'], ['shop', I.shop, 'المتجر']].map(([k, ic, n]) => `<button data-go="${k}" class="${page === k ? 'on' : ''} ${k === 'home' ? 'mid' : ''}">${ic}<span>${t(n)}</span>${badge[k] ? `<i class="badge">${badge[k]}</i>` : ''}</button>`).join('');
+  const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(TITLES[page] || '')}</h2></div>`;
+  pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : homePage());
+  if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
+  const badge = { me: frBadge(), ev: ciReady() + missionsReady() + (wheelState().free ? 1 : 0) }, cur = SUB[page] ? backTo : page;
+  $('#nav').innerHTML = TABS.map(([k, ic, n]) => `<button data-go="${k}" class="${cur === k ? 'on' : ''} ${k === 'home' ? 'mid' : ''}" aria-current="${cur === k ? 'page' : 'false'}">${ic}<span>${t(n)}</span>${badge[k] ? `<i class="badge">${badge[k]}</i>` : ''}</button>`).join('');
 }
 
 const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<');
@@ -322,7 +327,7 @@ function friendsPage() {
   if (frTab === 'list') {
     const list = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0));
     body = list.length ? `<p class="note">${t('{n} متصلين دلوقتي', { n: nOn })}</p>` + list.map((f) => row(f, isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('اعزمه')}</button>` : '')).join('')
-      : `<p class="note">${t('لسه معندكش صحاب. ابعت الـ ID بتاعك لصاحبك، أو دوّر بالـ ID بتاعه، أو دوس على صورة اللي بتلعب معاه في الأوضة.')}</p>`;
+      : empty({ icon: '👋', title: t('لسه معندكش صحاب'), sub: t('ابعت الـ ID بتاعك لصاحبك، أو دوّر بالـ ID بتاعه، أو دوس على صورة اللي بتلعب معاه في الأوضة.') });
     if (P.reqOut.length) body += `<h3 class="sec">${t('طلبات بعتها')}</h3>` + P.reqOut.map((f) => row(f, `<em class="wait">${t('مستني')}</em>`)).join('');
     if (P.blocked.length) body += `<h3 class="sec">${t('عاملهم بلوك')}</h3>` + P.blocked.map((u) => `<div class="frow"><span class="frx"><b>${esc((P.blockedInfo || {})[u] || u)}</b><small>ID ${esc(u)}</small></span><button class="btn-ghost sm" data-unblk="${esc(u)}">${t('شيل البلوك')}</button></div>`).join('');
   }
@@ -334,14 +339,15 @@ function friendsPage() {
   }
   if (frTab === 'sys' || frTab === 'act') {
     const list = P.inbox.filter((m) => m.k === frTab); setTimeout(() => { if (unreadMsgs(frTab)) { readMsgs(frTab); } }, 50);
-    body = `<button class="lnk back" data-ftb="msg">‹ ${t('الرسائل')}</button>` + (list.length ? list.map((m) => `<div class="msg ${m.read ? '' : 'new'}"><b>${esc(t(m.title))}</b><p>${esc(t(m.text))}</p><small>${ago(m.t)}</small>${m.gift ? (m.got ? `<em class="cur">${t('اتاستلمت ✓')}</em>` : `<button class="btn-gold sm" data-mgift="${m.id}">${t('استلام')} ${m.gift.c ? `<span class="coin"></span>${m.gift.c}` : ''}${m.gift.g ? ` <span class="gem"></span>${m.gift.g}` : ''}</button>`) : ''}</div>`).join('') : `<p class="note">${t('مفيش رسايل')}</p>`);
+    body = `<button class="lnk back" data-ftb="msg">‹ ${t('الرسائل')}</button>` + (list.length ? list.map((m) => `<div class="msg ${m.read ? '' : 'new'}"><b>${esc(t(m.title))}</b><p>${esc(t(m.text))}</p><small>${ago(m.t)}</small>${m.gift ? (m.got ? `<em class="cur">${t('اتاستلمت ✓')}</em>` : `<button class="btn-gold sm" data-mgift="${m.id}">${t('استلام')} ${m.gift.c ? `<span class="coin"></span>${m.gift.c}` : ''}${m.gift.g ? ` <span class="gem"></span>${m.gift.g}` : ''}</button>`) : ''}</div>`).join('') : empty({ icon: '📭', title: t('مفيش رسايل') }));
   }
   if (frTab === 'rec') body = P.recent.length ? P.recent.map((r) => `<div class="frow">${avHtml(r, 44)}<span class="frx"><b>${esc(r.name)} ${sexIc(r.sex)}</b><small>${t('مستوى {n}', { n: r.lv || 1 })} · ${ago(r.t)}</small></span></div>`).join('') : `<p class="note">${t('لسه ملعبتش مع حد.. اعمل أوضة وابعت الكود')}</p>`;
   if (frTab === 'req') body = `<button class="lnk back" data-ftb="msg">‹ ${t('الرسائل')}</button>` + ( P.reqIn.length ? P.reqIn.map((f) => row(f, `<button class="btn-gold sm" data-racc="${esc(f.uid)}">✓</button><button class="btn-ghost sm" data-rdec="${esc(f.uid)}">✕</button>`)).join('') : `<p class="note">${t('مفيش طلبات صداقة دلوقتي')}</p>`);
   if (frTab === 'lb') {
     const kinds = [['xp', t('المستوى')], ['w', t('الفوز')], ['charm', t('الجاذبية')]];
     body = `<div class="lbk">${kinds.map(([k, n]) => `<button data-lbk="${k}" class="${lbKind === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    if (!board) { body += `<p class="note">${t('بنجيب القايمة…')}</p>`; loadBoard(); }
+    if (!board) { body += skel('row', 6); loadBoard(); }
+    else if (!board.length) body += errorBox(t('القايمة مجتش.. اتأكد من النت'), 'data-lbre');
     else {
       const list = [...board].sort((a, b) => (b[lbKind] || 0) - (a[lbKind] || 0)).slice(0, 100), mi = list.findIndex((x) => x.uid === P.uid);
       const val = (x) => (lbKind === 'xp' ? t('مستوى {n}', { n: x.lv }) : lbKind === 'w' ? t('{n} فوز', { n: x.w }) : '💖 ' + fmt(x.charm));
@@ -532,8 +538,10 @@ on(document, 'submit', (e) => {
   if (f.matches('[data-name]')) { e.preventDefault(); const n = $('[data-nm]', f).value.trim(); if (!n) return; P.name = n.slice(0, 16); save(); toast(t('اتحفظ')); render(); }
 });
 on(document, 'change', (e) => {
-  if (e.target.matches('[data-snd]')) { P.sound = e.target.checked; save(); }
+  if (e.target.matches('[data-snd]')) { AudioManager.setMuted(!e.target.checked); render(); }
   if (e.target.matches('[data-vol]')) volume(+e.target.value);
+  if (e.target.matches('[data-mvol]')) AudioManager.setMasterVolume(+e.target.value);
+  if (e.target.matches('[data-svol]')) { AudioManager.setSfxVolume(+e.target.value); sound('coin'); }
 });
 
 // ------------------------------------------------ the room screen

@@ -10,11 +10,11 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SavePass } from 'three/examples/jsm/postprocessing/SavePass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 // the project's visual reference: themes, materials, lighting and the asset registry
 import { GIFT_SPECS } from './giftspecs.js';
-import { P } from './econ.js';
+import { AudioManager } from './audio.js';
+import { loadAsset, assetReady } from './assets.js';
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
 
 // how strong each gift's show is (keyed by the gift id of econ.js GIFTS)
@@ -405,33 +405,9 @@ function lightRays(n, color) { // long thin light rays behind the gift, turning 
   grp.userData.step = (dt, t, p) => { let acc = 0; for (let o = grp.parent; o; o = o.parent) acc += o.rotation.y; grp.rotation.y = -acc; grp.rotation.z += dt * 0.35; const vis = Math.min(1, p * 5) * Math.min(1, (1 - p) * 6); mats.forEach((m, i) => { m.opacity = vis * (0.13 + 0.09 * Math.sin(t * 5 + i * 1.7)); }); };
   return grp;
 }
-// ---- gift sounds: made on the phone (no files), or a file path. 'roar@0.2+fire@1.8' = roar at 0.2 s, fire at 1.8 s
-let AC = null; const SFX = new Map(), SND_T = []; // sound files are loaded once and played once per show
-export function stopGiftSounds() { while (SND_T.length) clearTimeout(SND_T.pop()); for (const a of SFX.values()) try { a.pause(); } catch (e) { /* */ } }
-function giftSound(spec) {
-  if (!spec || !P.sound) return;
-  try {
-    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
-    const out = AC.createGain(); out.gain.value = 0.5; out.connect(AC.destination);
-    const noise = (d) => { const b = AC.createBuffer(1, Math.ceil(AC.sampleRate * d), AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; return s; };
-    const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); };
-    const tone = (f, t, d, type = 'sine', v = 0.2, f2) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, 0.01, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05); };
-    const swept = (t, d, f0, f1, f2, v, type = 'bandpass', q = 1.2) => { const s = noise(d), fl = AC.createBiquadFilter(), g = AC.createGain(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d * 0.35); fl.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, d * 0.15, v, d); s.connect(fl); fl.connect(g); g.connect(out); s.start(t); s.stop(t + d); };
-    const KIT = {
-      roar: (t) => { swept(t, 1.6, 300, 1100, 220, 0.9, 'lowpass', 3); tone(68, t, 1.5, 'sawtooth', 0.22, 46); tone(103, t + 0.05, 1.3, 'sawtooth', 0.12, 70); },
-      fire: (t) => swept(t, 1.3, 700, 2400, 500, 0.55, 'bandpass', 0.8),
-      whoosh: (t) => swept(t, 0.9, 400, 3000, 900, 0.45, 'bandpass', 1.5),
-      boom: (t) => { swept(t, 1.2, 900, 160, 60, 0.9, 'lowpass', 1); tone(55, t, 0.9, 'sine', 0.5, 32); },
-      chime: (t) => [1568, 2093, 2637, 3136, 2349, 3520].forEach((f, i) => { tone(f, t + i * 0.09, 1.6, 'sine', 0.09); tone(f * 2.01, t + i * 0.09, 0.7, 'sine', 0.025); }),
-      sparkle: (t) => { for (let i = 0; i < 14; i++) tone(2500 + Math.random() * 3000, t + Math.random() * 1.6, 0.35, 'sine', 0.04); },
-      fanfare: (t) => [[523, 0], [659, 0.16], [784, 0.32], [1047, 0.5]].forEach(([f, d]) => { tone(f, t + d, d === 0.5 ? 1.1 : 0.22, 'sawtooth', 0.07); tone(f / 2, t + d, d === 0.5 ? 1.1 : 0.22, 'triangle', 0.08); }),
-    };
-    const t0 = AC.currentTime + 0.02;
-    for (const part of String(spec).split('+')) { const [k, at] = part.trim().split('@'), d = parseFloat(at) || 0;
-      if (KIT[k]) KIT[k](t0 + d);
-      else if (/\.(ogg|mp3|wav|m4a)$/i.test(k)) { const au = SFX.get(k) || new Audio(k); SFX.set(k, au); SND_T.push(setTimeout(() => { try { au.currentTime = 0; au.volume = 0.8; au.play().catch(() => {}); } catch (e) { /* no sound */ } }, d * 1000)); } }
-  } catch (e) { /* no audio */ }
-}
+// ---- gift sounds go through the AudioManager (made on the phone, or files loaded once): 'roar@0.2+gifts/x.mp3@1.8'
+export function stopGiftSounds() { AudioManager.stopAll(); }
+function giftSound(spec) { AudioManager.play(spec); }
 
 // ---- template effects
 function ribbon(color, i, n) { // a glowing ribbon that spirals up around the gift (a real strip, not a 1px line)
@@ -470,9 +446,9 @@ function glowRing(color, radius, i) {
   m.userData.step = (dt, t, p) => { m.rotation.z += dt * (1.2 + i * 0.5); m.scale.setScalar(0.8 + Math.sin(t * 4 + i) * 0.1); m.material.opacity = 0.7 * Math.min(1, p * 6) * Math.min(1, (1 - p) * 6); };
   return m;
 }
-const GLB = new Map();
-const GLB_READY = new Map();
-function loadModel(url) { if (!GLB.has(url)) GLB.set(url, new GLTFLoader().loadAsync(url).then((gl) => { GLB_READY.set(url, gl); return gl; }).catch((e) => { console.warn('gift model', url, e && e.message); return null; })); return GLB.get(url); }
+// models come from the asset loader (loaded once, time limit, retry; null if it fails)
+const GLB_READY = { get: (u) => assetReady(u, 'gltf'), has: (u) => !!assetReady(u, 'gltf') };
+const loadModel = (url) => loadAsset(url, 'gltf');
 function fitModel(m, size) { m.updateMatrixWorld(true); m.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); } }); const b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3()), k = size / (Math.max(s.x, s.y, s.z) || 1); m.scale.multiplyScalar(k); m.updateMatrixWorld(true); m.traverse((o) => { if (o.isSkinnedMesh) o.computeBoundingBox(); }); b.setFromObject(m); m.position.sub(b.getCenter(new THREE.Vector3())); }
 // every gift is registered in the engine's ASSET_BUILDERS as gift_<id> and built with buildLuxuryAsset
 for (const id of ['rose', 'tea', 'heart', 'cake', 'crown', 'car', 'ring', 'rocket']) registerAsset('gift_' + id, (theme) => { TH = theme; return giftModel(id); });
@@ -699,7 +675,8 @@ function loop(now) {
 export function playGift3D(id, senderName, extra) {
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
   // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)
-  const sp = GIFT_SPECS[id]; if (sp && sp.model && !GLB_READY.has(sp.model) && !(extra && extra._w)) {
+  const sp = GIFT_SPECS[id]; if (sp && sp.sound) AudioManager.preload(sp.sound);
+  if (sp && sp.model && !GLB_READY.has(sp.model) && !(extra && extra._w)) {
     Promise.race([loadModel(sp.model), new Promise((r) => setTimeout(r, 4000))]).then(() => playGift3D(id, senderName, { ...(extra || {}), _w: 1 })); return true;
   }
   if (!ctl) { ctl = new GiftStageController(R.scene, R.camera); fit(); }

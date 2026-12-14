@@ -773,7 +773,23 @@ export const EN = {
 "الماسة العملاقة": "Giant Diamond",
 "التاج الملكي": "Royal Crown",
 "الأسد الذهبي": "Golden Lion",
-"سيارة الدفع الرباعي": "Luxury 4x4"
+"سيارة الدفع الرباعي": "Luxury 4x4",
+"ابعت الـ ID بتاعك لصاحبك، أو دوّر بالـ ID بتاعه، أو دوس على صورة اللي بتلعب معاه في الأوضة.": "Send your ID to a friend, search for theirs, or tap the photo of someone you play with in a room.",
+"افتح مجلسك وادعي صحابك": "Open your lounge and invite your friends",
+"الصوت": "Sound",
+"الصوت العام": "Master volume",
+"القايمة مجتش.. اتأكد من النت": "The list didn't load. Check your internet",
+"النت رجع ✓": "Back online ✓",
+"بيحمّل…": "Loading…",
+"حاول تاني": "Try again",
+"صوت المؤثرات والهدايا": "Effects and gifts volume",
+"في ملف متحمّلش.. هنعرض شكل بديل": "A file didn't load. Showing a simpler version",
+"لسه معندكش صحاب": "No friends yet",
+"لسه مفيش مجالس هنا": "No lounges here yet",
+"لسه مفيش نت": "Still offline",
+"مفيش اتصال بالنت.. اللعب مع الكمبيوتر شغال": "No internet. You can still play against the computer",
+"مفيش مجالس شغالة دلوقتي": "No lounges open right now",
+"حسابي": "Me"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1549,5 +1565,21 @@ export const IT = {
 "الماسة العملاقة": "Diamante gigante",
 "التاج الملكي": "Corona reale",
 "الأسد الذهبي": "Leone d'oro",
-"سيارة الدفع الرباعي": "Fuoristrada di lusso"
+"سيارة الدفع الرباعي": "Fuoristrada di lusso",
+"ابعت الـ ID بتاعك لصاحبك، أو دوّر بالـ ID بتاعه، أو دوس على صورة اللي بتلعب معاه في الأوضة.": "Invia il tuo ID a un amico, cerca il suo, o tocca la foto di chi gioca con te in una stanza.",
+"افتح مجلسك وادعي صحابك": "Apri il tuo salotto e invita gli amici",
+"الصوت": "Audio",
+"الصوت العام": "Volume generale",
+"القايمة مجتش.. اتأكد من النت": "La lista non si è caricata. Controlla la connessione",
+"النت رجع ✓": "Di nuovo online ✓",
+"بيحمّل…": "Caricamento…",
+"حاول تاني": "Riprova",
+"صوت المؤثرات والهدايا": "Volume effetti e regali",
+"في ملف متحمّلش.. هنعرض شكل بديل": "Un file non si è caricato. Mostriamo una versione semplice",
+"لسه معندكش صحاب": "Ancora nessun amico",
+"لسه مفيش مجالس هنا": "Ancora nessun salotto qui",
+"لسه مفيش نت": "Ancora offline",
+"مفيش اتصال بالنت.. اللعب مع الكمبيوتر شغال": "Nessuna connessione. Puoi giocare contro il computer",
+"مفيش مجالس شغالة دلوقتي": "Nessun salotto aperto ora",
+"حسابي": "Profilo"
 };

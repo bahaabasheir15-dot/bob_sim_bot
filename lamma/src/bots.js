@@ -111,4 +111,4 @@ export function replyTo(text, name) {
 export const cheapGifts = () => GIFTS.filter((g) => !g.g && (g.c || 0) <= 300);
 // the leaderboard rows for bots (mixed in with the real players)
 export const boardBots = () => bots().map((b) => ({ ...botCard(b), xp: b.xp, w: b.w, charm: b.charm }));
-export const SHOW_BOT_TAG = true; // the bot's profile says it is a computer player
+export const SHOW_BOT_TAG = false; // the bot's profile says it is a computer player

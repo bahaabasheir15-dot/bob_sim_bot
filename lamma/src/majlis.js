@@ -9,6 +9,7 @@ import { P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track 
 import { scene, hang } from './art.js';
 import { giftImg } from './fx.js';
 import { t } from './i18n.js';
+import { skel, empty } from './states.js';
 import { esc } from './games/util.js';
 import { isBot, botByUid, botCard, randomBot, botRoomInfo, botRooms, say as bsay, replyTo, cheapGifts } from './bots.js';
 
@@ -230,7 +231,7 @@ export function listPage() {
   const tabs = [['disc', 'اكتشاف'], ['pop', 'شائعة'], ['mine', 'غرفتي']];
   const cats = [['rec', 'الموصى بها'], ['fun', 'منطقة المرح'], ['top', 'أفضل الأندية'], ['new', 'الصاعدة']];
   let body = '';
-  if (!MJ.list) { body = `<p class="note">${t('بنجيب المجالس…')}</p><div class="spin"></div>`; U.loadMj(); }
+  if (!MJ.list) { body = skel('card', 6); U.loadMj(); }
   else {
     let l = MJ.list.slice();
     if (MJ.tab === 'mine') l = l.filter((r) => r.rid === P.uid || P.follow.includes(r.rid));
@@ -240,7 +241,9 @@ export function listPage() {
       if (MJ.cat === 'top') l.sort((a, b) => b.g - a.g); else if (MJ.cat === 'new') l.sort((a, b) => b.made - a.made); else l.sort((a, b) => b.n - a.n || b.t - a.t);
     }
     if (MJ.tab !== 'mine') l.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
-    body = l.length ? `<div class="mjgrid">${l.map(roomCard).join('')}</div>` : `<p class="note">${MJ.tab === 'mine' ? t('اعمل مجلسك أو تابع مجالس صحابك بالقلب ❤') : t('مفيش مجالس شغالة دلوقتي.. افتح مجلسك وادعي صحابك')}</p>`;
+    body = l.length ? `<div class="mjgrid">${l.map(roomCard).join('')}</div>` : MJ.tab === 'mine'
+      ? empty({ icon: '🛋️', title: t('لسه مفيش مجالس هنا'), sub: t('اعمل مجلسك أو تابع مجالس صحابك بالقلب ❤') })
+      : empty({ icon: '🎙️', title: t('مفيش مجالس شغالة دلوقتي'), sub: t('افتح مجلسك وادعي صحابك'), btn: t('حدّث'), attrs: 'data-mjre' });
   }
   const mine = P.mjName ? `<button class="btn-gold" data-mjgo="${P.uid}">${t('ادخل مجلسي')}</button>` : `<button class="btn-gold" data-mjnew>${t('اعمل مجلسك')}</button>`;
   return `<div class="mjtop">${tabs.map(([k, n]) => `<button data-mjt="${k}" class="${MJ.tab === k ? 'on' : ''}">${t(n)}</button>`).join('')}<button class="ic" data-mjfind>🔍</button></div>

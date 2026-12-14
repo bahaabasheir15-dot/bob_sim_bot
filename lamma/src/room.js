@@ -276,7 +276,8 @@ export { TUNES };
 export function audio() {
   if (!R.ac) {
     const AC = window.AudioContext || window.webkitAudioContext; R.ac = new AC();
-    R.bus = R.ac.createGain(); R.bus.gain.value = R.vol; R.bus.connect(R.ac.destination); tunesInit(R.ac, R.bus);
+    R.master = R.ac.createGain(); R.master.gain.value = R.masterVol ?? 1; R.master.connect(R.ac.destination); // master volume (AudioManager)
+    R.bus = R.ac.createGain(); R.bus.gain.value = R.vol; R.bus.connect(R.master); tunesInit(R.ac, R.bus);
   }
   if (R.ac.state === 'suspended') R.ac.resume().catch(() => {});
   return R.ac;
