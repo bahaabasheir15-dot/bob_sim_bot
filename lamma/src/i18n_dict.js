@@ -767,7 +767,8 @@ export const EN = {
 "لاعب كمبيوتر": "Computer player",
 "لقينا لاعب! الماتش بيبدأ": "Player found! The match is starting",
 "دخل الغرفة": "joined the room",
-"أسطورة": "Legend"
+"أسطورة": "Legend",
+"طائر العنقاء": "Phoenix"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1537,5 +1538,6 @@ export const IT = {
 "لاعب كمبيوتر": "Giocatore computer",
 "لقينا لاعب! الماتش بيبدأ": "Giocatore trovato! La partita sta per iniziare",
 "دخل الغرفة": "è entrato nella stanza",
-"أسطورة": "Leggenda"
+"أسطورة": "Leggenda",
+"طائر العنقاء": "Fenice"
 };

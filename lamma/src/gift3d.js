@@ -11,6 +11,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SavePass } from 'three/examples/jsm/postprocessing/SavePass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 // the project's visual reference: themes, materials, lighting and the asset registry
+import { GIFT_SPECS } from './giftspecs.js';
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
 
 // how strong each gift's show is (keyed by the gift id of econ.js GIFTS)
@@ -170,8 +171,109 @@ function giftModel(id) {
   root.userData.tick = (dt) => { ring1.rotation.x += dt * 3; ring2.rotation.z -= dt * 2.5; gal.rotation.y += dt * 0.8; core.rotation.y -= dt; };
   return root;
 }
+// ------------------------------------------------------------------ the gift template (giftspecs.js -> a 3D model)
+// One builder for every gift made from a spec: a cut-crystal body (primary), polished metal bones (secondary),
+// light and fire (glow -> particle), with optional wings, horns, spikes and flames. tick() beats the wings,
+// sways the tail and runs the fire; the stage does the pop-in, the float, the fly-to-receiver and the bloom.
+const metal = (hex) => { const m = createMetalMaterial(TH, '#' + new THREE.Color(hex).getHexString()); m.emissive = new THREE.Color(hex).multiplyScalar(0.12); m.emissiveIntensity = 1; m.envMapIntensity = 1.6; return m; };
+function specModel(spec) {
+  const S = spec, root = new THREE.Group(), bird = S.body !== 'beast';
+  const body = cutCrystal(S.primary, S.primary, 0.16); body.side = THREE.DoubleSide;
+  const tipM = cutCrystal(S.glow, S.glow, 0.28); tipM.side = THREE.DoubleSide;
+  const bone = metal(S.secondary); bone.side = THREE.DoubleSide;
+  const tube = (pts, r, m = bone) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 40, r, 8), m);
+  const tips = []; // empty points at feather tips: the fire is born there
+  const mark = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); tips.push(o); return o; };
+  const fig = new THREE.Group(); root.add(fig);
+  // aura behind the body
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(S.glow, 0.7), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  aura.scale.setScalar(2.6); aura.position.set(0, 0.2, -0.6); fig.add(aura);
+  // body: a crystal teardrop, a chest gem, a head with metal beak and glowing eyes
+  const torso = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.72], [0.2, -0.6], [0.34, -0.32], [0.38, -0.02], [0.33, 0.28], [0.22, 0.48], [0.13, 0.6], [0.001, 0.64]].map(([x, y]) => new THREE.Vector2(x, y)), 14), body);
+  torso.rotation.x = 0.12; fig.add(torso);
+  const chest = new THREE.Mesh(diamondGeo(0.42), gem(S.glow, 0.55)); chest.position.set(0, 0.08, 0.34); chest.rotation.x = Math.PI / 2; fig.add(chest);
+  const head = new THREE.Group(); head.position.set(0, 0.84, 0.08); fig.add(head);
+  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(bird ? 0.22 : 0.3, 1), body));
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(bird ? 0.07 : 0.11, bird ? 0.3 : 0.2, 10), bone); beak.position.set(0, -0.05, 0.27); beak.rotation.x = Math.PI / 2 + 0.35; head.add(beak);
+  for (const sx of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), glowMat(S.glow, 3)); eye.position.set(sx * 0.1, 0.04, 0.17); head.add(eye); }
+  if (bird) for (let i = 0; i < 5; i++) { // crest: metal quills with crystal tips, fanned up and back
+    const a = -0.7 + i * 0.35, q = new THREE.Group(); q.rotation.set(-0.5, 0, a * 0.8); q.position.set(0, 0.12, -0.08); head.add(q);
+    const h = 0.42 + (2 - Math.abs(i - 2)) * 0.1; q.add(tube([[0, 0, 0], [0, h * 0.5, -0.04], [0, h, -0.1]], 0.012));
+    const f = new THREE.Mesh(leafGeo(0.09, 0.2, 3, 4), tipM); f.position.set(0, h - 0.02, -0.1); f.rotation.x = -0.2; q.add(f); mark(q, 0, h + 0.15, -0.12);
+  }
+  if (S.horns) for (const sx of [-1, 1]) { const hz = tube([[sx * 0.12, 0.12, -0.02], [sx * 0.26, 0.34, -0.1], [sx * 0.22, 0.56, -0.26]], 0.035); head.add(hz); mark(head, sx * 0.22, 0.58, -0.27); }
+  if (S.spikes) for (let i = 0; i < 6; i++) { const t = i / 5, sp = new THREE.Mesh(new THREE.ConeGeometry(0.06 - t * 0.02, 0.26 - t * 0.08, 6), tipM); sp.position.set(0, -0.35 + t * 0.85, -0.3 + t * 0.06); sp.rotation.x = -1.2; fig.add(sp); mark(fig, 0, -0.35 + t * 0.85, -0.45); }
+  // wings: a metal arm and two layers of feathers fanned from the shoulder (long crystal flights, short metal coverts)
+  const wings = [];
+  if (S.wings) for (const side of [1, -1]) {
+    const w = new THREE.Group(); w.position.set(0.26 * side, 0.32, -0.08); w.scale.x = side; fig.add(w); wings.push(w);
+    const arm = [[0, 0, 0], [0.45, 0.36, -0.05], [0.95, 0.55, -0.12], [1.38, 0.86, -0.18]];
+    w.add(tube(arm, 0.035)); const cv = new THREE.CatmullRomCurve3(arm.map((q) => new THREE.Vector3(...q)));
+    const N = 11;
+    for (let i = 0; i < N; i++) {
+      const t = 0.08 + (i / (N - 1)) * 0.92, p = cv.getPoint(t), th = (168 - 118 * t) * Math.PI / 180, len = 0.62 + 0.55 * Math.sin(t * Math.PI * 0.85);
+      const fl = new THREE.Group(); fl.position.copy(p); fl.rotation.z = -th; w.add(fl);
+      fl.add(new THREE.Mesh(leafGeo(0.2 + t * 0.06, len, 4, 8), i >= N - 3 ? tipM : body)); mark(fl, 0, len, 0);
+      if (i % 2 === 0) { const cf = new THREE.Group(); cf.position.copy(p); cf.position.z += 0.04; cf.rotation.z = -(th - 0.25); w.add(cf); cf.add(new THREE.Mesh(leafGeo(0.14, len * 0.42, 3, 5), bone)); }
+    }
+  }
+  // tail: long metal plumes ending in crystal "eyes" with a glowing gem
+  const tail = new THREE.Group(); tail.position.set(0, -0.62, -0.1); fig.add(tail);
+  if (bird) for (let i = 0; i < 7; i++) {
+    const dx = (i - 3) / 3, pl = new THREE.Group(); tail.add(pl);
+    const pts = [[0, 0, 0], [dx * 0.22, -0.45, -0.05], [dx * 0.6, -0.85, -0.12], [dx * 0.95, -1.08 + Math.abs(dx) * 0.2, -0.18]];
+    pl.add(tube(pts, 0.016));
+    const end = new THREE.Vector3(...pts[3]), f = new THREE.Mesh(leafGeo(0.24, 0.5, 4, 6), tipM); f.position.copy(end); f.rotation.z = Math.PI - dx * 0.6; pl.add(f);
+    const b = dx * 0.6, dir = new THREE.Vector3(-Math.sin(b), -Math.cos(b), 0);
+    const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), gem(S.glow, 1)); g.position.copy(end).addScaledVector(dir, 0.24).z += 0.03; pl.add(g);
+    const tp = end.clone().addScaledVector(dir, 0.5); mark(pl, tp.x, tp.y, tp.z);
+  }
+  // fire: particles born at the feather tips that rise and fade from the particle colour to the glow colour
+  let fire = null;
+  if (S.fire) {
+    const n = 520, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), life = new Float32Array(n), vel = new Float32Array(n * 3); let k = 0;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const m = pointsMat(0xffffff, 0.075); m.vertexColors = true; m.color = new THREE.Color(1, 1, 1);
+    fire = new THREE.Points(g, m); fire.frustumCulled = false; root.add(fire);
+    const cA = hot(S.particle, 1.5), cB = hot(S.glow, 1.15), cT = new THREE.Color(), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) pos[i * 3 + 1] = -99;
+    fire.userData.step = (dt, rate) => {
+      root.updateMatrixWorld(true);
+      const born = Math.min(60, Math.floor(rate * dt) + (Math.random() < (rate * dt) % 1 ? 1 : 0));
+      for (let j = 0; j < born; j++) {
+        const src = tips.length && Math.random() < 0.85 ? tips[(Math.random() * tips.length) | 0] : torso;
+        src.getWorldPosition(v); root.worldToLocal(v);
+        if (src === torso) v.add(new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.4 + Math.random() * 0.6, -0.1));
+        pos.set([v.x + (Math.random() - 0.5) * 0.08, v.y, v.z + (Math.random() - 0.5) * 0.08], k * 3);
+        vel.set([(Math.random() - 0.5) * 0.35, 0.6 + Math.random() * 0.9, (Math.random() - 0.5) * 0.2], k * 3); life[k] = 0.6 + Math.random() * 0.7; k = (k + 1) % n;
+      }
+      for (let i = 0; i < n; i++) {
+        if (life[i] <= 0) continue; life[i] -= dt; const L = Math.max(0, life[i]);
+        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt; vel[i * 3] *= 0.98;
+        const f = Math.min(1, L / 0.9); cT.copy(cB).lerp(cA, f).multiplyScalar(Math.min(1, L * 2.2)); col.set([cT.r, cT.g, cT.b], i * 3);
+        if (life[i] <= 0) pos[i * 3 + 1] = -99;
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+    };
+  }
+  root.scale.setScalar(S.scale || 1);
+  let tt = 0;
+  root.userData.tick = (dt, e, p) => {
+    tt += dt; const flap = Math.sin(tt * 6.5);
+    for (const w of wings) { w.rotation.z = 0.12 + flap * 0.32; w.rotation.y = -0.15 + flap * 0.12; }
+    fig.position.y = -flap * 0.05; head.rotation.x = Math.sin(tt * 2.1) * 0.08; tail.rotation.z = Math.sin(tt * 1.7) * 0.08; tail.rotation.x = Math.sin(tt * 2.3) * 0.05;
+    aura.material.opacity = 0.16 + Math.sin(tt * 3) * 0.05; chest.rotation.z += dt * 1.5;
+    if (fire) fire.userData.step(dt, p != null && p < 0.18 ? 520 : 190); // a burst of flame when the bird is born
+  };
+  return root;
+}
 // every gift is registered in the engine's ASSET_BUILDERS as gift_<id> and built with buildLuxuryAsset
 for (const id of ['rose', 'tea', 'heart', 'cake', 'crown', 'car', 'ring', 'rocket']) registerAsset('gift_' + id, (theme) => { TH = theme; return giftModel(id); });
+// gifts made from the template (giftspecs.js)
+for (const [id, sp] of Object.entries(GIFT_SPECS)) {
+  GIFT_CATALOG[id] = { tier: sp.tier || 'mythic', glow: sp.glow, duration: Math.round((sp.duration || 5) * 1000), shake: sp.tier === 'common' ? 0.03 : sp.tier === 'epic' ? 0.07 : 0.13, theme: 'royal_gold_purple' };
+  registerAsset('gift_' + id, (theme) => { TH = theme; return specModel(sp); });
+}
 function buildGiftMesh(id) {
   const theme = LUXURY_THEMES[(GIFT_CATALOG[id] || {}).theme] || LUXURY_THEMES.royal_gold_purple;
   const m = buildLuxuryAsset('gift_' + id, theme);
@@ -409,7 +511,7 @@ export function giftThumbs3D(ids, size = 128) {
     const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 0.6, 5.6); cam.lookAt(0, 0, 0);
     for (const id of ids) {
       const m = buildGiftMesh(id); m.rotation.y = -0.5; if (id === 'tea' && m.userData.tick) m.userData.tick(0.016, 2000, 1);
-      if (id === 'cake' || id === 'car') m.userData.tick && m.userData.tick(0.07, 0, 0);
+      if (id === 'cake' || id === 'car') m.userData.tick && m.userData.tick(0.07, 0, 0); if (GIFT_SPECS[id] && m.userData.tick) for (let k = 0; k < 40; k++) m.userData.tick(0.03, k * 30, 0.5);
       sc.add(m); r.render(sc, cam); thumbs[id] = c.toDataURL('image/png'); sc.remove(m);
       m.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     }

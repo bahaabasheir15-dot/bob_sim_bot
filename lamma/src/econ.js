@@ -1,5 +1,6 @@
 // The player's profile and the economy: coins (earned by playing), gems (bought), XP and levels,
 // a 7-day daily reward, cosmetic items, VIP, and rewarded ads. Saved on this phone.
+import { GIFT_SPECS } from './giftspecs.js';
 const KEY = 'lamma_profile_v1';
 export const AVATARS = [
   { id: '😎', p: 0 }, { id: '🙂', p: 0 }, { id: '😺', p: 0 }, { id: '🦁', p: 0 }, { id: '🐯', c: 150 }, { id: '🦊', c: 150 },
@@ -40,6 +41,8 @@ export const GIFTS = [
   { id: 'rose', fx: 'rose', n: 'وردة كريستال', c: 20, ch: 2 }, { id: 'tea', fx: 'meteor', n: 'شهاب', c: 40, ch: 4 }, { id: 'heart', fx: 'heart', n: 'قلب ياقوت', c: 80, ch: 8 },
   { id: 'cake', fx: 'fireworks', n: 'صندوق الكريستال', c: 200, ch: 20 }, { id: 'crown', fx: 'crown', n: 'تاج دهب', g: 5, ch: 60 }, { id: 'car', fx: 'storm', n: 'كرة البرق', g: 15, ch: 180 },
   { id: 'ring', fx: 'ring', n: 'خاتم ألماظ', g: 30, ch: 360 }, { id: 'rocket', fx: 'galaxy', n: 'جوهرة المجرّة', g: 60, ch: 800 },
+  // gifts made from the template (giftspecs.js)
+  ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];
 export function payGift(gf) {
   if (gf.c && P.coins < gf.c) return 'العملات مش كفاية';
