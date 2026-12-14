@@ -286,6 +286,19 @@ export function peopleHtml() {
   const all = [{ ...card(), uid: P.uid, photo: P.photo, t: Infinity }, ...members().filter((m) => m.uid !== P.uid).sort((a, b) => (b.st || 0) - (a.st || 0))];
   return all.map((m) => `<span title="${esc(m.name)}" data-mju="${esc(m.uid)}">${U.avHtml({ ...withPhoto(m), deco: '', vip: false, frame: m.vip ? m.frame : '' }, 30)}</span>`).join('');
 }
+// everyone in the room, for the list sheet: host first, then the seats in order, then the listeners
+export function listHtml() {
+  const all = [{ ...card(), uid: P.uid, photo: P.photo, seat: MJ.seat || 0, mic: !!MJ.mic, st: Infinity }, ...members().filter((m) => m.uid !== P.uid)];
+  const rank = (m) => (m.uid === MJ.rid ? 0 : m.seat ? m.seat : 100);
+  all.sort((a, b) => rank(a) - rank(b) || (b.lv || 1) - (a.lv || 1));
+  const row = (m) => {
+    const tags = [m.uid === MJ.rid ? `<em class="pl-host">${U.I.crown}${t('صاحب المجلس')}</em>` : '', m.seat ? `<em>${t('كرسي {n}', { n: m.seat })}</em>` : `<em class="pl-ls">${t('مستمع')}</em>`,
+      m.seat ? `<em class="pl-mic ${m.mic ? 'on' : ''}">${m.mic ? U.I.mic : U.I.micOff}</em>` : '', m.vip ? '<em class="vipp">VIP</em>' : ''].join('');
+    const sx = m.sex === 'f' ? '<i class="sx f">♀</i>' : m.sex === 'm' ? '<i class="sx m">♂</i>' : '';
+    return `<button class="plrow ${m.uid === P.uid ? 'me' : ''}" data-plu="${esc(m.uid)}">${U.avHtml(withPhoto(m), 44)}<span class="pl-t"><b>${esc(m.name)}${m.uid === P.uid ? ` <small>(${t('انت')})</small>` : ''} ${sx}</b><span class="pl-g"><em class="pl-lv">${t('مستوى {n}', { n: m.lv || 1 })}</em>${m.age ? `<em>${t('{n} سنة', { n: m.age })}</em>` : ''}${tags}</span></span><i class="pl-go">‹</i></button>`;
+  };
+  return `<div class="plist"><h3>${t('اللي في المجلس')} <small>(${all.length})</small></h3><div class="pl-rows">${all.map(row).join('')}</div></div>`;
+}
 export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('عايز يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('مستنيك') : t('العب معاه')}</button></p>`
     : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('');
@@ -294,10 +307,10 @@ export function roomView() {
   const i = MJ.info || { name: '…', bg: '', hang: '', flag: '', ann: '' }, ms = members().length + 1;
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 4);
   return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
-    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}">⌄</button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}">⏻</button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjshare>${U.I.share}</button>
+    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjshare>${U.I.share}</button>
       <div class="mjname"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small>ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></div>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
-    <div class="mjrow"><span class="mjcount">👤 ${ms}</span><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span></div>
+    <div class="mjrow"><button class="mjcount" data-mjlist aria-label="${t('اللي في المجلس')}">👤 ${ms}</button><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span></div>
     <div class="mjtop3" data-mjtop3>${top3Html()}</div>
     ${i.ann ? `<div class="mjann">📢 ${esc(i.ann)}</div>` : ''}
     <div class="mjnp" data-mjnp></div>

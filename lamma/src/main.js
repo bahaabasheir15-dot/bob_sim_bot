@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
@@ -362,6 +362,12 @@ async function openUid(uid) {
   if (!c) { if (f.uid) otherProfile(f, false); else toast(t('مالقيناش حد بالـ ID ده')); return; }
   const fr = P.friends.find((x) => x.uid === uid); if (fr) { Object.assign(fr, { name: c.name, sex: c.sex, lv: c.lv, deco: c.deco, frame: c.frame, vip: c.vip }); save(); }
   otherProfile(c, false);
+}
+// majlis: everyone in the room with level, seat and mic; tap one to see his profile
+function mjPeople() {
+  const c = modal(mjListHtml() + `<button class="btn-ghost" data-mclose>${t('اقفل')}</button>`, 'plmodal');
+  on($('[data-mclose]', c), 'click', closeModal);
+  c.querySelectorAll('[data-plu]').forEach((b) => on(b, 'click', () => { const u = b.dataset.plu; closeModal(); if (u === P.uid) go('me'); else openUid(u); }));
 }
 function inviteFriend(p) {
   closeModal(); audio(); pendingGame = ''; hostRoom(me()); render();
@@ -1024,6 +1030,7 @@ on(document, 'click', async (e) => {
   const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); } return; }
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } joinRoom(me(), jn.dataset.mjjoin); render(); return; }
   const un = tg.closest('[data-mju]'); if (un) { openUid(un.dataset.mju); return; }
+  if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
   const gs = tg.closest('[data-go2shop]'); if (gs) { mjMin(); go('shop', gs.dataset.go2shop); }
 });
 on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); if (i.value.trim() && limited('chat', 5, 8000)) return; mjSay(i.value); i.value = ''; render(); } });

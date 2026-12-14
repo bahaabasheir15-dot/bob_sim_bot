@@ -43,6 +43,11 @@ jobs:
           chmod +x gradlew
           for i in 1 2 3; do ./gradlew assembleDebug --no-daemon && break; echo "retry $i"; sleep 20; done
           cp app/build/outputs/apk/debug/app-debug.apk ../Lamma.apk
+      - name: Build Play Store bundle (unsigned; signed later with the upload key)
+        working-directory: lamma/android
+        run: |
+          for i in 1 2 3; do ./gradlew bundleRelease --no-daemon && break; echo "retry $i"; sleep 20; done
+          cp app/build/outputs/bundle/release/app-release.aab ../Lamma-unsigned.aab
       - uses: actions/upload-artifact@v4
         with:
           name: Lamma-apk
@@ -52,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete lamma-latest --yes --cleanup-tag || true
-          gh release create lamma-latest Lamma.apk \
+          gh release create lamma-latest Lamma.apk Lamma-unsigned.aab \
             --target "${{ github.sha }}" --prerelease \
             --title "Lamma - latest APK" \
             --notes "Debug build of Lamma from branch ${{ github.ref_name }}."

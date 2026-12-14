@@ -42,7 +42,8 @@ const rad = (i) => (i === 12 ? RB : R), mass = (i) => (i === 12 ? 1 : 3);
 // canCatch: when the ball reaches a team-mate of the shooter (nobody from the other team touched it), he traps it
 export function simulate(pos, i, vx, vy, onStep, canCatch) {
   const b = pos.map(([x, y]) => [x, y, 0, 0]); b[i][2] = vx; b[i][3] = vy;
-  const n = b.length, touches = [], posts = [], team = ownOf(i); let goal = -1, k = 0, after = 0, caught = -1, opp = false;
+  const n = b.length, touches = [], posts = [], team = ownOf(i); let goal = -1, k = 0, after = 0, caught = -1, opp = false, gx = 0, gy = 0;
+  const G = R + RB + 0.05; // ball distance in front of the player who carries it
   for (; k < STEPS; k++) {
     let moving = false;
     for (let a = 0; a < n; a++) {
@@ -50,20 +51,28 @@ export function simulate(pos, i, vx, vy, onStep, canCatch) {
       o[0] += o[2]; o[1] += o[3];
       const f = a === 12 ? FR_B : FR_P; o[2] *= f; o[3] *= f;
       if (o[2] * o[2] + o[3] * o[3] < 0.0009) { o[2] = 0; o[3] = 0; } else moving = true;
-      wall(o, rad(a));
+      const wx = o[0], wy = o[1]; wall(o, rad(a));
+      if (a === caught && (o[0] !== wx || o[1] !== wy)) { o[2] = 0; o[3] = 0; } // the runner stops at the side line
+    }
+    if (caught >= 0) { // the ball stays at the runner's feet, in front of him, while he runs with it
+      const o = b[caught], bl = b[12]; bl[0] = o[0] + gx * G; bl[1] = o[1] + gy * G; bl[2] = 0; bl[3] = 0;
+      if (bl[1] < RB + 3 || bl[1] > H - RB - 3 || bl[0] < RB + 0.5 || bl[0] > W - RB - 0.5) { o[2] = 0; o[3] = 0; } // stop before the end line: he has to shoot
     }
     for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) {
       // once a team-mate has trapped the ball, it stays glued to his feet: the ball and he don't move any more,
       // anyone who runs into them just bounces off (before, the shooter's own disc could knock it away and kill the pass)
       const fa = caught >= 0 && (a === 12 || a === caught), fc = caught >= 0 && (c === 12 || c === caught);
       if (fa && fc) continue;
-      if (fa || fc) { if (hit(b[a], b[c], rad(a), rad(c), fa ? 1e9 : mass(a), fc ? 1e9 : mass(c))) { const fx = fa ? b[a] : b[c]; fx[2] = 0; fx[3] = 0; } continue; }
+      if (fa || fc) { if (hit(b[a], b[c], rad(a), rad(c), fa ? 1e9 : mass(a), fc ? 1e9 : mass(c))) { const ot = fa ? c : a; if (ownOf(ot) !== team) { b[caught][2] = 0; b[caught][3] = 0; } b[12][2] = 0; b[12][3] = 0; } continue; } // runner bumps into an opponent: he stops there (team-mates just bounce off)
       if (!hit(b[a], b[c], rad(a), rad(c), mass(a), mass(c)) || c !== 12 || goal >= 0) continue;
       if (touches[touches.length - 1] !== a) touches.push(a);
       if (ownOf(a) !== team) { opp = true; continue; }
       if (canCatch && !opp && touches.length >= 2 && a !== touches[0]) { // trap: ball and player stop, ball at his feet
-        const o = b[a], bl = b[12]; let dx = bl[0] - o[0], dy = bl[1] - o[1]; const d = Math.sqrt(dx * dx + dy * dy) || 1;
-        bl[0] = o[0] + (dx / d) * (R + RB + 0.02); bl[1] = o[1] + (dy / d) * (R + RB + 0.02); bl[2] = 0; bl[3] = 0; o[2] = 0; o[3] = 0; caught = a;
+        // ...then he runs with it toward the other goal: the harder the pass, the further he runs
+        const o = b[a], bl = b[12], v = Math.sqrt(bl[2] * bl[2] + bl[3] * bl[3]);
+        let ex = W / 2 - o[0], ey = (team === 0 ? 0 : H) - o[1]; const el = Math.sqrt(ex * ex + ey * ey) || 1; gx = ex / el; gy = ey / el;
+        const sp = v * 0.5 > 1.5 ? 1.5 : v * 0.5;
+        o[2] = gx * sp; o[3] = gy * sp; bl[0] = o[0] + gx * G; bl[1] = o[1] + gy * G; bl[2] = 0; bl[3] = 0; caught = a;
       }
     }
     for (let a = 0; a < n; a++) {
@@ -254,7 +263,7 @@ function view(el, s, ctx) {
     const ev = s.ev;
     if (ev.k === 'goal') { ctx.sound(ev.team === me ? 'win' : 'bad'); const g = el.querySelector('[data-goal]'); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
     if (ev.k === 'late' && ev.team === me) ctx.toast(t('الوقت خلص.. الدور راح'));
-    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! الكورة مع زميلك.. شوط تاني') : t('{p} عمل تمريرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
+    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! زميلك جري بالكورة.. عدّل الزاوية وشوط') : t('{p} عمل تمريرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
   }
 }
 // after a shot: if a team-mate trapped the ball, he swings around it to face the other goal (an arc, not a jump)

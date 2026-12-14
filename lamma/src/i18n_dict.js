@@ -895,7 +895,12 @@ export const EN = {
 "خليني": "Stay",
 "دوس رجوع تاني عشان تخرج": "Press back again to exit",
 "صاحب المجلس": "Host",
-"صغّر المجلس": "Minimize the majlis"
+"صغّر المجلس": "Minimize the majlis",
+"اقفل": "Close",
+"كرسي {n}": "Seat {n}",
+"مستمع": "Listener",
+"اللي في المجلس": "People in the majlis",
+"تمريرة! زميلك جري بالكورة.. عدّل الزاوية وشوط": "Pass! Your teammate ran with the ball.. aim and shoot"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1793,5 +1798,10 @@ export const IT = {
 "خليني": "Resta",
 "دوس رجوع تاني عشان تخرج": "Premi indietro di nuovo per uscire",
 "صاحب المجلس": "Host",
-"صغّر المجلس": "Riduci il majlis"
+"صغّر المجلس": "Riduci il majlis",
+"اقفل": "Chiudi",
+"كرسي {n}": "Posto {n}",
+"مستمع": "Ascoltatore",
+"اللي في المجلس": "Persone nel majlis",
+"تمريرة! زميلك جري بالكورة.. عدّل الزاوية وشوط": "Passaggio! Il compagno è corso con la palla.. mira e tira"
 };
