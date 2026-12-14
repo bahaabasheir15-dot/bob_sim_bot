@@ -97,3 +97,6 @@ Added 2026-12-13 evening (queue empty):
 
 Added 2026-12-14 (queue empty):
 39. REJECTED (2026-12-14, vs V462: engine profit is almost all 2026 (center -51/-84/+60/+1,063 per 0.01, PF 1.15, 734 trades); 2023 and 2024 negative in 6 of 7 settings (k 0.3/0.5/0.7, trend filter, stop 0.5, target 1 range, from 08:00); totals 15,635-16,209 come from 2026 only; DD 378 -> 397-492) — Volatility breakout (VB, Larry Williams style): today's D1 open +- k x yesterday's range (k 0.5); the first side hit enters that way (one trade a day), stop = k x range on the other side of the open... (stop at the open), close 21:00, risk 0.15%; option: only in the D1 trend direction. Not the previous-day high/low breakout (rejected).
+
+Added 2026-12-14 evening (queue empty):
+40. IN PROGRESS (2026-12-14 19:30 UTC, baseline V462) — Midday quiet-range fade (AF2): range 12:00-15:00 server; if it is <= 0.3 D1 ATR, fade the first touch of top/bottom +-0.1 range until 18:00, TP 0.5 range, SL 1 range, risk 0.15% (AF's rules in a second quiet window; NY opens 15:30 - check it does not get run over).
