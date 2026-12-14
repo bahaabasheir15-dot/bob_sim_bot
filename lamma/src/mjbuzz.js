@@ -44,9 +44,9 @@ function beat(force) {
   if (U) U.bzRender();
 }
 export function bzStart(n) {
-  if (BZ.on) { U.toast(t('توجد لعبة بازر جارية في المجلس')); return false; }
+  if (BZ.on) { U.toast(t('توجد لعبة باز جارية في المجلس')); return false; }
   Object.assign(BZ, { on: true, gid: Math.random().toString(36).slice(2, 9), host: P.uid, n: n === 4 ? 4 : 2, pl: [{ uid: P.uid, name: me().name || '?', bot: 0 }], s: null, at: Date.now(), hide: false });
-  mjSend('chat', { x: t('بدأ تحدي البازر ({n} لاعبين).. ادخل والعب 🔔', { n: BZ.n }) });
+  mjSend('chat', { x: t('بدأ تحدي الباز ({n} لاعبين).. ادخل والعب 🔔', { n: BZ.n }) });
   clearInterval(loop); loop = setInterval(hostTick, 150); beat(true); return true;
 }
 function hostTick() {
@@ -86,7 +86,7 @@ export function bzAct(a) {
 }
 function bzIn(f, d) {
   const gid = String(d.gid || '').slice(0, 12); if (!gid) return;
-  if (d.end) { if (BZ.on && BZ.host === f.uid) { bzClear(); U.toast(t('انتهت لعبة البازر')); U.bzRender(); } return; }
+  if (d.end) { if (BZ.on && BZ.host === f.uid) { bzClear(); U.toast(t('انتهت لعبة الباز')); U.bzRender(); } return; }
   if (bzMine()) return; // one game at a time: ours stays
   if (BZ.on && BZ.host !== f.uid && Date.now() - BZ.at < 10000) return;
   const pl = (Array.isArray(d.pl) ? d.pl : []).slice(0, 4).map((p) => ({ uid: String(p.uid || '').slice(0, 12), name: String(p.name || '?').slice(0, 16), bot: p.bot ? 1 : 0 }));
@@ -109,8 +109,8 @@ function payOut() { // each player gets the normal game reward once
 
 // ---------------------------------------------------------- the panel in the majlis
 export function bzHtml() {
-  if (!BZ.on || BZ.hide) return BZ.on ? `<button class="bz-pill" data-bzshow>🔔 ${t('البازر')}</button>` : '';
-  return '<div class="mjbz" data-mjbz><div class="bz-head"><b>🔔 ' + t('البازر') + '</b><small data-bzn></small><button class="ic" data-bzhide aria-label="' + t('صغّر') + '">–</button></div><div class="bz-body" data-bzbody></div></div>';
+  if (!BZ.on || BZ.hide) return BZ.on ? `<button class="bz-pill" data-bzshow>🔔 ${t('الباز')}</button>` : '';
+  return '<div class="mjbz" data-mjbz><div class="bz-head"><b>🔔 ' + t('الباز') + '</b><small data-bzn></small><button class="ic" data-bzhide aria-label="' + t('صغّر') + '">–</button></div><div class="bz-body" data-bzbody></div></div>';
 }
 export function bzPaint(root) {
   const box = root && root.querySelector('[data-bzbody]'); if (!box) return;

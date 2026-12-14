@@ -1,4 +1,4 @@
-// البازر: a quiz for 2 or 4 players. A question shows with its 4 answers; whoever wants to answer presses the
+// الباز: a quiz for 2 or 4 players. A question shows with its 4 answers; whoever wants to answer presses the
 // buzzer. The first press turns green and only that player may answer (7 s). Right = +1, wrong = -1 and the
 // question opens again for the others. First to 10 wins.
 // The same logic runs in a 2-player room (default export) and in the majlis for 2 or 4 players (buzzCore).
@@ -100,7 +100,7 @@ export const buzzCore = {
 };
 // the 2-player room version (practice bot plays seat 1)
 export default {
-  id: 'buzz', name: 'البازر', icon: '🔔', color: '#3ddc84', botName: 'السريع',
+  id: 'buzz', name: 'الباز', icon: '🔔', color: '#3ddc84', botName: 'السريع',
   desc: 'من يعرف الإجابة يضغط الزر أولاً ثم يجيب.. الصحيح +1 والخطأ -1، وأول من يصل إلى 10 يفوز.',
   init: (api) => buzzCore.init(api, 2),
   tick: (s, api) => buzzCore.tick(s, api),
