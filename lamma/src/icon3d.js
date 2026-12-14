@@ -7,9 +7,10 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial } from './LuxuryDesignEngine.js';
 import { RAW_I, RAW_GA } from './icons.js';
+import { RAW_RANK } from './rank.js';
 
 const TH = LUXURY_THEMES.royal_gold_purple;
-const VER = 'ic3d_v3';
+const VER = 'ic3d_v4';
 const ICON_PX = 112, ART_PX = 200;
 
 // materials: engine metal with small local tweaks (same idea as gold() / gem() in gift3d.js)
@@ -129,6 +130,7 @@ function jobs() {
     J['i-' + k] = [RAW_I[k], 'icon', 'gold', ICON_PX, [0.32, -0.38]];
     J['p-' + k] = [RAW_I[k], 'icon', 'pearl', ICON_PX, [0.32, -0.38]];
   }
+  for (const k in RAW_RANK) J['g-' + k] = [RAW_RANK[k], 'art', '', 160, [0.3, -0.35]];
   for (const k in RAW_GA) {
     J['g-' + k] = [RAW_GA[k], 'art', '', ART_PX, [0.42, -0.42]];
     if (k === 'words') J['g-words_en'] = [RAW_GA[k].replace('>ح<', '>A<'), 'art', '', ART_PX, [0.42, -0.42]];

@@ -188,6 +188,7 @@ export const me = () => ({ bg: P.bg, tok: P.tok, card: P.card, hang: P.hang, rid
 export const myPhoto = () => P.photo || '';
 
 // after a match: coins and XP (VIP +50% coins)
+import { applyRank } from './rank.js';
 export function reward(gameId, res, extra) {
   const base = res === 'win' ? { c: 60, x: 50 } : res === 'draw' ? { c: 25, x: 25 } : { c: 15, x: 15 };
   const c = Math.round(base.c * (isVip() ? 1.5 : 1)), l0 = level();
@@ -197,7 +198,8 @@ export function reward(gameId, res, extra) {
   const up = level() > l0; if (up) P.gems += 5;
   if (extra) { P.mh.unshift({ g: gameId, r: res, sc: extra.sc || null, them: String(extra.them || '').slice(0, 24), bot: extra.bot ? 1 : 0, t: Date.now() }); P.mh = P.mh.slice(0, 40); }
   track('play'); if (res === 'win') track('win'); if (gameId === 'ludo' || gameId === 'ludo4' || gameId === 'domino') track('ludo');
-  save(); return { c, x: base.x, up };
+  const rk = applyRank(P, res, !!(extra && extra.prac));
+  save(); return { c, x: base.x, up, rk };
 }
 export function dailyState() {
   const t = today(), claimed = P.daily.last === t, cont = P.daily.last === yesterday() || claimed;

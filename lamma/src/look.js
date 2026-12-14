@@ -1,5 +1,6 @@
 // How a player looks: profile picture (or a man / woman silhouette), avatar decoration, profile effect.
 import { esc } from './games/util.js';
+import { botPhoto, hasBotPhoto } from './botphoto.js';
 
 const SIL = {
   m: '<svg viewBox="0 0 64 64" class="sil"><circle cx="32" cy="25" r="12"/><path d="M20.5 20.5c.5-7 5.5-10.5 11.5-10.5s11 3.5 11.5 10.5c-2-3-5-4.5-11.5-4.5s-9.5 1.5-11.5 4.5z" class="hair"/><path d="M8 64c1-13 10.5-21 24-21s23 8 24 21z"/></svg>',
@@ -33,7 +34,9 @@ export const decoHtml = (id) => (DECO[id] ? `<i class="dco d-${id}">${DECO[id]}<
 export function avatar(p, size = 48) {
   p = p || {};
   const human = !(p.av === '🤖' || p.av === '⏳') || p.photo;
-  const inner = okImg(p.photo) ? `<img src="${p.photo}" alt="">` : human ? SIL[p.sex] || SIL[''] : `<span>${esc(p.av)}</span>`;
+  const bot = !okImg(p.photo) && hasBotPhoto(p.uid), bp = bot ? botPhoto(String(p.uid)) : '';
+  const sil = human ? SIL[p.sex] || SIL[''] : `<span>${esc(p.av)}</span>`;
+  const inner = okImg(p.photo) ? `<img src="${p.photo}" alt="">` : bp ? `<img src="${bp}" alt="">` : bot ? `<span class="bphw" data-bph="${esc(p.uid)}">${sil}</span>` : sil;
   return `<span class="av fr-${esc(p.frame || 'none')} sx-${p.sex || 'n'}" style="--as:${size}px">${inner}${decoHtml(p.deco)}${p.vip ? '<em class="vipb">VIP</em>' : ''}</span>`;
 }
 

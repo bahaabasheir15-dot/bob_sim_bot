@@ -7,7 +7,7 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
   DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
-  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES } from './econ.js';
+  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals } from './econ.js';
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
@@ -22,7 +22,7 @@ import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, er
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
-import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
+import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, nameOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -30,11 +30,13 @@ import { battleState, TIERS, tierOf, nextTier, tierBadge, leftText, CUPS, PLAYER
 import { BZ, bzInit, bzStart, bzHtml, bzPaint, bzClick, bzKey } from './mjbuzz.js';
 import { I, GAME_ART } from './icons.js';
 import { startIcons3D } from './icon3d.js';
+import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const on = (el, ev, f) => el && el.addEventListener(ev, f);
-const fmt = (n) => (n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'K' : String(n));
+// big numbers stay short: 12.5K, 1.4M, 2.1B
+const fmt = (n) => { n = Math.floor(+n || 0); const s = (v, u) => (v >= 100 ? Math.round(v) : (Math.round(v * 10) / 10)) + u; return n >= 1e9 ? s(n / 1e9, 'B') : n >= 1e6 ? s(n / 1e6, 'M') : n >= 10000 ? s(n / 1000, 'K') : String(n); };
 
 // ------------------------------------------------ sounds (all through the AudioManager)
 const sound = (k) => AudioManager.playSfx(k);
@@ -138,7 +140,7 @@ function homePage() {
     <div class="quickrow"><button data-wheel><span class="qic" style="--qc:#ff8a3d">${I.wheel}</span>${t('عجلة الحظ')}${wheelState().free ? '<i class="badge">1</i>' : ''}</button>
       <button data-mis><span class="qic" style="--qc:#4ee07a">${I.task}</span>${t('المهام')}${missionsReady() ? `<i class="badge">${missionsReady()}</i>` : ''}</button>
       <button data-go="shop" data-tab="vip"><span class="qic" style="--qc:#ffc83d">${I.crown}</span>VIP</button>
-      <button data-golb><span class="qic" style="--qc:#c08bff">🏆</span>${t('المتصدرين')}</button></div>
+      <button data-golb="game"><span class="qic" style="--qc:#c08bff">🏆</span>${t('المتصدرين')}</button></div>
     <div class="play2">
       <button class="big-btn host" data-host><span class="bic">${I.door}</span><b>${t('أنشئ غرفة')}</b><small>${t('وأرسل الرمز لصديقك')}</small></button>
       <form class="big-btn join" data-join><span class="bic">${I.key}</span><b>${t('ادخل غرفة')}</b><input inputmode="numeric" maxlength="4" placeholder="${t('الرمز')}" data-code><button class="btn-gold sm">${t('ادخل')}</button></form>
@@ -261,7 +263,7 @@ function render() {
   topbar();
   if (MJ.open) { renderMj(); miniSync(); return; }
   $('#mj').classList.add('hidden');
-  const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(TITLES[page] || '')}</h2></div>`;
+  const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(page === 'lb' ? (lbMode === 'game' ? 'متصدرو الألعاب' : 'متصدرو المجالس') : TITLES[page] || '')}</h2></div>`;
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : homePage());
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
   const badge = { me: frBadge() + achReady(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
@@ -517,29 +519,48 @@ function friendsPage() {
   return head + `<div class="frl">${body}</div>`;
 }
 let boardBusy = false;
-// ------------------------------------------------ leaderboards: people, majlis rooms, and the monthly battle
-let lbTab = 'ppl', lbPK = 'xp', lbMK = 'g', lbBK = 'mj';
+// ------------------------------------------------ leaderboards. Two separate boards:
+// games (opened from the games page): ranked play with tiers, divisions, stars, titles and cups;
+// majlis (opened from the majlis page): rooms, the monthly battle, and the people of the majlis (charm, supporters)
+let lbMode = 'game', lbTab = 'mj', lbGK = 'rp', lbPK = 'charm', lbMK = 'g', lbBK = 'mj';
 const chipRow = (kinds, cur, attr) => `<div class="lbk">${kinds.map(([k, n]) => `<button ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
 function podium(list, val, kind) { // the first three on a podium, the rest in rows
   const one = (x, i) => kind === 'mj' ? `<button class="pod p${i + 1}" data-mjgo="${esc(x.rid)}"><i class="cup">${CUPS[i]}</i><span class="pod-mj">${art3(x)}</span><b>${esc(x.flag || '')} ${esc(x.name)}</b><small>${val(x)}</small></button>`
-    : `<button class="pod p${i + 1} frow" data-uid="${esc(x.uid)}"><i class="cup">${CUPS[i]}</i>${avHtml(x, i ? 54 : 66)}<b>${esc(x.name)}</b><small>${val(x)}</small></button>`;
+    : `<button class="pod p${i + 1}" data-uid="${esc(x.uid)}"><i class="cup">${CUPS[i]}</i><span class="pod-av">${avHtml(x, i ? 50 : 62)}</span><b>${esc(x.name)}</b><small>${val(x)}</small></button>`;
   const top = list.slice(0, 3), order = [top[1], top[0], top[2]].map((x) => (x ? one(x, list.indexOf(x)) : '<span></span>')).join('');
   const rows = list.slice(3, 100).map((x, i) => kind === 'mj' ? `<button class="frow lbr" data-mjgo="${esc(x.rid)}"><b class="rk">${i + 4}</b><span class="lbmj">${art3(x)}</span><span class="frx"><b>${esc(x.flag || '')} ${esc(x.name)}</b><small>${val(x)}</small></span></button>`
     : `<div class="frow lbr ${x.uid === P.uid ? 'me' : ''}" data-uid="${esc(x.uid)}"><b class="rk">${i + 4}</b>${avHtml(x, 42)}<span class="frx"><b>${esc(x.name)} ${sexIc(x.sex)}</b><small>${val(x)}</small></span></div>`).join('');
   return `<div class="podium">${order}</div><div class="lbrows">${rows}</div>`;
 }
 const art3 = (x) => `<span class="mjav">${esc((x.owner && x.owner.name || x.name || '?').slice(0, 1))}</span>`;
+const rkLine = (rp, sz = 20) => { const r = rankOf(rp); return `<span class="rkline">${emblem(r, sz)}<span>${t(r.tier.n)}${r.div ? ' ' + r.div : ''}</span>${starsHtml(r)}</span>`; };
+function myRankCard() {
+  const r = rankOf(P.rp || 0), tt = totals();
+  return `<div class="rkcard t-${r.tier.id}" style="--rc:${r.tier.c};--rc2:${r.tier.c2}"><div class="rkc-emb">${emblem(r, 92)}</div>
+    <div class="rkc-tx"><small>${t('رتبتك')}</small><b>${t(r.tier.n)}${r.div ? ' ' + r.div : ''}</b>${starsHtml(r)}
+    <i class="rkbar"><i style="width:${Math.round(r.pct * 100)}%"></i></i><small>${r.next > 0 ? t('{n} نقطة للرتبة التالية', { n: r.next }) : t('أعلى رتبة')}</small>
+    <div class="rkc-meta"><span>🎖 ${t(r.tier.title)}</span><span>🏆 ${fmt(tt.w)}</span><span>⭐ ${fmt(r.rp)}</span></div></div></div>
+    <div class="rktiers">${RANK_TIERS.map((tr) => `<span class="rkt ${tr === r.tier ? 'on' : ''}">${emblem({ tier: tr, div: '' }, 34)}<small>${t(tr.n)}</small></span>`).join('')}</div>
+    <p class="note rkhow">${t('الفوز +25 نقطة، والخسارة تُنقص قليلاً. التدريب ضد الحاسوب يعطي نقاطاً ولا يُنقص. من يصل إلى الذهبي لا ينزل تحته.')}</p>`;
+}
 function lbPage() {
-  const bs = battleState();
-  let h = `<div class="lbtabs">${[['ppl', 'الأشخاص'], ['mj', 'المجالس'], ['bt', 'التحدي ⚔️']].map(([k, n]) => `<button data-lbt="${k}" class="${lbTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
   const people = () => { if (!board) { loadBoard(); return null; } return board; };
   const rooms = () => { if (!MJ.list) { U.loadMj(); return null; } return MJ.list; };
+  if (lbMode === 'game') {
+    let h = myRankCard() + chipRow([['rp', 'الرتبة'], ['w', 'الكؤوس'], ['xp', 'المستوى']], lbGK, 'data-lbg');
+    const b = people(); if (!b) return h + skel('row', 6);
+    const list = [...b].sort((a, c) => (c[lbGK] || 0) - (a[lbGK] || 0)).slice(0, 100), mi = list.findIndex((x) => x.uid === P.uid);
+    const val = (x) => (lbGK === 'rp' ? rkLine(x.rp || 0) : lbGK === 'w' ? '🏆 ' + fmt(x.w || 0) : t('مستوى {n}', { n: x.lv }));
+    return h + podium(list, val, 'ppl') + `<p class="note">${mi >= 0 ? t('ترتيبك: {n} من {m}', { n: mi + 1, m: list.length }) : t('لست ضمن أول 100 بعد')} · <button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
+  }
+  const bs = battleState();
+  let h = `<div class="lbtabs">${[['mj', 'المجالس'], ['bt', 'التحدي ⚔️'], ['ppl', 'الأشخاص']].map(([k, n]) => `<button data-lbt="${k}" class="${lbTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
   if (lbTab === 'ppl') {
-    h += chipRow([['xp', 'المستوى'], ['w', 'الفوز'], ['charm', 'الجاذبية'], ['sup', 'الداعمون']], lbPK, 'data-lbp');
+    h += chipRow([['charm', 'الجاذبية'], ['sup', 'الداعمون']], lbPK, 'data-lbp');
     const b = people(); if (!b) return h + skel('row', 6);
     const list = [...b].sort((a, c) => (c[lbPK] || 0) - (a[lbPK] || 0)).slice(0, 100), mi = list.findIndex((x) => x.uid === P.uid);
-    const val = (x) => (lbPK === 'xp' ? t('مستوى {n}', { n: x.lv }) : lbPK === 'w' ? t('{n} فوز', { n: x.w }) : lbPK === 'charm' ? '💖 ' + fmt(x.charm) : '🎁 ' + fmt(x.sup || 0));
-    h += podium(list, val, 'ppl') + `<p class="note">${t('ترتيبك: {n} من {m}', { n: mi + 1, m: list.length })} · <button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
+    const val = (x) => (lbPK === 'charm' ? '💖 ' + fmt(x.charm || 0) : '🎁 ' + fmt(x.sup || 0));
+    h += podium(list, val, 'ppl') + `<p class="note">${mi >= 0 ? t('ترتيبك: {n} من {m}', { n: mi + 1, m: list.length }) : t('لست ضمن أول 100 بعد')} · <button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
   }
   if (lbTab === 'mj') {
     h += chipRow([['g', 'الدعم'], ['tap', 'القلوب']], lbMK, 'data-lbm');
@@ -731,14 +752,15 @@ on(document, 'click', async (e) => {
   const mmb = tg.closest('[data-mm]'); if (mmb) { audio(); findMatch(me(), mmb.dataset.mm, mmUi); mmUi('tick'); return; }
   const bot = tg.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); toast(t('+{c} عملة', { c: AD_COINS })); render(); } return; }
-  const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb) lbTab = glb2.dataset.golb; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
+  const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb === 'mj') { lbMode = 'mj'; lbTab = 'mj'; } else lbMode = 'game'; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
   const lbt = tg.closest('[data-lbt]'); if (lbt) { lbTab = lbt.dataset.lbt; sound('tap'); render(); return; }
+  const lbg = tg.closest('[data-lbg]'); if (lbg) { lbGK = lbg.dataset.lbg; sound('tap'); render(); return; }
   const lbp = tg.closest('[data-lbp]'); if (lbp) { lbPK = lbp.dataset.lbp; sound('tap'); render(); return; }
   const lbm = tg.closest('[data-lbm]'); if (lbm) { lbMK = lbm.dataset.lbm; sound('tap'); render(); return; }
   const lbb = tg.closest('[data-lbb]'); if (lbb) { lbBK = lbb.dataset.lbb; sound('tap'); render(); return; }
   if (tg.closest('[data-lbre2]')) { board = null; MJ.list = null; render(); return; }
   const cpi = tg.closest('[data-cpid]'); if (cpi) { copyId(cpi.dataset.cpid); return; }
-  const ftb = tg.closest('[data-ftb]'); if (ftb && ftb.dataset.ftb === 'lb') { lbTab = 'ppl'; go('lb'); return; } if (ftb) { frTab = ftb.dataset.ftb; if (frTab === 'lb' && Date.now() - boardAt > 60000) board = null; sound('tap'); render(); return; }
+  const ftb = tg.closest('[data-ftb]'); if (ftb && ftb.dataset.ftb === 'lb') { lbMode = 'game'; go('lb'); return; } if (ftb) { frTab = ftb.dataset.ftb; if (frTab === 'lb' && Date.now() - boardAt > 60000) board = null; sound('tap'); render(); return; }
   const lbk = tg.closest('[data-lbk]'); if (lbk) { lbKind = lbk.dataset.lbk; render(); return; }
   if (tg.closest('[data-lbre]')) { board = null; render(); return; }
   const dmo = tg.closest('[data-dmo]'); if (dmo) { dmWith = dmo.dataset.dmo; frTab = 'dm'; if (page !== 'fr') go('fr'); else render(); return; }
@@ -891,11 +913,11 @@ function net() {
 async function result(gid) {
   const s = RM.gs; if (!s || s.gid !== gid || s.st !== 'over' || !s.over) { resultFor = ''; return; }
   const mi = meIdx(), w = s.over.w, res = w === -1 ? 'draw' : w === mi ? 'win' : 'lose', gm = G();
-  const rw = reward(gm.id, res, { sc: [s.sc[mi], s.sc[1 - mi]], them: RM.them.name, bot: RM.bot }); publishMe();
+  const rw = reward(gm.id, res, { sc: [s.sc[mi], s.sc[1 - mi]], them: RM.them.name, bot: RM.bot, prac: RM.bot && !RM.mm }); publishMe();
   if (res === 'win') { sound('win'); confetti(); } else sound('lose');
   const head = res === 'win' ? '🏆 ' + t('فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t('خسرت');
   const c = modal(`<div class="res ${res}"><h2>${head}</h2><div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(RM.them, 52)}<b>${s.sc[1 - mi]}</b></span></div>
-    <div class="earn"><span><span class="coin"></span>+${rw.c}</span><span>+${rw.x} XP</span></div>${rw.up ? `<p class="lvup">🎉 ${t('مستوى جديد {n}! +5 جواهر', { n: level() })}</p>` : ''}
+    <div class="earn"><span><span class="coin"></span>+${rw.c}</span><span>+${rw.x} XP</span></div>${rw.rk ? `<div class="rkres">${emblem(rw.rk.after, 40)}<span><b>${t(rw.rk.after.tier.n)}${rw.rk.after.div ? ' ' + rw.rk.after.div : ''}</b>${starsHtml(rw.rk.after)}</span><em class="${rw.rk.d >= 0 ? 'up' : 'down'}">${rw.rk.d >= 0 ? '+' : ''}${rw.rk.d} ⭐</em></div>${rw.rk.up ? `<p class="lvup">🎖 ${t('ترقية! أصبحت {r}', { r: t(rw.rk.after.tier.n) + (rw.rk.after.div ? ' ' + rw.rk.after.div : '') })}</p>` : ''}` : ''}${rw.up ? `<p class="lvup">🎉 ${t('مستوى جديد {n}! +5 جواهر', { n: level() })}</p>` : ''}
     <button class="btn-ad" data-dbl>${isVip() ? I.crown + t('ضاعف المكافأة (VIP)') : I.play + t('شاهد إعلاناً وضاعف المكافأة')} <b>+${rw.c}</b></button>
     <div class="row2"><button class="btn-gold" data-again>${t('مباراة أخرى')}</button><button class="btn-ghost" data-out>${RM.bot ? t('الرئيسية') : t('اختارا لعبة')}</button></div></div>`, 'sticky');
   on($('[data-dbl]', c), 'click', async (e) => {
@@ -1267,6 +1289,14 @@ function mjSendGift() {
   const r = $('#mj'); const gl = $('[data-mjglist]', r); if (gl) { gl.innerHTML = giftBtns('mjg'); markGift(); } const wl = $('[data-mjwal]', r); if (wl) wl.innerHTML = wallet(); topbar();
 }
 // the majlis card: level, numbers, top supporters, admins, everyone in the room, and the settings / controls
+// one admin in the majlis card: name and picture even when they are not in the room (bot data or their public card)
+function admRow(u, ms) {
+  const m = ms.find((x) => x.uid === u), b = botByUid(u), fr = P.friends.find((x) => x.uid === u);
+  const again = () => { const el = document.querySelector(`.mi-adm [data-miu="${u}"]`); if (el) el.outerHTML = admRow(u, ms); };
+  const ph = photoOf(u, again), name = (m && m.name) || (b && b.name) || (fr && fr.name) || nameOf(u);
+  const who = { ...(b ? botCard(b) : fr || {}), ...(m || {}), uid: u, name, photo: (m && m.photo) || ph };
+  return `<button data-miu="${esc(u)}">${avHtml(who, 34)}<b>${esc(name || 'ID ' + u)}</b><small>${m ? t('موجود') : t('غير موجود الآن')}</small></button>`;
+}
 function mjInfo() {
   const i = MJ.info || {}, lv = roomLevel(), set = roomSet(), own = mjOwner(), mod = own || roleOf(P.uid) === 'admin', ms = mjMembers();
   const tops = topList(10), adm = i.adm || [], ow = i.owner || { uid: MJ.rid, name: '?' };
@@ -1278,7 +1308,7 @@ function mjInfo() {
     <div class="mi-lv"><div class="mi-badge"><small>${t('مستوى المجلس')}</small><b>${lv.lv}</b></div><div class="mi-lvr"><div class="mi-bar"><i style="width:${Math.round(lv.p * 100)}%"></i></div><small>${lv.to ? t('{a} من {b} دعم للمستوى {n}', { a: fmt(lv.at), b: fmt(lv.to), n: lv.lv + 1 }) : t('أعلى مستوى 🏆')}</small></div></div>
     <div class="mi-stats"><span><b>${ms.length + 1}</b><small>${t('حاضرون')}</small></span><span><b>${fmt(MJ.g || 0)}</b><small>${t('الدعم')}</small></span><span><b>${fmt(MJ.tap || 0)}</b><small>${t('القلوب')}</small></span><span><b>${adm.length}</b><small>${t('مشرفين')}</small></span></div>
     <h4>🏆 ${t('أكبر الداعمين')}</h4>${tops.length ? `<div class="mi-top">${tops.map((x, k) => `<button data-miu="${esc(x.uid)}" class="${k < 3 ? 'm' + (k + 1) : ''}"><em>${k + 1}</em>${avHtml({ uid: x.uid, name: x.name, sex: x.sex, photo: photoOf(x.uid) }, 34)}<b>${esc(x.name)}</b><i>${fmt(x.v)}</i></button>`).join('')}</div>` : `<p class="mi-none">${t('لم يدعم أحد المجلس بعد.. أرسل أول هدية 🎁')}</p>`}
-    <h4>🛡 ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => { const m = ms.find((x) => x.uid === u); return `<button data-miu="${esc(u)}">${avHtml({ uid: u, name: m ? m.name : '', photo: photoOf(u) }, 34)}<b>${esc(m ? m.name : 'ID ' + u)}</b><small>${m ? t('موجود') : t('غير موجود الآن')}</small></button>`; }).join('')}</div>` : `<p class="mi-none">${t('لا يوجد مشرفون.. يمكن لصاحب المجلس الاختيار من قائمة الأعضاء')}</p>`}
+    <h4>🛡 ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => admRow(u, ms)).join('')}</div>` : `<p class="mi-none">${t('لا يوجد مشرفون.. يمكن لصاحب المجلس الاختيار من قائمة الأعضاء')}</p>`}
     <h4>👥 ${t('الأعضاء الحاضرون')} <small>(${ms.length + 1})</small></h4><div class="mi-mem">${mjListHtml()}</div>
     <h4>⚙️ ${t('إعدادات المجلس')}${own ? '' : ` <small>(${t('صاحب المجلس فقط يمكنه تغييرها')})</small>`}</h4>
     <div class="mi-set">${sw('lock', set.lock, 'قفل المقاعد', 'يجلس صاحب المجلس والمشرفون فقط')}${sw('chat', set.chat, 'الدردشة للمشرفين فقط', 'الباقون يستمعون فقط')}${sw('tap', set.tap, 'القلوب', 'يرسل الحاضرون قلوباً بالضغط على الشاشة')}${sw('gift', set.gift, 'الهدايا', 'إرسال الهدايا في المجلس')}

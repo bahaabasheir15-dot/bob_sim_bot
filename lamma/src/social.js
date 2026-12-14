@@ -16,7 +16,7 @@ let clients = [], timer = 0;
 const subs = new Map(); // topic -> Set of callbacks
 const fire = (k, ...a) => { if (SOC.ui && SOC.ui[k]) SOC.ui[k](...a); };
 const okUid = (u) => /^\d{6,10}$/.test(String(u || ''));
-export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.priv && !P.priv.gifts ? 0 : P.charm, ps: P.priv && !P.priv.stats ? 1 : 0, pg: P.priv && !P.priv.gifts ? 1 : 0, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '' }; };
+export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.priv && !P.priv.gifts ? 0 : P.charm, ps: P.priv && !P.priv.stats ? 1 : 0, pg: P.priv && !P.priv.gifts ? 1 : 0, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '', rp: P.rp || 0 }; };
 
 function onMsg(topic, buf) {
   const txt = buf.toString(); let d = null;
@@ -187,13 +187,16 @@ const PHOTOS = {};
 export function photoOf(uid, onNew) {
   if (!uid) return ''; if (uid === P.uid) return P.photo || '';
   if (uid in PHOTOS) return PHOTOS[uid]; PHOTOS[uid] = '';
-  fetchCard(uid).then((c) => { if (c && c.photo) { PHOTOS[uid] = c.photo; if (onNew) onNew(); } });
+  fetchCard(uid).then((c) => { if (c && c.name) NAMES[uid] = String(c.name).slice(0, 16); if (c && (c.photo || c.name)) { if (c.photo) PHOTOS[uid] = c.photo; if (onNew) onNew(); } });
   return '';
 }
+// the name on someone's public card (filled by photoOf / fetchCard)
+const NAMES = {};
+export const nameOf = (uid) => NAMES[uid] || '';
 export function fetchBoard(ms = 3500) {
   return new Promise((res) => {
     const all = new Map(), month = Date.now() - 30 * 864e5;
-    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, w: +d.w || 0, charm: +d.charm || 0, sup: Math.max(0, +d.sup || 0), bs: d.bk && d.bk === battleState().key ? Math.max(0, +d.bs || 0) : 0 }); });
-    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, w: totals().w, charm: P.charm, sup: P.supV || 0, bs: P.bsk === battleState().key ? P.bsv || 0 : 0 }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
+    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, rp: Math.max(0, Math.min(99999, +d.rp || 0)), w: +d.w || 0, charm: +d.charm || 0, sup: Math.max(0, +d.sup || 0), bs: d.bk && d.bk === battleState().key ? Math.max(0, +d.bs || 0) : 0 }); });
+    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, rp: P.rp || 0, w: totals().w, charm: P.charm, sup: P.supV || 0, bs: P.bsk === battleState().key ? P.bsv || 0 : 0 }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
   });
 }
