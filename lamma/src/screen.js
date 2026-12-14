@@ -30,7 +30,12 @@ function onMsg(e) {
 
 // bring every follower back to the controller's position
 function keepUp() {
-  if (!cur || cur.ctl || !yt.ready) return;
+  if (!cur || cur.ctl || !box) return;
+  // the player did not talk to us, or the phone blocked autoplay: let the person start it with one tap
+  const age = Date.now() - (cur.built || 0), stuck = !yt.ready ? age > 5000 : age > 6000 && !cur.s.pz && (yt.ps === -1 || yt.ps === 5);
+  const tp = box.querySelector('[data-scrtap]'); if (tp) tp.hidden = !stuck;
+  const lk = box.querySelector('.scr-lock'); if (lk && !yt.ready && age > 5000) lk.remove();
+  if (!yt.ready) return;
   const s = cur.s, want = target(s);
   if (s.pz) { if (yt.ps === 1) post('pauseVideo'); if (Math.abs(yt.ct - want) > 1.5) post('seekTo', [want, true]); return; }
   if (yt.ps !== 1 && yt.ps !== 3) post('playVideo');
@@ -40,10 +45,10 @@ function keepUp() {
 function build(s, ctl) {
   if (!box) { box = document.createElement('div'); box.id = 'mjscr'; document.body.appendChild(box); }
   if (!lst) { lst = onMsg; window.addEventListener('message', lst); }
-  yt.ct = 0; yt.ps = -1; yt.title = ''; yt.ready = false;
+  yt.ct = 0; yt.ps = -1; yt.title = ''; yt.ready = false; if (cur) cur.built = Date.now();
   const st = Math.max(0, Math.floor(target(s)));
   const src = `https://www.youtube-nocookie.com/embed/${s.vid}?enablejsapi=1&playsinline=1&autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&controls=${ctl ? 1 : 0}&disablekb=${ctl ? 0 : 1}&start=${st}&origin=${encodeURIComponent(location.origin)}`;
-  box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : '<i class="scr-lock"></i>'}</div>
+  box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : `<i class="scr-lock"></i><button class="scr-tap" data-scrtap hidden>▶ ${t('دوس عشان تشغّل')}</button>`}</div>
     <button class="scr-x" data-scrfull aria-label="${t('اقفل الشاشة الكاملة')}">✕</button>
     <div class="scr-bar"><span class="scr-live">${ctl ? t('انت اللي مشغّل') : t('مباشر')}</span><b data-scrt>${esc(s.title || '…')}</b>
       <button data-scrmute aria-label="${t('الصوت')}">🔊</button>${ctl ? '' : `<button data-scrsync aria-label="${t('ارجع للبث')}">⟳</button>`}<button data-scrfull aria-label="${t('شاشة كاملة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('وقّف الشاشة')}">■</button>` : ''}</div>`;
@@ -54,6 +59,7 @@ function build(s, ctl) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-scrfull')) { box.classList.toggle('full'); place(); }
     if (b.hasAttribute('data-scrmute')) { cur.muted = !cur.muted; post(cur.muted ? 'mute' : 'unMute'); b.textContent = cur.muted ? '🔇' : '🔊'; }
+    if (b.hasAttribute('data-scrtap')) { b.hidden = true; post('playVideo'); setTimeout(() => post('seekTo', [target(cur.s), true]), 400); if (cur.muted === false) post('unMute'); }
     if (b.hasAttribute('data-scrsync')) { post('seekTo', [target(cur.s), true]); if (!cur.s.pz) post('playVideo'); }
     if (b.hasAttribute('data-scrstop')) cur.cb.stop();
   };

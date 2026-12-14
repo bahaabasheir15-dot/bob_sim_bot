@@ -45,6 +45,7 @@ export function socialStart() {
     return c;
   }).filter(Boolean);
   sub(ROOT + 'mb/' + P.uid + '/+', mailbox);
+  sub(ROOT + 'dm/' + P.uid + '/+', dmIn);
   watchFriends();
   clearInterval(timer); timer = setInterval(() => publishMe(true), 60000);
   save();
@@ -117,6 +118,39 @@ export function acceptFriend(uid) { const r = P.reqIn.find((x) => x.uid === uid)
 export function declineFriend(uid) { P.reqIn = P.reqIn.filter((x) => x.uid !== uid); save(); fire('change'); }
 export function removeFriend(uid) { P.friends = P.friends.filter((x) => x.uid !== uid); P.reqOut = P.reqOut.filter((x) => x.uid !== uid); save(); send(uid, 'del'); fire('change'); }
 export function invite(uid, code) { send(uid, 'inv', { code }); }
+
+// ---- private messages between friends. Each sender keeps his last 20 messages to one friend as a retained
+// message (dm/<to>/<from>), so a friend who was offline still gets them when he opens the app.
+// A message: { id, me (1 = I sent it), x (text), t, k: 't' text | 'mj' majlis invite, rid, rn (majlis name) }
+const DMAX = 60;
+const thread = (u) => { if (!P.dms || typeof P.dms !== 'object') P.dms = {}; if (!Array.isArray(P.dms[u])) P.dms[u] = []; return P.dms[u]; };
+export const dmThreads = () => Object.keys(P.dms || {}).filter((u) => (P.dms[u] || []).length).map((u) => ({ uid: u, last: P.dms[u][P.dms[u].length - 1] })).sort((a, b) => b.last.t - a.last.t);
+export const dmUnread = (u) => { const r = (P.dmR || {}); const one = (k) => (P.dms[k] || []).filter((m) => !m.me && m.t > (r[k] || 0)).length; if (!P.dms) return 0; return u ? one(u) : Object.keys(P.dms).reduce((a, k) => a + one(k), 0); };
+export function dmRead(u) { if (!P.dmR) P.dmR = {}; const l = (P.dms && P.dms[u]) || []; if (l.length && (P.dmR[u] || 0) < l[l.length - 1].t) { P.dmR[u] = l[l.length - 1].t; save(); fire('change'); } }
+const BOTSAY = ['أهلا 👋', 'تمام الحمد لله', 'يلا بينا نلعب', 'ماشي 😄', 'دلوقتي مشغول شوية.. بعدين', 'تسلم ❤️', 'جاي حالا'];
+export function dmSend(to, msg) {
+  if (!okUid(to)) return '';
+  const m = { id: Math.random().toString(36).slice(2, 10), me: 1, t: Date.now(), k: msg.k === 'mj' ? 'mj' : 't', x: String(msg.x || '').slice(0, 300) };
+  if (m.k === 'mj') { m.rid = String(msg.rid || '').slice(0, 12); m.rn = String(msg.rn || '').slice(0, 24); }
+  const l = thread(to); l.push(m); if (l.length > DMAX) l.splice(0, l.length - DMAX); if (!P.dmR) P.dmR = {}; P.dmR[to] = m.t; save();
+  if (isBot(to)) { setTimeout(() => { const r = { id: Math.random().toString(36).slice(2, 10), me: 0, t: Date.now(), k: 't', x: BOTSAY[Math.floor(Math.random() * BOTSAY.length)] }; thread(to).push(r); save(); const b = P.friends.find((f) => f.uid === to) || { uid: to, name: '?' }; fire('dm', b, r); }, 2500 + Math.random() * 6000); fire('change'); return m.id; }
+  pub(ROOT + 'dm/' + to + '/' + P.uid, { from: summary(), list: l.filter((x) => x.me).slice(-20).map(({ me: _m, ...r }) => r) });
+  fire('change'); return m.id;
+}
+function dmIn(d, topic) {
+  const from = topic.split('/').pop(); if (!d || !okUid(from) || from === P.uid || P.blocked.includes(from) || !isFriend(from) || !Array.isArray(d.list)) return;
+  const l = thread(from), have = new Set(l.map((m) => m.id)); let got = null;
+  for (const r of d.list.slice(-20)) {
+    if (!r || typeof r.id !== 'string' || have.has(r.id) || !(+r.t)) continue;
+    const m = { id: r.id.slice(0, 12), me: 0, t: Math.min(Date.now(), +r.t), k: r.k === 'mj' ? 'mj' : 't', x: String(r.x || '').slice(0, 300) };
+    if (m.k === 'mj') { m.rid = String(r.rid || '').replace(/[^\d]/g, '').slice(0, 12); m.rn = String(r.rn || '').slice(0, 24); }
+    l.push(m); got = m;
+  }
+  if (!got) return;
+  l.sort((a, b) => a.t - b.t); if (l.length > DMAX) l.splice(0, l.length - DMAX); save();
+  const who = P.friends.find((f) => f.uid === from) || { ...(d.from || {}), uid: from };
+  if (Date.now() - got.t < 10 * 60000) fire('dm', who, got); else fire('change');
+}
 export function block(x) {
   if (!P.blocked.includes(x.uid)) P.blocked.push(x.uid);
   if (isFriend(x.uid)) removeFriend(x.uid);

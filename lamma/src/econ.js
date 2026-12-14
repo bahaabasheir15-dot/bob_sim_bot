@@ -56,7 +56,9 @@ export function payGift(gf, to) {
   }
   P.given += gf.ch; P.sentN = (P.sentN || 0) + 1; glog('out', gf, to); track('gift'); save(); return '';
 }
-export function gotGift(gf, from) { P.charm += gf.ch; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + 1; glog('in', gf, from); save(); }
+// the one who gets a gift also gets half of its price (gems for a gem gift, coins for a coin gift)
+export const giftShare = (gf) => ({ g: Math.floor((gf.g || 0) / 2), c: Math.floor((gf.c || 0) / 2) });
+export function gotGift(gf, from) { const sh = giftShare(gf); P.charm += gf.ch; P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + 1; glog('in', gf, from); save(); return sh; }
 // buying gifts into the bag from the store (n of one gift)
 export function buyGift(gf, n = 1) {
   const c = (gf.c || 0) * n, g = (gf.g || 0) * n;

@@ -22,10 +22,11 @@ import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, er
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
-import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf } from './social.js';
+import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
+import { BZ, bzInit, bzStart, bzHtml, bzPaint, bzClick, bzKey } from './mjbuzz.js';
 import { I, GAME_ART } from './icons.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -96,7 +97,7 @@ let page = 'home', shopTab = 'hub';
 const TABS = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], ['home', I.home, 'الألعاب'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'حسابي']];
 const TITLES = { ev: 'الأحداث', mj: 'المجلس', home: 'الألعاب', shop: 'المتجر', me: 'حسابي', fr: 'صحابي', set: 'الإعدادات' };
 const SUB = { fr: 1, set: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
-const frBadge = () => (P.notif.fr ? P.reqIn.length : 0) + (P.notif.msg ? unreadMsgs() : 0);
+const frBadge = () => (P.notif.fr ? P.reqIn.length : 0) + (P.notif.msg ? unreadMsgs() + dmUnread() : 0);
 function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco') ? tab : ''; SH.filt = 'all'; } }
 function go(p, tab) { if (p === page && !tab) { $('#page').scrollTo({ top: 0, behavior: 'smooth' }); return; } SCROLL[page] = $('#page').scrollTop; if (SUB[p] && !SUB[page]) backTo = page; page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = tab ? 0 : SCROLL[p] || 0; sound('tap'); }
 on(document, 'click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go, b.dataset.tab); });
@@ -276,7 +277,7 @@ function missionsModal() {
 // gift and entrance effects in the room
 function giftFx(side, id) {
   const gf = GIFTS.find((x) => x.id === id); if (!gf) return;
-  if (side === 1) gotGift(gf, RM.them.name);
+  if (side === 1) { const sh = gotGift(gf, RM.them.name); toast(t('{n} بعتلك {g}', { n: RM.them.name, g: t(gf.n) }) + ' · ' + (sh.g ? t('+{n} جوهرة', { n: sh.g }) : t('+{n} عملة', { n: sh.c }))); }
   if (!$('#room [data-gfx]')) return;
   const from = side === 0 ? (P.name || t('انت')) : RM.them.name, to = side === 0 ? RM.them.name : (P.name || t('انت'));
   const fromP = side === 0 ? me() : RM.them, toP = side === 0 ? RM.them : me();
@@ -295,6 +296,7 @@ function entryFx(p) {
 // ------------------------------------------------ profile: card, registration, edit, birthday
 // gift buttons for the room and majlis sheets: a gift waiting in the bag shows ×n instead of the price
 const gPrice = (g) => bagCount(g.id) ? `<em class="inbag">🎒 ×${bagCount(g.id)}</em>` : `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em>`;
+const wallet = () => `<em class="wal"><span class="gem"></span>${fmt(P.gems)}</em><em class="wal"><span class="coin"></span>${fmt(P.coins)}</em>`;
 const giftBtns = (attr) => GIFTS.map((g) => `<button data-${attr}="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small>${gPrice(g)}</button>`).join('');
 const sexIc = (x) => (x === 'f' ? '<i class="sxi f">♀</i>' : x === 'm' ? '<i class="sxi m">♂</i>' : '');
 function profileCard(p, mine) {
@@ -366,6 +368,15 @@ async function openUid(uid) {
   const fr = P.friends.find((x) => x.uid === uid); if (fr) { Object.assign(fr, { name: c.name, sex: c.sex, lv: c.lv, deco: c.deco, frame: c.frame, vip: c.vip }); save(); }
   otherProfile(c, false);
 }
+// majlis: invite friends; the invite lands in your private chat with each of them, one tap takes them in
+function mjInvite() {
+  const fr = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0)), inRoom = new Set(mjMembers().map((m) => m.uid));
+  const rows = fr.map((f) => `<div class="frow">${avHtml(f, 42)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(f.uid) ? `<i class="dot on"></i>${t('متصل')}` : t('مستوى {n}', { n: f.lv || 1 })}</small></span>${inRoom.has(f.uid) ? `<em class="cur">${t('موجود')}</em>` : `<button class="btn-gold sm" data-mji="${esc(f.uid)}">${t('ادعي')}</button>`}</div>`).join('');
+  const c = modal(`<div class="plist"><h3>${t('ادعي صحابك للمجلس')}</h3><div class="pl-rows">${rows || `<p class="note">${t('لسه معندكش صحاب.. ضيف صحاب من صفحة صحابي')}</p>`}</div></div>${fr.length > 1 ? `<button class="btn-gold" data-mjiall>${t('ادعي الكل')}</button>` : ''}<button class="btn-ghost" data-mclose>${t('اقفل')}</button>`, 'plmodal');
+  const name = (MJ.info && MJ.info.name) || '';
+  const send1 = (b) => { if (!b || b.disabled) return; dmSend(b.dataset.mji, { k: 'mj', rid: MJ.rid, rn: name }); b.disabled = true; b.textContent = t('اتبعتت ✓'); b.className = 'btn-ghost sm'; };
+  on(c, 'click', (e) => { const b = e.target.closest('[data-mji]'); if (b) { send1(b); sound('tap'); } if (e.target.closest('[data-mjiall]')) { c.querySelectorAll('[data-mji]').forEach(send1); toast(t('العزومات اتبعتت')); } if (e.target.closest('[data-mclose]')) closeModal(); });
+}
 // majlis: everyone in the room with level, seat and mic; tap one to see his profile
 function mjPeople() {
   const c = modal(mjListHtml() + `<button class="btn-ghost" data-mclose>${t('اقفل')}</button>`, 'plmodal');
@@ -379,17 +390,18 @@ function inviteFriend(p) {
 }
 
 // ------------------------------------------------ friends page: my ID, search, friends, requests, leaderboard
-let frTab = 'list', lbKind = 'xp', board = null, boardAt = 0;
+let frTab = 'list', lbKind = 'xp', board = null, boardAt = 0, dmWith = '';
+const friendOf = (u) => P.friends.find((f) => f.uid === u) || { uid: u, name: '…' };
 function friendsPage() {
   const nOn = P.friends.filter((f) => isOnline(f.uid)).length;
   const head = `<div class="myid"><span>${t('الـ ID بتاعك')}</span><b class="${P.vid ? 'idgold' : ''}">${myId()}</b><button class="btn-ghost sm" data-cpid="${myId()}">${I.copy}${t('انسخ')}</button></div>
     <form class="srch" data-srch><input inputmode="numeric" maxlength="10" placeholder="${t('دوّر على حد بالـ ID')}" data-sid><button class="btn-gold sm">${t('دوّر')}</button></form>
-    <div class="tabs fr-tabs"><button data-ftb="list" class="${frTab === 'list' ? 'on' : ''}">${t('صحابي')} (${P.friends.length})</button><button data-ftb="msg" class="${['msg', 'req', 'sys', 'act'].includes(frTab) ? 'on' : ''}">${t('الرسائل')}${P.reqIn.length + unreadMsgs() ? ` <i class="badge in">${P.reqIn.length + unreadMsgs()}</i>` : ''}</button><button data-ftb="rec" class="${frTab === 'rec' ? 'on' : ''}">${t('مؤخراً')}</button><button data-ftb="lb" class="${frTab === 'lb' ? 'on' : ''}">${t('المتصدرين')}</button></div>`;
+    <div class="tabs fr-tabs"><button data-ftb="list" class="${frTab === 'list' ? 'on' : ''}">${t('صحابي')} (${P.friends.length})</button><button data-ftb="msg" class="${['msg', 'req', 'sys', 'act', 'dm'].includes(frTab) ? 'on' : ''}">${t('الرسائل')}${P.reqIn.length + unreadMsgs() + dmUnread() ? ` <i class="badge in">${P.reqIn.length + unreadMsgs() + dmUnread()}</i>` : ''}</button><button data-ftb="rec" class="${frTab === 'rec' ? 'on' : ''}">${t('مؤخراً')}</button><button data-ftb="lb" class="${frTab === 'lb' ? 'on' : ''}">${t('المتصدرين')}</button></div>`;
   let body = '';
   const row = (f, right) => `<div class="frow" data-uid="${esc(f.uid)}">${avHtml(f, 46)}<span class="frx"><b>${esc(f.name)} ${sexIc(f.sex)}</b><small>${isOnline(f.uid) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(f.uid) ? t('آخر ظهور') + ' ' + ago(lastSeen(f.uid)) : t('مستوى {n}', { n: f.lv || 1 })}</small></span>${right || ''}</div>`;
   if (frTab === 'list') {
     const list = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0));
-    body = list.length ? `<p class="note">${t('{n} متصلين دلوقتي', { n: nOn })}</p>` + list.map((f) => row(f, isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('اعزمه')}</button>` : '')).join('')
+    body = list.length ? `<p class="note">${t('{n} متصلين دلوقتي', { n: nOn })}</p>` + list.map((f) => row(f, `<button class="btn-ghost sm dmo" data-dmo="${esc(f.uid)}" aria-label="${t('رسالة')}">💬${dmUnread(f.uid) ? `<i class="badge in">${dmUnread(f.uid)}</i>` : ''}</button>` + (isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('اعزمه')}</button>` : ''))).join('')
       : empty({ icon: '👋', title: t('لسه معندكش صحاب'), sub: t('ابعت الـ ID بتاعك لصاحبك، أو دوّر بالـ ID بتاعه، أو دوس على صورة اللي بتلعب معاه في الأوضة.') });
     if (P.reqOut.length) body += `<h3 class="sec">${t('طلبات بعتها')}</h3>` + P.reqOut.map((f) => row(f, `<em class="wait">${t('مستني')}</em>`)).join('');
     if (P.blocked.length) body += `<h3 class="sec">${t('عاملهم بلوك')}</h3>` + P.blocked.map((u) => `<div class="frow"><span class="frx"><b>${esc((P.blockedInfo || {})[u] || u)}</b><small>ID ${esc(u)}</small></span><button class="btn-ghost sm" data-unblk="${esc(u)}">${t('شيل البلوك')}</button></div>`).join('');
@@ -399,6 +411,18 @@ function friendsPage() {
     const r1 = (k, ic, n, sub, cnt, cls) => `<button class="mrow" data-ftb="${k}"><span class="mic ${cls}">${ic}</span><span class="frx"><b>${n}</b><small>${esc(sub || '')}</small></span>${cnt ? `<i class="badge in">${cnt}</i>` : ''}</button>`;
     body = r1('sys', '🔔', t('النظام'), last('sys') ? t(last('sys').title) : '', unreadMsgs('sys'), 'y') + r1('act', '🎁', t('النشاط'), last('act') ? last('act').title : '', unreadMsgs('act'), 'o')
       + r1('req', '👥', t('طلب الصداقة'), P.reqIn[0] ? t('{n} عايز يبقى صاحبك', { n: P.reqIn[0].name }) : '', P.reqIn.length, 'b');
+    const th = dmThreads();
+    body += `<h3 class="sec">${t('المحادثات')}</h3>` + (th.length ? th.map(({ uid, last }) => { const f = friendOf(uid), n = dmUnread(uid);
+      return `<button class="mrow dmrow" data-dmo="${esc(uid)}">${avHtml(f, 46)}<span class="frx"><b>${esc(f.name)}${isOnline(uid) ? ' <i class="dot on"></i>' : ''}</b><small>${last.me ? t('انت: ') : ''}${esc(last.k === 'mj' ? '🎙️ ' + t('عزومة على مجلس {n}', { n: last.rn || '' }) : last.x)}</small></span><span class="dmt"><small>${ago(last.t)}</small>${n ? `<i class="badge in">${n}</i>` : ''}</span></button>`; }).join('')
+      : `<p class="note">${t('مفيش محادثات لسه.. دوس 💬 جنب أي صاحب من قايمة صحابك')}</p>`);
+  }
+  if (frTab === 'dm') {
+    const f = friendOf(dmWith), l = (P.dms && P.dms[dmWith]) || [];
+    setTimeout(() => { dmRead(dmWith); const g = $('[data-dmlog]'); if (g) g.scrollTop = g.scrollHeight; }, 30);
+    const bub = (m) => `<div class="dmb ${m.me ? 'me' : ''}">${m.k === 'mj' ? `<div class="dminv">🎙️ <b>${m.me ? t('عزمته على مجلس {n}', { n: esc(m.rn || '') }) : t('بيعزمك على مجلس {n}', { n: esc(m.rn || '') })}</b>${m.me ? '' : `<button class="btn-gold sm" data-dmj="${esc(m.rid)}">${t('ادخل المجلس')}</button>`}</div>` : esc(m.x)}<small>${ago(m.t)}</small></div>`;
+    body = `<div class="dmhead"><button class="lnk back" data-ftb="msg">‹</button><span data-uid="${esc(dmWith)}" class="dmwho">${avHtml(f, 38)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(dmWith) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(dmWith) ? t('آخر ظهور') + ' ' + ago(lastSeen(dmWith)) : ''}</small></span></span></div>
+      <div class="dmlog" data-dmlog>${l.length ? l.map(bub).join('') : `<p class="note">${t('قول أهلا 👋')}</p>`}</div>
+      <form class="dmf" data-dmf><input maxlength="300" placeholder="${t('اكتب رسالة…')}" data-dmx autocomplete="off"><button class="btn-gold sm">${t('ابعت')}</button></form>`;
   }
   if (frTab === 'sys' || frTab === 'act') {
     const list = P.inbox.filter((m) => m.k === frTab); setTimeout(() => { if (unreadMsgs(frTab)) { readMsgs(frTab); } }, 50);
@@ -428,6 +452,11 @@ SOC.ui = {
   presence: () => { if (page === 'fr' && frTab === 'list' && !roomShown() && !$('#modal').classList.contains('on')) render(); },
   request: (w) => { if (!P.notif.fr) { if (!roomShown()) render(); return; } sound('join'); toast(t('{n} عايز يبقى صاحبك', { n: w.name })); if (!roomShown()) render(); },
   accepted: (w) => { if (!P.notif.fr) return; sound('coin'); toast(t('{n} قبل طلب الصداقة ✓', { n: w.name })); },
+  dm: (who, m) => {
+    if (page === 'fr' && frTab === 'dm' && dmWith === who.uid && !roomShown()) { dmRead(who.uid); render(); return; }
+    if (P.notif.msg) { sound('msg'); toast(m.k === 'mj' ? t('{n} بيعزمك على مجلس {r}', { n: who.name, r: m.rn || '' }) : `${who.name}: ${m.x.slice(0, 60)}`); }
+    if (!roomShown() && !$('#modal').classList.contains('on')) render();
+  },
   invite: (iv) => {
     sound('join');
     if (roomShown() && (RM.st === 'lobby' || RM.st === 'game')) { toast(t('{n} عازمك على أوضة {c}', { n: iv.name, c: iv.code })); return; }
@@ -587,6 +616,8 @@ on(document, 'click', async (e) => {
   const ftb = tg.closest('[data-ftb]'); if (ftb) { frTab = ftb.dataset.ftb; if (frTab === 'lb' && Date.now() - boardAt > 60000) board = null; sound('tap'); render(); return; }
   const lbk = tg.closest('[data-lbk]'); if (lbk) { lbKind = lbk.dataset.lbk; render(); return; }
   if (tg.closest('[data-lbre]')) { board = null; render(); return; }
+  const dmo = tg.closest('[data-dmo]'); if (dmo) { dmWith = dmo.dataset.dmo; frTab = 'dm'; if (page !== 'fr') go('fr'); else render(); return; }
+  const dmj = tg.closest('[data-dmj]'); if (dmj) { if (/^\d{6,12}$/.test(dmj.dataset.dmj)) { sound('tap'); mjOpen(dmj.dataset.dmj); } return; }
   const fi = tg.closest('[data-finv]'); if (fi) { const f = P.friends.find((x) => x.uid === fi.dataset.finv); if (f) inviteFriend(f); return; }
   const ra = tg.closest('[data-racc]'); if (ra) { acceptFriend(ra.dataset.racc); sound('coin'); toast(t('بقيتوا صحاب ✓')); render(); return; }
   const rd = tg.closest('[data-rdec]'); if (rd) { declineFriend(rd.dataset.rdec); render(); return; }
@@ -673,7 +704,7 @@ function roomShell() {
     <div class="msheet" data-msheet><b>${t('مزيكا للأوضة')}</b><small>${t('كل اللي في الأوضة هيسمعوها')}</small>${TUNES.map((x) => `<button data-tune="${x.id}">${I.music}${esc(t(x.name))}</button>`).join('')}
       <form class="ytf" data-ytf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-ytu><button class="btn-gold sm">${t('شغّل')}</button></form>
       <label class="btn-ghost">${I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-song></label><button class="btn-ghost danger" data-mstop>${I.stop}${t('وقّف المزيكا')}</button></div>
-    <div class="gsheet" data-gsheet><b>${t('ابعت هدية')}</b><small>${t('الهدية بتزوّد جاذبية صاحبك')}</small><div class="glist" data-glist>${giftBtns('gift')}</div></div>
+    <div class="gsheet" data-gsheet><div class="gwal"><b>${t('ابعت هدية')}</b><span data-gwal>${wallet()}</span></div><small>${t('الهدية بتزوّد جاذبية صاحبك، ونص تمنها بيروح له')}</small><div class="glist" data-glist>${giftBtns('gift')}</div></div>
     <div class="floats" data-floats></div><div class="gfx" data-gfx></div>`;
   r.dataset.built = '1';
 }
@@ -790,7 +821,7 @@ on(document, 'click', async (e) => {
     const gf = GIFTS.find((x) => x.id === gb.dataset.gift); if (!gf || limited('gift', 6, 10000)) return;
     if (!RM.bot && !(RM.st === 'lobby' || RM.st === 'game')) { toast(t('استنى صاحبك يدخل الأوضة')); return; }
     const err = payGift(gf, RM.them.name); if (err) { toast(t(err)); return; }
-    gift(gf.id); $('[data-gsheet]', r).classList.remove('on'); $('[data-glist]', r).innerHTML = giftBtns('gift'); return;
+    gift(gf.id); $('[data-gsheet]', r).classList.remove('on'); $('[data-glist]', r).innerHTML = giftBtns('gift'); const gw = $('[data-gwal]', r); if (gw) gw.innerHTML = wallet(); return;
   }
   if (tg.closest('[data-emo]')) { $('[data-emos]', r).classList.toggle('on'); $('[data-msheet]', r).classList.remove('on'); return; }
   if (tg.closest('[data-e]')) { react(tg.closest('[data-e]').textContent); $('[data-emos]', r).classList.remove('on'); return; }
@@ -798,7 +829,7 @@ on(document, 'click', async (e) => {
   const tn = tg.closest('[data-tune]'); if (tn) { tune(tn.dataset.tune); $('[data-msheet]', r).classList.remove('on'); return; }
   if (tg.closest('[data-mstop]')) { musicStop(); $('[data-msheet]', r).classList.remove('on'); return; }
 });
-on(document, 'submit', (e) => { if (e.target.matches('[data-mjscf]')) { e.preventDefault(); const err = scrStart(ytId($('[data-mjscu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); render(); return; } if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
+on(document, 'submit', (e) => { if (e.target.matches('[data-dmf]')) { e.preventDefault(); const i = $('[data-dmx]', e.target), x = i.value.trim(); if (!x || !dmWith) return; if (limited('dm', 6, 8000)) return; dmSend(dmWith, { x }); i.value = ''; render(); setTimeout(() => { const n = $('[data-dmx]'); if (n) n.focus(); }, 30); return; } if (e.target.matches('[data-mjscf]')) { e.preventDefault(); const err = scrStart(ytId($('[data-mjscu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); render(); return; } if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
   if (e.target.matches('[data-ytf]')) { e.preventDefault(); const id = ytId($('[data-ytu]', e.target).value); if (!id) { toast(t('اللينك ده مش لينك يوتيوب')); return; } ytMusic(id); $('[data-ytu]', e.target).value = ''; $('#room [data-msheet]').classList.remove('on'); return; }
   if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim() && !limited('chat', 5, 8000)) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
 on(document, 'change', (e) => { if (e.target.matches('[data-mjsong]')) { const err = mjSong(e.target.files[0]); e.target.value = ''; if (err) toast(t(err)); else $('#mj [data-mjms]').classList.remove('on'); return; }
@@ -914,10 +945,17 @@ function renderMj() {
     el.innerHTML = roomView(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
   else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } const gg = $('.mjg', el); if (gg) gg.textContent = '🏆 ' + fmt(MJ.g); }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
-  mjScreen();
+  mjScreen(); bzSlot();
   if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }
+  const wl = $('[data-mjwal]', el); if (wl) { const h = wallet(); if (wl._h !== h) { wl._h = h; wl.innerHTML = h; } }
   lvLoop();
+}
+// the majlis buzzer game panel
+function bzSlot(force) {
+  const bs = $('#mj [data-bzslot]'); if (!bs) return;
+  const h = bzHtml(); if (force || bs._h !== h) { bs._h = h; bs.innerHTML = h; }
+  $('#mj').classList.toggle('withbz', BZ.on && !BZ.hide); bzPaint(bs);
 }
 // ---- live voice ring on each seat (2D): a light loop while the majlis is on screen, only style changes
 let lvT = 0; const lvS = {};
@@ -1005,6 +1043,8 @@ function rideFx(box, p) {
 }
 on(document, 'click', async (e) => {
   const tg = e.target;
+  if (tg.closest('#mj') && bzClick(tg)) return;
+  const bst = tg.closest('[data-bzst]'); if (bst) { $('#mj [data-mjgm]').classList.remove('on'); if (bzStart(+bst.dataset.bzst)) sound('tap'); return; }
   const g1 = tg.closest('[data-mjgo]'); if (g1 && !roomShown()) { sound('tap'); mjOpen(g1.dataset.mjgo); return; }
   if (tg.closest('[data-mjnew]') || tg.closest('[data-mjedit]')) { mjCreate(); return; }
   const mt = tg.closest('[data-mjt]'); if (mt) { MJ.tab = mt.dataset.mjt; render(); return; }
@@ -1046,6 +1086,7 @@ on(document, 'click', async (e) => {
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } joinRoom(me(), jn.dataset.mjjoin); render(); return; }
   const un = tg.closest('[data-mju]'); if (un) { openUid(un.dataset.mju); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
+  if (tg.closest('[data-mjinv]')) { mjInvite(); return; }
   const gs = tg.closest('[data-go2shop]'); if (gs) { mjMin(); go('shop', gs.dataset.go2shop); }
 });
 on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); if (i.value.trim() && limited('chat', 5, 8000)) return; mjSay(i.value); i.value = ''; render(); } });
@@ -1074,9 +1115,9 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 window.__back = backStep; // for tests in the browser
 
 // helpers for the store and the majlis modules
-const U = { fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
-  mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; loadList().then(() => { MJ.loading = 0; if (page === 'mj' && !MJ.open && !roomShown()) render(); }); }, gameName, gamesPick };
-storeInit(U); mjInit(U);
+const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
+  mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; loadList().then(() => { MJ.loading = 0; if (page === 'mj' && !MJ.open && !roomShown()) render(); }); }, gameName, gamesPick, art };
+storeInit(U); mjInit(U); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
 
 // splash screen
 function splash() {
@@ -1130,7 +1171,7 @@ cloudInit(() => JSON.stringify(P), () => { if (page === 'set') render(); });
 onSave(backupSoon);
 document.addEventListener('visibilitychange', () => { if (document.hidden && cloud.user) backupNow(); });
 RM.blocked = (u) => P.blocked.includes(u);
-window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM };
+window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM, BZ, mjOpen };
 applyDir();
 applyTheme();
 splash();
