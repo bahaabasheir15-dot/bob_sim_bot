@@ -156,7 +156,7 @@ function onData(d) {
     case 'mic': RM.themMic = !!d.on; if (!d.on) R.themTalk = false; ui('render'); return;
     case 'vt': R.themTalk = !!d.on; R.themTalkT = performance.now() + 4000; return;
     case 'music': musicFrom(d); return;
-    case 'gift': ui('gift', 1, String(d.id || '').slice(0, 12)); return;
+    case 'gift': ui('gift', 1, String(d.id || '').slice(0, 12), Math.max(1, Math.min(520, +d.q || 1))); return;
     case 'ph': if (okPhoto(d.d)) { RM.them.photo = d.d; ui('photo'); } return;
     case 'hi': {
       if (RM.blocked && d.p && RM.blocked(String(d.p.uid || ''))) { send({ t: 'bye' }); if (!RM.host) { leave(); ui('status', t('انت عامل بلوك للشخص ده')); ui('render'); } return; }
@@ -266,7 +266,7 @@ export function chat(x) {
   if (RM.bot && Math.random() < 0.5) setTimeout(() => RM.bot && addChat(1, (() => { const b = BOT_TALK(); return b[Math.floor(Math.random() * b.length)]; })()), 1200 + Math.random() * 1500);
 }
 export function react(e) { ui('react', 0, e); send({ t: 'react', e }); }
-export function gift(id) { ui('gift', 0, id); send({ t: 'gift', id }); }
+export function gift(id, q = 1) { ui('gift', 0, id, q); send({ t: 'gift', id, q }); }
 
 // ------------------------------------------------ voice and music
 const R = { ac: null, bus: null, vol: 0.5, spk: true, mic: false, micStream: null, outCall: null, inCalls: [], voices: [], meMeter: null, themMeter: null, myTalk: false, hangT: 0, themTalk: false, themTalkT: 0,

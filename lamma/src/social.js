@@ -3,6 +3,7 @@
 // asks). Friend requests and invites go to a mailbox topic per pair of players. This works for testing with
 // friends, but anyone could write fake cards: a real server is needed before a public launch.
 import mqtt from 'mqtt/dist/mqtt.esm';
+import { battleState } from './battle.js';
 import { isBot, botByUid, botCard, botOnline, boardBots } from './bots.js';
 import { P, save, me, level, totals } from './econ.js';
 
@@ -57,7 +58,7 @@ export function publishMe(onlyOnline) {
   if (!P.priv || P.priv.online) pub(T.on(P.uid), { ...sm, t });
   if (onlyOnline) return;
   pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', t });
-  pub(T.lb(P.uid), { ...sm, t });
+  pub(T.lb(P.uid), { ...sm, sup: P.supV || 0, bk: P.bsk || '', bs: P.bsv || 0, t });
   if (P.vid) pub(ROOT + 'id/' + P.vid, { uid: P.uid, t });
 }
 // is a pretty ID still free? (somebody active in the last 60 days owns it -> taken)
@@ -192,7 +193,7 @@ export function photoOf(uid, onNew) {
 export function fetchBoard(ms = 3500) {
   return new Promise((res) => {
     const all = new Map(), month = Date.now() - 30 * 864e5;
-    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, w: +d.w || 0, charm: +d.charm || 0 }); });
-    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, w: totals().w, charm: P.charm }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
+    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, w: +d.w || 0, charm: +d.charm || 0, sup: Math.max(0, +d.sup || 0), bs: d.bk && d.bk === battleState().key ? Math.max(0, +d.bs || 0) : 0 }); });
+    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, w: totals().w, charm: P.charm, sup: P.supV || 0, bs: P.bsk === battleState().key ? P.bsv || 0 : 0 }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
   });
 }

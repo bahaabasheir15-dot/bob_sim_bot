@@ -1,6 +1,7 @@
 // The player's profile and the economy: coins (earned by playing), gems (bought), XP and levels,
 // a 7-day daily reward, cosmetic items, VIP, and rewarded ads. Saved on this phone.
 import { GIFT_SPECS } from './giftspecs.js';
+import { giftValue, battleState } from './battle.js';
 const KEY = 'lamma_profile_v1';
 export const AVATARS = [
   { id: '😎', p: 0 }, { id: '🙂', p: 0 }, { id: '😺', p: 0 }, { id: '🦁', p: 0 }, { id: '🐯', c: 150 }, { id: '🦊', c: 150 },
@@ -45,20 +46,24 @@ export const GIFTS = [
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];
 // a gift log on this phone: what I sent and what I got (newest first)
-function glog(d, gf, who) { P.glog.unshift({ d, id: gf.id, who: String(who || '').slice(0, 24), t: Date.now() }); P.glog = P.glog.slice(0, 80); }
+function glog(d, gf, who, q) { P.glog.unshift({ d, id: gf.id, who: String(who || '').slice(0, 24), q: q > 1 ? q : undefined, t: Date.now() }); P.glog = P.glog.slice(0, 80); }
 // sending a gift: one from the bag (bought before in the store) is used first, then coins or gems
-export function payGift(gf, to) {
-  if ((P.bag[gf.id] || 0) > 0) { if (--P.bag[gf.id] <= 0) delete P.bag[gf.id]; }
-  else {
-    if (gf.c && P.coins < gf.c) return 'العملات مش كفاية';
-    if (gf.g && P.gems < gf.g) return 'الجواهر مش كفاية';
-    P.coins -= gf.c || 0; P.gems -= gf.g || 0;
-  }
-  P.given += gf.ch; P.sentN = (P.sentN || 0) + 1; glog('out', gf, to); track('gift'); save(); return '';
+export const GIFT_QTY = [1, 5, 10, 66, 99, 520];
+export function payGift(gf, to, q = 1) {
+  q = GIFT_QTY.includes(q | 0) ? q | 0 : 1;
+  const fromBag = Math.min(q, P.bag[gf.id] || 0), rest = q - fromBag;
+  if (gf.c && P.coins < gf.c * rest) return 'العملات مش كفاية';
+  if (gf.g && P.gems < gf.g * rest) return 'الجواهر مش كفاية';
+  if (fromBag) { P.bag[gf.id] -= fromBag; if (P.bag[gf.id] <= 0) delete P.bag[gf.id]; }
+  P.coins -= (gf.c || 0) * rest; P.gems -= (gf.g || 0) * rest;
+  P.given += gf.ch * q; P.sentN = (P.sentN || 0) + q;
+  const v = giftValue(gf) * q, b = battleState(); P.supV = (P.supV || 0) + v; // support given, for the leaderboard and the battle
+  if (b.on) { if (P.bsk !== b.key) { P.bsk = b.key; P.bsv = 0; } P.bsv += v; }
+  glog('out', gf, to, q); track('gift'); save(); return '';
 }
 // the one who gets a gift also gets half of its price (gems for a gem gift, coins for a coin gift)
 export const giftShare = (gf) => ({ g: Math.floor((gf.g || 0) / 2), c: Math.floor((gf.c || 0) / 2) });
-export function gotGift(gf, from) { const sh = giftShare(gf); P.charm += gf.ch; P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + 1; glog('in', gf, from); save(); return sh; }
+export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: s1.g * q, c: s1.c * q }; P.charm += gf.ch * q; P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q); save(); return sh; }
 // buying gifts into the bag from the store (n of one gift)
 export function buyGift(gf, n = 1) {
   const c = (gf.c || 0) * n, g = (gf.g || 0) * n;

@@ -1,3 +1,4 @@
+import { battleState } from './battle.js';
 // 1000 computer players ("bots") that keep the app alive while there are few real people:
 // they own majlis rooms, walk in and out of rooms, sit on the mics, chat, send gifts, and stand in
 // for an opponent when the online search finds no real player in time.
@@ -110,5 +111,5 @@ export function replyTo(text, name) {
 }
 export const cheapGifts = () => GIFTS.filter((g) => !g.g && (g.c || 0) <= 300);
 // the leaderboard rows for bots (mixed in with the real players)
-export const boardBots = () => bots().map((b) => ({ ...botCard(b), xp: b.xp, w: b.w, charm: b.charm }));
+export const boardBots = () => { const bs = battleState(), day = bs.on ? Math.min(7, new Date().getDate()) : 0; return bots().map((b, i) => ({ ...botCard(b), xp: b.xp, w: b.w, charm: b.charm, sup: b.charm * 22, bs: day ? Math.round(b.charm * 3 * (((i * 7919) % 100) / 100) * day / 7) : 0 })); };
 export const SHOW_BOT_TAG = false; // the bot's profile says it is a computer player
