@@ -655,13 +655,13 @@ export class GiftStageController {
     const show = this.activeShow; show.t = (show.t || 0) + dt * 1000; const elapsed = show.t, // own clock: a slow first frame (shader compile) does not skip the show
       progress = Math.min(1, elapsed / show.config.duration);
     // 1. elastic pop-in, float and turn, shrink out at the end
-    const inK = Math.min(1, progress / 0.2), back = 1 + 2.2 * Math.pow(inK - 1, 3) + 1.2 * Math.pow(inK - 1, 2); // ease-out-back
-    const outK = progress > 0.8 ? Math.min(1, (progress - 0.8) / 0.2) : 0, fly = outK * outK * (3 - 2 * outK);
-    const s = Math.max(0.001, back * (1 - fly * 0.88) * STAGE.giftScale);
+    const inK = Math.min(1, progress / 0.22), back = 1 - Math.pow(1 - inK, 3); // soft ease-out (no overshoot)
+    const outK = progress > 0.78 ? Math.min(1, (progress - 0.78) / 0.22) : 0, fly = outK * outK * (3 - 2 * outK), shrink = outK * outK * outK; // ease-in shrink
+    const ratio = back * (1 - shrink * 0.9), s = Math.max(0.001, ratio * STAGE.giftScale);
     if (show.config.drive) { show.holder.scale.setScalar(STAGE.giftScale); show.holder.position.set(0, STAGE.giftY, 0); } // the model drives itself
     else {
       show.holder.scale.setScalar(s); show.holder.rotation.y += dt * (show.config.tier === 'mythic' ? 1.4 : 0.8) * (1 - inK * 0.5);
-      const bob = Math.sin(elapsed * 0.003) * 0.1;
+      const bob = Math.sin(elapsed * 0.0028) * 0.1 * ratio; // the float grows and fades with the gift
       const gy = STAGE.giftY + bob * 0.4;
       if (show.target && fly > 0) show.holder.position.set(show.target.x * fly, gy * (1 - fly) + show.target.y * fly, 0); else show.holder.position.set(0, gy, 0);
     }
