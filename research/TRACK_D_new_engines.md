@@ -93,4 +93,4 @@ Added 2026-12-13 (queue empty):
 
 Added 2026-12-13 evening (queue empty):
 37. REJECTED (2026-12-13, vs V462: engine PF 0.89-1.04 in all 7 settings (level 0.4/0.5/0.6, target 0.75/1/1.25 range, from 07:00, close 16:00; 413-509 trades), 2023 lower in all; total 14,773-15,337 vs 15,197; $2k 1,375,018 with 2023 754 and 2025 33,231 lower; $5k 2,078,282 with 2023/2024/2025 lower) — Yesterday-50% pullback (Y5): D1 uptrend (close > EMA50 > EMA200): from 03:00 server the first touch of yesterday's middle (50% of its range) buys; stop under yesterday's low, target yesterday's high, close 21:00; risk 0.15% (sells mirror). Previous-day S/R rejection without trend was rejected; this one needs the trend.
-38. TODO — Asian-mid pullback in a D1 trend: after 07:00 server, first touch of the 01-07 range middle in the trend direction; stop beyond the range, target range edge + 0.5 range, close 16:00; risk 0.15%.
+38. IN PROGRESS (2026-12-14 08:25 UTC, baseline V462) — Asian-mid pullback in a D1 trend: after 07:00 server, first touch of the 01-07 range middle in the trend direction; stop beyond the range, target range edge + 0.5 range, close 16:00; risk 0.15%.

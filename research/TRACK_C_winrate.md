@@ -24,3 +24,8 @@ Added 2026-12-10 (queue empty):
 17. REJECTED (2026-12-11, vs V462: MT win 62.8% -> 69-71% but trade win only 66.5 -> 66.6%; net 15,182-15,210 vs 15,197 (5%: lower), 2023/2024 lower at 3/4/5%, 7% 2025 lower; also tested skipping down months (0%/-3%): lower. Only 43 MT trades - too few to filter) — Month-turn MT: skip when the month is already up > 5% (exhausted buying) - MT win % and net.
 18. REJECTED (2026-12-12, vs V462: cut 12/14/16/18/20 h -> X1 win 69.2% -> 68.8-69.2% (no gain), trade win 66.5% same, net 14,640-14,821 vs 15,197, 2024-2026 lower in all; late-Friday X1 breakouts are profitable (X1 net 5,289 -> 4,732-4,913)) — X1: no new X1 on Friday after 16:00 server (weekend gap against fresh breakouts) - X1 win % and net.
 19. REJECTED (2026-12-13, vs V462: distance limit 0.15/0.2/0.3/0.4/0.5 D1 ATR -> AF win 67.5% -> 66.7-67.4% (lower), trade win 66.4-66.5%, net 14,837-15,197 (0.5 = no change: AF days are already balanced; tighter = only lower)) — AF: fade only when the Asian range middle is within 0.3 D1-ATR of yesterday's close (balanced night = range holds).
+
+Added 2026-12-14 (queue empty):
+20. IN PROGRESS (2026-12-14 08:25 UTC, baseline V462) — P1 (tag TP) strong close: the H1 trigger candle must also close above the previous H1 high (below the previous low for sells). P1 win is only ~37%; a stronger trigger may win more often.
+21. TODO — X1 confirmation: enter only when an H1 candle CLOSES beyond the level (not the first tick), same stop/target.
+22. TODO — Night N1: skip when the 01:00 open gaps down > 0.2% vs yesterday's close (the drift is up; a gap down fights it) - N1 win % and net.
