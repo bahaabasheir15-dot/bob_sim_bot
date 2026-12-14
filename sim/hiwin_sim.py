@@ -82,6 +82,7 @@ DEFAULTS = dict(
     use_t3=False, t3_n=3, t3_trend=200, t3_exit_ema=5, t3_days=5, t3_sl_atr=2.0, t3_risk_pct=0.15, t3_max_minlot_risk=0.5, t3_sells=True,
     use_r2=False, r2_n=2, r2_lo=10.0, r2_hi=70.0, r2_days=3.0, r2_sl_atr=1.5, r2_risk_pct=0.1, r2_max_minlot_risk=0.5, r2_sells=True,
     use_y5=False, y5_lvl=0.5, y5_from=3, y5_close=21, y5_sl_buf=0.0, y5_tp=1.0, y5_risk_pct=0.15, y5_max_minlot_risk=0.5, y5_sells=True,
+    use_am=False, am_start=1, am_end=7, am_from=7, am_close=16, am_tp=0.5, am_sl_buf=0.0, am_risk_pct=0.15, am_max_minlot_risk=0.5, am_lvl=0.5,
     use_ib=False, ib_valid=2, ib_buf=0.05, ib_rr=2.0, ib_hold_h=24.0, ib_risk_pct=0.15, ib_max_minlot_risk=0.5, ib_min_mother_pct=0.0, ib_both=False,
     use_nr7=False, nr_n=7, nr_sl=1.0, nr_tp=2.0, nr_close_h=23, nr_both=False, nr_buf=0.0, nr_risk_pct=0.25, nr_max_minlot_risk=2.0, nr_first_h=1,
     use_pny=False, pny_open_h=10, pny_check_h=15, pny_entry_min=930, pny_close_h=19, pny_min_d1=0.5, pny_sl_frac=0.6, pny_rr=1.0, pny_risk_pct=0.25, pny_max_minlot_risk=2.0,
@@ -101,7 +102,7 @@ DEFAULTS = dict(
     rb_mult=1.0, rb_fams=('L1', 'X1'),
     tf_min=5,
     pr_cap_pct=0.0,
-    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0, tp_be_r=0.0, tp_be_lock_r=0.1,
+    use_tpull=False, tp_rr=3.0, tp_sw=10, tp_ema=20, tp_risk_pct=0.25, tp_hold_h=48.0, tp_max_minlot_risk=0.0, tp_loss_hold_h=0.0, tp_loss_tp_r=0.0, tp_strong=0, tp_be_r=0.0, tp_be_lock_r=0.1,
     hm_on=False, hm_n=30, hm_min=120, hm_z_off=-3.0, hm_z_on=-1.5, hm_mult=0.5,
     use_mturn=False, mt_entry_min=1350, mt_hold_h=24.0, mt_sl_pct=1.0, mt_lot_mult=1.0, mt_loss_hold_h=0.0, mt_max_month_pct=0.0, mt_min_month_pct=-99.0, night_big_prev_pct=0.0, night_big_mult=0.5, night_need_drift=False, night_drift_min_pct=0.0,
     deposit=5000.0,
@@ -694,6 +695,8 @@ class Sim:
             self.manage_r2(bid, ask, t)
         if P['use_y5']:
             self.manage_y5(bid, ask, t)
+        if P['use_am']:
+            self.manage_am(bid, ask, t)
         if P['use_sq']:
             self.manage_sq(bid, ask, t)
         if P['use_usd']:
@@ -731,7 +734,7 @@ class Sim:
                         self.close_pos(x, bid if x.buy else ask, t, 'be_time')
             # ---- time stop (not B1)
             for x in list(self.pos):
-                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5') and t - x.t_open >= P['time_stop_bars'] * self.bs:
+                if x.tag not in ('B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5', 'AM') and t - x.t_open >= P['time_stop_bars'] * self.bs:
                     if P['rr_hold_bars'] > 0 and getattr(x, 'runner', False) and t - x.t_open < P['rr_hold_bars'] * self.bs:
                         continue                  # track A 17: the runner leg gets its own time limit
                     if P['sc_half_bars'] > 0 and x.tag in ('S1', 'S4', 'S5', 'S6'):
@@ -858,7 +861,7 @@ class Sim:
         if P['recover_spike_guard'] and self.k_loaded > 0 and self.spike_now(self.k_loaded):
             return
         for x in list(self.pos):
-            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5'):
+            if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5', 'AM'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
             if len(legs) >= P['rec_max_legs']:
@@ -1047,7 +1050,7 @@ class Sim:
         # ---- engine L
         if P['use_ldn'] and not P['ldn_stop_entry']:
             self.check_london(bid, ask, t, k)
-        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5'))
+        orig = sum(1 for x in self.pos if x.tag not in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5', 'AM'))
         if orig + len(self.pend) >= P['max_positions']:
             return
         if P['sc_block_leg'] > 0 and sum(1 for x in self.pos if x.tag == 'R') >= P['sc_block_leg']:
@@ -2235,6 +2238,54 @@ class Sim:
         lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
         self.open_pos('Y5', d == 1, lot, entry, round(sl, 2), round(tp, 2), t, sld)
 
+    def manage_am(self, bid, ask, t):
+        """ENGINE AM (track D 38): Asian range (am_start-am_end h). In a D1 uptrend (last close > EMA50 > EMA200;
+        sells mirror), from am_from h the first touch of range low + am_lvl x range buys; stop beyond the range
+        (+ am_sl_buf x range); target range high + am_tp x range; close at am_close h; risk am_risk_pct."""
+        P = self.p
+        day = int(t) // 86400
+        h = (int(t) % 86400) // 3600
+        for x in list(self.pos):
+            if x.tag == 'AM' and (h >= P['am_close'] or x.t_open // 86400 != day):
+                self.close_pos(x, bid if x.buy else ask, t, 'am_time')
+        st = getattr(self, 'am_st', None)
+        if st is None or st[0] != day:
+            st = self.am_st = [day, -1e18, 1e18, False]
+        if P['am_start'] <= h < P['am_end']:
+            st[1] = max(st[1], bid); st[2] = min(st[2], bid)
+            return
+        if st[3] or h < P['am_from'] or h >= P['am_close'] or self.locked or not st[1] > st[2] or (day + 3) % 7 >= 5:
+            return
+        if not hasattr(self, 'am_d50'):
+            self.am_d50 = ind.ema(self.d1c, 50); self.am_d200 = ind.ema(self.d1c, 200)
+        jd = int(np.searchsorted(self.d1t, t, side='right') - 2)
+        if jd < 200:
+            return
+        c, e5, e2 = self.d1c[jd], self.am_d50[jd], self.am_d200[jd]
+        hi, lo = st[1], st[2]; rg = hi - lo
+        d = 0
+        if c > e5 > e2 and bid <= lo + P['am_lvl'] * rg:
+            d = 1
+        elif c < e5 < e2 and ask >= hi - P['am_lvl'] * rg:
+            d = -1
+        if d == 0:
+            return
+        st[3] = True
+        entry = ask if d == 1 else bid
+        sl = lo - P['am_sl_buf'] * rg if d == 1 else hi + P['am_sl_buf'] * rg
+        tp = hi + P['am_tp'] * rg if d == 1 else lo - P['am_tp'] * rg
+        sld = (entry - sl) * d
+        if sld <= 0:
+            return
+        eq = self.equity(bid, ask)
+        lot = eq * P['am_risk_pct'] / 100.0 / (sld * P['contract'])
+        if P['fixed_lot'] > 0:
+            lot = P['fixed_lot']
+        elif lot < 0.01 and sld * P['contract'] * 0.01 > eq * P['am_max_minlot_risk'] / 100.0:
+            return
+        lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+        self.open_pos('AM', d == 1, lot, entry, round(sl, 2), round(tp, 2), t, sld)
+
     def manage_ib(self, bid, ask, t):
         """ENGINE IB (track D 23): H4 inside bar (high <= mother high and low >= mother low). For the next ib_valid
         H4 candles, the first break of the mother high/low +- ib_buf x mother range enters that way; stop = other
@@ -2639,6 +2690,11 @@ class Sim:
             d = -1; r = H['h'][j - P['tp_sw'] + 1:j + 1].max() - bid
         if d == 0 or not (0.5 * a < r < 4 * a):
             return
+        if P['tp_strong']:
+            # track C 20: trigger candle must close beyond the previous candle's high (1) / close (2)
+            ref = (H['h'][j - 1] if d == 1 else H['l'][j - 1]) if P['tp_strong'] == 1 else H['c'][j - 1]
+            if (c - ref) * d <= 0:
+                return
         entry = ask if d == 1 else bid
         lot = self.equity(bid, ask) * P['tp_risk_pct'] / 100.0 / (r * P['contract'])
         if lot < 0.01 and P['tp_max_minlot_risk'] > 0 and r * P['contract'] * 0.01 > self.equity(bid, ask) * P['tp_max_minlot_risk'] / 100.0:

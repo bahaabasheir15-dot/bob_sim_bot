@@ -26,6 +26,6 @@ Added 2026-12-10 (queue empty):
 19. REJECTED (2026-12-13, vs V462: distance limit 0.15/0.2/0.3/0.4/0.5 D1 ATR -> AF win 67.5% -> 66.7-67.4% (lower), trade win 66.4-66.5%, net 14,837-15,197 (0.5 = no change: AF days are already balanced; tighter = only lower)) — AF: fade only when the Asian range middle is within 0.3 D1-ATR of yesterday's close (balanced night = range holds).
 
 Added 2026-12-14 (queue empty):
-20. IN PROGRESS (2026-12-14 08:25 UTC, baseline V462) — P1 (tag TP) strong close: the H1 trigger candle must also close above the previous H1 high (below the previous low for sells). P1 win is only ~37%; a stronger trigger may win more often.
+20. REJECTED (2026-12-14, vs V462: close above previous H1 high: trade win 66.5 -> 67.2%, P1 win 37.3 -> 39.1%, but net 15,097 vs 15,197 (2024 1,431 vs 1,588, 2026 lower); close above previous close: no change (15,185)) — P1 (tag TP) strong close: the H1 trigger candle must also close above the previous H1 high (below the previous low for sells). P1 win is only ~37%; a stronger trigger may win more often.
 21. TODO — X1 confirmation: enter only when an H1 candle CLOSES beyond the level (not the first tick), same stop/target.
 22. TODO — Night N1: skip when the 01:00 open gaps down > 0.2% vs yesterday's close (the drift is up; a gap down fights it) - N1 win % and net.
