@@ -209,7 +209,7 @@ function setPage() {
     <label class="sw"><span>${t('الرسايل')}</span><input type="checkbox" data-ntf="msg" ${P.notif.msg ? 'checked' : ''}></label>
     <label class="sw"><span>${t('طلبات الصداقة والعزومات')}</span><input type="checkbox" data-ntf="fr" ${P.notif.fr ? 'checked' : ''}></label>
     <label class="sw"><span>${t('الأحداث والمكافآت')}</span><input type="checkbox" data-ntf="ev" ${P.notif.ev ? 'checked' : ''}></label></div>
-    <div class="about"><img class="abrand" src="banner.jpg" alt="Lamma Club"><b>Lamma Club</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
+    <div class="about"><img class="abrand" src="icon.png" alt="Lamma Club"><b>Lamma Club</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
     <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.9' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
@@ -1058,14 +1058,14 @@ storeInit(U); mjInit(U);
 // splash screen
 function splash() {
   const tips = ['نصيحة: لو النت فصل، ارجع للأوضة بنفس الكود وكمّل', 'نصيحة: سجّل دخول كل يوم عشان صندوق الكنز', 'نصيحة: اعمل مجلسك وادعي صحابك بالـ ID', 'نصيحة: الهدايا بتزوّد جاذبية صاحبك'];
-  const el = document.createElement('div'); el.className = 'splash';
-  el.innerHTML = `<img class="spbrand" src="banner.jpg" alt="Lamma Club"><div class="spload"><i class="spin"></i>${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
+  const el = document.createElement('div'); el.className = 'splash brand';
+  el.innerHTML = `<div class="spname">Lamma Club</div><div class="spload"><i class="spin"></i>${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
   document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1300); setTimeout(() => el.remove(), 1800);
 }
 
 // ------------------------------------------------ first run
 function welcome() {
-  const c = modal(`<div class="welcome"><div class="logo">${t('لَمّة')}</div><div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>
+  const c = modal(`<div class="welcome"><img class="wicon" src="icon.png" alt=""><div class="logo lc">Lamma Club</div><div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>
     <p>${t('ألعاب حلوة تلعبها مع صحابك')}</p>${regForm()}
     <button class="btn-gold" data-wgo>${t('يلا نبدأ')}</button><small>${t('هدية البداية: 300 عملة و20 جوهرة')}</small></div>`, 'sticky');
   on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const keep = regRead(c); setLang(b.dataset.wl); render(); welcome(); regFill($('#modal .card'), keep); });
