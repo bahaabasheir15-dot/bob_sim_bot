@@ -13,7 +13,7 @@ import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D } from './gift3d.js';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, SH } from './store.js';
-import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
@@ -794,7 +794,7 @@ function renderMj() {
   const key = JSON.stringify([MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
   if (mjLast !== key || !el.firstChild) { mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
     el.innerHTML = roomView(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
-  else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } }
+  else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } const gg = $('.mjg', el); if (gg) gg.textContent = '🏆 ' + fmt(MJ.g); }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
   if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }

@@ -128,7 +128,7 @@ export function leaveRoom() {
   try { if (peer) peer.destroy(); } catch (e) { /* gone */ } peer = null;
   Object.assign(MJ, { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false });
 }
-function line(f, x, stk, game) { MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
+function line(f, x, stk, game) { const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
 export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return; line({ ...card() }, x); send('chat', { x }); track('chat'); }
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
@@ -278,6 +278,7 @@ export function roomView() {
       <div class="mjname"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small>ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></div>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
     <div class="mjrow"><span class="mjcount">👤 ${ms}</span><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span></div>
+    <div class="mjtop3" data-mjtop3>${top3Html()}</div>
     ${i.ann ? `<div class="mjann">📢 ${esc(i.ann)}</div>` : ''}
     <div class="mjnp" data-mjnp></div>
     <div class="mseats">${seatsHtml()}</div>
@@ -299,7 +300,7 @@ export function roomView() {
 // One real phone in the room (the same "leader" that keeps the count) plays all the bots: it publishes their
 // presence and their messages on the room topic, so every phone in the room sees the same bots.
 let botTick = 0, botStart = 0;
-const botLast = {}; // uid -> last presence beat
+const botLast = {}, thanked = {}; // uid -> last presence beat; bot+sender -> last thank-you
 const botsIn = () => members().filter((m) => isBot(m.uid));
 const iLead = () => !!MJ.rid && [P.uid, ...members().filter((m) => !isBot(m.uid)).map((m) => m.uid)].sort()[0] === P.uid;
 const freeSeat = () => { const f = []; for (let n = 2; n <= SEATS; n++) if (!seatOf(n) && MJ.seat !== n) f.push(n); return f.length ? f[Math.floor(Math.random() * f.length)] : 0; };
@@ -340,5 +341,11 @@ function botReact(k, f, d) {
   const one = () => botByUid(inn[Math.floor(Math.random() * inn.length)].uid);
   if (k === 'chat' && (Math.random() < 0.6 || /سلام|ازي|إزي|عامل|اخبار|أخبار|هلا|مساء|صباح/.test(String(d.x)))) { const b = one(), x = b && replyTo(d.x, f.name); if (x) later(1500 + Math.random() * 3500, () => botSend(b, 'chat', { x })); }
   if (k === 'enter' && Math.random() < 0.7) { const b = one(); if (b) later(2000 + Math.random() * 3000, () => botSend(b, 'chat', { x: bsay('welcome', { n: f.name }) })); }
-  if (k === 'gift' && isBot(d.to)) { const b = botByUid(d.to); if (b) later(1800 + Math.random() * 2500, () => botSend(b, 'chat', { x: bsay('thanks') })); }
+  if (k === 'gift' && isBot(d.to) && Date.now() - (thanked[d.to + f.uid] || 0) > 9000) { thanked[d.to + f.uid] = Date.now(); const b = botByUid(d.to); if (b) later(1800 + Math.random() * 2500, () => botSend(b, 'chat', { x: bsay('thanks') })); }
+}
+
+// the three biggest supporters of this room (gold, silver, bronze crowns)
+export function top3Html() {
+  return Object.entries(MJ.top).filter(([, x]) => x.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 3)
+    .map(([u, x], i) => `<span class="m${i + 1}" data-mju="${esc(u)}">${U.I.crown}${U.avHtml({ ...withPhoto({ uid: u, name: x.name, sex: x.sex }), deco: '', vip: false, frame: '' }, 22)}<b>${esc(x.name)}</b><em>${U.fmt(x.v)}</em></span>`).join('');
 }

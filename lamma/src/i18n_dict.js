@@ -765,7 +765,9 @@ export const EN = {
 "بندور على لاعب أونلاين…": "Looking for an online player…",
 "بندور…": "Searching…",
 "لاعب كمبيوتر": "Computer player",
-"لقينا لاعب! الماتش بيبدأ": "Player found! The match is starting"
+"لقينا لاعب! الماتش بيبدأ": "Player found! The match is starting",
+"دخل الغرفة": "joined the room",
+"أسطورة": "Legend"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1533,5 +1535,7 @@ export const IT = {
 "بندور على لاعب أونلاين…": "Cerco un giocatore online…",
 "بندور…": "Cerco…",
 "لاعب كمبيوتر": "Giocatore computer",
-"لقينا لاعب! الماتش بيبدأ": "Giocatore trovato! La partita sta per iniziare"
+"لقينا لاعب! الماتش بيبدأ": "Giocatore trovato! La partita sta per iniziare",
+"دخل الغرفة": "è entrato nella stanza",
+"أسطورة": "Leggenda"
 };
