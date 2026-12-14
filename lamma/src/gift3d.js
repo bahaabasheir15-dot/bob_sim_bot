@@ -16,6 +16,7 @@ import { GIFT_SPECS } from './giftspecs.js';
 import { AudioManager } from './audio.js';
 import { loadAsset, assetReady } from './assets.js';
 import './moneygun.js'; // registers gift_gun (the money gun)
+import { CAR_URL, CAR_SOUND, CAR_SECONDS } from './supercar.js'; // registers gift_stingray (the sports car)
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
 
 // how strong each gift's show is (keyed by the gift id of econ.js GIFTS)
@@ -29,6 +30,8 @@ export const GIFT_CATALOG = {
   ring: { tier: 'epic', glow: 0xfde68a, duration: 3800, shake: 0.06, theme: 'imperial_emerald' },
   gun: { tier: 'epic', glow: 0x22c55e, duration: 5200, shake: 0.05, theme: 'royal_gold_purple' },
   rocket: { tier: 'mythic', glow: 0x0ea5e9, duration: 5200, shake: 0.14, theme: 'celestial_sapphire' },
+  // drive: the model moves itself (no pop-in, no turning, no flight to the receiver); clean: no stage rings, base or sparks
+  stingray: { tier: 'mythic', glow: 0xff2a3c, duration: CAR_SECONDS * 1000, shake: 0, theme: 'royal_gold_purple', drive: 1, clean: 1, model: CAR_URL, sound: CAR_SOUND, thumb: 'gifts/stingray.png' },
 };
 
 // ------------------------------------------------------------------ textures drawn once in code
@@ -612,7 +615,7 @@ export class GiftStageController {
     this.queue.push({ config: { ...config, id: giftId }, senderName, extra }); if (!this.activeShow) this._startNext();
   }
   _startNext() {
-    if (!this.queue.length) { this.activeShow = null; this.camera.position.copy(this.baseCameraPos); return; }
+    if (!this.queue.length) { this.activeShow = null; this.camera.position.copy(this.baseCameraPos); if (R) R.stage.visible = true; return; }
     const { config, senderName, extra } = this.queue.shift();
     const stageGroup = new THREE.Group(), holder = new THREE.Group(), giftMesh = buildGiftMesh(config.id); holder.add(giftMesh); stageGroup.add(holder);
     // ground shockwave
@@ -624,14 +627,16 @@ export class GiftStageController {
     const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const particles = new THREE.Points(pGeo, pointsMat(config.glow, config.tier === 'mythic' ? 0.16 : 0.12)); stageGroup.add(particles);
     const spotlight = new THREE.PointLight(config.glow, 4, 6); spotlight.position.set(0, 0.6, 2.2); stageGroup.add(spotlight);
+    if (config.clean) { shockwave.visible = false; particles.visible = false; spotlight.intensity = 0; }
+    if (R) R.stage.visible = !config.clean;
     this.scene.add(stageGroup);
     const th = LUXURY_THEMES[config.theme] || LUXURY_THEMES.royal_gold_purple;
     if (R) { R.lights.keyLight.color.setHex(th.glowColor).lerp(new THREE.Color(0xffffff), 0.45); R.lights.rimLight.color.setHex(th.auraColor); R.bloom.strength = th.bloomStrength; }
     window.dispatchEvent(new CustomEvent('gift-show-start', { detail: { config, senderName, ...extra } }));
-    const sp = GIFT_SPECS[config.id]; if (sp && sp.sound) giftSound(sp.sound);
+    const sp = GIFT_SPECS[config.id] || config; if (sp && sp.sound) giftSound(sp.sound);
     // entrance: a burst of light the gift is born from
     const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(config.glow, 1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    flash.scale.setScalar(0.01); stageGroup.add(flash);
+    flash.scale.setScalar(0.01); stageGroup.add(flash); if (config.clean) flash.visible = false;
     // where the gift lands: the receiver's seat on screen -> a point in the scene
     let target = null;
     if (extra && extra.toXY) { const v = new THREE.Vector3((extra.toXY.x / innerWidth) * 2 - 1, -(extra.toXY.y / innerHeight) * 2 + 1, 0.5).unproject(this.camera).sub(this.camera.position).normalize(); const d = -this.camera.position.z / v.z; target = this.camera.position.clone().add(v.multiplyScalar(d)); }
@@ -645,10 +650,13 @@ export class GiftStageController {
     const inK = Math.min(1, progress / 0.2), back = 1 + 2.2 * Math.pow(inK - 1, 3) + 1.2 * Math.pow(inK - 1, 2); // ease-out-back
     const outK = progress > 0.8 ? Math.min(1, (progress - 0.8) / 0.2) : 0, fly = outK * outK * (3 - 2 * outK);
     const s = Math.max(0.001, back * (1 - fly * 0.88) * STAGE.giftScale);
-    show.holder.scale.setScalar(s); show.holder.rotation.y += dt * (show.config.tier === 'mythic' ? 1.4 : 0.8) * (1 - inK * 0.5);
-    const bob = Math.sin(elapsed * 0.003) * 0.1;
-    const gy = STAGE.giftY + bob * 0.4;
-    if (show.target && fly > 0) show.holder.position.set(show.target.x * fly, gy * (1 - fly) + show.target.y * fly, 0); else show.holder.position.set(0, gy, 0);
+    if (show.config.drive) { show.holder.scale.setScalar(STAGE.giftScale); show.holder.position.set(0, STAGE.giftY, 0); } // the model drives itself
+    else {
+      show.holder.scale.setScalar(s); show.holder.rotation.y += dt * (show.config.tier === 'mythic' ? 1.4 : 0.8) * (1 - inK * 0.5);
+      const bob = Math.sin(elapsed * 0.003) * 0.1;
+      const gy = STAGE.giftY + bob * 0.4;
+      if (show.target && fly > 0) show.holder.position.set(show.target.x * fly, gy * (1 - fly) + show.target.y * fly, 0); else show.holder.position.set(0, gy, 0);
+    }
     show.stageShow = Math.min(1, progress / 0.12); show.stageGone = fly;
     const fp = Math.min(1, progress / 0.25); show.flash.scale.setScalar(0.3 + fp * 3); show.flash.position.y = STAGE.giftY; show.flash.material.opacity = (1 - fp) * (1 - fp);
     if (show.giftMesh.userData.tick) show.giftMesh.userData.tick(dt, elapsed, progress);
@@ -659,7 +667,9 @@ export class GiftStageController {
     for (let i = 0; i < show.velocities.length; i++) { const v = show.velocities[i]; a.array[i * 3] += v.vx * dt; a.array[i * 3 + 1] += v.vy * dt; a.array[i * 3 + 2] += v.vz * dt; v.vy -= 1.6 * dt; }
     a.needsUpdate = true; show.particles.material.opacity = 1 - progress * 0.9;
     // 4. camera shake at the start of strong gifts
-    if (progress < 0.22 && show.config.shake > 0) { const p = show.config.shake * (1 - progress / 0.22); this.camera.position.set(this.baseCameraPos.x + (Math.random() - 0.5) * p, this.baseCameraPos.y + (Math.random() - 0.5) * p, this.baseCameraPos.z); }
+    const own = show.giftMesh.userData.shakeNow || 0; // a gift can shake the camera itself (the car on its revs and launch)
+    if (own > 0) this.camera.position.set(this.baseCameraPos.x + (Math.random() - 0.5) * own, this.baseCameraPos.y + (Math.random() - 0.5) * own, this.baseCameraPos.z);
+    else if (progress < 0.22 && show.config.shake > 0) { const p = show.config.shake * (1 - progress / 0.22); this.camera.position.set(this.baseCameraPos.x + (Math.random() - 0.5) * p, this.baseCameraPos.y + (Math.random() - 0.5) * p, this.baseCameraPos.z); }
     else this.camera.position.copy(this.baseCameraPos);
     // phase change: tell the page once per phase (not every frame)
     const ph = phaseAt(progress); if (show.phase !== ph) { show.phase = ph; window.dispatchEvent(new CustomEvent('gift-phase', { detail: { id: show.config.id, phase: ph } })); }
@@ -682,7 +692,7 @@ function loop(now) {
 export function playGift3D(id, senderName, extra) {
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
   // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)
-  const sp = GIFT_SPECS[id]; if (sp && sp.sound) AudioManager.preload(sp.sound);
+  const sp = GIFT_SPECS[id] || GIFT_CATALOG[id]; if (sp && sp.sound) AudioManager.preload(sp.sound);
   if (sp && sp.model && !GLB_READY.has(sp.model) && !(extra && extra._w)) {
     Promise.race([loadModel(sp.model), new Promise((r) => setTimeout(r, 4000))]).then(() => playGift3D(id, senderName, { ...(extra || {}), _w: 1 })); return true;
   }
@@ -706,7 +716,7 @@ export function giftThumbs3D(ids, size = 128) {
     const sc = new THREE.Scene(); const L = initLuxuryScene(r, sc, LUXURY_THEMES.royal_gold_purple); r.shadowMap.enabled = false; L.keyLight.color.lerp(new THREE.Color(0xffffff), 0.45);
     const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 0.6, 5.6); cam.lookAt(0, 0, 0);
     for (const id of ids) {
-      if (GIFT_SPECS[id] && GIFT_SPECS[id].thumb) { thumbs[id] = GIFT_SPECS[id].thumb; continue; } // a picture rendered from the real model
+      const th = (GIFT_SPECS[id] || GIFT_CATALOG[id] || {}).thumb; if (th) { thumbs[id] = th; continue; } // a picture rendered from the real model
       const m = buildGiftMesh(id); m.rotation.y = -0.5; if (id === 'tea' && m.userData.tick) m.userData.tick(0.016, 2000, 1);
       if (id === 'cake' || id === 'car') m.userData.tick && m.userData.tick(0.07, 0, 0); if (GIFT_SPECS[id] && m.userData.tick) for (let k = 0; k < 40; k++) m.userData.tick(0.03, k * 30, 0.5);
       sc.add(m); r.render(sc, cam); thumbs[id] = c.toDataURL('image/png'); sc.remove(m);

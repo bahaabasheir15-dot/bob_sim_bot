@@ -4,6 +4,7 @@
 // - a failure never throws: the promise gives null, and the caller shows its fallback
 // - 'asset-error' is sent on window with { url } so the UI can tell the user if it wants to
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'; // compressed models (EXT_meshopt_compression)
 
 const CACHE = new Map(); // url+kind -> promise
 const READY = new Map(); // url+kind -> loaded value
@@ -12,7 +13,7 @@ const key = (url, kind) => kind + '|' + url;
 function timed(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
 
 async function fetchKind(url, kind, ctx) {
-  if (kind === 'gltf') return new GLTFLoader().loadAsync(url);
+  if (kind === 'gltf') return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   if (kind === 'image') return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('image')); im.src = url; });
   const r = await fetch(url); if (!r.ok) throw new Error('http ' + r.status);
   if (kind === 'json') return r.json();

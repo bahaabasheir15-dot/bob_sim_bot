@@ -255,7 +255,7 @@ function setPage() {
     <label class="sw"><span>${t('طلبات الصداقة والدعوات')}</span><input type="checkbox" data-ntf="fr" ${P.notif.fr ? 'checked' : ''}></label>
     <label class="sw"><span>${t('الأحداث والمكافآت')}</span><input type="checkbox" data-ntf="ev" ${P.notif.ev ? 'checked' : ''}></label></div>
     <div class="about"><img class="abrand" src="icon.png" alt="Lamma Club"><b>Lamma Club</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، من الأسرع، كلمة السر، إكس أو.')}</small><small>${t('تُلعب الألعاب بلغة منشئ الغرفة.')}</small>
-    <small>${t('يتم اللعب مع صديقك عبر رمز الغرفة. يصل الكلام بالميكروفون لصديقك مباشرة ولا يُسجَّل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.9' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
+    <small>${t('يتم اللعب مع صديقك عبر رمز الغرفة. يصل الكلام بالميكروفون لصديقك مباشرة ولا يُسجَّل.')}</small><small>${t('نموذج السيارة الرياضية ثلاثي الأبعاد')}: Harri3D · CC BY 4.0</small><small data-ver>${t('نسخة {v}', { v: '1.9' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
   if (roomShown()) { renderRoom(); return; }

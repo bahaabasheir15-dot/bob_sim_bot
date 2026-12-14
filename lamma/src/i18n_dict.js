@@ -1104,7 +1104,9 @@ export const EN = {
 "لست ضمن أول 100 بعد": "You are not in the top 100 yet",
 "متصدرو الألعاب": "Games leaderboard",
 "متصدرو المجالس": "Majlis leaderboard",
-"ترقية! أصبحت {r}": "Promoted! You are now {r}"
+"ترقية! أصبحت {r}": "Promoted! You are now {r}",
+"السيارة الرياضية": "Sports Car",
+"نموذج السيارة الرياضية ثلاثي الأبعاد": "Sports car 3D model"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2211,5 +2213,7 @@ export const IT = {
 "لست ضمن أول 100 بعد": "Non sei ancora tra i primi 100",
 "متصدرو الألعاب": "Classifica giochi",
 "متصدرو المجالس": "Classifica majlis",
-"ترقية! أصبحت {r}": "Promosso! Ora sei {r}"
+"ترقية! أصبحت {r}": "Promosso! Ora sei {r}",
+"السيارة الرياضية": "Auto sportiva",
+"نموذج السيارة الرياضية ثلاثي الأبعاد": "Modello 3D auto sportiva"
 };
