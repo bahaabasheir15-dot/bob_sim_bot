@@ -273,7 +273,7 @@ export function seatsHtml() {
   for (let n = 1; n <= SEATS; n++) {
     const s0 = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n), m = s0 && withPhoto(s0);
     const talk = m && m.uid !== P.uid && m.mic && m.pid && voices.has(m.pid);
-    h += `<button class="mseat ${m ? 'full' : 'free'} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('كرسي فاضي {n}', { n })}">${m ? U.avHtml(m, 50) : `<span class="mic0">${n === 1 ? '👑' : '🎙'}</span>`}<small>${m ? esc(m.name) : n}</small>${m ? (m.mic ? '<i class="mon">🎙</i>' : '<i class="mon off">🔇</i>') : ''}${m && m.vip ? '<i class="vipb">VIP</i>' : ''}${n === 1 ? '<i class="own">★</i>' : ''}</button>`;
+    h += `<button class="mseat ${m ? 'full' : 'free'} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('كرسي فاضي {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0">${n === 1 ? U.I.crown : U.I.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 ? `<i class="own">${U.I.crown}</i>` : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
   }
   return h;
 }
@@ -294,7 +294,7 @@ export function roomView() {
   const i = MJ.info || { name: '…', bg: '', hang: '', flag: '', ann: '' }, ms = members().length + 1;
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 4);
   return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
-    <div class="mjbar"><button class="ic" data-mjx>⏻</button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjshare>${U.I.share}</button>
+    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}">⌄</button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}">⏻</button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjshare>${U.I.share}</button>
       <div class="mjname"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small>ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></div>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
     <div class="mjrow"><span class="mjcount">👤 ${ms}</span><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span></div>

@@ -886,7 +886,16 @@ export const EN = {
 "اسم أو صورة مش مناسبة": "Inappropriate name or photo",
 "غش في اللعب": "Cheating",
 "سبام أو نصب": "Spam or scam",
-"حاجة تانية": "Something else"
+"حاجة تانية": "Something else",
+"{n} بيتكلم": "{n} talking",
+"المايك": "Mic",
+"اخرج من المجلس": "Leave the majlis",
+"خرجت من المجلس": "You left the majlis",
+"تخرج من المجلس خالص؟ (لو عايز تفضل سامع دوس ⌄ يصغّره)": "Leave the majlis? (to keep listening, tap ⌄ to make it small)",
+"خليني": "Stay",
+"دوس رجوع تاني عشان تخرج": "Press back again to exit",
+"صاحب المجلس": "Host",
+"صغّر المجلس": "Minimize the majlis"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1775,5 +1784,14 @@ export const IT = {
 "اسم أو صورة مش مناسبة": "Nome o foto inappropriati",
 "غش في اللعب": "Imbrogli",
 "سبام أو نصب": "Spam o truffa",
-"حاجة تانية": "Altro"
+"حاجة تانية": "Altro",
+"{n} بيتكلم": "{n} parlano",
+"المايك": "Microfono",
+"اخرج من المجلس": "Esci dal majlis",
+"خرجت من المجلس": "Sei uscito dal majlis",
+"تخرج من المجلس خالص؟ (لو عايز تفضل سامع دوس ⌄ يصغّره)": "Uscire dal majlis? (per continuare ad ascoltare, tocca ⌄ per rimpicciolirlo)",
+"خليني": "Resta",
+"دوس رجوع تاني عشان تخرج": "Premi indietro di nuovo per uscire",
+"صاحب المجلس": "Host",
+"صغّر المجلس": "Riduci il majlis"
 };
