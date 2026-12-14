@@ -197,6 +197,13 @@ function mePage() {
     <div class="recent">${P.recent.length ? P.recent.slice(0, 8).map((r) => `<div>${avHtml(r, 40)}<span><b>${esc(r.name)}</b><small>${t('مستوى {n}', { n: r.lv || 1 })} · ${ago(r.t)}</small></span></div>`).join('') : `<p class="note">${t('لسه ملعبتش مع حد.. اعمل أوضة وابعت الكود')}</p>`}</div>
     <button class="btn-ghost" data-go="shop" data-tab="deco">${t('غيّر شكلك من المتجر')}</button></div>`;
 }
+// TESTING: a button in the settings that adds gems and coins, for trying everything. Set to false before publishing.
+const TESTING = true;
+on(document, 'click', (e) => {
+  if (!TESTING) return;
+  if (e.target.closest('[data-tgem]')) { P.gems += 1000; save(); sound('coin'); toast('+1000 💎'); render(); }
+  if (e.target.closest('[data-tcoin]')) { P.coins += 10000; save(); sound('coin'); toast('+10000 🪙'); render(); }
+});
 function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><div class="sgroup"><h4>${t('الصوت')}</h4>
     <label class="sl"><span>${t('الصوت العام')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.masterVolume}" data-mvol></label>
@@ -204,6 +211,7 @@ function setPage() {
     <label class="sl ${P.sound ? '' : 'is-dis'}"><span>${t('صوت المؤثرات والهدايا')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.sfxVolume}" data-svol></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label></div>
     ${acctHtml()}
+    ${TESTING ? `<div class="sgroup"><h4>🧪 تجريب (هيتشال قبل النشر)</h4><div class="row2"><button class="btn-gold" data-tgem>+1000 💎</button><button class="btn-gold" data-tcoin>+10000 🪙</button></div></div>` : ''}
     <div class="sgroup"><h4>${t('الخصوصية')}</h4>
     <label class="sw"><span>${t('الناس تشوف عدد ماتشاتي وفوزي')}</span><input type="checkbox" data-priv="stats" ${P.priv.stats ? 'checked' : ''}></label>
     <label class="sw"><span>${t('الناس تشوف جاذبيتي')}</span><input type="checkbox" data-priv="gifts" ${P.priv.gifts ? 'checked' : ''}></label>
