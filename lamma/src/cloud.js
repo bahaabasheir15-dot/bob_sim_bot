@@ -31,12 +31,12 @@ export function cloudInit(data, change) { getData = data; onChange = change || o
 
 export function errText(e) {
   const c = String((e && (e.code || e.message)) || '');
-  if (/cancel|closed-by-user|popup-closed|12501|canceled/i.test(c)) return 'اتلغى';
-  if (/network|unavailable|offline/i.test(c)) return 'مفيش نت، اتأكد من الاتصال وجرب تاني';
-  if (/not.?implemented|not available|unimplemented/i.test(c)) return 'تسجيل الدخول لسه مش متفعّل في النسخة دي';
-  if (/permission/i.test(c)) return 'السيرفر رفض الطلب';
-  if (/developer|10:|DEVELOPER_ERROR|No credentials/i.test(c)) return 'تسجيل الدخول بجيميل لسه مش متظبط في Firebase';
-  return 'حصلت مشكلة، جرب تاني';
+  if (/cancel|closed-by-user|popup-closed|12501|canceled/i.test(c)) return 'أُلغي';
+  if (/network|unavailable|offline/i.test(c)) return 'لا يوجد اتصال، تأكد من الإنترنت وحاول مرة أخرى';
+  if (/not.?implemented|not available|unimplemented/i.test(c)) return 'تسجيل الدخول غير مفعّل في هذه النسخة بعد';
+  if (/permission/i.test(c)) return 'رفض الخادم الطلب';
+  if (/developer|10:|DEVELOPER_ERROR|No credentials/i.test(c)) return 'تسجيل الدخول بجوجل غير مضبوط في Firebase بعد';
+  return 'حدثت مشكلة، حاول مرة أخرى';
 }
 
 // sign in with Google; returns the cloud save found for this account (or null)
@@ -58,7 +58,7 @@ export async function fetchSave() {
 }
 export async function backupNow() {
   if (!auth || !auth.currentUser || !getData) return false;
-  const data = getData(); if (data.length > MAX) { cloud.err = 'الملف كبير قوي على الحفظ'; return false; }
+  const data = getData(); if (data.length > MAX) { cloud.err = 'الملف كبير جداً على الحفظ'; return false; }
   cloud.busy = true;
   try { await setDoc(doc(db, COL, auth.currentUser.uid), { data, t: Date.now() }); cloud.last = Date.now(); cloud.err = ''; return true; } catch (e) { cloud.err = errText(e); return false; } finally { cloud.busy = false; }
 }

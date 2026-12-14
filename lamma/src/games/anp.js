@@ -1,4 +1,4 @@
-// اسم حيوان نبات جماد بلد: one letter, five boxes, 60 seconds. "خلصت!" gives the other 5 seconds.
+// اسم حيوان نبات جماد بلد: one letter, five boxes, 60 seconds. "انتهيت!" gives the other 5 seconds.
 // Then both see each other's answers and can strike out a wrong one. Unique answer 10, same answer 5.
 import { ring, setRing, esc } from './util.js';
 import { pack } from './packs.js';
@@ -26,7 +26,7 @@ function score(s, api) {
 }
 export default {
   id: 'anp', name: 'اسم حيوان نبات', icon: '✎', color: '#7dff9b', botName: 'الشاطر',
-  desc: 'حرف واحد و5 خانات: اسم، حيوان، نبات، جماد، بلد. الإجابة اللي محدش كتبها بـ10.',
+  desc: 'حرف واحد و5 خانات: اسم، حيوان، نبات، جماد، بلد. الإجابة التي لم يكتبها أحد غيرك بـ10.',
   init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, r: 0, letters: [], sc: [0, 0], ph: 1, rounds: ROUNDS, cats: CATS }),
   tick(s, api) {
     const now = api.now();
@@ -61,7 +61,7 @@ export default {
     const me = ctx.me, o = 1 - me;
     if (!el.firstChild) {
       el.innerHTML = `<div class="g-anp"><div class="anp-top">${ring(76, '<div class="tile" data-let>؟</div>')}<div><div class="g-sub" data-sub></div><div class="anp-r" data-r></div></div></div>
-        <div class="anp-fill" data-fill>${CATS.map((c, i) => `<label><span>${t(c)}</span><input maxlength="24" autocomplete="off" data-c="${i}"></label>`).join('')}<button class="btn-gold" data-done>${t('خلصت!')}</button></div>
+        <div class="anp-fill" data-fill>${CATS.map((c, i) => `<label><span>${t(c)}</span><input maxlength="24" autocomplete="off" data-c="${i}"></label>`).join('')}<button class="btn-gold" data-done>${t('انتهيت!')}</button></div>
         <div class="anp-rev hidden" data-rev></div></div>`;
       let tSend = 0;
       const draft = () => [...el.querySelectorAll('[data-c]')].map((x) => x.value);
@@ -83,17 +83,17 @@ export default {
     el.querySelector('[data-done]').disabled = !filling || iDone;
     const sub = el.querySelector('[data-sub]');
     const pp = { p: ctx.them(), L: (s.letter || '').toUpperCase() };
-    sub.textContent = s.st === 'fill' ? (iDone ? t('مستنيين {p}…', pp) : t('املا الخانات بحرف {L}', pp)) : s.st === 'stop' ? (s.by === me ? t('قلت خلصت! {p} معاه ثواني', pp) : t('{p} خلّص! الحق كمّل', pp)) : s.st === 'review' ? t('لو فيه إجابة غلط لـ{p} دوس عليها', pp) : s.st === 'score' ? t('نقط الجولة') : t('استعد…');
+    sub.textContent = s.st === 'fill' ? (iDone ? t('بانتظار {p}…', pp) : t('املأ الخانات بحرف {L}', pp)) : s.st === 'stop' ? (s.by === me ? t('قلت انتهيت! أمام {p} ثوانٍ', pp) : t('انتهى {p}! أسرع وأكمل', pp)) : s.st === 'review' ? t('إذا كانت هناك إجابة خاطئة لـ{p} اضغط عليها', pp) : s.st === 'score' ? t('نقاط الجولة') : t('استعد…');
     if (s.rev && (s.st === 'review' || s.st === 'score')) {
       const R = s.rev;
-      rev.innerHTML = `<div class="anp-h"><span></span><b>${t('انت')}</b><b>${esc(ctx.them())}</b></div>` + CATS.map((c, i) => {
+      rev.innerHTML = `<div class="anp-h"><span></span><b>${t('أنت')}</b><b>${esc(ctx.them())}</b></div>` + CATS.map((c, i) => {
         const cell = (p, mine) => { const bad = R.auto[p][i] || R.bad[p][i], pts = s.pts ? s.pts[p][i] : null;
           return `<${mine ? 'div' : 'button'} class="anp-c ${bad ? 'bad' : 'ok'}" ${mine ? '' : `data-flag="${i}"`} ${!mine && (R.auto[p][i] || s.st !== 'review') ? 'disabled' : ''}>${esc(R.a[p][i] || '—')}${pts !== null ? `<em>${pts}</em>` : ''}</${mine ? 'div' : 'button'}>`; };
         return `<div class="anp-row"><span>${t(c)}</span>${cell(me, true)}${cell(o, false)}</div>`;
       }).join('');
     }
     if (ctx.newEv(s)) {
-      if (s.ev.k === 'stop' && s.ev.who !== me) { ctx.toast(t('{p} قال خلصت! معاك 5 ثواني', { p: ctx.them() })); ctx.sound('bad'); ctx.act({ k: 'draft', a: el._draft() }); }
+      if (s.ev.k === 'stop' && s.ev.who !== me) { ctx.toast(t('قال {p} انتهيت! أمامك 5 ثوانٍ', { p: ctx.them() })); ctx.sound('bad'); ctx.act({ k: 'draft', a: el._draft() }); }
       if (s.ev.k === 'score') { const m = s.pts[me].reduce((a, b) => a + b, 0), t = s.pts[o].reduce((a, b) => a + b, 0); ctx.sound(m >= t ? 'good' : 'bad'); }
     }
     // last chance: send what I typed just before the boxes close

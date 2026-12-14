@@ -18,7 +18,7 @@ const ROOT = 'lamma/s1/mj/';
 const SEATS = 15, LIVE = 80000, BEAT = 25000;
 export const PIN_SLOTS = 3, PIN_H = 2, PIN_BASE = 200, PIN_STEP = 100;
 export const FLAGS = ['🇪🇬', '🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦', '🇯🇴', '🇲🇦', '🇩🇿', '🇹🇳', '🇮🇶', '🇱🇧', '🇸🇾', '🇵🇸', '🇱🇾', '🇸🇩', '🇮🇹'];
-export const MCATS = [['chat', 'دردشة'], ['watch', 'نتفرج سوا'], ['fun', 'منطقة المرح'], ['games', 'ألعاب'], ['music', 'مزيكا']];
+export const MCATS = [['chat', 'دردشة'], ['watch', 'مشاهدة جماعية'], ['fun', 'منطقة المرح'], ['games', 'ألعاب'], ['music', 'موسيقى']];
 export const MJH = {}; // extra message handlers by kind (the majlis buzzer game)
 export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false, g: 0, top: {}, list: null, pins: {}, tab: 'disc', cat: 'rec', spoke: {} };
 let U = null, offs = [], beat = 0, peer = null, micStream = null, calls = new Map(), voices = new Map(), seen = new Set(), joinedAt = 0;
@@ -105,9 +105,9 @@ export function saveMyRoom(name, ann, flag, cat) {
 // pin a room to the top: free slot = base price, taken slot = outbid it
 export async function pinRoom(slot) {
   const p = MJ.pins[slot], taken = p && p.until > Date.now(), price = taken ? p.bid + PIN_STEP : PIN_BASE;
-  if (!P.mjName) return { err: 'اعمل مجلسك الأول' };
-  if (taken && p.rid === P.uid) return { err: 'مجلسك متثبت هنا بالفعل' };
-  if (P.gems < price) return { err: 'الجواهر مش كفاية' };
+  if (!P.mjName) return { err: 'أنشئ مجلسك أولاً' };
+  if (taken && p.rid === P.uid) return { err: 'مجلسك مثبت هنا بالفعل' };
+  if (P.gems < price) return { err: 'الجواهر غير كافية' };
   P.gems -= price; P.hist.unshift({ k: 'pin', id: String(slot), name: 'تثبيت المجلس', c: 0, g: price, t: Date.now() }); save();
   const x = { rid: P.uid, name: P.mjName, until: Date.now() + PIN_H * 3600e3, bid: price, by: P.uid }; pub(T.pin(slot), x); MJ.pins[slot] = x;
   return { price };
@@ -128,7 +128,7 @@ function leaderBeat() {
 }
 export function enter(rid) {
   if (MJ.rid === rid) { MJ.open = true; return ''; }
-  const ban = (P.mjBan || {})[rid]; if (ban && ban > Date.now()) return 'اتطردت من المجلس ده.. ترجع بعد شوية';
+  const ban = (P.mjBan || {})[rid]; if (ban && ban > Date.now()) return 'طُردت من هذا المجلس.. يمكنك العودة بعد قليل';
   leaveRoom(); joinedAt = Date.now();
   Object.assign(MJ, { open: true, rid, info: null, mem: {}, cnt: null, chat: [], welShown: 0, seat: rid === P.uid ? 1 : 0, st: Date.now(), mic: false, muted: false, g: 0, tap: 0, bk: '', bp: 0, pk: '', pp: 0, top: {} });
   if (rid === P.uid) mergeSt(cleanSt(P.mjSt));
@@ -144,7 +144,7 @@ export function enter(rid) {
     if (!MJ.music && d.mus && u !== P.uid && live(m)) musicIn(m, { ...d.mus, quiet: true }); // joined while music plays
     if (d.scr && live(m) && (!MJ.scr || MJ.scr.by === u)) scrIn(m, { ...d.scr, quiet: true }); // joined while the screen is on
     if (live(m)) { if (!old || old.pid !== m.pid) callOne(m); }
-    if (live(m) && MJ.seat && m.seat === MJ.seat && !(isOwner() && MJ.seat === 1) && (m.uid === MJ.rid || m.st < MJ.st)) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('الكرسي ده اتاخد.. اختار كرسي تاني')); }
+    if (live(m) && MJ.seat && m.seat === MJ.seat && !(isOwner() && MJ.seat === 1) && (m.uid === MJ.rid || m.st < MJ.st)) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('هذا المقعد مأخوذ.. اختر مقعداً آخر')); }
     U.mjRender();
   }));
   offs.push(sub(T.x(rid), (d) => {
@@ -163,13 +163,13 @@ export function enter(rid) {
     if (d.k === 'mod') modIn(f, d);
     if (d.k === 'role') roleIn(f, d);
     if (d.k === 'tap') { const n = Math.max(1, Math.min(40, +d.n || 1)); MJ.tap = (MJ.tap || 0) + n; if (U.mjTap) U.mjTap(n); }
-    if (d.k === 'kick' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('صاحب المجلس نزّلك من المايك')); }
+    if (d.k === 'kick' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك صاحب المجلس من الميكروفون')); }
     U.mjRender();
   }));
   newPeer();
   clearInterval(vtick); vtick = setInterval(voiceWatch, 6000);
   presence(); setTimeout(() => send('enter'), 400);
-  line(null, t('أهلا بيك في المجلس.. اقعد على كرسي عشان تتكلم'));
+  line(null, t('أهلاً بك في المجلس.. اجلس على مقعد لتتحدث'));
   clearInterval(beat); beat = setInterval(() => { presence(); leaderBeat(); }, BEAT); setTimeout(leaderBeat, 3000);
   clearInterval(botTick); botTick = setInterval(director, 3200); setTimeout(director, 1800);
   return '';
@@ -187,12 +187,12 @@ export function leaveRoom() {
 function line(f, x, stk, game) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(); // the seat of whoever writes pulses briefly
   const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
 export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return '';
-  if (roomSet().chat && !canMod()) return 'الشات للمشرفين بس دلوقتي'; line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
+  if (roomSet().chat && !canMod()) return 'الدردشة للمشرفين فقط الآن'; line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
 export function kick(uid) { modAct('down', uid); }
 // moderation by the owner or an admin: take down from the seat, mute, unmute, put out of the room (30 minutes)
-const MODS = { down: 'نزّل {b} من المايك', mute: 'قفل مايك {b}', unmute: 'فتح مايك {b}', out: 'طرد {b} من المجلس' };
+const MODS = { down: 'أنزل {b} من الميكروفون', mute: 'أغلق ميكروفون {b}', unmute: 'فتح ميكروفون {b}', out: 'طرد {b} من المجلس' };
 export function modAct(k, uid) {
   if (!MODS[k] || !canModOn(uid)) return false;
   const b = (MJ.mem[uid] || {}).name || '?'; send('mod', { m: k, to: uid }); line(null, P.name + ' ' + t(MODS[k], { b }));
@@ -204,17 +204,17 @@ function modIn(f, d) {
   if (roleOf(f.uid) === 'admin' && roleOf(d.to) === 'admin') return; // an admin cannot act on another admin
   if (d.to === MJ.rid) return;
   if (d.to !== P.uid) { line(null, f.name + ' ' + t(MODS[k], { b: (MJ.mem[d.to] || {}).name || '?' })); return; }
-  if (k === 'down') { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('{a} نزّلك من المايك', { a: f.name })); }
-  if (k === 'mute') { MJ.muted = true; if (MJ.mic) micOff(); MJ.mic = false; presence(); U.toast(t('{a} قفل المايك بتاعك', { a: f.name })); }
-  if (k === 'unmute') { MJ.muted = false; presence(); U.toast(t('{a} فتحلك المايك.. تقدر تتكلم', { a: f.name })); }
-  if (k === 'out') { P.mjBan = P.mjBan || {}; P.mjBan[MJ.rid] = Date.now() + 30 * 60e3; save(); U.toast(t('{a} طردك من المجلس', { a: f.name })); setTimeout(() => U.mjKicked(), 50); }
+  if (k === 'down') { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك {a} من الميكروفون', { a: f.name })); }
+  if (k === 'mute') { MJ.muted = true; if (MJ.mic) micOff(); MJ.mic = false; presence(); U.toast(t('أغلق {a} ميكروفونك', { a: f.name })); }
+  if (k === 'unmute') { MJ.muted = false; presence(); U.toast(t('فتح لك {a} الميكروفون.. يمكنك التحدث', { a: f.name })); }
+  if (k === 'out') { P.mjBan = P.mjBan || {}; P.mjBan[MJ.rid] = Date.now() + 30 * 60e3; save(); U.toast(t('طردك {a} من المجلس', { a: f.name })); setTimeout(() => U.mjKicked(), 50); }
 }
 // the owner makes someone an admin (or takes it back); the list lives in the room card
 export function setAdmin(uid, on) {
   if (!isOwner() || !okId(uid) || uid === P.uid) return false;
   const a = (P.mjAdm || []).filter((x) => x !== uid); if (on) { if (a.length >= 10) return false; a.push(uid); }
   P.mjAdm = a; save(); if (MJ.info) MJ.info.adm = a.slice(); pub(T.info(P.uid), myRoomInfo());
-  send('role', { to: uid, on: on ? 1 : 0 }); line(null, t(on ? '{a} عمل {b} مشرف 🛡' : '{a} شال الإشراف من {b}', { a: P.name, b: (MJ.mem[uid] || {}).name || '?' })); return true;
+  send('role', { to: uid, on: on ? 1 : 0 }); line(null, t(on ? 'جعل {a} {b} مشرفاً 🛡' : 'ألغى {a} إشراف {b}', { a: P.name, b: (MJ.mem[uid] || {}).name || '?' })); return true;
 }
 export function setRoom(o) {
   if (!isOwner()) return false;
@@ -227,8 +227,8 @@ export function modAll(k) { // mute / unmute / take down everyone on the seats t
 function roleIn(f, d) {
   if (f.uid !== MJ.rid) return; const b = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
   if (MJ.info) { const a = (MJ.info.adm || []).filter((x) => x !== d.to); if (d.on) a.push(String(d.to)); MJ.info.adm = a; }
-  line(null, t(d.on ? '{a} عمل {b} مشرف 🛡' : '{a} شال الإشراف من {b}', { a: f.name, b }));
-  if (d.to === P.uid) U.toast(d.on ? t('بقيت مشرف في المجلس 🛡') : t('الإشراف اتشال منك'));
+  line(null, t(d.on ? 'جعل {a} {b} مشرفاً 🛡' : 'ألغى {a} إشراف {b}', { a: f.name, b }));
+  if (d.to === P.uid) U.toast(d.on ? t('أصبحت مشرفاً في المجلس 🛡') : t('أُلغي إشرافك'));
 }
 // taps (تكبيس): everyone can press the heart; the room counts them (sent in small batches)
 let tapQ = 0, tapT = 0;
@@ -239,9 +239,9 @@ export function tapRoom() {
   return true;
 }
 export function sit(n) {
-  if (n === 1 && !isOwner()) return 'الكرسي ده لصاحب المجلس';
-  if (roomSet().lock && !canMod() && MJ.seat !== n) return 'الكراسي مقفولة.. صاحب المجلس بس اللي يفتحها';
-  const s = seatOf(n); if (s && s.uid !== P.uid) return 'الكرسي ده عليه حد';
+  if (n === 1 && !isOwner()) return 'هذا المقعد لصاحب المجلس';
+  if (roomSet().lock && !canMod() && MJ.seat !== n) return 'المقاعد مقفلة.. صاحب المجلس فقط يمكنه فتحها';
+  const s = seatOf(n); if (s && s.uid !== P.uid) return 'هذا المقعد مشغول';
   MJ.seat = n; MJ.st = Date.now(); presence(); return '';
 }
 export function stand() { MJ.seat = 0; MJ.mic = false; micOff(); presence(); }
@@ -252,16 +252,16 @@ function giftIn(f, d) {
   const x = MJ.top[f.uid] || { name: f.name, sex: f.sex, v: 0 }; x.v += v; MJ.top[f.uid] = x;
   const to = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
   const gq = t(gf.n) + (q > 1 ? ' ×' + q : '');
-  line(null, t('{a} بعت {g} لـ{b}', { a: f.name, g: gq, b: to }));
-  if (d.to === P.uid) { const sh = gotGift(gf, f.name, q); const won = sh.g ? t('+{n} جوهرة', { n: sh.g }) : t('+{n} عملة', { n: sh.c }); addMsg('act', t('هدية من {n}', { n: f.name }), t('{n} بعتلك {g} في المجلس (+{c} جاذبية)', { n: f.name, g: gq, c: gf.ch * q }) + ' · ' + won); U.toast(t('{n} بعتلك {g}', { n: f.name, g: gq }) + ' · ' + won); }
+  line(null, t('أرسل {a} {g} إلى {b}', { a: f.name, g: gq, b: to }));
+  if (d.to === P.uid) { const sh = gotGift(gf, f.name, q); const won = sh.g ? t('+{n} جوهرة', { n: sh.g }) : t('+{n} عملة', { n: sh.c }); addMsg('act', t('هدية من {n}', { n: f.name }), t('أرسل لك {n} {g} في المجلس (+{c} جاذبية)', { n: f.name, g: gq, c: gf.ch * q }) + ' · ' + won); U.toast(t('أرسل لك {n} {g}', { n: f.name, g: gq }) + ' · ' + won); }
   U.mjGift(gf, d.to, f, q);
 }
 export function giveGift(gid, to, q = 1) {
-  const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية مش موجودة';
-  if (!roomSet().gift) return 'الهدايا مقفولة في المجلس ده';
+  const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية غير موجودة';
+  if (!roomSet().gift) return 'الهدايا مغلقة في هذا المجلس';
   const err = payGift(gf, (MJ.mem[to] || {}).name, q); if (err) return err;
   const v = giftValue(gf) * q; addSupport(v); const x = MJ.top[P.uid] || { name: P.name, sex: P.sex, v: 0 }; x.v += v; MJ.top[P.uid] = x;
-  send('gift', { gid, to, q }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: t(gf.n) + (q > 1 ? ' ×' + q : ''), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, { ...card(), photo: P.photo }, q); return '';
+  send('gift', { gid, to, q }); line(null, t('أرسل {a} {g} إلى {b}', { a: P.name, g: t(gf.n) + (q > 1 ? ' ×' + q : ''), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, { ...card(), photo: P.photo }, q); return '';
 }
 
 // ------------------------------------------------ voice (phone to phone)
@@ -309,7 +309,7 @@ function swapTrack() { const tr = outStream() && outStream().getAudioTracks()[0]
 function stopMix() { if (!mix) return; const m = mix; mix = null; try { m.el.pause(); URL.revokeObjectURL(m.url); m.ac.close(); } catch (e) { /* ignore */ } swapTrack(); }
 export function musicSong(file) {
   if (!file) return '';
-  if (!MJ.mic || !micStream) return 'افتح المايك الأول عشان الكل يسمع الأغنية';
+  if (!MJ.mic || !micStream) return 'افتح الميكروفون أولاً ليسمع الجميع الأغنية';
   stopMix(); const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(), dest = ac.createMediaStreamDestination();
   ac.createMediaStreamSource(micStream).connect(dest);
   const url = URL.createObjectURL(file), el = new Audio(url); el.loop = true; const src = ac.createMediaElementSource(el);
@@ -320,8 +320,8 @@ export function musicSong(file) {
   send('music', { m: 'file', name: MJ.music.name }); presence(); U.mjRender(); return '';
 }
 export function musicYt(id) {
-  if (!/^[\w-]{11}$/.test(String(id))) return 'اللينك ده مش لينك يوتيوب';
-  if (!MJ.seat) return 'اقعد على كرسي الأول';
+  if (!/^[\w-]{11}$/.test(String(id))) return 'هذا الرابط ليس رابط يوتيوب';
+  if (!MJ.seat) return 'اجلس على مقعد أولاً';
   stopMix(); MJ.music = { k: 'yt', id, name: 'YouTube', by: P.uid, at: Date.now() };
   send('music', { m: 'yt', vid: id }); presence(); U.mjRender(); return '';
 }
@@ -329,12 +329,12 @@ export function musicYt(id) {
 const scrWire = () => ({ vid: MJ.scr.vid, pos: Math.round(MJ.scr.pos * 10) / 10, at: MJ.scr.at, pz: MJ.scr.pz ? 1 : 0, title: MJ.scr.title || '' });
 export const canScreen = () => isOwner() || !!MJ.seat;
 export function scrStart(id) {
-  if (!/^[\w-]{11}$/.test(String(id))) return 'اللينك ده مش لينك يوتيوب';
-  if (!canScreen()) return 'اقعد على كرسي الأول';
-  if (MJ.scr && MJ.scr.by !== P.uid && !isOwner()) return 'في حد مشغّل الشاشة دلوقتي';
+  if (!/^[\w-]{11}$/.test(String(id))) return 'هذا الرابط ليس رابط يوتيوب';
+  if (!canScreen()) return 'اجلس على مقعد أولاً';
+  if (MJ.scr && MJ.scr.by !== P.uid && !isOwner()) return 'هناك من يشغّل الشاشة الآن';
   if (MJ.music && MJ.music.k === 'yt') musicStop();
   MJ.scr = { vid: id, by: P.uid, pos: 0, at: Date.now(), pz: 0, title: '' };
-  send('scr', scrWire()); presence(); line(null, t('{p} شغّل الشاشة', { p: P.name })); U.mjRender(); return '';
+  send('scr', scrWire()); presence(); line(null, t('شغّل {p} الشاشة', { p: P.name })); U.mjRender(); return '';
 }
 // the controller's player moved: tell the room (quiet = just a heartbeat)
 export function scrState(pos, paused, quiet) {
@@ -349,12 +349,12 @@ export function scrStop(why) {
   MJ.scr = null; presence(); U.mjRender();
 }
 function scrIn(f, d) {
-  if (d.off) { if (MJ.scr && (MJ.scr.by === f.uid || f.uid === MJ.rid)) { MJ.scr = null; if (!d.quiet) line(null, d.why === 'adult' ? t('الشاشة اتقفلت: المحتوى ده ممنوع هنا') : t('{p} قفل الشاشة', { p: f.name })); U.mjRender(); } return; }
+  if (d.off) { if (MJ.scr && (MJ.scr.by === f.uid || f.uid === MJ.rid)) { MJ.scr = null; if (!d.quiet) line(null, d.why === 'adult' ? t('أُغلقت الشاشة: هذا المحتوى ممنوع هنا') : t('أغلق {p} الشاشة', { p: f.name })); U.mjRender(); } return; }
   const vid = String(d.vid || ''); if (!/^[\w-]{11}$/.test(vid)) return;
   if (MJ.scr && MJ.scr.by !== f.uid && f.uid !== MJ.rid && MJ.scr.by !== P.uid) return; // only one controller (the owner can take over)
   const fresh = !MJ.scr || MJ.scr.vid !== vid;
   MJ.scr = { vid, by: f.uid, pos: Math.max(0, +d.pos || 0), at: Math.min(Date.now(), +d.at || Date.now()), pz: d.pz ? 1 : 0, title: String(d.title || '').slice(0, 80), byName: f.name };
-  if (fresh && !d.quiet) line(null, t('{p} شغّل الشاشة', { p: f.name }));
+  if (fresh && !d.quiet) line(null, t('شغّل {p} الشاشة', { p: f.name }));
   U.mjRender();
 }
 export function musicStop() { stopMix(); if (MJ.music) send('music', { m: 'off' }); MJ.music = null; presence(); U.mjRender(); }
@@ -366,17 +366,17 @@ function musicIn(f, d) {
   if (k === 'yt' && /^[\w-]{11}$/.test(vid)) MJ.music = { k: 'yt', id: vid, name: 'YouTube', by: f.uid, at: Date.now() - Math.max(0, Math.min(36e5, +d.off || 0)) };
   else if (k === 'file') MJ.music = { k: 'file', name: String(d.name || 'أغنية').slice(0, 40), by: f.uid, at: Date.now() };
   else return;
-  if (!d.quiet) line(null, t('{p} شغّل مزيكا', { p: f.name }));
+  if (!d.quiet) line(null, t('شغّل {p} موسيقى', { p: f.name }));
   U.mjRender();
 }
 export async function micOn() {
-  if (!MJ.seat) return 'اقعد على كرسي الأول';
-  if (MJ.muted) return 'المشرف قافل المايك بتاعك';
+  if (!MJ.seat) return 'اجلس على مقعد أولاً';
+  if (MJ.muted) return 'أغلق المشرف ميكروفونك';
   try {
     if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (e) { return 'المايك مش متاح.. اسمح للتطبيق يستخدم المايك'; }
+  } catch (e) { return 'الميكروفون غير متاح.. اسمح للتطبيق باستخدام الميكروفون'; }
   micStream.getTracks().forEach((x) => { x.enabled = true; }); MJ.mic = true; presence(); if (!meters.has('me')) meters.set('me', meterOf(micStream));
-  if (!peer || !peer.open) return 'الصوت محتاج اتصال مباشر.. ممكن مايوصلش على الشبكة دي';
+  if (!peer || !peer.open) return 'الصوت يحتاج اتصالاً مباشراً.. قد لا يصل على هذه الشبكة';
   for (const m of members()) callOne(m);
   return '';
 }
@@ -392,7 +392,7 @@ export const talkingPids = () => [...voices.keys()];
 const bars = '<i class="bars"><b></b><b></b><b></b></i>';
 export function roomCard(r) {
   return `<button class="mjc" data-mjgo="${r.rid}"><span class="mjc-bg">${scene(r.bg)}</span>${r.pin ? '<i class="pinb">📌</i>' : ''}<em class="mjn">${bars}${r.n}</em>
-    ${r.bp ? `<i class="mjc-bt">${U.tierBadge ? U.tierBadge(r.bp, 1, true) : ''}</i>` : ''}<span class="mjc-tx"><b>${r.flag} ${esc(r.name)}</b><small>${esc(r.ann || t('أهلا بيكم'))}</small></span></button>`;
+    ${r.bp ? `<i class="mjc-bt">${U.tierBadge ? U.tierBadge(r.bp, 1, true) : ''}</i>` : ''}<span class="mjc-tx"><b>${r.flag} ${esc(r.name)}</b><small>${esc(r.ann || t('أهلاً بكم'))}</small></span></button>`;
 }
 export function listPage() {
   const tabs = [['disc', 'اكتشاف'], ['pop', 'شائعة'], ['mine', 'غرفتي']];
@@ -409,14 +409,14 @@ export function listPage() {
     }
     if (MJ.tab !== 'mine') l.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
     body = l.length ? `<div class="mjgrid">${l.map(roomCard).join('')}</div>` : MJ.tab === 'mine'
-      ? empty({ icon: '🛋️', title: t('لسه مفيش مجالس هنا'), sub: t('اعمل مجلسك أو تابع مجالس صحابك بالقلب ❤') })
-      : empty({ icon: '🎙️', title: t('مفيش مجالس شغالة دلوقتي'), sub: t('افتح مجلسك وادعي صحابك'), btn: t('حدّث'), attrs: 'data-mjre' });
+      ? empty({ icon: '🛋️', title: t('لا توجد مجالس هنا بعد'), sub: t('أنشئ مجلسك أو تابع مجالس أصدقائك بالقلب ❤') })
+      : empty({ icon: '🎙️', title: t('لا توجد مجالس نشطة الآن'), sub: t('افتح مجلسك وادعُ أصدقاءك'), btn: t('تحديث'), attrs: 'data-mjre' });
   }
-  const mine = P.mjName ? `<button class="btn-gold" data-mjgo="${P.uid}">${t('ادخل مجلسي')}</button>` : `<button class="btn-gold" data-mjnew>${t('اعمل مجلسك')}</button>`;
+  const mine = P.mjName ? `<button class="btn-gold" data-mjgo="${P.uid}">${t('ادخل مجلسي')}</button>` : `<button class="btn-gold" data-mjnew>${t('أنشئ مجلسك')}</button>`;
   return `<div class="mjtop">${tabs.map(([k, n]) => `<button data-mjt="${k}" class="${MJ.tab === k ? 'on' : ''}">${t(n)}</button>`).join('')}<button class="ic" data-golb="mj" aria-label="${t('المتصدرين')}">🏆</button><button class="ic" data-mjfind>🔍</button></div>
     <div class="mjq"><button class="mjq1" data-mjnewbies><span>🛋️</span><b>${t('جديد هنا')}</b></button><button class="mjq2" data-go="fr"><span>✈️</span><b>${t('ابحث عن أصدقاء')}</b></button></div>
     ${MJ.tab === 'disc' ? `<div class="chips">${cats.map(([k, n]) => `<button data-mjc="${k}" class="${MJ.cat === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>` : ''}
-    ${body}<div class="row2">${mine}<button class="btn-ghost" data-mjre>↻ ${t('حدّث')}</button></div>`;
+    ${body}<div class="row2">${mine}<button class="btn-ghost" data-mjre>↻ ${t('تحديث')}</button></div>`;
 }
 // what each seat shows: empty, taken, talking (voice level or a fresh chat line), mic off, room owner, VIP
 export function seatStates() {
@@ -434,7 +434,7 @@ export function seatsHtml() {
   for (let n = 1; n <= SEATS; n++) {
     const s0 = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n), m = s0 && withPhoto(s0);
     const talk = m && m.uid !== P.uid && m.mic && m.pid && voices.has(m.pid);
-    h += `<button class="mseat ${m ? 'full' : 'free'} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('كرسي فاضي {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0">${n === 1 ? U.I.crown : U.I.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 ? `<i class="own">${U.I.crown}</i>` : ''}${m && roleOf(m.uid) === 'admin' ? '<i class="adm">🛡</i>' : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
+    h += `<button class="mseat ${m ? 'full' : 'free'} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('مقعد فارغ {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0">${n === 1 ? U.I.crown : U.I.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 ? `<i class="own">${U.I.crown}</i>` : ''}${m && roleOf(m.uid) === 'admin' ? '<i class="adm">🛡</i>' : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
   }
   return h;
 }
@@ -453,15 +453,15 @@ export function listHtml() {
   const rank = (m) => (m.uid === MJ.rid ? 0 : roleOf(m.uid) === 'admin' ? 0.5 : m.seat ? m.seat : 100);
   all.sort((a, b) => rank(a) - rank(b) || (b.lv || 1) - (a.lv || 1));
   const row = (m) => {
-    const tags = [m.uid === MJ.rid ? `<em class="pl-host">${U.I.crown}${t('صاحب المجلس')}</em>` : roleOf(m.uid) === 'admin' ? `<em class="pl-adm">🛡 ${t('مشرف')}</em>` : '', (m.uid === P.uid ? MJ.muted : m.mu) ? '<em class="pl-mu">🔇</em>' : '', m.seat ? `<em>${t('كرسي {n}', { n: m.seat })}</em>` : `<em class="pl-ls">${t('مستمع')}</em>`,
+    const tags = [m.uid === MJ.rid ? `<em class="pl-host">${U.I.crown}${t('صاحب المجلس')}</em>` : roleOf(m.uid) === 'admin' ? `<em class="pl-adm">🛡 ${t('مشرف')}</em>` : '', (m.uid === P.uid ? MJ.muted : m.mu) ? '<em class="pl-mu">🔇</em>' : '', m.seat ? `<em>${t('مقعد {n}', { n: m.seat })}</em>` : `<em class="pl-ls">${t('مستمع')}</em>`,
       m.seat ? `<em class="pl-mic ${m.mic ? 'on' : ''}">${m.mic ? U.I.mic : U.I.micOff}</em>` : '', m.vip ? '<em class="vipp">VIP</em>' : ''].join('');
     const sx = m.sex === 'f' ? '<i class="sx f">♀</i>' : m.sex === 'm' ? '<i class="sx m">♂</i>' : '';
-    return `<button class="plrow ${m.uid === P.uid ? 'me' : ''}" data-plu="${esc(m.uid)}">${U.avHtml(withPhoto(m), 44)}<span class="pl-t"><b>${esc(m.name)}${m.uid === P.uid ? ` <small>(${t('انت')})</small>` : ''} ${sx}</b><span class="pl-g"><em class="pl-lv">${t('مستوى {n}', { n: m.lv || 1 })}</em>${m.age ? `<em>${t('{n} سنة', { n: m.age })}</em>` : ''}${tags}</span></span><i class="pl-go">‹</i></button>`;
+    return `<button class="plrow ${m.uid === P.uid ? 'me' : ''}" data-plu="${esc(m.uid)}">${U.avHtml(withPhoto(m), 44)}<span class="pl-t"><b>${esc(m.name)}${m.uid === P.uid ? ` <small>(${t('أنت')})</small>` : ''} ${sx}</b><span class="pl-g"><em class="pl-lv">${t('مستوى {n}', { n: m.lv || 1 })}</em>${m.age ? `<em>${t('{n} سنة', { n: m.age })}</em>` : ''}${tags}</span></span><i class="pl-go">‹</i></button>`;
   };
-  return `<div class="plist"><h3>${t('اللي في المجلس')} <small>(${all.length})</small></h3><div class="pl-rows">${all.map(row).join('')}</div></div>`;
+  return `<div class="plist"><h3>${t('الحاضرون في المجلس')} <small>(${all.length})</small></h3><div class="pl-rows">${all.map(row).join('')}</div></div>`;
 }
 export function chatHtml() {
-  return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('عايز يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('مستنيك') : t('العب معاه')}</button></p>`
+  return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
     : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('');
 }
 // who the gift goes to: one person in the room, or everyone on the seats
@@ -477,24 +477,24 @@ export function giftToNow() {
   const d = ts.find((m) => m.uid === MJ.rid) || seated[0] || ts[0]; return d ? d.uid : '';
 }
 export function giftToHtml() {
-  const g = giftToNow(); if (!g) return `<span class="gt-n">${t('مفيش حد')}</span>`;
-  if (g === 'all') return `<span class="gt-all">👥</span><span class="gt-n">${t('كل اللي على الكراسي')}</span>`;
+  const g = giftToNow(); if (!g) return `<span class="gt-n">${t('لا أحد')}</span>`;
+  if (g === 'all') return `<span class="gt-all">👥</span><span class="gt-n">${t('كل من على المقاعد')}</span>`;
   const m = withPhoto(MJ.mem[g] || { uid: g, name: '?' });
   return `${U.avHtml({ ...m, deco: '', vip: false, frame: '' }, 26)}<span class="gt-n">${esc(m.name)}</span>`;
 }
 export function giftToList() {
   const ts = giftTargets(), g = giftToNow(), seated = ts.filter((m) => m.seat).length;
-  const row = (m) => `<button data-gto="${esc(m.uid)}" class="${g === m.uid ? 'on' : ''}">${U.avHtml({ ...m, deco: '', vip: false, frame: '' }, 30)}<span><b>${esc(m.name)}</b><small>${m.uid === MJ.rid ? '👑 ' + t('صاحب المجلس') : m.seat ? t('كرسي {n}', { n: m.seat }) : t('مستمع')}</small></span></button>`;
-  return (seated > 1 ? `<button data-gto="all" class="${g === 'all' ? 'on' : ''}"><span class="gt-all">👥</span><span><b>${t('كل اللي على الكراسي')}</b><small>${t('{n} أشخاص', { n: seated })}</small></span></button>` : '') + (ts.map(row).join('') || `<small>${t('مفيش حد غيرك في المجلس')}</small>`);
+  const row = (m) => `<button data-gto="${esc(m.uid)}" class="${g === m.uid ? 'on' : ''}">${U.avHtml({ ...m, deco: '', vip: false, frame: '' }, 30)}<span><b>${esc(m.name)}</b><small>${m.uid === MJ.rid ? '👑 ' + t('صاحب المجلس') : m.seat ? t('مقعد {n}', { n: m.seat }) : t('مستمع')}</small></span></button>`;
+  return (seated > 1 ? `<button data-gto="all" class="${g === 'all' ? 'on' : ''}"><span class="gt-all">👥</span><span><b>${t('كل من على المقاعد')}</b><small>${t('{n} أشخاص', { n: seated })}</small></span></button>` : '') + (ts.map(row).join('') || `<small>${t('لا يوجد أحد غيرك في المجلس')}</small>`);
 }
 export function roomView() {
   const i = MJ.info || { name: '…', bg: '', hang: '', flag: '', ann: '' }, ms = members().length + 1;
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 4);
   return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
-    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjinv aria-label="${t('ادعي صحابك')}">${U.I.addf || '＋'}</button><button class="ic" data-mjshare>${U.I.share}</button>
+    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjinv aria-label="${t('ادعُ أصدقاءك')}">${U.I.addf || '＋'}</button><button class="ic" data-mjshare>${U.I.share}</button>
       <button class="mjname" data-mjinfo aria-label="${t('معلومات المجلس')}"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small><i class="mjlv">Lv.${roomLevel().lv}</i>${roomSet().lock ? ' 🔒' : ''} ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></button>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
-    <div class="mjrow"><button class="mjcount" data-mjlist aria-label="${t('اللي في المجلس')}">👤 ${ms}</button><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span><span class="mjtn">❤ <b data-mjtapn>${U.fmt(MJ.tap || 0)}</b></span></div><div class="mjbt" data-mjbt></div>
+    <div class="mjrow"><button class="mjcount" data-mjlist aria-label="${t('الحاضرون في المجلس')}">👤 ${ms}</button><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span><span class="mjtn">❤ <b data-mjtapn>${U.fmt(MJ.tap || 0)}</b></span></div><div class="mjbt" data-mjbt></div>
     <div class="mjtop3" data-mjtop3>${top3Html()}</div>
     ${i.ann ? `<div class="mjann">📢 ${esc(i.ann)}</div>` : ''}
     ${MJ.scr ? '<div class="mjscr-slot"></div>' : ''}
@@ -503,18 +503,18 @@ export function roomView() {
     <div class="mjstage"><div class="mseats">${seatsHtml()}</div></div>
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${U.shHead('😀 ' + t('ستيكرات'))}${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
-    <div class="mjgifts" data-mjgs>${U.shHead('🎁 ' + t('الهدايا'))}<div class="gwal"><span data-mjwal>${U.wallet()}</span><small class="gnote">${t('نص تمن الهدية بيروح للي بتهديه')}</small></div>
+    <div class="mjgifts" data-mjgs>${U.shHead('🎁 ' + t('الهدايا'))}<div class="gwal"><span data-mjwal>${U.wallet()}</span><small class="gnote">${t('يذهب نصف ثمن الهدية لمن تهديه')}</small></div>
       <div class="glist gsel" data-mjglist>${U.giftBtns('mjg')}</div>
-      <div class="gbar"><button class="gto" data-gtopick>${giftToHtml()}<i class="dd">▾</i></button><button class="gqb" data-gqpick>×<b data-gqn>${U.gq()}</b><i class="dd">▾</i></button><button class="btn-gold gsend" data-gsend>${t('ابعت')}</button></div></div>
+      <div class="gbar"><button class="gto" data-gtopick>${giftToHtml()}<i class="dd">▾</i></button><button class="gqb" data-gqpick>×<b data-gqn>${U.gq()}</b><i class="dd">▾</i></button><button class="btn-gold gsend" data-gsend>${t('أرسل')}</button></div></div>
     <div class="gpop" data-gpop></div>
-    <div class="mjms" data-mjms>${U.shHead('📺 ' + t('شاشة نتفرج سوا'))}<small>${t('حط لينك فيديو يوتيوب يتعرض على الشاشة عند كل اللي في المجلس في نفس اللحظة. المحتوى +18 ممنوع.')}</small>
-      <form class="ytf" data-mjscf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-mjscu><button class="btn-gold sm">${t('اعرض')}</button></form>${MJ.scr && (MJ.scr.by === P.uid || isOwner()) ? `<button class="btn-ghost danger" data-mjscstop>${U.I.stop}${t('وقّف الشاشة')}</button>` : ''}
-      <b>${t('مزيكا للمجلس')}</b><small>${t('لينك يوتيوب يشتغل عند الكل.. والأغنية من موبايلك بتوصل للكل عن طريق المايك بتاعك')}</small>
-      <form class="ytf" data-mjytf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-mjytu><button class="btn-gold sm">${t('شغّل')}</button></form>
-      <label class="btn-ghost">${U.I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-mjsong></label><button class="btn-ghost danger" data-mjmstop>${U.I.stop}${t('وقّف المزيكا')}</button></div>
-    <div class="mjgames" data-mjgm>${U.shHead('🎮 ' + t('ألعاب'))}<div class="bzpick"><span>${U.art ? U.art('buzz') : '🔔'}</span><b>${t('البازر في المجلس')}<small>${t('أسئلة لـ 2 أو 4 والباقي بيتفرجوا')}</small></b><button class="btn-gold sm" data-bzst="2">2</button><button class="btn-gold sm" data-bzst="4">4</button></div><b>${t('العب مع حد من المجلس')}</b><div class="pick">${U.gamesPick()}</div></div>
-    <div class="mjbot"><button class="ic gift-b" data-mjgift>🎁</button><button class="ic" data-mjgame>🎮</button><button class="ic" data-mjmus aria-label="${t('شاشة نتفرج سوا')}">📺</button>
-      <form class="mjin" data-mjform><input maxlength="140" placeholder="${t('قول حاجة…')}" data-mjtx></form>
+    <div class="mjms" data-mjms>${U.shHead('📺 ' + t('شاشة المشاهدة الجماعية'))}<small>${t('ضع رابط فيديو يوتيوب ليُعرض على الشاشة لدى كل من في المجلس في اللحظة نفسها. المحتوى +18 ممنوع.')}</small>
+      <form class="ytf" data-mjscf><input dir="ltr" placeholder="${t('ضع رابط يوتيوب')}" data-mjscu><button class="btn-gold sm">${t('اعرض')}</button></form>${MJ.scr && (MJ.scr.by === P.uid || isOwner()) ? `<button class="btn-ghost danger" data-mjscstop>${U.I.stop}${t('أوقف الشاشة')}</button>` : ''}
+      <b>${t('موسيقى للمجلس')}</b><small>${t('رابط يوتيوب يعمل لدى الجميع.. والأغنية من هاتفك تصل للجميع عبر ميكروفونك')}</small>
+      <form class="ytf" data-mjytf><input dir="ltr" placeholder="${t('ضع رابط يوتيوب')}" data-mjytu><button class="btn-gold sm">${t('شغّل')}</button></form>
+      <label class="btn-ghost">${U.I.song}${t('أغنية من هاتفك')}<input type="file" accept="audio/*" hidden data-mjsong></label><button class="btn-ghost danger" data-mjmstop>${U.I.stop}${t('أوقف الموسيقى')}</button></div>
+    <div class="mjgames" data-mjgm>${U.shHead('🎮 ' + t('ألعاب'))}<div class="bzpick"><span>${U.art ? U.art('buzz') : '🔔'}</span><b>${t('البازر في المجلس')}<small>${t('أسئلة لـ 2 أو 4 والباقون يشاهدون')}</small></b><button class="btn-gold sm" data-bzst="2">2</button><button class="btn-gold sm" data-bzst="4">4</button></div><b>${t('العب مع حد من المجلس')}</b><div class="pick">${U.gamesPick()}</div></div>
+    <div class="mjbot"><button class="ic gift-b" data-mjgift>🎁</button><button class="ic" data-mjgame>🎮</button><button class="ic" data-mjmus aria-label="${t('شاشة المشاهدة الجماعية')}">📺</button>
+      <form class="mjin" data-mjform><input maxlength="140" placeholder="${t('قل شيئاً…')}" data-mjtx></form>
       <button class="ic" data-mjstk>😀</button><button class="ic ${MJ.spkOff ? 'off' : ''}" data-mjspk>${MJ.spkOff ? U.I.spkOff : U.I.spk}</button><button class="ic ${MJ.mic ? 'on' : ''}" data-mjmic>${MJ.mic ? U.I.mic : U.I.micOff}</button></div>
     <div class="gfx" data-mjfx></div>`;
 }

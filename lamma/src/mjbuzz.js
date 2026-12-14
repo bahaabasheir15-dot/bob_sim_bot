@@ -20,7 +20,7 @@ const ctx = {
   get me() { return bzIdx(); },
   state: () => BZ.s,
   act: (a) => bzAct(a),
-  name: (i) => (BZ.pl[i] ? (BZ.pl[i].uid === P.uid ? t('انت') : BZ.pl[i].name) : '?'),
+  name: (i) => (BZ.pl[i] ? (BZ.pl[i].uid === P.uid ? t('أنت') : BZ.pl[i].name) : '?'),
   sound: (k) => U && U.sound(k),
   pop: (el) => { if (!el) return; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); },
   newEv: (s) => { if (!s.ev) return false; const k = BZ.gid + ':' + s.ev.id; if (ctx._ev === k) return false; ctx._ev = k; return true; },
@@ -44,9 +44,9 @@ function beat(force) {
   if (U) U.bzRender();
 }
 export function bzStart(n) {
-  if (BZ.on) { U.toast(t('فيه لعبة بازر شغالة في المجلس')); return false; }
+  if (BZ.on) { U.toast(t('توجد لعبة بازر جارية في المجلس')); return false; }
   Object.assign(BZ, { on: true, gid: Math.random().toString(36).slice(2, 9), host: P.uid, n: n === 4 ? 4 : 2, pl: [{ uid: P.uid, name: me().name || '?', bot: 0 }], s: null, at: Date.now(), hide: false });
-  mjSend('chat', { x: t('بدأت تحدي البازر ({n} لاعيبة).. ادخل العب 🔔', { n: BZ.n }) });
+  mjSend('chat', { x: t('بدأ تحدي البازر ({n} لاعبين).. ادخل والعب 🔔', { n: BZ.n }) });
   clearInterval(loop); loop = setInterval(hostTick, 150); beat(true); return true;
 }
 function hostTick() {
@@ -86,7 +86,7 @@ export function bzAct(a) {
 }
 function bzIn(f, d) {
   const gid = String(d.gid || '').slice(0, 12); if (!gid) return;
-  if (d.end) { if (BZ.on && BZ.host === f.uid) { bzClear(); U.toast(t('لعبة البازر خلصت')); U.bzRender(); } return; }
+  if (d.end) { if (BZ.on && BZ.host === f.uid) { bzClear(); U.toast(t('انتهت لعبة البازر')); U.bzRender(); } return; }
   if (bzMine()) return; // one game at a time: ours stays
   if (BZ.on && BZ.host !== f.uid && Date.now() - BZ.at < 10000) return;
   const pl = (Array.isArray(d.pl) ? d.pl : []).slice(0, 4).map((p) => ({ uid: String(p.uid || '').slice(0, 12), name: String(p.name || '?').slice(0, 16), bot: p.bot ? 1 : 0 }));
@@ -104,7 +104,7 @@ function payOut() { // each player gets the normal game reward once
   paid = BZ.gid; const win = s.over.w === i;
   const others = BZ.pl.filter((p) => p.uid !== P.uid).map((p) => p.name).join('، ');
   const rw = reward('buzz', win ? 'win' : 'lose', { sc: [s.sc[i], Math.max(...s.sc.filter((_, k) => k !== i))], them: others, bot: BZ.pl.every((p) => p.bot || p.uid === P.uid) });
-  U.sound(win ? 'win' : 'lose'); U.toast((win ? '🏆 ' + t('كسبت!') : t('خسرت')) + ' · +' + rw.c);
+  U.sound(win ? 'win' : 'lose'); U.toast((win ? '🏆 ' + t('فزت!') : t('خسرت')) + ' · +' + rw.c);
 }
 
 // ---------------------------------------------------------- the panel in the majlis
@@ -115,20 +115,20 @@ export function bzHtml() {
 export function bzPaint(root) {
   const box = root && root.querySelector('[data-bzbody]'); if (!box) return;
   const mine = bzMine(), i = bzIdx(), s = BZ.s;
-  root.querySelector('[data-bzn]').textContent = t('{n} لاعيبة', { n: BZ.n });
+  root.querySelector('[data-bzn]').textContent = t('{n} لاعبين', { n: BZ.n });
   if (!s) { // waiting for players
     if (box._g) { box._g = null; box.innerHTML = ''; }
-    const slots = [...Array(BZ.n)].map((_, k) => { const p = BZ.pl[k]; return `<span class="${p ? 'on' : ''}">${p ? esc(p.uid === P.uid ? t('انت') : p.name) : t('مكان فاضي')}</span>`; }).join('');
-    const btns = mine ? `<button class="btn-gold" data-bzgo>${BZ.pl.length < BZ.n ? t('ابدأ (الباقي كمبيوتر)') : t('ابدأ')}</button><button class="btn-ghost danger" data-bzend>${t('الغي')}</button>`
-      : i >= 0 ? `<button class="btn-ghost" data-bzleave>${t('اخرج من اللعبة')}</button>` : BZ.pl.length < BZ.n ? `<button class="btn-gold" data-bzjoin>${t('العب')}</button>` : `<small>${t('اللعبة كملت.. اتفرج')}</small>`;
-    const h = `<div class="bz-wait"><p>${t('اللي عارف الإجابة يدوس الزرار الأول ويجاوب.. صح +1 وغلط -1، وأول واحد يوصل 10 يكسب.')}</p><div class="bz-slots">${slots}</div><div class="row2">${btns}</div></div>`;
+    const slots = [...Array(BZ.n)].map((_, k) => { const p = BZ.pl[k]; return `<span class="${p ? 'on' : ''}">${p ? esc(p.uid === P.uid ? t('أنت') : p.name) : t('مكان فارغ')}</span>`; }).join('');
+    const btns = mine ? `<button class="btn-gold" data-bzgo>${BZ.pl.length < BZ.n ? t('ابدأ (الباقي حاسوب)') : t('ابدأ')}</button><button class="btn-ghost danger" data-bzend>${t('إلغاء')}</button>`
+      : i >= 0 ? `<button class="btn-ghost" data-bzleave>${t('اخرج من اللعبة')}</button>` : BZ.pl.length < BZ.n ? `<button class="btn-gold" data-bzjoin>${t('العب')}</button>` : `<small>${t('اكتمل عدد اللعبة.. شاهد')}</small>`;
+    const h = `<div class="bz-wait"><p>${t('من يعرف الإجابة يضغط الزر أولاً ثم يجيب.. الصحيح +1 والخطأ -1، وأول من يصل إلى 10 يفوز.')}</p><div class="bz-slots">${slots}</div><div class="row2">${btns}</div></div>`;
     if (box._h !== h) { box._h = h; box.innerHTML = h; }
     return;
   }
   if (box._g !== BZ.gid) { box._g = BZ.gid; box._h = ''; box.innerHTML = '<div class="g-host"></div><div class="bz-over" data-bzover></div>'; }
   buzzCore.view(box.firstChild, s, ctx);
   const ov = box.querySelector('[data-bzover]'), w = s.over ? BZ.pl[s.over.w] : null;
-  const h = s.st === 'over' && w ? `<b>🏆 ${esc(w.uid === P.uid ? t('انت كسبت!') : t('{p} كسب', { p: w.name }))}</b>${mine ? `<div class="row2"><button class="btn-gold" data-bzagain>${t('ماتش تاني')}</button><button class="btn-ghost" data-bzend>${t('قفل')}</button></div>` : ''}` : '';
+  const h = s.st === 'over' && w ? `<b>🏆 ${esc(w.uid === P.uid ? t('أنت الفائز!') : t('فاز {p}', { p: w.name }))}</b>${mine ? `<div class="row2"><button class="btn-gold" data-bzagain>${t('مباراة أخرى')}</button><button class="btn-ghost" data-bzend>${t('إغلاق')}</button></div>` : ''}` : '';
   if (ov._h !== h) { ov._h = h; ov.innerHTML = h; ov.classList.toggle('on', !!h); }
 }
 // clicks inside the panel; true when handled

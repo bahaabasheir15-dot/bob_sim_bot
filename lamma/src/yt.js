@@ -16,7 +16,7 @@ export function ytShow(id, startSec = 0, onStop) {
   if (!box) { box = document.createElement('div'); box.className = 'ytmini'; document.body.appendChild(box); }
   cur = { id, key };
   const st = Math.max(0, Math.floor(startSec));
-  box.innerHTML = `<div class="ytm-h"><i class="ytm-disc"></i><b>${t('يوتيوب')}</b><button data-ytstop title="${t('وقّف')}">■</button></div>
+  box.innerHTML = `<div class="ytm-h"><i class="ytm-disc"></i><b>${t('يوتيوب')}</b><button data-ytstop title="${t('أوقف')}">■</button></div>
     <iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&start=${st}&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
   box.querySelector('[data-ytstop]').onclick = () => { if (onStop) onStop(); ytHide(); };
 }

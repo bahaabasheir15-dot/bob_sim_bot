@@ -17,9 +17,9 @@ export function storeInit(u) { U = u; }
 export const SH = { q: '', type: 'all', sort: 'new', cat: '', filt: 'all', bgTier: 'b', idTab: 'sug', idSeed: Date.now() % 9973, idQ: '' };
 
 const SHELF = [
-  ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'الزهر'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الشات'],
+  ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'النرد'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الدردشة'],
   ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['hang', '🏮', 'المعلقات'],
-  ['bg', '🎨', 'ثيم الأوضة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
+  ['bg', '🎨', 'ثيم الغرفة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
   ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
   ['deco', '💫', 'زينة وخلفيات'], ['hist', '🧾', 'السجل'],
 ];
@@ -58,8 +58,8 @@ function shelf(kind) {
   const chips = `<div class="chips">${FILTERS.map(([k, n]) => `<button data-sfl="${k}" class="${SH.filt === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
   const wide = kind === 'bg' ? 'tall' : kind === 'card' || kind === 'ent' || kind === 'hang' ? 'wide' : '';
   return filt + chips + (list.length ? `<div class="shelf ${wide}">${list.map((it) => `<button class="sitem ${P[kind] === it.id && owned(kind, it.id) ? 'sel' : ''} ${it.n ? 'isnew' : ''}" data-sit="${kind}|${it.id}">
-      <b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${look(kind, it)}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`).join('')}</div>` : `<p class="note">${t('مفيش حاجة هنا دلوقتي')}</p>`)
-    + (kind === 'bg' ? `<p class="note">${t('الثيم بيبقى خلفية أوضتك ومجلسك.. واللي بيدخلوا بيشوفوه')}</p>` : kind === 'stk' ? `<p class="note">${t('الملصقات بتتبعت كبيرة ومتحركة في الشات')}</p>` : kind === 'ride' ? `<p class="note">${t('أول ما تدخل أي أوضة أو مجلس بتدخل بمركبتك')}</p>` : '');
+      <b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${look(kind, it)}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`).join('')}</div>` : `<p class="note">${t('لا يوجد شيء هنا الآن')}</p>`)
+    + (kind === 'bg' ? `<p class="note">${t('الثيم يصبح خلفية غرفتك ومجلسك.. ويراه كل من يدخل')}</p>` : kind === 'stk' ? `<p class="note">${t('تُرسل الملصقات كبيرة ومتحركة في الدردشة')}</p>` : kind === 'ride' ? `<p class="note">${t('عند دخولك أي غرفة أو مجلس تدخل بمركبتك')}</p>` : '');
 }
 // ------------------------------------------------ the catalog: search by name, filter by type, sort (one list for the whole store)
 const TYPES = [['all', 'الكل'], ['gift', 'الهدايا'], ['frame', 'الإطارات'], ['stk', 'الملصقات'], ['vip', 'VIP']];
@@ -84,16 +84,16 @@ function card(kind, it) {
   return `<button class="sitem ${P[kind] === it.id && owned(kind, it.id) ? 'sel' : ''} ${it.n ? 'isnew' : ''}" ${attr}><b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${pv}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`;
 }
 function searchBar() {
-  return `<form class="srch" data-sq><input type="search" placeholder="${t('دوّر باسم الحاجة…')}" data-sqv value="${esc(SH.q)}" dir="auto"><button class="btn-gold sm">${t('دوّر')}</button></form>
+  return `<form class="srch" data-sq><input type="search" placeholder="${t('ابحث باسم العنصر…')}" data-sqv value="${esc(SH.q)}" dir="auto"><button class="btn-gold sm">${t('ابحث')}</button></form>
     <div class="chips" data-types>${TYPES.map(([k, n]) => `<button data-sty="${k}" class="${SH.type === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
 }
 function catalogBody() {
   const list = catalog();
-  return searchBar() + `<div class="sortr"><small>${t('{n} حاجة', { n: list.length })}</small><select data-ssort>${SORTS.map(([k, n]) => `<option value="${k}" ${SH.sort === k ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${SH.q || SH.type !== 'all' ? `<button class="btn-ghost sm" data-sclr>${t('مسح')}</button>` : ''}</div>`
-    + (list.length ? `<div class="shelf">${list.map(([k, it]) => card(k, it)).join('')}</div>` : `<div class="st-empty"><i>🔎</i><b>${t('مفيش نتايج')}</b><small>${t('جرّب كلمة تانية أو امسح الفلتر')}</small><button class="btn-ghost sm" data-sclr>${t('مسح')}</button></div>`);
+  return searchBar() + `<div class="sortr"><small>${t('{n} عنصر', { n: list.length })}</small><select data-ssort>${SORTS.map(([k, n]) => `<option value="${k}" ${SH.sort === k ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${SH.q || SH.type !== 'all' ? `<button class="btn-ghost sm" data-sclr>${t('مسح')}</button>` : ''}</div>`
+    + (list.length ? `<div class="shelf">${list.map(([k, it]) => card(k, it)).join('')}</div>` : `<div class="st-empty"><i>🔎</i><b>${t('لا توجد نتائج')}</b><small>${t('جرّب كلمة أخرى أو امسح الفلتر')}</small><button class="btn-ghost sm" data-sclr>${t('مسح')}</button></div>`);
 }
 function giftShelf() {
-  return `<p class="note">${t('اشتري الهدايا من هنا وتفضل في شنطتك.. وأول ما تبعت هدية بتتاخد من الشنطة الأول')}</p><div class="shelf">${GIFTS.map((g) => card('gift', { ...g, name: g.n, n: g.spec ? 1 : 0 })).join('')}</div>`;
+  return `<p class="note">${t('اشترِ الهدايا من هنا لتبقى في حقيبتك.. وعند إرسال هدية تُؤخذ من الحقيبة أولاً')}</p><div class="shelf">${GIFTS.map((g) => card('gift', { ...g, name: g.n, n: g.spec ? 1 : 0 })).join('')}</div>`;
 }
 // the gift preview screen: a big picture, what it does, a live 3D preview with sound, then buy into the bag
 async function giftOpen(id) {
@@ -102,11 +102,11 @@ async function giftOpen(id) {
   let n = 1;
   const cost = (k) => (g.g ? `<span class="gem"></span>${g.g * k}` : `<span class="coin"></span>${U.fmt(g.c * k)}`);
   const c = U.modal(`<div class="ocv gpv"><h2>${t(g.n)}</h2><div class="gpv-img">${giftImg(g, 150)}<i class="gtier t-${cf.tier || 'common'}">${t(TIER[cf.tier] || TIER.common)}</i></div>
-    <div class="gpv-info"><span>💖 +${g.ch} ${t('جاذبية')}</span><span>⏱ ${secs} ${t('ثانية')}</span>${bagCount(id) ? `<span>🎒 ${t('في شنطتك')} ×${bagCount(id)}</span>` : ''}</div>
+    <div class="gpv-info"><span>💖 +${g.ch} ${t('جاذبية')}</span><span>⏱ ${secs} ${t('ثانية')}</span>${bagCount(id) ? `<span>🎒 ${t('في حقيبتك')} ×${bagCount(id)}</span>` : ''}</div>
     <div class="gph">${GIFT_PHASES.map(([k, end], i) => `<i data-gph="${k}"><small>${((cf.duration || 4000) * end / 1000).toFixed(1)}s</small><b>${t({ enter: 'دخول', appear: 'ظهور', ability: 'قدرة', peak: 'ذروة', exit: 'خروج' }[k])}</b></i>`).join('')}</div>
-    <button class="btn-ghost" data-gplay>▶ ${t('شوف الهدية بالصوت')}</button>
+    <button class="btn-ghost" data-gplay>▶ ${t('شاهد الهدية بالصوت')}</button>
     <div class="qty">${[1, 5, 10].map((k) => `<button data-gq="${k}" class="${k === 1 ? 'on' : ''}">×${k}</button>`).join('')}</div>
-    <button class="btn-gold" data-gbuy>${t('اشتري للشنطة')} · <span data-gcost>${cost(1)}</span></button>
+    <button class="btn-gold" data-gbuy>${t('اشترِ للحقيبة')} · <span data-gcost>${cost(1)}</span></button>
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   const q = (x) => c.querySelector(x);
   q('[data-mclose]').onclick = U.closeModal;
@@ -122,12 +122,12 @@ async function giftOpen(id) {
 // one purchase flow for the whole store: confirm, then a loading button (a second tap does nothing), a request id, a short success message
 export async function buyFlow(btn, name, costTxt, doBuy, done) {
   if (btn.classList.contains('is-loading')) return;
-  if (!(await U.ask(t('تشتري «{n}» بـ {c}؟', { n: name, c: costTxt }), t('اشتري')))) return;
+  if (!(await U.ask(t('هل تشتري «{n}» مقابل {c}؟', { n: name, c: costTxt }), t('اشترِ')))) return;
   const req = newReq(); btn.classList.add('is-loading'); btn.disabled = true;
   const err = await purchase(req, doBuy);
   btn.classList.remove('is-loading'); btn.disabled = false;
   if (err) { U.sound('error'); U.toast('⚠️ ' + t(err)); return false; }
-  U.sound('coin'); U.confetti(); U.toast('✓ ' + t('اتشترى: {n}', { n: name })); if (done) done(); return true;
+  U.sound('coin'); U.confetti(); U.toast('✓ ' + t('تم الشراء: {n}', { n: name })); if (done) done(); return true;
 }
 // ------------------------------------------------ pretty IDs
 function idsBody() {
@@ -135,21 +135,21 @@ function idsBody() {
   let list = idList(SH.idSeed + 7 * tabs.findIndex(([k]) => k === SH.idTab));
   if (SH.idTab !== 'sug') { const more = []; for (let k = 1; more.length < 12 && k < 40; k++) for (const v of idList(SH.idSeed + k * 13)) if (idTier(v) === SH.idTab && !more.includes(v)) more.push(v); list = more; }
   return `<div class="idme ${P.vid ? 'vid' : ''}" style="${plate(P.vid ? 'gold' : 'crystal', 360, 150)}"><i class="cv-sweep"></i><span class="idav">${U.avHtml(me(), 52)}</span><b>ID: <span class="${P.vid ? 'idgold' : ''}">${esc(myId())}</span></b>${P.vid ? `<small>${t('الـ ID الأصلي')}: ${P.uid}</small>` : ''}</div>
-    <form class="srch" data-idq><input inputmode="numeric" maxlength="10" placeholder="${t('دوّر على الـ ID اللي نفسك فيه')}" data-idv value="${esc(SH.idQ)}"><button class="btn-gold sm">${t('دوّر')}</button></form>
+    <form class="srch" data-idq><input inputmode="numeric" maxlength="10" placeholder="${t('ابحث عن الـ ID الذي تريده')}" data-idv value="${esc(SH.idQ)}"><button class="btn-gold sm">${t('ابحث')}</button></form>
     <div class="chips">${tabs.map(([k, n]) => `<button data-idt="${k}" class="${SH.idTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>
     <div class="ids">${list.map((v) => { const tr = idTier(v); return `<button class="idc id-${tr}" style="${plate(ID_SH[tr] || 'ocean', 200, 110)}" data-idb="${v}"><i class="cv-sweep"></i><b><i>ID</i><span class="idnum">${v}</span></b><em><span class="gem"></span>${U.fmt(idPrice(v))}</em></button>`; }).join('')}</div>
-    <button class="btn-ghost sm" data-idre>↻ ${t('أرقام تانية')}</button>
-    <p class="note">${t('الـ ID المميز بيظهر بدل رقمك وصحابك يقدروا يدوروا عليك بيه. الأسعار: شائع {a} · نادر {b} · ملحمي {c} · الأفضل {d} جوهرة', { a: ID_TIERS.common.g, b: ID_TIERS.rare.g, c: ID_TIERS.epic.g, d: ID_TIERS.top.g })}</p>`;
+    <button class="btn-ghost sm" data-idre>↻ ${t('أرقام أخرى')}</button>
+    <p class="note">${t('يظهر الـ ID المميز بدلاً من رقمك ويستطيع أصدقاؤك البحث عنك به. الأسعار: شائع {a} · نادر {b} · ملحمي {c} · الأفضل {d} جوهرة', { a: ID_TIERS.common.g, b: ID_TIERS.rare.g, c: ID_TIERS.epic.g, d: ID_TIERS.top.g })}</p>`;
 }
 async function idBuy(v) {
-  v = String(v).replace(/\D/g, ''); if (v.length < 5 || v.length > 10 || v[0] === '0') { U.toast(t('الـ ID من 5 لـ 10 أرقام ومايبدأش بصفر')); return; }
-  if (v === P.vid) { U.toast(t('ده الـ ID بتاعك')); return; }
+  v = String(v).replace(/\D/g, ''); if (v.length < 5 || v.length > 10 || v[0] === '0') { U.toast(t('الـ ID من 5 إلى 10 أرقام ولا يبدأ بصفر')); return; }
+  if (v === P.vid) { U.toast(t('هذا هو الـ ID الخاص بك')); return; }
   const tr = idTier(v), g = idPrice(v);
-  U.toast(t('بنشوف لو متاح…'));
-  const free = await idFree(v); if (!free) { U.toast(t('الـ ID ده محجوز.. جرّب غيره')); return; }
-  if (!(await U.ask(t('ID {v} ({k}) متاح! تشتريه بـ {g} جوهرة؟', { v, k: t(ID_TIERS[tr].name), g }), t('اشتري')))) return;
+  U.toast(t('نتحقق من توفره…'));
+  const free = await idFree(v); if (!free) { U.toast(t('هذا الـ ID محجوز.. جرّب غيره')); return; }
+  if (!(await U.ask(t('الـ ID {v} ({k}) متاح! هل تشتريه مقابل {g} جوهرة؟', { v, k: t(ID_TIERS[tr].name), g }), t('اشترِ')))) return;
   const err = await purchase(newReq(), () => buyId(v)); if (err) { U.toast('⚠️ ' + t(err)); return; }
-  claimId(v); U.sound('win'); U.confetti(); U.toast(t('مبروك! الـ ID بتاعك بقى {v}', { v })); U.render();
+  claimId(v); U.sound('win'); U.confetti(); U.toast(t('مبارك! أصبح الـ ID الخاص بك {v}', { v })); U.render();
 }
 // ------------------------------------------------ the page
 export function storePage() {
@@ -160,7 +160,7 @@ export function storePage() {
   const head = `<div class="shead"><button class="ic" data-scat="">${U.I.back}</button><b>${t(nm)}</b></div>`;
   if (SH.cat === 'id') return head + idsBody();
   if (SH.cat === 'pin') return head + U.pinPage();
-  if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لسه مشتريتش حاجة')}</p>`);
+  if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لم تشترِ شيئاً بعد')}</p>`);
   if (SH.cat === 'deco') return head + U.decoShop();
   if (SH.cat === 'gift') return head + giftShelf();
   return head + shelf(SH.cat);
@@ -177,16 +177,16 @@ async function itemOpen(kind, id0) {
             : `<div class="bigpv sm">${look(kind, it, true)}</div>`;
   const cost = it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${it.g}` : it.c ? `<span class="coin"></span>${U.fmt(it.c)}` : '';
   const c = U.modal(`<div class="ocv"><h2>${t(it.name)}</h2>${pv}
-    ${has ? (P[kind] === id0 ? `<button class="btn-ghost" data-iun>${t('شيله')}</button>` : `<button class="btn-gold" data-iuse>${t('استخدم')}</button>`) : it.ev ? `<p class="note">${t('بيتاخد من الأحداث وتسجيل الدخول')}</p>` : `<button class="btn-gold" data-ibuy>${t('اشتري')} · ${cost}</button>`}
+    ${has ? (P[kind] === id0 ? `<button class="btn-ghost" data-iun>${t('أزله')}</button>` : `<button class="btn-gold" data-iuse>${t('استخدم')}</button>`) : it.ev ? `<p class="note">${t('يُحصل عليه من الأحداث وتسجيل الدخول')}</p>` : `<button class="btn-gold" data-ibuy>${t('اشترِ')} · ${cost}</button>`}
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   const q = (s) => c.querySelector(s);
   if (kind === 'ride' && it.fx) setTimeout(() => arriveFx(it.fx, `${P.name || ''} ${t('وصل')}`), 250);
   q('[data-mclose]').onclick = U.closeModal;
-  const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('اتلبست ✓')); };
+  const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('تم الارتداء ✓')); };
   if (q('[data-iuse]')) q('[data-iuse]').onclick = use;
   if (q('[data-iun]')) q('[data-iun]').onclick = () => { wear(kind, ''); U.closeModal(); U.render(); };
   if (q('[data-ibuy]')) q('[data-ibuy]').onclick = (e) => {
-    if (it.vip && !isVip()) { U.closeModal(); U.goShop('vip'); U.toast(t('ده للـ VIP')); return; }
+    if (it.vip && !isVip()) { U.closeModal(); U.goShop('vip'); U.toast(t('هذا لأعضاء VIP')); return; }
     buyFlow(e.currentTarget, t(it.name), it.g ? t('{n} جوهرة', { n: it.g }) : t('{n} عملة', { n: it.c }), () => buy(kind, it), () => { wear(kind, id0); U.closeModal(); U.render(); });
   };
 }

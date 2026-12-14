@@ -33,7 +33,7 @@ function best(b, me) {
 }
 export default {
   id: 'xo', name: 'إكس أو', icon: '✕', color: '#ff6b8a', botName: 'الخبير',
-  desc: 'تلاتة ورا بعض.. أول واحد يكسب 3 جولات. كل حركة 15 ثانية.',
+  desc: 'ثلاثة متتالية.. أول من يفوز بـ 3 جولات. كل حركة 15 ثانية.',
   init: (api) => { const s = { r: 0, sc: [0, 0], ph: 1, target: TARGET }; newRound(s, api); return s; },
   tick(s, api) {
     const now = api.now();
@@ -66,7 +66,7 @@ export default {
     });
     const myTurn = s.st === 'play' && s.turn === me;
     el.querySelector('[data-t]').textContent = s.st === 'play' ? mark(s.turn) : '•';
-    el.querySelector('[data-sub]').textContent = s.st === 'play' ? (myTurn ? t('دورك! انت {m}', { m: mark(me) }) : t('دور {p}…', { p: ctx.them() })) + ' · ' + t('جولة {n}', { n: s.r }) : s.st === 'pause' ? (s.line ? (s.ev && s.ev.who === me ? t('كسبت الجولة!') : t('{p} كسب الجولة', { p: ctx.them() })) : t('تعادل')) : '';
+    el.querySelector('[data-sub]').textContent = s.st === 'play' ? (myTurn ? t('دورك! أنت {m}', { m: mark(me) }) : t('دور {p}…', { p: ctx.them() })) + ' · ' + t('جولة {n}', { n: s.r }) : s.st === 'pause' ? (s.line ? (s.ev && s.ev.who === me ? t('فزت بالجولة!') : t('فاز {p} بالجولة', { p: ctx.them() })) : t('تعادل')) : '';
     el.querySelector('[data-b]').classList.toggle('mine', myTurn);
     setRing(el, s, s.st === 'play' ? MOVE : 0);
     if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'win') ctx.sound(ev.who === me ? 'good' : 'bad'); }

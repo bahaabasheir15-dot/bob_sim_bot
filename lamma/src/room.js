@@ -23,7 +23,7 @@ export const OPTS = () => (typeof window !== 'undefined' && window.__peerOpts) |
 
 export const RM = {
   st: 'idle', // idle | wait (room made, nobody yet) | lobby (both in, picking a game) | game
-  host: false, bot: false, code: '', me: {}, them: { name: t('صاحبك'), av: '🙂', frame: '' },
+  host: false, bot: false, code: '', me: {}, them: { name: t('صديقك'), av: '🙂', frame: '' },
   peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false,
   gameId: '', gs: null, themMic: false, chat: [], ui: null,
 };
@@ -118,8 +118,8 @@ function gone() {
   const c = RM.conn; RM.conn = null; try { if (c) c.close(); } catch (e) { /* closed */ }
   RM.other = ''; RM.remoteId = ''; RM.greeted = false; stopVoice(); if (R.music && R.music.by === 1) musicOff(false);
   RM.gs = null; RM.gameId = '';
-  if (RM.host) { RM.st = 'wait'; addChat(-1, t('{p} خرج', { p: RM.them.name })); ui('toast', t('{p} خرج — الأوضة لسه مفتوحة بنفس الكود', { p: RM.them.name })); }
-  else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', t('صاحبك خرج أو النت قطع عنده')); }
+  if (RM.host) { RM.st = 'wait'; addChat(-1, t('غادر {p}', { p: RM.them.name })); ui('toast', t('غادر {p} — الغرفة ما زالت مفتوحة بنفس الرمز', { p: RM.them.name })); }
+  else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', t('غادر صديقك أو انقطع اتصاله')); }
   ui('render');
 }
 const hello = () => ({ t: 'hi', p: Object.assign({}, RM.me, { photo: undefined }), pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
@@ -139,7 +139,7 @@ function relayIn(d, from) {
   } else if (from !== RM.other) return;
   lastIn = Date.now(); startBeat(); onData(d);
 }
-const cleanP = (p) => ({ name: String((p && p.name) || t('صاحبك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
+const cleanP = (p) => ({ name: String((p && p.name) || t('صديقك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
   dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0),
   uid: String((p && p.uid) || '').replace(/\D/g, '').slice(0, 10), sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday),
   ...Object.fromEntries(['bg', 'tok', 'card', 'hang', 'ride'].map((k) => [k, String((p && p[k]) || '').replace(/[^a-z0-9]/g, '').slice(0, 12)])), vid: String((p && p.vid) || '').replace(/\D/g, '').slice(0, 10) });
@@ -159,14 +159,14 @@ function onData(d) {
     case 'gift': ui('gift', 1, String(d.id || '').slice(0, 12), Math.max(1, Math.min(520, +d.q || 1))); return;
     case 'ph': if (okPhoto(d.d)) { RM.them.photo = d.d; ui('photo'); } return;
     case 'hi': {
-      if (RM.blocked && d.p && RM.blocked(String(d.p.uid || ''))) { send({ t: 'bye' }); if (!RM.host) { leave(); ui('status', t('انت عامل بلوك للشخص ده')); ui('render'); } return; }
+      if (RM.blocked && d.p && RM.blocked(String(d.p.uid || ''))) { send({ t: 'bye' }); if (!RM.host) { leave(); ui('status', t('لقد حظرت هذا الشخص')); ui('render'); } return; }
       const ph = RM.greeted ? RM.them.photo : ''; RM.them = cleanP(d.p); RM.them.photo = ph; if (RM.host && d.pid) RM.remoteId = String(d.pid);
       if (RM.me && RM.me.photo) setTimeout(() => send({ t: 'ph', d: RM.me.photo }), 400);
       if (RM.greeted) { if (RM.host) send(hello()); ui('render'); return; }
       RM.greeted = true; clearInterval(tHello);
       if (RM.host) { send(hello()); RM.st = 'lobby'; send({ t: 'lobby' }); } else { RM.st = 'lobby'; ui('status', ''); }
       if (R.music && R.music.by === 0) shareMusic();
-      addChat(-1, t('{p} دخل الأوضة', { p: RM.them.name })); ui('sound', 'join'); ui('enter', RM.them); ui('render');
+      addChat(-1, t('دخل {p} الغرفة', { p: RM.them.name })); ui('sound', 'join'); ui('enter', RM.them); ui('render');
       return;
     }
   }
@@ -202,7 +202,7 @@ export function leave() {
   try { if (RM.conn) RM.conn.close(); } catch (e) { /* closed */ }
   try { if (RM.peer) RM.peer.destroy(); } catch (e) { /* gone */ }
   const r = RM.relay; if (r) setTimeout(() => { try { r.close(); } catch (e) { /* gone */ } }, 600);
-  Object.assign(RM, { st: 'idle', host: false, bot: false, mm: false, code: '', them: { name: t('صاحبك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [], mutedThem: false });
+  Object.assign(RM, { st: 'idle', host: false, bot: false, mm: false, code: '', them: { name: t('صديقك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [], mutedThem: false });
   ui('render');
 }
 function keepAlive(peer) {
@@ -215,26 +215,26 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 export function hostRoom(me) {
   leave(); RM.host = true; RM.me = me;
   const code = String(1000 + Math.floor(Math.random() * 9000));
-  ui('status', t('بنعمل الأوضة…'));
+  ui('status', t('جارٍ إنشاء الغرفة…'));
   const ready = () => { if (RM.st !== 'idle' || RM.code) return; clearTimeout(tOpen); RM.code = code; RM.st = 'wait'; ui('status', ''); ui('render'); };
   const rl = RM.relay = relayOpen(code, 'h', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && rl.up()) ready(); });
   const peer = new Peer(PFX + code, OPTS()); RM.peer = peer; listenCalls(peer); keepAlive(peer);
   peer.on('open', ready);
   peer.on('connection', (c) => { if (p2pOn()) { c.close(); return; } wire(c); });
   peer.on('error', () => { /* the relay is enough */ });
-  tOpen = setTimeout(() => { if (!RM.code) ui('status', t('السيرفر بطيء.. لسه بنحاول (اتأكد إن النت شغال)')); }, 10000);
+  tOpen = setTimeout(() => { if (!RM.code) ui('status', t('الخادم بطيء.. ما زلنا نحاول (تأكد من اتصالك بالإنترنت)')); }, 10000);
 }
 export function joinRoom(me, code) {
   leave(); RM.host = false; RM.me = me; RM.code = code; RM.remoteId = PFX + code;
-  ui('status', t('بنكلم السيرفر…'));
+  ui('status', t('جارٍ الاتصال بالخادم…'));
   const t0 = Date.now();
-  const rl = RM.relay = relayOpen(code, 'g', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && !linked() && rl.up()) ui('status', t('بندور على الأوضة {c}…', { c: code })); });
+  const rl = RM.relay = relayOpen(code, 'g', (d, f) => { if (RM.relay === rl) relayIn(d, f); }, () => { if (RM.relay === rl && !linked() && rl.up()) ui('status', t('نبحث عن الغرفة {c}…', { c: code })); });
   tHello = setInterval(() => {
     if (RM.greeted) { clearInterval(tHello); return; }
     if (RM.relay) RM.relay.send(hello());
     const s = (Date.now() - t0) / 1000;
-    if (s > 20) ui('status', t('لسه مش لاقيين الأوضة {c}. اتأكد من الكود، وإن صاحبك فاتح الأوضة. (بنحاول لوحدنا)', { c: code }));
-    if (s > 180) { clearInterval(tHello); ui('status', t('مالقيناش الأوضة. اعملوا أوضة جديدة وجربوا تاني.')); }
+    if (s > 20) ui('status', t('لم نجد الغرفة {c} بعد. تأكد من الرمز وأن صديقك فتح الغرفة. (نواصل المحاولة تلقائياً)', { c: code }));
+    if (s > 180) { clearInterval(tHello); ui('status', t('لم نجد الغرفة. أنشئوا غرفة جديدة وحاولوا مرة أخرى.')); }
   }, 2000);
   const peer = new Peer(OPTS()); RM.peer = peer; listenCalls(peer); keepAlive(peer);
   let tries = 0;
@@ -246,16 +246,16 @@ export function joinRoom(me, code) {
 export function botRoom(me, gameId, persona) {
   leave(); RM.bot = true; RM.host = true; RM.me = me; RM.mm = !!persona;
   const G = GAMES.find((g) => g.id === gameId);
-  RM.them = persona ? { ...persona, av: '' } : { name: t((G && G.botName) || 'الكمبيوتر'), av: '🤖', frame: '', lv: 1 };
-  if (persona && Math.random() < 0.6) setTimeout(() => RM.bot && addChat(1, ['السلام عليكم', 'يلا بينا 🔥', 'بالتوفيق 🤝', 'هاي 👋', 'جاهز؟'][Math.floor(Math.random() * 5)]), 2500);
+  RM.them = persona ? { ...persona, av: '' } : { name: t((G && G.botName) || 'الحاسوب'), av: '🤖', frame: '', lv: 1 };
+  if (persona && Math.random() < 0.6) setTimeout(() => RM.bot && addChat(1, ['السلام عليكم', 'هيا بنا 🔥', 'بالتوفيق 🤝', 'هاي 👋', 'جاهز؟'][Math.floor(Math.random() * 5)]), 2500);
   startGame(gameId);
 }
 
 // ------------------------------------------------ chat and reactions
-export const QUICK_AR = ['يلا بينا 🔥', 'سهلة دي 😎', 'حظ بس 😂', 'مستحيل!', 'شاطر 👏', 'ماتش كمان؟', 'استنى عليا', 'بالتوفيق 🤝', 'هتخسر 😏', 'GG 🏆'];
+export const QUICK_AR = ['هيا بنا 🔥', 'هذه سهلة 😎', 'مجرد حظ 😂', 'مستحيل!', 'أحسنت 👏', 'مباراة أخرى؟', 'انتظرني', 'بالتوفيق 🤝', 'ستخسر 😏', 'GG 🏆'];
 export const EMOJI = ['😂', '😎', '🔥', '👏', '😡', '😭', '❤️', '🤝', '🤯', '😴', '🥳', '👀'];
 export const QUICK = () => QUICK_AR.map((q) => t(q));
-const BOT_TALK = () => ['حظ بس 😂', 'شاطر 👏', 'استنى عليا', 'يلا بينا 🔥', 'هتخسر 😏'].map((q) => t(q));
+const BOT_TALK = () => ['مجرد حظ 😂', 'أحسنت 👏', 'انتظرني', 'هيا بنا 🔥', 'ستخسر 😏'].map((q) => t(q));
 function addChat(who, x) {
   if (!x) return; RM.chat.push({ who, x }); if (RM.chat.length > 80) RM.chat.shift();
   ui('chat', who, x);
@@ -319,17 +319,17 @@ function stopVoice() {
 }
 export async function mic(on) {
   if (!on) { if (R.micStream) R.micStream.getTracks().forEach((t) => { t.enabled = false; }); R.mic = false; send({ t: 'mic', on: false }); ui('render'); return false; }
-  if (RM.bot) { ui('toast', t('المايك للعب مع صاحبك')); return false; }
-  if (!linked()) { ui('toast', t('استنى صاحبك يدخل الأوضة')); return false; }
-  if (!RM.peer || !RM.peer.open || !RM.remoteId) { ui('toast', t('الصوت محتاج اتصال مباشر.. مش متاح على الشبكة دي دلوقتي')); return false; }
-  if (!p2pOn()) ui('toast', t('النت عندكم مش بيسمح باتصال مباشر.. الصوت ممكن مايوصلش'));
+  if (RM.bot) { ui('toast', t('الميكروفون للعب مع صديقك')); return false; }
+  if (!linked()) { ui('toast', t('انتظر دخول صديقك إلى الغرفة')); return false; }
+  if (!RM.peer || !RM.peer.open || !RM.remoteId) { ui('toast', t('الصوت يحتاج اتصالاً مباشراً.. غير متاح على هذه الشبكة الآن')); return false; }
+  if (!p2pOn()) ui('toast', t('شبكتكم لا تسمح بالاتصال المباشر.. قد لا يصل الصوت'));
   try {
     audio();
     if (!R.micStream) R.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     R.micStream.getTracks().forEach((t) => { t.enabled = true; }); if (!R.meMeter) R.meMeter = meter(R.micStream);
     if (!R.outCall) { R.outCall = RM.peer.call(RM.remoteId, R.micStream, { metadata: { k: 'voice' } }); R.outCall.on('close', () => { R.outCall = null; }); }
     R.mic = true; send({ t: 'mic', on: true }); ui('render'); return true;
-  } catch (e) { ui('toast', t('المايك مش متاح.. اسمح للتطبيق يستخدم المايك')); R.mic = false; ui('render'); return false; }
+  } catch (e) { ui('toast', t('الميكروفون غير متاح.. اسمح للتطبيق باستخدام الميكروفون')); R.mic = false; ui('render'); return false; }
 }
 export function speaker(on) { R.spk = on; for (const a of R.voices) a.muted = !on || RM.mutedThem; ui('render'); }
 // mute the other player: no voice, chat or reactions from them
@@ -362,7 +362,7 @@ export function song(file) {
   const el = new Audio(); el.src = URL.createObjectURL(file); el.loop = true;
   const src = R.ac.createMediaElementSource(el); src.connect(R.bus);
   R.fileDest = R.ac.createMediaStreamDestination(); src.connect(R.fileDest);
-  R.fileEl = el; el.play().catch(() => ui('toast', t('الملف ده مش بيشتغل')));
+  R.fileEl = el; el.play().catch(() => ui('toast', t('هذا الملف لا يعمل')));
   R.music = { k: 'file', name: String(file.name || t('أغنية')).replace(/\.[^.]+$/, '').slice(0, 40), by: 0 }; shareMusic(); ui('render');
 }
 export function musicStop() { musicOff(true); }
@@ -377,5 +377,5 @@ function musicFrom(d) {
   if (d.k === 'tune') { audio(); tuneStart(d.id); R.music = { k: 'tune', id: d.id, name: (TUNES.find((x) => x.id === d.id) || {}).name, by: 1 }; }
   if (d.k === 'file') R.music = { k: 'file', name: String(d.name || t('أغنية')).slice(0, 40), by: 1 };
   if (d.k === 'yt') { if (!/^[\w-]{11}$/.test(String(d.id))) return; R.music = { k: 'yt', id: String(d.id), at: Date.now() - Math.max(0, Math.min(36e5, +d.off || 0)), name: 'YouTube', by: 1 }; }
-  ui('toast', t('{p} شغّل: {m}', { p: RM.them.name, m: t(R.music.name) })); ui('render');
+  ui('toast', t('شغّل {p}: {m}', { p: RM.them.name, m: t(R.music.name) })); ui('render');
 }

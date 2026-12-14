@@ -26,7 +26,7 @@ function endRound(s, api) {
 }
 export default {
   id: 'secret', name: 'كلمة السر', icon: '🔑', color: '#c08bff', botName: 'المخمّن',
-  desc: 'خمّن الكلمة السرية (4 حروف) في 6 محاولات.. الأقل محاولات يكسب الجولة.',
+  desc: 'خمّن الكلمة السرية (4 حروف) في 6 محاولات.. صاحب أقل محاولات يفوز بالجولة.',
   init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, r: 0, sc: [0, 0], ph: 1, rounds: ROUNDS, _used: [], g: [[], []], m: [[], []], solved: [0, 0] }),
   tick(s, api) {
     const now = api.now();
@@ -67,7 +67,7 @@ export default {
         if (el._held) { el._held = false; return; }
         ctx.sound('tap');
         if (k === 'del') edit(() => { el._cur = el._cur.slice(0, -1); });
-        else if (k === 'ok') { if (el._cur.length !== LEN) { ctx.err(el, t('الكلمة لازم تبقى {n} حروف', { n: LEN })); return; } ctx.act({ k: 'g', w: el._cur }); el._pending = el._cur; el._cur = ''; ctx.err(el, ''); drawBoard(); }
+        else if (k === 'ok') { if (el._cur.length !== LEN) { ctx.err(el, t('يجب أن تكون الكلمة {n} حروف', { n: LEN })); return; } ctx.act({ k: 'g', w: el._cur }); el._pending = el._cur; el._cur = ''; ctx.err(el, ''); drawBoard(); }
         else if (el._cur.length < LEN) edit(() => { el._cur += k; });
       });
       // hold ⌫ = clear the whole row
@@ -101,7 +101,7 @@ export default {
     el.querySelector('[data-r]').textContent = s.r ? s.r + '/' + s.rounds : '';
     el.querySelector('[data-mini]').innerHTML = '<span>' + esc(ctx.them()) + '</span>' + Array.from({ length: TRIES }, (_, r) => { const m = s.m && s.m[o][r]; return '<p>' + (m ? m.map((x) => `<i class="${['n', 'y', 'g'][x]}"></i>`).join('') : '<i></i><i></i><i></i><i></i>') + '</p>'; }).join('');
     const sub = el.querySelector('[data-sub]'), pp = { p: esc(ctx.them()), n: s.solved[me] };
-    sub.innerHTML = s.st === 'play' ? (s.solved[me] ? t('حليتها في {n}! مستنيين…', pp) : s.m[me].length >= TRIES ? t('خلصت محاولاتك') : t('خمّن الكلمة (4 حروف)')) : s.st === 'show' ? t('الكلمة كانت:') + ' <b class="word">' + esc(s.word) + '</b> · ' + (s.rw === me ? t('كسبت الجولة') : s.rw === o ? t('{p} كسب الجولة', pp) : t('تعادل')) : t('استعد…');
+    sub.innerHTML = s.st === 'play' ? (s.solved[me] ? t('حللتها في {n}! بالانتظار…', pp) : s.m[me].length >= TRIES ? t('انتهت محاولاتك') : t('خمّن الكلمة (4 حروف)')) : s.st === 'show' ? t('الكلمة كانت:') + ' <b class="word">' + esc(s.word) + '</b> · ' + (s.rw === me ? t('فزت بالجولة') : s.rw === o ? t('فاز {p} بالجولة', pp) : t('تعادل')) : t('استعد…');
     if (ctx.newEv(s) && s.ev.k === 'round') ctx.sound(s.ev.w === me ? 'good' : 'bad');
   },
 };

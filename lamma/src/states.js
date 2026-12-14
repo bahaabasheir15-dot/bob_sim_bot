@@ -8,7 +8,7 @@ export function skel(kind = 'row', n = 4) {
   const one = kind === 'card' ? '<div class="sk sk-card"><i class="sk-b"></i><i class="sk-l"></i><i class="sk-l s"></i></div>'
     : kind === 'banner' ? '<div class="sk sk-ban"><i class="sk-l"></i><i class="sk-l s"></i></div>'
       : '<div class="sk sk-row"><i class="sk-av"></i><span><i class="sk-l"></i><i class="sk-l s"></i></span></div>';
-  return `<div class="sk-wrap ${kind === 'card' ? 'sk-grid' : ''}" aria-busy="true" aria-label="${esc(t('بيحمّل…'))}">${one.repeat(n)}</div>`;
+  return `<div class="sk-wrap ${kind === 'card' ? 'sk-grid' : ''}" aria-busy="true" aria-label="${esc(t('جارٍ التحميل…'))}">${one.repeat(n)}</div>`;
 }
 // nothing to show: an icon, a line, a hint and at most one action button (attrs = the button's data-* attributes)
 export function empty({ icon = '✨', title = '', sub = '', btn = '', attrs = '' } = {}) {
@@ -16,5 +16,5 @@ export function empty({ icon = '✨', title = '', sub = '', btn = '', attrs = ''
 }
 // something failed: what happened, and a retry button
 export function errorBox(msg, attrs = '') {
-  return `<div class="st-err" role="alert"><span class="st-ic">⚠️</span><b>${esc(msg)}</b>${attrs ? `<button class="btn-ghost sm" ${attrs}>↻ ${esc(t('حاول تاني'))}</button>` : ''}</div>`;
+  return `<div class="st-err" role="alert"><span class="st-ic">⚠️</span><b>${esc(msg)}</b>${attrs ? `<button class="btn-ghost sm" ${attrs}>↻ ${esc(t('حاول مرة أخرى'))}</button>` : ''}</div>`;
 }

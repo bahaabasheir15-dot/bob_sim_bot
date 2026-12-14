@@ -9,26 +9,26 @@ export const AVATARS = [
   { id: '🥷', g: 30 }, { id: '🧞', g: 40 }, { id: '👑', g: 60 }, { id: '💎', vip: true },
 ];
 export const FRAMES = [
-  { id: '', name: 'بدون', p: 0 }, { id: 'gold', name: 'دهبي', c: 500 }, { id: 'mint', name: 'نعناعي', c: 400 }, { id: 'neon', name: 'نيون', c: 900 },
+  { id: '', name: 'بدون', p: 0 }, { id: 'gold', name: 'ذهبي', c: 500 }, { id: 'mint', name: 'نعناعي', c: 400 }, { id: 'neon', name: 'نيون', c: 900 },
   { id: 'fire', name: 'نار', c: 1500 }, { id: 'rainbow', name: 'قوس قزح', g: 60 }, { id: 'galaxy', name: 'مجرّة', g: 90 }, { id: 'diamond', name: 'ماسي', vip: true },
   { id: 'month', name: 'إطار الشهر (30 يوم)', ev: 1 }, { id: 'chest', name: 'إطار الصندوق', ev: 1 },
 ];
 export const THEMES = [
-  { id: 'gold', name: 'دهبي', p: 0, c3: ['#ffe48a', '#ffc83d', '#e8a419', '#3b2500'] },
+  { id: 'gold', name: 'ذهبي', p: 0, c3: ['#ffe48a', '#ffc83d', '#e8a419', '#3b2500'] },
   { id: 'mint', name: 'نعناع', c: 300, c3: ['#b8ffe9', '#3de0c0', '#1fae93', '#03342a'] },
   { id: 'rose', name: 'وردي', c: 300, c3: ['#ffd1e1', '#ff7aa8', '#e04f84', '#3d0a1d'] },
-  { id: 'ice', name: 'تلج', c: 600, c3: ['#e8f6ff', '#9fd8ff', '#5aa9e6', '#0b2a44'] },
+  { id: 'ice', name: 'ثلج', c: 600, c3: ['#e8f6ff', '#9fd8ff', '#5aa9e6', '#0b2a44'] },
   { id: 'wood', name: 'خشب', c: 800, c3: ['#f3d2a2', '#d39a5c', '#a06a35', '#2e1806'] },
   { id: 'royal', name: 'ملكي', g: 40, c3: ['#e9d3ff', '#a66bff', '#7a3fe0', '#fff'] },
-  { id: 'vip', name: 'VIP أسود ودهب', vip: true, c3: ['#3a3a3a', '#151515', '#000', '#ffd66b'] },
+  { id: 'vip', name: 'VIP أسود وذهبي', vip: true, c3: ['#3a3a3a', '#151515', '#000', '#ffd66b'] },
 ];
 export const DICE = [
-  { id: '', name: 'كلاسيك', p: 0 }, { id: 'gold', name: 'دهبي', c: 800 }, { id: 'ruby', name: 'ياقوت', c: 1200 },
+  { id: '', name: 'كلاسيك', p: 0 }, { id: 'gold', name: 'ذهبي', c: 800 }, { id: 'ruby', name: 'ياقوت', c: 1200 },
   { id: 'neon', name: 'نيون', g: 40 }, { id: 'night', name: 'ليل', g: 60 }, { id: 'vip', name: 'VIP', vip: true },
 ];
 export const BUBBLES = [
   { id: '', name: 'عادي', p: 0 }, { id: 'pink', name: 'وردي', c: 400 }, { id: 'mint', name: 'نعناعي', c: 400 },
-  { id: 'gold', name: 'دهبي', c: 900 }, { id: 'cloud', name: 'سحابة', g: 30 }, { id: 'vip', name: 'VIP', vip: true },
+  { id: 'gold', name: 'ذهبي', c: 900 }, { id: 'cloud', name: 'سحابة', g: 30 }, { id: 'vip', name: 'VIP', vip: true },
 ];
 export const ENTRIES = [
   { id: '', name: 'بدون', p: 0 }, { id: 'spark', name: 'شرار', c: 1500 }, { id: 'fire', name: 'نار', g: 50 },
@@ -40,8 +40,8 @@ export const ENTRIES = [
 // gifts sent in a room: they cost the sender and add "charm" to the one who gets them
 export const GIFTS = [
   { id: 'rose', fx: 'rose', n: 'وردة كريستال', c: 20, ch: 2 }, { id: 'tea', fx: 'meteor', n: 'شهاب', c: 40, ch: 4 }, { id: 'heart', fx: 'heart', n: 'قلب ياقوت', c: 80, ch: 8 },
-  { id: 'cake', fx: 'fireworks', n: 'صندوق الكريستال', c: 200, ch: 20 }, { id: 'crown', fx: 'crown', n: 'تاج دهب', g: 5, ch: 60 }, { id: 'car', fx: 'storm', n: 'كرة البرق', g: 15, ch: 180 }, { id: 'gun', fx: 'money', n: 'مسدس الفلوس', g: 20, ch: 250 },
-  { id: 'ring', fx: 'ring', n: 'خاتم ألماظ', g: 30, ch: 360 }, { id: 'rocket', fx: 'galaxy', n: 'جوهرة المجرّة', g: 60, ch: 800 },
+  { id: 'cake', fx: 'fireworks', n: 'صندوق الكريستال', c: 200, ch: 20 }, { id: 'crown', fx: 'crown', n: 'تاج ذهبي', g: 5, ch: 60 }, { id: 'car', fx: 'storm', n: 'كرة البرق', g: 15, ch: 180 }, { id: 'gun', fx: 'money', n: 'مسدس الفلوس', g: 20, ch: 250 },
+  { id: 'ring', fx: 'ring', n: 'خاتم ألماس', g: 30, ch: 360 }, { id: 'rocket', fx: 'galaxy', n: 'جوهرة المجرّة', g: 60, ch: 800 },
   // gifts made from the template (giftspecs.js)
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];
@@ -52,8 +52,8 @@ export const GIFT_QTY = [1, 5, 10, 66, 99, 520];
 export function payGift(gf, to, q = 1) {
   q = GIFT_QTY.includes(q | 0) ? q | 0 : 1;
   const fromBag = Math.min(q, P.bag[gf.id] || 0), rest = q - fromBag;
-  if (gf.c && P.coins < gf.c * rest) return 'العملات مش كفاية';
-  if (gf.g && P.gems < gf.g * rest) return 'الجواهر مش كفاية';
+  if (gf.c && P.coins < gf.c * rest) return 'العملات غير كافية';
+  if (gf.g && P.gems < gf.g * rest) return 'الجواهر غير كافية';
   if (fromBag) { P.bag[gf.id] -= fromBag; if (P.bag[gf.id] <= 0) delete P.bag[gf.id]; }
   P.coins -= (gf.c || 0) * rest; P.gems -= (gf.g || 0) * rest;
   P.given += gf.ch * q; P.sentN = (P.sentN || 0) + q;
@@ -67,8 +67,8 @@ export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0))
 // buying gifts into the bag from the store (n of one gift)
 export function buyGift(gf, n = 1) {
   const c = (gf.c || 0) * n, g = (gf.g || 0) * n;
-  if (c && P.coins < c) return 'العملات مش كفاية';
-  if (g && P.gems < g) return 'الجواهر مش كفاية';
+  if (c && P.coins < c) return 'العملات غير كافية';
+  if (g && P.gems < g) return 'الجواهر غير كافية';
   P.coins -= c; P.gems -= g; P.bag[gf.id] = (P.bag[gf.id] || 0) + n; logBuy('gift', { id: gf.id, name: gf.n + (n > 1 ? ' ×' + n : '') }, c, g); save(); return '';
 }
 export const bagCount = (id) => P.bag[id] || 0;
@@ -89,9 +89,9 @@ export function spin(how) {
 }
 // daily missions
 export const MISSIONS = [
-  { id: 'play', n: 3, c: 100, name: 'العب 3 ماتشات' }, { id: 'win', n: 1, c: 80, name: 'اكسب ماتش' },
-  { id: 'ludo', n: 1, c: 60, name: 'العب لودو أو دومينو' }, { id: 'chat', n: 3, c: 40, name: 'ابعت 3 رسايل في الأوضة' },
-  { id: 'gift', n: 1, c: 60, name: 'ابعت هدية' }, { id: 'ad', n: 2, c: 50, name: 'اتفرج على إعلانين' },
+  { id: 'play', n: 3, c: 100, name: 'العب 3 مباريات' }, { id: 'win', n: 1, c: 80, name: 'افز بمباراة' },
+  { id: 'ludo', n: 1, c: 60, name: 'العب لودو أو دومينو' }, { id: 'chat', n: 3, c: 40, name: 'أرسل 3 رسائل في الغرفة' },
+  { id: 'gift', n: 1, c: 60, name: 'أرسل هدية' }, { id: 'ad', n: 2, c: 50, name: 'شاهد إعلانين' },
 ];
 export const MISSION_BONUS = 10; // gems when all are done
 export function missions() { if (P.mis.d !== today()) P.mis = { d: today(), c: {}, got: [], bonus: 0 }; return P.mis; }
@@ -112,7 +112,7 @@ export function metPlayer(p) {
 // avatar decorations (drawn around the profile picture) and profile effects (animated card backgrounds)
 export const DECOS = [
   { id: '', name: 'بدون', p: 0 },
-  { id: 'halo', name: 'هالة دهب', c: 1200, pop: 1 }, { id: 'cat', name: 'مدار وردي', c: 1500, pop: 1 }, { id: 'crown', name: 'تاج من نور', g: 40, pop: 1 },
+  { id: 'halo', name: 'هالة ذهبية', c: 1200, pop: 1 }, { id: 'cat', name: 'مدار وردي', c: 1500, pop: 1 }, { id: 'crown', name: 'تاج من نور', g: 40, pop: 1 },
   { id: 'hearts', name: 'نبض ياقوتي', g: 35, n: 1 }, { id: 'stars', name: 'مدار النجوم', g: 45, n: 1 }, { id: 'sakura', name: 'بتلات نور', c: 1800, pop: 1 },
   { id: 'flame', name: 'هالة لهب', g: 50, pop: 1 }, { id: 'snow', name: 'صقيع', c: 1600 }, { id: 'butterfly', name: 'أجنحة نور', g: 55, n: 1 },
   { id: 'headset', name: 'موجة صوت', c: 2000, pop: 1 }, { id: 'moon', name: 'كسوف', g: 40, n: 1 }, { id: 'bolt', name: 'برق', g: 60, n: 1 },
@@ -120,10 +120,10 @@ export const DECOS = [
 ];
 export const EFFECTS = [
   { id: '', name: 'بدون', p: 0 },
-  { id: 'aurora', name: 'شفق', g: 50, n: 1 }, { id: 'night', name: 'سما بالليل', g: 45, pop: 1 }, { id: 'petals', name: 'بتلات طايرة', g: 55, n: 1 },
-  { id: 'bubbles', name: 'فقاعات', c: 2500 }, { id: 'gold', name: 'مطر دهب', g: 70, pop: 1 }, { id: 'love', name: 'قلوب', c: 3000, pop: 1 },
-  { id: 'waves', name: 'موج', c: 2200 }, { id: 'neon', name: 'نيون', g: 60, n: 1 }, { id: 'ember', name: 'جمر', g: 65, pop: 1 }, { id: 'frost', name: 'شتا', c: 2600 },
-  { id: 'vip', name: 'دهب VIP', vip: true },
+  { id: 'aurora', name: 'شفق', g: 50, n: 1 }, { id: 'night', name: 'سماء الليل', g: 45, pop: 1 }, { id: 'petals', name: 'بتلات متطايرة', g: 55, n: 1 },
+  { id: 'bubbles', name: 'فقاعات', c: 2500 }, { id: 'gold', name: 'مطر ذهبي', g: 70, pop: 1 }, { id: 'love', name: 'قلوب', c: 3000, pop: 1 },
+  { id: 'waves', name: 'موج', c: 2200 }, { id: 'neon', name: 'نيون', g: 60, n: 1 }, { id: 'ember', name: 'جمر', g: 65, pop: 1 }, { id: 'frost', name: 'شتاء', c: 2600 },
+  { id: 'vip', name: 'ذهب VIP', vip: true },
 ];
 // a bundle = one decoration + one effect, cheaper than buying both
 export const BUNDLES = [
@@ -131,13 +131,13 @@ export const BUNDLES = [
   { id: 'b_night', name: 'حزمة الليل', deco: 'moon', fx: 'night', g: 70, off: 15 },
   { id: 'b_spring', name: 'حزمة الربيع', deco: 'butterfly', fx: 'petals', g: 90, off: 18 },
   { id: 'b_fire', name: 'حزمة النار', deco: 'flame', fx: 'ember', g: 95, off: 17 },
-  { id: 'b_space', name: 'حزمة الفضا', deco: 'stars', fx: 'aurora', g: 80, off: 15 },
+  { id: 'b_space', name: 'حزمة الفضاء', deco: 'stars', fx: 'aurora', g: 80, off: 15 },
 ];
 const itemCost = (it) => it.g || Math.ceil((it.c || 0) / 50);
 export function bundleFull(b) { return itemCost(DECOS.find((x) => x.id === b.deco)) + itemCost(EFFECTS.find((x) => x.id === b.fx)); }
 export function buyBundle(b) {
   if (owned('deco', b.deco) && owned('fx', b.fx)) return 'عندك';
-  if (P.gems < b.g) return 'الجواهر مش كفاية';
+  if (P.gems < b.g) return 'الجواهر غير كافية';
   P.gems -= b.g; for (const [k, id] of [['deco', b.deco], ['fx', b.fx]]) if (!owned(k, id)) P.owned[k].push(id);
   save(); return '';
 }
@@ -217,14 +217,14 @@ export const expiresIn = (kind, id) => { const x = P.exp[kind + '|' + id]; retur
 function logBuy(kind, item, c, g) { P.hist.unshift({ k: kind, id: item.id, name: item.name || item.id, c: c || 0, g: g || 0, t: Date.now() }); P.hist = P.hist.slice(0, 60); }
 export function buy(kind, item) {
   if (owned(kind, item.id)) return 'عندك';
-  if (item.vip) return isVip() ? ((P.owned[kind] = P.owned[kind] || ['']).push(item.id), save(), '') : 'للـ VIP بس';
-  if (item.c && P.coins < item.c) return 'العملات مش كفاية';
-  if (item.g && P.gems < item.g) return 'الجواهر مش كفاية';
-  if (item.ev) return 'من الأحداث بس';
+  if (item.vip) return isVip() ? ((P.owned[kind] = P.owned[kind] || ['']).push(item.id), save(), '') : 'لأعضاء VIP فقط';
+  if (item.c && P.coins < item.c) return 'العملات غير كافية';
+  if (item.g && P.gems < item.g) return 'الجواهر غير كافية';
+  if (item.ev) return 'من الأحداث فقط';
   if (!P.owned[kind]) P.owned[kind] = [''];
   P.coins -= item.c || 0; P.gems -= item.g || 0; P.owned[kind].push(item.id); logBuy(kind, item, item.c, item.g); save(); return '';
 }
-export function coinPack(pk) { if (P.gems < pk.g) return 'الجواهر مش كفاية'; P.gems -= pk.g; P.coins += pk.c; save(); return ''; }
+export function coinPack(pk) { if (P.gems < pk.g) return 'الجواهر غير كافية'; P.gems -= pk.g; P.coins += pk.c; save(); return ''; }
 export function vipTrial() { if (P.vipTrial) return false; P.vipTrial = true; P.vip = Math.max(Date.now(), P.vip) + 864e5; save(); return true; }
 
 // ------------------------------------------------ more cosmetics (v1.6)
@@ -234,23 +234,23 @@ export const BGS = [
   { id: 'sunset', name: 'غروب سينمائي', c: 2500, pop: 1 }, { id: 'peaks', name: 'شفق الشمال', c: 2500 }, { id: 'camp', name: 'جمر الليل', c: 3000, n: 1 },
   { id: 'falls', name: 'أعماق المحيط', c: 3000, pop: 1 }, { id: 'galaxy', name: 'سديم المجرة', g: 60, n: 1 }, { id: 'sakura', name: 'أضواء المدينة', g: 50, pop: 1 },
   { id: 'mooncat', name: 'مطر الليل', g: 45, n: 1 }, { id: 'lagoon', name: 'كريستال أزرق', c: 2800 },
-  { id: 'neon', name: 'حرير ملكي', g: 90, r: 1, lux: 1 }, { id: 'palace', name: 'تبر الدهب', g: 120, r: 1, lux: 1, pop: 1 }, { id: 'desert', name: 'أشعة العرش', g: 100, r: 1, lux: 1 },
+  { id: 'neon', name: 'حرير ملكي', g: 90, r: 1, lux: 1 }, { id: 'palace', name: 'تبر الذهب', g: 120, r: 1, lux: 1, pop: 1 }, { id: 'desert', name: 'أشعة العرش', g: 100, r: 1, lux: 1 },
   { id: 'royal', name: 'عرش لمّة', vip: true, r: 1, lux: 1 },
 ];
 // Ludo pieces
 export const TOKENS = [
   { id: '', name: 'كلاسيك', p: 0 }, { id: 'star', name: 'نجمة', c: 1200 }, { id: 'heart', name: 'قلب', c: 1200, pop: 1 }, { id: 'crown', name: 'تاج', g: 40, lux: 1 },
-  { id: 'gem', name: 'ماسة', g: 50, n: 1 }, { id: 'flame', name: 'شعلة', g: 45, pop: 1 }, { id: 'ball', name: 'كورة', c: 1500, n: 1 }, { id: 'moon', name: 'هلال', c: 1500 },
+  { id: 'gem', name: 'ماسة', g: 50, n: 1 }, { id: 'flame', name: 'شعلة', g: 45, pop: 1 }, { id: 'ball', name: 'كرة', c: 1500, n: 1 }, { id: 'moon', name: 'هلال', c: 1500 },
 ];
 // profile card covers (the banner at the top of your card)
 export const CARDS = [
   { id: '', name: 'الكلاسيكي', p: 0 }, { id: 'match', name: 'شفق أخضر', c: 2000, n: 1 }, { id: 'blue', name: 'ضوء المحيط', c: 1800 },
   { id: 'luck', name: 'سديم', g: 30, pop: 1 }, { id: 'lemon', name: 'بوكيه', c: 1600 }, { id: 'waves', name: 'كريستال', g: 40 },
-  { id: 'dragon', name: 'حرير', g: 90, lux: 1, n: 1 }, { id: 'dragonx', name: 'أشعة ملكية (فاخر)', g: 160, lux: 1 }, { id: 'vip', name: 'دهب VIP', vip: true, lux: 1 },
+  { id: 'dragon', name: 'حرير', g: 90, lux: 1, n: 1 }, { id: 'dragonx', name: 'أشعة ملكية (فاخر)', g: 160, lux: 1 }, { id: 'vip', name: 'ذهب VIP', vip: true, lux: 1 },
 ];
 // wall hangings: hang at the top of your room
 export const HANGS = [
-  { id: '', name: 'بدون', p: 0 }, { id: 'lanterns', name: 'ستارة نور دهبي', c: 1800, pop: 1 }, { id: 'lights', name: 'أضواء بوكيه', c: 1500, n: 1 },
+  { id: '', name: 'بدون', p: 0 }, { id: 'lanterns', name: 'ستارة نور ذهبي', c: 1800, pop: 1 }, { id: 'lights', name: 'أضواء بوكيه', c: 1500, n: 1 },
   { id: 'moon', name: 'شهب', g: 35, pop: 1 }, { id: 'balloons', name: 'كرات نور', c: 1400 }, { id: 'flowers', name: 'خط نيون', g: 40, n: 1 },
   { id: 'flags', name: 'ليزر', c: 1200 }, { id: 'crystal', name: 'ثريا كريستال', g: 70, lux: 1 },
 ];
@@ -260,15 +260,15 @@ export const STICKERS = [
   { id: 'cats', name: 'قطط', c: 900, pop: 1, e: ['😺', '😹', '😻', '🙀', '😿', '😼'] },
   { id: 'party', name: 'حفلة', c: 1100, n: 1, e: ['🥳', '🎉', '🎊', '🪩', '🎂', '🍾'] },
   { id: 'love', name: 'حب', g: 25, pop: 1, e: ['💘', '😍', '🥰', '💋', '💞', '🌹'] },
-  { id: 'food', name: 'أكل', c: 800, e: ['🍕', '🍔', '🍟', '🌯', '🍩', '🧋'] },
+  { id: 'food', name: 'طعام', c: 800, e: ['🍕', '🍔', '🍟', '🌯', '🍩', '🧋'] },
   { id: 'wild', name: 'حيوانات', g: 30, n: 1, e: ['🦁', '🐸', '🐵', '🐼', '🦊', '🐧'] },
   { id: 'royal', name: 'ملكية', g: 60, lux: 1, e: ['👑', '💎', '🏆', '🦅', '⚜️', '🗡️'] },
 ];
 // royal vehicles: you arrive in it when you enter a room
 export const RIDES = [
   { id: '', name: 'بدون', p: 0 }, { id: 'sport', name: 'وميض أحمر', g: 80, fx: 'streak', pop: 1, lux: 1 }, { id: 'moto', name: 'نيون سريع', c: 3500, fx: 'neon' },
-  { id: 'heli', name: 'شعاع من السما', g: 110, fx: 'beam', lux: 1 }, { id: 'ufo', name: 'بوابة ضوء', g: 130, fx: 'beam2', n: 1, lux: 1 }, { id: 'rocket', name: 'دفع ناري', g: 150, fx: 'thrust', lux: 1 },
-  { id: 'horse', name: 'غبار دهب', g: 90, fx: 'dust', pop: 1, lux: 1 }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 },
+  { id: 'heli', name: 'شعاع من السماء', g: 110, fx: 'beam', lux: 1 }, { id: 'ufo', name: 'بوابة ضوء', g: 130, fx: 'beam2', n: 1, lux: 1 }, { id: 'rocket', name: 'دفع ناري', g: 150, fx: 'thrust', lux: 1 },
+  { id: 'horse', name: 'غبار ذهبي', g: 90, fx: 'dust', pop: 1, lux: 1 }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 },
 ];
 export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
 // stickers I can send = every pack I own
@@ -292,7 +292,7 @@ export function takeMsgGift(id) {
   const m = P.inbox.find((x) => x.id === id); if (!m || !m.gift || m.got) return null;
   m.got = 1; P.coins += m.gift.c || 0; P.gems += m.gift.g || 0; save(); return m.gift;
 }
-if (!P.inbox.length && P.name) addMsg('sys', 'أهلا بيك في لمّة 👋', 'خد هدية الترحيب، وجرّب المجلس والألعاب مع صحابك.', { c: 100 });
+if (!P.inbox.length && P.name) addMsg('sys', 'أهلاً بك في لمّة 👋', 'استلم هدية الترحيب، وجرّب المجلس والألعاب مع أصدقائك.', { c: 100 });
 
 // ------------------------------------------------ check-in calendar: 4 weeks of 7 days, chests by total days, a monthly frame
 export const CI_DAYS = [{ c: 150 }, { g: 2 }, { c: 200 }, { c: 250 }, { g: 5 }, { c: 300 }, { c: 500, g: 10 }];
@@ -322,7 +322,7 @@ export function ciChest(i) {
   if (i === CI_CHESTS.length - 1) giveLimited('frame', 'chest', 30);
   save(); return ch;
 }
-export function ciFrame() { const st = ciState(); if (st.fr || st.n < 1) return false; P.ci.fr = 1; giveLimited('frame', 'month', 30); addMsg('sys', 'إطار الشهر وصلك 🎁', 'إطار محدود لمدة 30 يوم.. البسه من المتجر أو من هنا.'); save(); return true; }
+export function ciFrame() { const st = ciState(); if (st.fr || st.n < 1) return false; P.ci.fr = 1; giveLimited('frame', 'month', 30); addMsg('sys', 'وصلك إطار الشهر 🎁', 'إطار محدود لمدة 30 يوماً.. استخدمه من المتجر أو من هنا.'); save(); return true; }
 export const ciReady = () => { const st = ciState(); return (st.claimed ? 0 : 1) + CI_CHESTS.filter((c, i) => st.n >= c.at && !P.ci.ch.includes(i)).length + (!st.fr && st.n >= 1 ? 1 : 0); };
 
 // ------------------------------------------------ unique (pretty) IDs bought with gems
@@ -352,7 +352,7 @@ export function idList(seed) {
   return [...out].filter((v) => v !== P.uid && v !== P.vid);
 }
 export function buyId(v) {
-  const g = idPrice(v); if (P.gems < g) return 'الجواهر مش كفاية';
+  const g = idPrice(v); if (P.gems < g) return 'الجواهر غير كافية';
   P.gems -= g; P.vid = String(v); logBuy('id', { id: v, name: 'ID ' + v }, 0, g); save(); return '';
 }
 export const myId = () => P.vid || P.uid;
@@ -362,11 +362,11 @@ export const myId = () => P.vid || P.uid;
 let buying = false;
 export const newReq = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 export async function purchase(req, fn) {
-  if (buying) return 'استنى.. فيه عملية شراء شغالة';
-  if (P.reqs.includes(req)) return 'العملية دي اتعملت قبل كده';
+  if (buying) return 'انتظر.. توجد عملية شراء جارية';
+  if (P.reqs.includes(req)) return 'تمت هذه العملية من قبل';
   buying = true;
   try { await new Promise((r) => setTimeout(r, 350)); const err = fn(); if (!err) { P.reqs.unshift(req); P.reqs = P.reqs.slice(0, 30); save(); } return err; }
-  catch (e) { return 'الشراء ما تمّش.. جرّب تاني'; }
+  catch (e) { return 'لم يتم الشراء.. حاول مرة أخرى'; }
   finally { buying = false; }
 }
 
@@ -375,18 +375,18 @@ const allW = () => Object.values(P.stats).reduce((a, s) => a + (s.w || 0), 0);
 const allN = () => Object.values(P.stats).reduce((a, s) => a + (s.w || 0) + (s.l || 0) + (s.d || 0), 0);
 const gotN = () => Object.values(P.gifts).reduce((a, b) => a + b, 0);
 export const ACHS = [
-  { id: 'w1', i: '🥇', name: 'أول فوز', d: 'اكسب أول ماتش', v: () => allW(), n: 1, g: 2 },
-  { id: 'w10', i: '🏅', name: 'كسيب', d: 'اكسب 10 ماتشات', v: () => allW(), n: 10, g: 5 },
-  { id: 'w50', i: '🏆', name: 'بطل لمّة', d: 'اكسب 50 ماتش', v: () => allW(), n: 50, g: 20 },
-  { id: 'p25', i: '🎮', name: 'لعّيب', d: 'العب 25 ماتش', v: () => allN(), n: 25, g: 5 },
-  { id: 'all', i: '🧩', name: 'جرّب كله', d: 'العب كل الألعاب مرة على الأقل', v: () => Object.keys(P.stats).length, n: 9, g: 10 },
-  { id: 'lv5', i: '⭐', name: 'مستوى 5', d: 'وصل لمستوى 5', v: () => level(), n: 5, g: 5 },
-  { id: 'lv10', i: '🌟', name: 'مستوى 10', d: 'وصل لمستوى 10', v: () => level(), n: 10, g: 15 },
-  { id: 'gs1', i: '🎁', name: 'كريم', d: 'ابعت أول هدية', v: () => P.sentN || 0, n: 1, g: 2 },
-  { id: 'gs20', i: '💝', name: 'إيده مفتوحة', d: 'ابعت 20 هدية', v: () => P.sentN || 0, n: 20, g: 10 },
-  { id: 'gr10', i: '💖', name: 'محبوب', d: 'توصلك 10 هدايا', v: () => gotN(), n: 10, g: 8 },
-  { id: 'fr5', i: '🤝', name: 'اجتماعي', d: 'يبقى عندك 5 صحاب', v: () => P.friends.length, n: 5, g: 5 },
-  { id: 'buy1', i: '🛍️', name: 'أول شروة', d: 'اشتري أي حاجة من المتجر', v: () => P.hist.length, n: 1, g: 2 },
+  { id: 'w1', i: '🥇', name: 'أول فوز', d: 'افز بأول مباراة', v: () => allW(), n: 1, g: 2 },
+  { id: 'w10', i: '🏅', name: 'فائز', d: 'افز بـ 10 مباريات', v: () => allW(), n: 10, g: 5 },
+  { id: 'w50', i: '🏆', name: 'بطل لمّة', d: 'افز بـ 50 مباراة', v: () => allW(), n: 50, g: 20 },
+  { id: 'p25', i: '🎮', name: 'لاعب متمرس', d: 'العب 25 مباراة', v: () => allN(), n: 25, g: 5 },
+  { id: 'all', i: '🧩', name: 'جرّب الكل', d: 'العب كل الألعاب مرة على الأقل', v: () => Object.keys(P.stats).length, n: 9, g: 10 },
+  { id: 'lv5', i: '⭐', name: 'مستوى 5', d: 'صل إلى المستوى 5', v: () => level(), n: 5, g: 5 },
+  { id: 'lv10', i: '🌟', name: 'مستوى 10', d: 'صل إلى المستوى 10', v: () => level(), n: 10, g: 15 },
+  { id: 'gs1', i: '🎁', name: 'كريم', d: 'أرسل أول هدية', v: () => P.sentN || 0, n: 1, g: 2 },
+  { id: 'gs20', i: '💝', name: 'سخي', d: 'أرسل 20 هدية', v: () => P.sentN || 0, n: 20, g: 10 },
+  { id: 'gr10', i: '💖', name: 'محبوب', d: 'تصلك 10 هدايا', v: () => gotN(), n: 10, g: 8 },
+  { id: 'fr5', i: '🤝', name: 'اجتماعي', d: 'يكون لديك 5 أصدقاء', v: () => P.friends.length, n: 5, g: 5 },
+  { id: 'buy1', i: '🛍️', name: 'أول شراء', d: 'اشترِ أي شيء من المتجر', v: () => P.hist.length, n: 1, g: 2 },
 ];
 export const achState = (a) => { const v = Math.min(a.n, a.v()); return { v, done: v >= a.n, got: P.ach.includes(a.id) }; };
 export const achReady = () => ACHS.filter((a) => { const s = achState(a); return s.done && !s.got; }).length;

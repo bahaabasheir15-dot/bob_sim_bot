@@ -1,4 +1,4 @@
-// "نتفرج سوا": the shared screen of a majlis. One person (the controller) plays a YouTube video in the official
+// "مشاهدة جماعية": the shared screen of a majlis. One person (the controller) plays a YouTube video in the official
 // embedded player; everyone else's player follows his position and play/pause. The player lives in a fixed box on
 // <body> laid over an empty slot in the room, so re-drawing the room never reloads the video.
 // Blocked: videos YouTube won't embed (age-restricted / 18+ ones are never embeddable) and titles with adult words.
@@ -48,10 +48,10 @@ function build(s, ctl) {
   yt.ct = 0; yt.ps = -1; yt.title = ''; yt.ready = false; if (cur) cur.built = Date.now();
   const st = Math.max(0, Math.floor(target(s)));
   const src = `https://www.youtube-nocookie.com/embed/${s.vid}?enablejsapi=1&playsinline=1&autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&controls=${ctl ? 1 : 0}&disablekb=${ctl ? 0 : 1}&start=${st}&origin=${encodeURIComponent(location.origin)}`;
-  box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : `<i class="scr-lock"></i><button class="scr-tap" data-scrtap hidden>▶ ${t('دوس عشان تشغّل')}</button>`}</div>
-    <button class="scr-x" data-scrfull aria-label="${t('اقفل الشاشة الكاملة')}">✕</button>
-    <div class="scr-bar"><span class="scr-live">${ctl ? t('انت اللي مشغّل') : t('مباشر')}</span><b data-scrt>${esc(s.title || '…')}</b>
-      <button data-scrmute aria-label="${t('الصوت')}">🔊</button>${ctl ? '' : `<button data-scrsync aria-label="${t('ارجع للبث')}">⟳</button>`}<button data-scrfull aria-label="${t('شاشة كاملة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('وقّف الشاشة')}">■</button>` : ''}</div>`;
+  box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : `<i class="scr-lock"></i><button class="scr-tap" data-scrtap hidden>▶ ${t('اضغط للتشغيل')}</button>`}</div>
+    <button class="scr-x" data-scrfull aria-label="${t('أغلق ملء الشاشة')}">✕</button>
+    <div class="scr-bar"><span class="scr-live">${ctl ? t('أنت من يشغّل') : t('مباشر')}</span><b data-scrt>${esc(s.title || '…')}</b>
+      <button data-scrmute aria-label="${t('الصوت')}">🔊</button>${ctl ? '' : `<button data-scrsync aria-label="${t('عُد إلى البث')}">⟳</button>`}<button data-scrfull aria-label="${t('ملء الشاشة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('أوقف الشاشة')}">■</button>` : ''}</div>`;
   const f = box.querySelector('iframe');
   const hello = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) { /* not yet */ } };
   f.addEventListener('load', () => { hello(); let n = 0; const k = setInterval(() => { if (yt.ready || ++n > 20 || !box) clearInterval(k); else hello(); }, 400); });

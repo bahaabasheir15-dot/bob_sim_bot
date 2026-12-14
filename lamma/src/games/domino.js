@@ -53,7 +53,7 @@ function autoMove(s, api, p) {
 const tile = (d, cls = '', attr = '') => `<button class="dom ${d[0] === d[1] ? 'dbl ' : ''}${cls}" ${attr}><span>${d[0] ? pips(d[0]) : ''}</span><span>${d[1] ? pips(d[1]) : ''}</span></button>`;
 export default {
   id: 'domino', name: 'دومينو', icon: '🁫', color: '#e8e8f0', botName: 'المعلم', board: true,
-  desc: 'دومينو بالسحب: 7 حجارة، ركّب على الطرفين أو اسحب. أول واحد يوصل 61 يكسب.',
+  desc: 'دومينو بالسحب: 7 قطع، ضعها على الطرفين أو اسحب. أول من يصل إلى 61 يفوز.',
   init: (api) => { const s = { lang: api.lang, r: 0, sc: [0, 0], ph: 1, turn: 0, target: TARGET }; deal(s, api); return s; },
   tick(s, api) {
     const now = api.now();
@@ -95,7 +95,7 @@ export default {
     const key = JSON.stringify([s.chain, my, s.n, s.nb, s.turn, s.st, s.r]);
     if (el._k !== key) {
       el._k = key; el.querySelector('[data-side]').classList.add('hidden');
-      el.querySelector('[data-ch]').innerHTML = s.chain.map((d) => tile(d, 'on')).join('') || `<p class="dempty">${t('أول حجر يتحط هنا')}</p>`;
+      el.querySelector('[data-ch]').innerHTML = s.chain.map((d) => tile(d, 'on')).join('') || `<p class="dempty">${t('توضع أول قطعة هنا')}</p>`;
       const can = mine ? playable(s, me) : [];
       el.querySelector('[data-hand]').innerHTML = (my || []).map((d, i) => tile(d, can.includes(i) ? 'can' : mine ? 'no' : '', `data-i="${i}"`)).join('');
       el.querySelector('[data-opp]').innerHTML = `<small>${ctx.them()}</small>` + Array.from({ length: s.n[o] }, () => '<i></i>').join('');
@@ -105,12 +105,12 @@ export default {
     el.querySelector('[data-tn]').textContent = s.r ? s.r : '';
     setRing(el, s, s.st === 'play' ? TURN : 0);
     const dr = el.querySelector('[data-draw]'), noMove = mine && !playable(s, me).length;
-    dr.classList.toggle('hidden', !noMove); dr.textContent = s.nb ? t('اسحب حجر ({n})', { n: s.nb }) : t('عدّي');
+    dr.classList.toggle('hidden', !noMove); dr.textContent = s.nb ? t('اسحب قطعة ({n})', { n: s.nb }) : t('مرّر');
     const sb = el.querySelector('[data-side]');
     sb.querySelector('[data-s="L"]').textContent = t('على الطرف {n}', { n: s.L }); sb.querySelector('[data-s="R"]').textContent = t('على الطرف {n}', { n: s.R });
     const sub = el.querySelector('[data-sub]');
-    if (s.st === 'play') sub.textContent = mine ? (noMove ? (s.nb ? t('مفيش حجر ينفع.. اسحب') : t('مفيش حجر ينفع.. عدّي')) : t('دورك! دوس على حجر')) : t('دور {p}…', { p: ctx.them() });
-    if (s.st === 'pause' && s.res) sub.textContent = s.res.w === -1 ? t('اتقفلت تعادل') : (s.res.w === me ? t('كسبت الجولة') : t('{p} كسب الجولة', { p: ctx.them() })) + ' +' + s.res.pts + ' · ' + t('لحد {n}', { n: TARGET });
-    if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'play') ctx.sound('letter'); if (ev.k === 'round') ctx.sound(ev.w === me ? 'good' : 'bad'); if (ev.k === 'pass' && ev.p !== me) ctx.toast(t('{p} عدّى', { p: ctx.them() })); }
+    if (s.st === 'play') sub.textContent = mine ? (noMove ? (s.nb ? t('لا توجد قطعة مناسبة.. اسحب') : t('لا توجد قطعة مناسبة.. مرّر')) : t('دورك! اضغط على قطعة')) : t('دور {p}…', { p: ctx.them() });
+    if (s.st === 'pause' && s.res) sub.textContent = s.res.w === -1 ? t('أُغلقت بالتعادل') : (s.res.w === me ? t('فزت بالجولة') : t('فاز {p} بالجولة', { p: ctx.them() })) + ' +' + s.res.pts + ' · ' + t('حتى {n}', { n: TARGET });
+    if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'play') ctx.sound('letter'); if (ev.k === 'round') ctx.sound(ev.w === me ? 'good' : 'bad'); if (ev.k === 'pass' && ev.p !== me) ctx.toast(t('مرّر {p}', { p: ctx.them() })); }
   },
 };

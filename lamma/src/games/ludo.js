@@ -80,8 +80,8 @@ function think(s, c) {
 }
 function make(id, four) {
   return {
-    id, name: four ? 'لودو 4 لاعيبة' : 'لودو', icon: '🎲', color: four ? '#ff8a3d' : '#ff5a6e', botName: 'الزهر', board: true,
-    desc: four ? 'انت وصاحبك + 2 كمبيوتر على نفس اللوحة. أول واحد يدخّل الـ4 حجارة يكسب.' : 'لودو 1 ضد 1. ستة تطلّعك، وتاكل حجارة صاحبك وترجّعها البيت.',
+    id, name: four ? 'لودو 4 لاعبين' : 'لودو', icon: '🎲', color: four ? '#ff8a3d' : '#ff5a6e', botName: 'النرد', board: true,
+    desc: four ? 'أنت وصديقك + 2 حاسوب على نفس اللوحة. أول من يُدخل قطعه الأربع يفوز.' : 'لودو 1 ضد 1. الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت.',
     init(api) {
       const cols = four ? [0, 1, 2, 3] : [0, 2], own = four ? { 0: 0, 1: 'b', 2: 1, 3: 'b' } : { 0: 0, 2: 1 };
       const tok = {}; cols.forEach((c) => { tok[c] = [-1, -1, -1, -1]; });
@@ -132,8 +132,8 @@ function make(id, four) {
       dw.style.left = ((bb[0] + 1.5) / 15) * 100 + '%'; dw.style.top = ((bb[1] + 1.5) / 15) * 100 + '%'; dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
       dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
       if (dv.dataset.d !== String(s.d) + s.rolls) { dv.dataset.d = String(s.d) + s.rolls; dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); }
-      const who = s.own[s.turn], name = who === me ? t('انت') : who === 'b' ? t('الكمبيوتر') : ctx.them();
-      el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : `<i class="ldot" style="background:${COLORS[s.turn]}"></i>` + (s.st === 'roll' ? (mine ? (s.tries ? t('حاول تاني ({n}/3)', { n: s.tries + 1 }) : t('دورك! ارمي الزهر')) : t('دور {p}…', { p: name })) : s.st === 'move' ? (mine ? t('اختار حجر تحرّكه') : t('{p} بيحرّك…', { p: name })) : t('مفيش حركة'));
+      const who = s.own[s.turn], name = who === me ? t('أنت') : who === 'b' ? t('الحاسوب') : ctx.them();
+      el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : `<i class="ldot" style="background:${COLORS[s.turn]}"></i>` + (s.st === 'roll' ? (mine ? (s.tries ? t('حاول مرة أخرى ({n}/3)', { n: s.tries + 1 }) : t('دورك! ارمِ النرد')) : t('دور {p}…', { p: name })) : s.st === 'move' ? (mine ? t('اختر قطعة لتحرّكها') : t('{p} يحرّك…', { p: name })) : t('لا توجد حركة'));
       if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'roll') ctx.sound('tap'); if (ev.k === 'cap') ctx.sound(s.own[ev.c] === me ? 'good' : 'bad'); if (ev.k === 'home') ctx.sound('good'); }
       setRing(el, s, s.st === 'roll' || s.st === 'move' ? STEP : 0);
     },

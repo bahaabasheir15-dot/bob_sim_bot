@@ -57,7 +57,7 @@ export const buzzCore = {
   },
   // ctx: me (index, -1 = watching), name(i), act(a), sound, pop, newEv
   view(el, s, ctx) {
-    const me = ctx.me, n = s.sc.length, nm = (i) => (ctx.name ? ctx.name(i) : i === me ? t('انت') : ctx.them());
+    const me = ctx.me, n = s.sc.length, nm = (i) => (ctx.name ? ctx.name(i) : i === me ? t('أنت') : ctx.them());
     if (!el.firstChild) {
       el.innerHTML = `<div class="g-bz" dir="${pack(s.lang).dir}"><div class="bz-sc" data-bsc></div><div class="qz-top">${ring(54, '<b data-n></b>')}<div class="qz-q" data-q>${t('استعد…')}</div></div>
         <div class="qz-opts bz-opts" data-o>${[0, 1, 2, 3].map((i) => `<button data-i="${i}"><i>${(s.lang === 'ar' ? 'أبجد' : 'ABCD')[i]}</i><span></span><em></em></button>`).join('')}</div>
@@ -67,7 +67,7 @@ export const buzzCore = {
     }
     // scores
     const sc = el.querySelector('[data-bsc]'), sh = JSON.stringify([s.sc, s.buzz, s.out, s.st, me, [...Array(n)].map((_, i) => nm(i))]);
-    if (sc._h !== sh) { sc._h = sh; sc.innerHTML = s.sc.map((v, i) => `<span class="${i === s.buzz && s.st === 'ans' ? 'go' : ''} ${s.out && s.out.includes(i) && s.st !== 'show' ? 'out' : ''} ${i === me ? 'me' : ''}"><b>${esc(nm(i))}</b><em>${v}</em></span>`).join('') + `<small>${t('أول واحد يوصل {n} يكسب', { n: s.win || BZ_WIN })}</small>`; }
+    if (sc._h !== sh) { sc._h = sh; sc.innerHTML = s.sc.map((v, i) => `<span class="${i === s.buzz && s.st === 'ans' ? 'go' : ''} ${s.out && s.out.includes(i) && s.st !== 'show' ? 'out' : ''} ${i === me ? 'me' : ''}"><b>${esc(nm(i))}</b><em>${v}</em></span>`).join('') + `<small>${t('أول من يصل إلى {n} يفوز', { n: s.win || BZ_WIN })}</small>`; }
     const q = s.q;
     if (q && el.dataset.q !== String(s.i)) { el.dataset.q = s.i; el.querySelector('[data-q]').textContent = q.t; ctx.pop(el.querySelector('[data-q]')); el.querySelectorAll('[data-i]').forEach((b, i) => { b.className = ''; b.querySelector('span').textContent = q.o[i]; b.querySelector('em').textContent = ''; }); el.querySelector('[data-bz]').classList.remove('press'); }
     el.querySelector('[data-n]').textContent = s.i || '';
@@ -84,11 +84,11 @@ export const buzzCore = {
     const st = me < 0 ? 'watch' : s.st === 'ans' ? (mine ? 'go' : 'lock') : s.st === 'q' ? (out ? 'lock' : 'ready') : 'wait';
     bz.className = 'bz-btn ' + st + (bz.classList.contains('press') && st === 'ready' ? ' press' : '');
     bz.disabled = st !== 'ready'; bz.style.display = s.st === 'over' ? 'none' : '';
-    el.querySelector('[data-bzt]').textContent = st === 'go' ? t('انت اللي بتجاوب!') : st === 'ready' ? t('دوس!') : st === 'watch' ? t('بتتفرج') : st === 'lock' ? (out ? t('غلطت.. استنى السؤال الجاي') : t('{p} داس الأول', { p: nm(s.buzz) })) : '…';
+    el.querySelector('[data-bzt]').textContent = st === 'go' ? t('أنت من يجيب!') : st === 'ready' ? t('اضغط!') : st === 'watch' ? t('تشاهد') : st === 'lock' ? (out ? t('أخطأت.. انتظر السؤال التالي') : t('ضغط {p} أولاً', { p: nm(s.buzz) })) : '…';
     const sub = el.querySelector('[data-sub]');
-    if (s.st === 'q') sub.textContent = s.out && s.out.length ? t('السؤال مفتوح تاني.. اللي يدوس الأول يجاوب') : t('اللي عارف الإجابة يدوس على الزرار');
-    else if (s.st === 'ans') sub.textContent = mine ? t('اختار الإجابة بسرعة') : t('{p} بيجاوب…', { p: nm(s.buzz) });
-    else if (s.st === 'show') sub.innerHTML = s.last ? (s.last.ok ? `<b class="good">+1</b> ${esc(nm(s.last.who))}` : `<b class="bad">-1</b> ${esc(nm(s.last.who))}`) : t('محدش جاوب');
+    if (s.st === 'q') sub.textContent = s.out && s.out.length ? t('السؤال مفتوح مجدداً.. من يضغط أولاً يجيب') : t('من يعرف الإجابة يضغط الزر');
+    else if (s.st === 'ans') sub.textContent = mine ? t('اختر الإجابة بسرعة') : t('{p} يجيب…', { p: nm(s.buzz) });
+    else if (s.st === 'show') sub.innerHTML = s.last ? (s.last.ok ? `<b class="good">+1</b> ${esc(nm(s.last.who))}` : `<b class="bad">-1</b> ${esc(nm(s.last.who))}`) : t('لم يُجب أحد');
     else if (s.st === 'pause') sub.textContent = t('استعد…');
     if (ctx.newEv(s)) {
       const e = s.ev;
@@ -101,7 +101,7 @@ export const buzzCore = {
 // the 2-player room version (practice bot plays seat 1)
 export default {
   id: 'buzz', name: 'البازر', icon: '🔔', color: '#3ddc84', botName: 'السريع',
-  desc: 'اللي عارف الإجابة يدوس الزرار الأول ويجاوب.. صح +1 وغلط -1، وأول واحد يوصل 10 يكسب.',
+  desc: 'من يعرف الإجابة يضغط الزر أولاً ثم يجيب.. الصحيح +1 والخطأ -1، وأول من يصل إلى 10 يفوز.',
   init: (api) => buzzCore.init(api, 2),
   tick: (s, api) => buzzCore.tick(s, api),
   act: (s, who, a, api) => buzzCore.act(s, who, a, api),

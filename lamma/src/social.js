@@ -128,7 +128,7 @@ const thread = (u) => { if (!P.dms || typeof P.dms !== 'object') P.dms = {}; if 
 export const dmThreads = () => Object.keys(P.dms || {}).filter((u) => (P.dms[u] || []).length).map((u) => ({ uid: u, last: P.dms[u][P.dms[u].length - 1] })).sort((a, b) => b.last.t - a.last.t);
 export const dmUnread = (u) => { const r = (P.dmR || {}); const one = (k) => (P.dms[k] || []).filter((m) => !m.me && m.t > (r[k] || 0)).length; if (!P.dms) return 0; return u ? one(u) : Object.keys(P.dms).reduce((a, k) => a + one(k), 0); };
 export function dmRead(u) { if (!P.dmR) P.dmR = {}; const l = (P.dms && P.dms[u]) || []; if (l.length && (P.dmR[u] || 0) < l[l.length - 1].t) { P.dmR[u] = l[l.length - 1].t; save(); fire('change'); } }
-const BOTSAY = ['أهلا 👋', 'تمام الحمد لله', 'يلا بينا نلعب', 'ماشي 😄', 'دلوقتي مشغول شوية.. بعدين', 'تسلم ❤️', 'جاي حالا'];
+const BOTSAY = ['أهلا 👋', 'تمام الحمد لله', 'هيا نلعب', 'حسناً 😄', 'مشغول قليلاً الآن.. لاحقاً', 'تسلم ❤️', 'قادم حالاً'];
 export function dmSend(to, msg) {
   if (!okUid(to)) return '';
   const m = { id: Math.random().toString(36).slice(2, 10), me: 1, t: Date.now(), k: msg.k === 'mj' ? 'mj' : 't', x: String(msg.x || '').slice(0, 300) };

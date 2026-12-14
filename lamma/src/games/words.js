@@ -8,10 +8,10 @@ import { t } from '../i18n.js';
 const ROUND = 20000, PAUSE = 3500, TARGET = 5;
 export function check(word, letter, used, lang) {
   const P = pack(lang), w = P.norm(word);
-  if (w.length < 2) return t('اكتب كلمة حرفين أو أكتر');
-  if (!P.valid(w)) return t(lang === 'ar' ? 'اكتب بالعربي بس' : lang === 'it' ? 'اكتب بالإيطالي بس' : 'اكتب بالإنجليزي بس');
-  if (w[0] !== P.norm(letter)) return t('لازم تبدأ بحرف {L}', { L: letter.toUpperCase() });
-  if (used.includes(w)) return t('الكلمة دي اتقالت قبل كده');
+  if (w.length < 2) return t('اكتب كلمة من حرفين أو أكثر');
+  if (!P.valid(w)) return t(lang === 'ar' ? 'اكتب بالعربية فقط' : lang === 'it' ? 'اكتب بالإيطالية فقط' : 'اكتب بالإنجليزية فقط');
+  if (w[0] !== P.norm(letter)) return t('يجب أن تبدأ بحرف {L}', { L: letter.toUpperCase() });
+  if (used.includes(w)) return t('قيلت هذه الكلمة من قبل');
   return '';
 }
 function newRound(s, api) {
@@ -26,7 +26,7 @@ function award(s, who, w, api) {
 }
 export default {
   id: 'words', name: 'حروف وكلمات', icon: 'ح', color: '#ffc83d', botName: 'أبو الكلمات',
-  desc: 'يظهر حرف.. أسرع واحد يكتب كلمة بيه ياخد الجولة. أول واحد يوصل 5.',
+  desc: 'يظهر حرف.. أسرع من يكتب كلمة به يفوز بالجولة. أول من يصل إلى 5.',
   init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, n: 0, letter: '', used: [], last: null, ch: [2, 2], sc: [0, 0], ph: 1, target: TARGET, dur: ROUND }),
   tick(s, api) {
     const now = api.now();
@@ -63,12 +63,12 @@ export default {
   view(el, s, ctx) {
     const me = ctx.me, o = 1 - me;
     if (!el.firstChild) {
-      el.innerHTML = `<div class="g-words" dir="${pack(s.lang).dir}">${ring(150, '<div class="tile big" data-let>؟</div>')}<div class="g-sub" data-sub></div><div class="g-err" data-err></div><div class="chips" data-chips></div><button class="btn-ghost danger hidden" data-ch></button><form class="g-input" data-f><input maxlength="30" autocomplete="off" enterkeyhint="send" data-in><button class="btn-gold">${t('ابعت')}</button></form></div>`;
+      el.innerHTML = `<div class="g-words" dir="${pack(s.lang).dir}">${ring(150, '<div class="tile big" data-let>؟</div>')}<div class="g-sub" data-sub></div><div class="g-err" data-err></div><div class="chips" data-chips></div><button class="btn-ghost danger hidden" data-ch></button><form class="g-input" data-f><input maxlength="30" autocomplete="off" enterkeyhint="send" data-in><button class="btn-gold">${t('أرسل')}</button></form></div>`;
       const f = el.querySelector('[data-f]'), inp = el.querySelector('[data-in]');
       f.addEventListener('submit', (e) => {
         e.preventDefault(); const st = ctx.state();
-        if (st.st !== 'round') return ctx.err(el, t('استنى الحرف الجاي'));
-        if (el.dataset.sent === String(st.n)) return ctx.err(el, t('بعتّ كلمتك.. بنشوف مين أسرع'));
+        if (st.st !== 'round') return ctx.err(el, t('انتظر الحرف التالي'));
+        if (el.dataset.sent === String(st.n)) return ctx.err(el, t('أرسلت كلمتك.. لنرَ من الأسرع'));
         const bad = check(inp.value, st.letter, st.used, st.lang); if (bad) return ctx.err(el, bad);
         el.dataset.sent = st.n; ctx.act({ k: 'w', w: inp.value, n: st.n }); inp.value = ''; ctx.err(el, '');
       });
@@ -78,17 +78,17 @@ export default {
     if (L.textContent !== shown) { L.textContent = shown; ctx.pop(L); if (s.st === 'round') { ctx.sound('letter'); ctx.err(el, ''); } }
     L.classList.toggle('dim', s.st !== 'round');
     setRing(el, s, s.st === 'round' ? ROUND : 0);
-    el.querySelector('[data-sub]').textContent = s.n ? t('جولة {n} · أول واحد يوصل {k}', { n: s.n, k: TARGET }) : t('استعد…');
+    el.querySelector('[data-sub]').textContent = s.n ? t('جولة {n} · أول من يصل إلى {k}', { n: s.n, k: TARGET }) : t('استعد…');
     const sent = s.st === 'round' && el.dataset.sent === String(s.n), inp = el.querySelector('[data-in]');
     inp.disabled = s.st !== 'round' || sent;
-    inp.placeholder = sent ? t('بعتّ كلمتك.. بنشوف مين أسرع') : s.st === 'round' ? t('اكتب كلمة بحرف {L}…', { L: s.letter.toUpperCase() }) : t('استنى الحرف الجاي…');
+    inp.placeholder = sent ? t('أرسلت كلمتك.. لنرَ من الأسرع') : s.st === 'round' ? t('اكتب كلمة بحرف {L}…', { L: s.letter.toUpperCase() }) : t('انتظر الحرف التالي…');
     const canCh = s.last && s.last.who === o && s.ch[me] > 0 && s.last.n >= s.n - (s.st === 'round' ? 1 : 0);
-    const chb = el.querySelector('[data-ch]'); chb.classList.toggle('hidden', !canCh); chb.textContent = t('اعترض على «{w}»: مش كلمة ({n})', { w: s.last ? s.last.w : '', n: s.ch[me] });
+    const chb = el.querySelector('[data-ch]'); chb.classList.toggle('hidden', !canCh); chb.textContent = t('اعترض على «{w}»: ليست كلمة ({n})', { w: s.last ? s.last.w : '', n: s.ch[me] });
     if (ctx.newEv(s)) {
       const ev = s.ev, chips = el.querySelector('[data-chips]');
-      if (ev.k === 'win') { chips.prepend(h('span', ev.who === me ? 'm' : 't', esc(ev.w))); ctx.sound(ev.who === me ? 'good' : 'bad'); ctx.bubble(ev.who, ev.w); if (ev.who !== me && el.dataset.sent === String(s.n)) ctx.toast(t('{p} سبقك بكلمة', { p: ctx.them() })); }
-      if (ev.k === 'none') chips.prepend(h('span', 's', esc(t('محدش لحق «{L}»', { L: ev.letter.toUpperCase() }))));
-      if (ev.k === 'void') { const sp = [...chips.children].find((x) => x.textContent === ev.w); if (sp) sp.className = 'x'; ctx.toast(ev.who === me ? t('اعترضت على «{w}» — النقطة اتلغت', { w: ev.w }) : t('{p} اعترض على «{w}» — النقطة اتلغت', { p: ctx.them(), w: ev.w })); }
+      if (ev.k === 'win') { chips.prepend(h('span', ev.who === me ? 'm' : 't', esc(ev.w))); ctx.sound(ev.who === me ? 'good' : 'bad'); ctx.bubble(ev.who, ev.w); if (ev.who !== me && el.dataset.sent === String(s.n)) ctx.toast(t('سبقك {p} بكلمة', { p: ctx.them() })); }
+      if (ev.k === 'none') chips.prepend(h('span', 's', esc(t('لم يلحق أحد بـ«{L}»', { L: ev.letter.toUpperCase() }))));
+      if (ev.k === 'void') { const sp = [...chips.children].find((x) => x.textContent === ev.w); if (sp) sp.className = 'x'; ctx.toast(ev.who === me ? t('اعترضت على «{w}» — أُلغيت النقطة', { w: ev.w }) : t('اعترض {p} على «{w}» — أُلغيت النقطة', { p: ctx.them(), w: ev.w })); }
       while (chips.children.length > 12) chips.lastChild.remove();
     }
   },

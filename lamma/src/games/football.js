@@ -29,7 +29,7 @@ export const FORMS = {
   d1212: [[50, 152], [33, 141], [67, 141], [50, 128], [36, 114], [64, 114]],
 };
 const FNAME = { a132: '1-3-2', a123: '1-2-3', a141: '1-4-1', a1212: '1-2-1-2', d132: '1-3-2', d123: '1-2-3', d141: '1-4-1', d1212: '1-2-1-2' };
-export const FIELDS = [['grass', 'ملعب عادي'], ['night', 'ليلة نيون'], ['sand', 'شط'], ['ice', 'تلج'], ['street', 'شارع']];
+export const FIELDS = [['grass', 'ملعب عادي'], ['night', 'ليلة نيون'], ['sand', 'شاطئ'], ['ice', 'ثلج'], ['street', 'شارع']];
 
 // bodies: 0..5 team 0 (bottom), 6..11 team 1 (top), 12 the ball. b = [x, y, vx, vy]
 function kickoff(s) {
@@ -163,7 +163,7 @@ const ownOf = (i) => (i < 6 ? 0 : i < 12 ? 1 : -1);
 
 export default {
   id: 'football', name: 'كرة قدم', icon: '⚽', color: '#2fb35a', botName: 'الكابتن',
-  desc: 'اسحب لاعبك لورا وسيبه يشوط الكورة، ولو الكورة راحت لزميلك تشوط تاني. اختار فريقك وتشكيلتك والملعب.. أول واحد يجيب 3 أجوان يكسب.',
+  desc: 'اسحب لاعبك للخلف واتركه يسدد الكرة، وإذا وصلت الكرة لزميلك تسدد مرة أخرى. اختر فريقك وتشكيلتك والملعب.. أول من يسجل 3 أهداف يفوز.',
   init: (api) => ({ st: 'setup', dl: api.now() + SETUP, sc: [0, 0], pick: [{ team: '', form: '', ready: false }, { team: '', form: '', ready: false }], field: 'grass', p: [], turn: 0, nt: 0, pass: 0, hold: null, shot: null, ev: null, target: TARGET }),
   tick(s, api) {
     const now = api.now();
@@ -232,7 +232,7 @@ function view(el, s, ctx) {
   if (!el.firstChild) {
     el.innerHTML = `<div class="g-fb"><div class="fb-top"><div class="g-sub" data-sub></div>${ring(52, '<b data-t></b>')}</div>
       <div class="fb-wrap"><div class="fb-pitch" data-pitch>${pitchSvg}<svg class="fb-aim" viewBox="0 ${-GD} ${W} ${H + 2 * GD}" preserveAspectRatio="none"><defs><linearGradient id="fbag" gradientUnits="userSpaceOnUse" data-ag><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" data-ac2 stop-color="#4ee07a"/></linearGradient></defs>
-        <g data-aim style="display:none"><line data-band class="band"/><line data-guide class="guide"/><circle data-pbg class="pbg"/><circle data-pring class="pring"/><polygon data-arrow fill="url(#fbag)" class="arrow"/><text data-pw class="pw"></text></g></svg><div class="fb-flash" data-flash></div><div data-bodies></div><div class="fb-goal" data-goal>${t('جووول!')}</div></div></div>
+        <g data-aim style="display:none"><line data-band class="band"/><line data-guide class="guide"/><circle data-pbg class="pbg"/><circle data-pring class="pring"/><polygon data-arrow fill="url(#fbag)" class="arrow"/><text data-pw class="pw"></text></g></svg><div class="fb-flash" data-flash></div><div data-bodies></div><div class="fb-goal" data-goal>${t('هدف!')}</div></div></div>
       <div class="fb-setup" data-setup></div></div>`;
     el._s = { anim: null };
     wireAim(el, ctx);
@@ -257,13 +257,13 @@ function view(el, s, ctx) {
   if (s.st === 'move' && sh && el._s.shotN !== sh.n + ':' + s.nt + ':' + sh.i) { el._s.shotN = sh.n + ':' + s.nt + ':' + sh.i; animate(el, sh); }
   else if (s.st !== 'move' && !el._s.anim) settle(el, s);
   const mine = s.st === 'aim' && s.turn === me, other = ctx.them();
-  el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : s.st === 'goal' ? t('جووول!') : s.st === 'move' ? '…' : mine ? `<b class="fb-you">${s.hold ? t('الكورة معاك! اسحب عشان تلف حواليها وشوط') : t('دورك! اسحب لاعب لورا وسيبه')}</b>` : t('دور {p}…', { p: esc(other) });
+  el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : s.st === 'goal' ? t('هدف!') : s.st === 'move' ? '…' : mine ? `<b class="fb-you">${s.hold ? t('الكرة معك! اسحب لتدور حولها ثم سدّد') : t('دورك! اسحب لاعباً للخلف ثم اتركه')}</b>` : t('دور {p}…', { p: esc(other) });
   setRing(el, s, s.st === 'aim' ? TURN : 0);
   if (ctx.newEv(s)) {
     const ev = s.ev;
     if (ev.k === 'goal') { ctx.sound(ev.team === me ? 'win' : 'bad'); const g = el.querySelector('[data-goal]'); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
-    if (ev.k === 'late' && ev.team === me) ctx.toast(t('الوقت خلص.. الدور راح'));
-    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! زميلك جري بالكورة.. عدّل الزاوية وشوط') : t('{p} عمل تمريرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
+    if (ev.k === 'late' && ev.team === me) ctx.toast(t('انتهى الوقت.. ذهب الدور'));
+    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! انطلق زميلك بالكرة.. عدّل الزاوية وسدّد') : t('مرّر {p} الكرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
   }
 }
 // after a shot: if a team-mate trapped the ball, he swings around it to face the other goal (an arc, not a jump)
@@ -302,7 +302,7 @@ function animate(el, sh) {
     const k = Math.floor(((performance.now() - t0) / 1000) * 60);
     if (k >= frames.length) { el._s.anim = null; const s = el._state; if (s && s.st !== 'move') settle(el, s); else if (frames.length) place(el, frames[frames.length - 1]); return; }
     for (let j = last + 1; j <= k; j++) {
-      if (posts.has(j) && ctx) { ctx.sound('bad'); flash(el, t('القايم!')); }
+      if (posts.has(j) && ctx) { ctx.sound('bad'); flash(el, t('العارضة!')); }
       if (j === goalAt) { const n = el.querySelector(`[data-net${res.goal}]`); if (n) { n.classList.remove('rip'); void n.getBoundingClientRect(); n.classList.add('rip'); } }
     }
     last = k; place(el, frames[k]); requestAnimationFrame(step);
@@ -355,10 +355,10 @@ function drawSetup(box, s, ctx) {
   let body = '';
   if (tab === 'team') body = `<div class="fb-flags">${TEAMS.map(([id, f]) => `<button data-ft="${id}" class="${pk.team === id ? 'on' : ''} ${op.team === id ? 'op' : ''}"><span>${f}</span>${op.team === id ? `<em>${t('الخصم')}</em>` : ''}</button>`).join('')}</div>`;
   if (tab === 'form') body = ['a', 'd'].map((g) => `<h4>${g === 'a' ? t('هجومي') : t('دفاعي')}</h4><div class="fb-forms">${Object.keys(FORMS).filter((f) => f[0] === g).map((f) => `<button data-ff="${f}" class="${pk.form === f ? 'on' : ''}">${mini(f)}<b>${FNAME[f]}</b></button>`).join('')}</div>`).join('');
-  if (tab === 'field') body = `<div class="fb-fields">${FIELDS.map(([id, n]) => `<button data-fl="${id}" class="${s.field === id ? 'on' : ''}" ${me !== 0 ? 'disabled' : ''}><b>${t(n)}</b><span class="fb-fpv fld-${id}">${pitchSvg}</span></button>`).join('')}</div>${me !== 0 ? `<p class="note">${t('صاحب الأوضة هو اللي بيختار الملعب')}</p>` : ''}`;
+  if (tab === 'field') body = `<div class="fb-fields">${FIELDS.map(([id, n]) => `<button data-fl="${id}" class="${s.field === id ? 'on' : ''}" ${me !== 0 ? 'disabled' : ''}><b>${t(n)}</b><span class="fb-fpv fld-${id}">${pitchSvg}</span></button>`).join('')}</div>${me !== 0 ? `<p class="note">${t('صاحب الغرفة هو من يختار الملعب')}</p>` : ''}`;
   const tabs = [['team', t('فريقك')], ['form', t('التشكيلة')], ['field', t('الملعب')]];
   box.innerHTML = `<div class="fb-tabs">${tabs.map(([k, n]) => `<button data-ftab="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="fb-body">${body}</div>
-    <button class="btn-gold" data-fready ${pk.ready ? 'disabled' : ''}>${pk.ready ? (op.ready ? '…' : t('مستني صاحبك…')) : t('جاهز')} ${pk.team ? teamOf(pk.team)[1] : ''}</button>`;
+    <button class="btn-gold" data-fready ${pk.ready ? 'disabled' : ''}>${pk.ready ? (op.ready ? '…' : t('بانتظار صديقك…')) : t('جاهز')} ${pk.team ? teamOf(pk.team)[1] : ''}</button>`;
   if (!box._w) {
     box._w = 1;
     box.addEventListener('click', (e) => {
@@ -367,7 +367,7 @@ function drawSetup(box, s, ctx) {
       if (b.dataset.ft) ctx.act({ k: 'team', id: b.dataset.ft });
       if (b.dataset.ff) ctx.act({ k: 'form', id: b.dataset.ff });
       if (b.dataset.fl) ctx.act({ k: 'field', id: b.dataset.fl });
-      if (b.dataset.fready !== undefined) { const st = ctx.state(); if (!st.pick[ctx.me].team) { box._tab = 'team'; box._k = ''; drawSetup(box, st, ctx); ctx.toast(t('اختار فريقك الأول')); return; } ctx.act({ k: 'ready' }); }
+      if (b.dataset.fready !== undefined) { const st = ctx.state(); if (!st.pick[ctx.me].team) { box._tab = 'team'; box._k = ''; drawSetup(box, st, ctx); ctx.toast(t('اختر فريقك أولاً')); return; } ctx.act({ k: 'ready' }); }
       ctx.sound('tap');
     });
   }

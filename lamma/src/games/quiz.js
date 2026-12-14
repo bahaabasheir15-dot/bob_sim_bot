@@ -13,8 +13,8 @@ function nextQ(s, api) {
 }
 function reveal(s, api) { s.st = 'show'; s.c = s._c; s.dl = api.now() + SHOW; s.ph++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'show' }; }
 export default {
-  id: 'quiz', name: 'مين الأسرع', icon: '؟', color: '#4dd8ff', botName: 'الفهلوي',
-  desc: '10 أسئلة ثقافة عامة.. الإجابة الصح الأسرع بتاخد نقط أكتر.',
+  id: 'quiz', name: 'من الأسرع', icon: '؟', color: '#4dd8ff', botName: 'الفهلوي',
+  desc: '10 أسئلة ثقافة عامة.. الإجابة الصحيحة الأسرع تحصل على نقاط أكثر.',
   init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, i: 0, sc: [0, 0], ph: 1, _qs: shuffle(pack(api.lang).quiz).slice(0, COUNT), count: COUNT }),
   tick(s, api) {
     const now = api.now();
@@ -48,8 +48,8 @@ export default {
       if (s.st === 'q' && s.pick[me] === i) b.classList.add('sel');
     });
     const sub = el.querySelector('[data-sub]');
-    if (s.st === 'q') sub.textContent = s.pick[me] >= 0 ? (s.pick[o] >= 0 ? '' : t('مستنيين {p}…', { p: ctx.them() })) : (s.pick[o] >= 0 ? t('{p} جاوب! اسرع', { p: ctx.them() }) : t('اختار الإجابة'));
-    if (s.st === 'show') sub.innerHTML = (s.got[me] ? '<b class="good">+' + s.got[me] + '</b> ' : '<b class="bad">0</b> ') + t('ليك') + ' · ' + esc(ctx.them()) + ' ' + (s.got[o] ? '+' + s.got[o] : '0');
+    if (s.st === 'q') sub.textContent = s.pick[me] >= 0 ? (s.pick[o] >= 0 ? '' : t('بانتظار {p}…', { p: ctx.them() })) : (s.pick[o] >= 0 ? t('أجاب {p}! أسرع', { p: ctx.them() }) : t('اختر الإجابة'));
+    if (s.st === 'show') sub.innerHTML = (s.got[me] ? '<b class="good">+' + s.got[me] + '</b> ' : '<b class="bad">0</b> ') + t('لك') + ' · ' + esc(ctx.them()) + ' ' + (s.got[o] ? '+' + s.got[o] : '0');
     if (ctx.newEv(s) && s.ev.k === 'show') ctx.sound(s.got[me] ? 'good' : 'bad');
   },
 };
