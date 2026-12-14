@@ -35,6 +35,9 @@
 //              in public/; while it loads, or if it fails, the built body is shown
 //   thumb      optional: a picture for the gift list (rendered from the model), e.g. 'gifts/dragon.png'
 //   modelSize, modelRot [x,y,z], anim (clip name), animSpeed, mouth ([x,y,z] or 'auto'), breathDir: how the model is placed
+//   mouthM, headM  the mouth and the back of the head in the model's own units (breath direction from them)
+//   idle       a model with no animation hovers, sways and leans in when it breathes fire
+//   clean      no stage rings, base or rising sparks around the gift
 //   sound      a sound file ('gifts/phoenix.ogg') or sounds made on the phone, with a start time in seconds:
 //              roar, fire, whoosh, boom, chime, sparkle, fanfare   e.g. 'boom+roar@0.3+fire@1.8'
 //   tier       'common' | 'epic' | 'mythic' (how strong the stage effects are)
@@ -56,16 +59,17 @@ export const GIFT_SPECS = {
     trail: 0xf3a2ff, trails: 5, sparkle: 320, petals: 60, rings: 0, sound: 'whoosh+chime@0.25',
     body: 'bird', tier: 'mythic', price: { g: 99 }, charm: 1500,
   },
-  // the fire dragon of the Manus preview video: born from an explosion of flame, faces you, flies close and breathes fire
+  // the dark dragon: a real model ("Dark Evil Dragon with Ripped Leather Wings" by Pigcraft, CC BY 4.0, credit in settings).
+  // It is born from an explosion of flame, faces you, flies close and breathes fire twice. No rings or ribbons around it.
   dragon: {
-    name: 'التنين الناري',
-    primary: 0xa3201a, secondary: 0xffc04a, glow: 0xff6a1a, particle: 0xffd27a, wing: 0xff5a1f,
+    name: 'تنين الظلام',
+    primary: 0x3a1410, secondary: 0xff9a3c, glow: 0xff5a1a, particle: 0xffd27a, wing: 0xff5a1f,
     duration: 6.5, scale: 1.05,
-    fire: true, wings: true, horns: true, spikes: true, breath: true, blaze: true, face: true, approach: true,
-    trail: 0xffa040, trails: 0, sparkle: 220, petals: 0, rings: 0,
+    fire: false, wings: true, horns: true, spikes: true, breath: true, blaze: true, face: true, approach: true, idle: true, clean: true,
+    trail: 0xffa040, trails: 0, sparkle: 140, petals: 0, rings: 0, pulse: true,
     sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+gifts/dragon-fire.mp3@1.95+gifts/dragon-roar.mp3@2.9+gifts/dragon-fire.mp3@4.3',
-    // the real model (made with the gift bot); the crystal dragon above is shown if it fails to load
-    model: 'gifts/dragon.glb', thumb: 'gifts/dragon.png', anim: 'walk', animSpeed: 0.8, modelSize: 2.9, modelRot: [0, -1.05, 0], mouth: 'auto', breathDir: [0, -0.35, 1],
+    model: 'gifts/dragon.glb', thumb: 'gifts/dragon.png', modelSize: 3.1, modelRot: [0, -1.05, 0],
+    mouthM: [0.47, 0.05, 0], headM: [0.36, 0.1, 0],
     body: 'dragon', tier: 'mythic', price: { g: 149 }, charm: 2200,
   },
   // a real golden lion (model from the gift bot), born in a burst of gold

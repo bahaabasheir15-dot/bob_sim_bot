@@ -364,13 +364,16 @@ function specModel(spec) {
   if (S.pulse !== false) { const L = new THREE.PointLight(S.glow, 3, 5, 2); L.position.set(0, 0.4, 0.9); L.userData.step = (dt, t) => { L.intensity = 2.5 + Math.sin(t * 11) * 0.8; }; fxs.push(L); }
   for (const f of fxs) root.add(f);
   // a real 3D model (GLB/GLTF with its own animations) replaces the built body when the file loads
-  let mixer = null;
+  let mixer = null, mwrap = null, lean = 0;
   // loaded only when the gift is sent (playGift3D waits for it); the built body stays if the file fails
   if (S.model) { const gl = GLB_READY.get(S.model); if (gl) {
     const m = cloneSkinned(gl.scene), wrap = new THREE.Group(); fitModel(m, S.modelSize || 2.6); wrap.add(m);
     if (S.modelRot) wrap.rotation.set(...S.modelRot); wrap.position.y = S.modelY || 0;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const mt of [].concat(o.material)) { if ('envMapIntensity' in mt) mt.envMapIntensity = 1.5; } } });
-    fig.visible = false; root.add(wrap);
+    fig.visible = false; root.add(wrap); mwrap = wrap;
+    // mouthM / headM: the mouth and the back of the head in the model's own units, so the breath comes out of the real mouth
+    if (S.mouthM) { root.updateMatrixWorld(true); const at = (a) => root.worldToLocal(m.localToWorld(new THREE.Vector3(...a))); const mo = at(S.mouthM), hd = at(S.headM || S.mouthM);
+      S.mouth = mo.toArray(); S.breathDir = mo.clone().sub(hd).normalize().toArray(); }
     if (gl.animations && gl.animations.length) { mixer = new THREE.AnimationMixer(m); const c = gl.animations.find((a) => S.anim && a.name.includes(S.anim)) || gl.animations[0]; const act = mixer.clipAction(c); act.timeScale = S.animSpeed || 1; act.play(); }
     if (S.mouth === 'auto') { wrap.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(wrap), h = b.max.y - b.min.y; S.mouth = [(b.min.x + b.max.x) / 2, b.max.y - h * 0.22, b.max.z - 0.05]; }
     if (S.mouth) { mouth = new THREE.Object3D(); mouth.position.set(...S.mouth); root.add(mouth); head = new THREE.Object3D(); const bd = S.breathDir || [0, -0.4, 1]; head.position.set(S.mouth[0] - bd[0] * 0.3, S.mouth[1] - bd[1] * 0.3, S.mouth[2] - bd[2] * 0.3); root.add(head); }
@@ -400,6 +403,8 @@ function specModel(spec) {
     if (fount) fount.step(dt, P);
     for (const f of fxs) if (f.userData.step) f.userData.step(dt, tt, P);
     if (mixer) mixer.update(dt);
+    // a model with no animation of its own: it hovers, sways and leans toward you when it breathes fire
+    if (S.idle && mwrap) { lean += ((br ? 0.16 : 0) - lean) * Math.min(1, dt * 6); mwrap.position.y = (S.modelY || 0) + Math.sin(tt * 1.7) * 0.07; mwrap.rotation.x = (S.modelRot ? S.modelRot[0] : 0) + lean + Math.sin(tt * 1.3) * 0.03; mwrap.rotation.z = (S.modelRot ? S.modelRot[2] : 0) + Math.sin(tt * 1.1) * 0.04; }
   };
   return root;
 }
@@ -459,7 +464,7 @@ function fitModel(m, size) { m.updateMatrixWorld(true); m.traverse((o) => { if (
 for (const id of ['rose', 'tea', 'heart', 'cake', 'crown', 'car', 'ring', 'rocket']) registerAsset('gift_' + id, (theme) => { TH = theme; return giftModel(id); });
 // gifts made from the template (giftspecs.js)
 for (const [id, sp] of Object.entries(GIFT_SPECS)) {
-  GIFT_CATALOG[id] = { tier: sp.tier || 'mythic', glow: sp.glow, duration: Math.round((sp.duration || 5) * 1000), shake: sp.tier === 'common' ? 0.03 : sp.tier === 'epic' ? 0.07 : 0.13, theme: 'royal_gold_purple' };
+  GIFT_CATALOG[id] = { clean: sp.clean ? 1 : 0, tier: sp.tier || 'mythic', glow: sp.glow, duration: Math.round((sp.duration || 5) * 1000), shake: sp.tier === 'common' ? 0.03 : sp.tier === 'epic' ? 0.07 : 0.13, theme: 'royal_gold_purple' };
   registerAsset('gift_' + id, (theme) => { TH = theme; return specModel(sp); });
 }
 function buildGiftMesh(id) {
@@ -694,7 +699,7 @@ export function playGift3D(id, senderName, extra) {
   // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)
   const sp = GIFT_SPECS[id] || GIFT_CATALOG[id]; if (sp && sp.sound) AudioManager.preload(sp.sound);
   if (sp && sp.model && !GLB_READY.has(sp.model) && !(extra && extra._w)) {
-    Promise.race([loadModel(sp.model), new Promise((r) => setTimeout(r, 4000))]).then(() => playGift3D(id, senderName, { ...(extra || {}), _w: 1 })); return true;
+    Promise.race([loadModel(sp.model), new Promise((r) => setTimeout(r, 12000))]).then(() => playGift3D(id, senderName, { ...(extra || {}), _w: 1 })); return true;
   }
   if (!ctl) { ctl = new GiftStageController(R.scene, R.camera); fit(); }
   clearTimeout(hideT); R.canvas.classList.add('on'); // no dark backdrop: the room stays visible
@@ -707,6 +712,7 @@ export const giftShowing = () => !!(ctl && ctl.activeShow);
 // public: still pictures of the 3D models for the gift sheet (rendered once with a small renderer, then freed)
 let thumbs = null;
 export function giftThumbs3D(ids, size = 128) {
+  for (const sp of [...Object.values(GIFT_SPECS), ...Object.values(GIFT_CATALOG)]) if (sp.model) loadModel(sp.model); // start loading the real models now, so a gift never waits
   if (thumbs) return thumbs;
   thumbs = {};
   let r;

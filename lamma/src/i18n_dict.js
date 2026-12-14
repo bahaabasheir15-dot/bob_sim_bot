@@ -1106,7 +1106,9 @@ export const EN = {
 "متصدرو المجالس": "Majlis leaderboard",
 "ترقية! أصبحت {r}": "Promoted! You are now {r}",
 "السيارة الرياضية": "Sports Car",
-"نموذج السيارة الرياضية ثلاثي الأبعاد": "Sports car 3D model"
+"نموذج السيارة الرياضية ثلاثي الأبعاد": "Sports car 3D model",
+"تنين الظلام": "Dark Dragon",
+"نموذج تنين الظلام ثلاثي الأبعاد": "Dark dragon 3D model"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2215,5 +2217,7 @@ export const IT = {
 "متصدرو المجالس": "Classifica majlis",
 "ترقية! أصبحت {r}": "Promosso! Ora sei {r}",
 "السيارة الرياضية": "Auto sportiva",
-"نموذج السيارة الرياضية ثلاثي الأبعاد": "Modello 3D auto sportiva"
+"نموذج السيارة الرياضية ثلاثي الأبعاد": "Modello 3D auto sportiva",
+"تنين الظلام": "Drago oscuro",
+"نموذج تنين الظلام ثلاثي الأبعاد": "Modello 3D drago oscuro"
 };
