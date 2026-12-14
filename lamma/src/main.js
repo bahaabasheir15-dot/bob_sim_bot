@@ -10,7 +10,7 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
   CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES } from './econ.js';
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
-import { playGift3D } from './gift3d.js';
+import { playGift3D, stopGiftSounds } from './gift3d.js';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, SH } from './store.js';
 import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
@@ -644,7 +644,7 @@ async function result(gid) {
 }
 async function exitRoom() {
   if (RM.st === 'game' && RM.gs && RM.gs.st !== 'over' && !(await ask(t('تخرج من الماتش؟'), t('اخرج'), t('كمّل')))) return;
-  musicStop(); ytHide(); clearRoomFx(); leave(); statusTxt = ''; pendingGame = ''; chatOpen = false; unread = 0;
+  musicStop(); ytHide(); clearRoomFx(); stopGiftSounds(); leave(); statusTxt = ''; pendingGame = ''; chatOpen = false; unread = 0;
   const r = $('#room'); r.innerHTML = ''; delete r.dataset.built; if (!MJ.rid) page = 'home'; else MJ.open = true; render();
 }
 function addChatLine(who, x) {

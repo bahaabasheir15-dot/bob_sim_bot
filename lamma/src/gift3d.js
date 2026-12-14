@@ -10,8 +10,11 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SavePass } from 'three/examples/jsm/postprocessing/SavePass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 // the project's visual reference: themes, materials, lighting and the asset registry
 import { GIFT_SPECS } from './giftspecs.js';
+import { P } from './econ.js';
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
 
 // how strong each gift's show is (keyed by the gift id of econ.js GIFTS)
@@ -177,96 +180,300 @@ function giftModel(id) {
 // sways the tail and runs the fire; the stage does the pop-in, the float, the fly-to-receiver and the bloom.
 const metal = (hex) => { const m = createMetalMaterial(TH, '#' + new THREE.Color(hex).getHexString()); m.emissive = new THREE.Color(hex).multiplyScalar(0.12); m.emissiveIntensity = 1; m.envMapIntensity = 1.6; return m; };
 function specModel(spec) {
-  const S = spec, root = new THREE.Group(), bird = S.body !== 'beast';
+  const S = spec, root = new THREE.Group(), kind = S.body || 'bird', bird = kind === 'bird', dragon = kind === 'dragon', creature = bird || dragon || kind === 'beast';
   const body = cutCrystal(S.primary, S.primary, 0.16); body.side = THREE.DoubleSide;
   const tipM = cutCrystal(S.glow, S.glow, 0.28); tipM.side = THREE.DoubleSide;
   const bone = metal(S.secondary); bone.side = THREE.DoubleSide;
   const tube = (pts, r, m = bone) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 40, r, 8), m);
-  const tips = []; // empty points at feather tips: the fire is born there
+  const tips = []; // empty points at feather / horn / claw tips: the fire is born there
   const mark = (parent, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); tips.push(o); return o; };
   const fig = new THREE.Group(); root.add(fig);
   // aura behind the body
   const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(S.glow, 0.7), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   aura.scale.setScalar(2.6); aura.position.set(0, 0.2, -0.6); fig.add(aura);
-  // body: a crystal teardrop, a chest gem, a head with metal beak and glowing eyes
-  const torso = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.72], [0.2, -0.6], [0.34, -0.32], [0.38, -0.02], [0.33, 0.28], [0.22, 0.48], [0.13, 0.6], [0.001, 0.64]].map(([x, y]) => new THREE.Vector2(x, y)), 14), body);
-  torso.rotation.x = 0.12; fig.add(torso);
-  const chest = new THREE.Mesh(diamondGeo(0.42), gem(S.glow, 0.55)); chest.position.set(0, 0.08, 0.34); chest.rotation.x = Math.PI / 2; fig.add(chest);
-  const head = new THREE.Group(); head.position.set(0, 0.84, 0.08); fig.add(head);
-  head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(bird ? 0.22 : 0.3, 1), body));
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(bird ? 0.07 : 0.11, bird ? 0.3 : 0.2, 10), bone); beak.position.set(0, -0.05, 0.27); beak.rotation.x = Math.PI / 2 + 0.35; head.add(beak);
-  for (const sx of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), glowMat(S.glow, 3)); eye.position.set(sx * 0.1, 0.04, 0.17); head.add(eye); }
-  if (bird) for (let i = 0; i < 5; i++) { // crest: metal quills with crystal tips, fanned up and back
-    const a = -0.7 + i * 0.35, q = new THREE.Group(); q.rotation.set(-0.5, 0, a * 0.8); q.position.set(0, 0.12, -0.08); head.add(q);
-    const h = 0.42 + (2 - Math.abs(i - 2)) * 0.1; q.add(tube([[0, 0, 0], [0, h * 0.5, -0.04], [0, h, -0.1]], 0.012));
-    const f = new THREE.Mesh(leafGeo(0.09, 0.2, 3, 4), tipM); f.position.set(0, h - 0.02, -0.1); f.rotation.x = -0.2; q.add(f); mark(q, 0, h + 0.15, -0.12);
-  }
-  if (S.horns) for (const sx of [-1, 1]) { const hz = tube([[sx * 0.12, 0.12, -0.02], [sx * 0.26, 0.34, -0.1], [sx * 0.22, 0.56, -0.26]], 0.035); head.add(hz); mark(head, sx * 0.22, 0.58, -0.27); }
-  if (S.spikes) for (let i = 0; i < 6; i++) { const t = i / 5, sp = new THREE.Mesh(new THREE.ConeGeometry(0.06 - t * 0.02, 0.26 - t * 0.08, 6), tipM); sp.position.set(0, -0.35 + t * 0.85, -0.3 + t * 0.06); sp.rotation.x = -1.2; fig.add(sp); mark(fig, 0, -0.35 + t * 0.85, -0.45); }
-  // wings: a metal arm and two layers of feathers fanned from the shoulder (long crystal flights, short metal coverts)
-  const wings = [];
-  if (S.wings) for (const side of [1, -1]) {
-    const w = new THREE.Group(); w.position.set(0.26 * side, 0.32, -0.08); w.scale.x = side; fig.add(w); wings.push(w);
-    const arm = [[0, 0, 0], [0.45, 0.36, -0.05], [0.95, 0.55, -0.12], [1.38, 0.86, -0.18]];
-    w.add(tube(arm, 0.035)); const cv = new THREE.CatmullRomCurve3(arm.map((q) => new THREE.Vector3(...q)));
-    const N = 11;
-    for (let i = 0; i < N; i++) {
-      const t = 0.08 + (i / (N - 1)) * 0.92, p = cv.getPoint(t), th = (168 - 118 * t) * Math.PI / 180, len = 0.62 + 0.55 * Math.sin(t * Math.PI * 0.85);
-      const fl = new THREE.Group(); fl.position.copy(p); fl.rotation.z = -th; w.add(fl);
-      fl.add(new THREE.Mesh(leafGeo(0.2 + t * 0.06, len, 4, 8), i >= N - 3 ? tipM : body)); mark(fl, 0, len, 0);
-      if (i % 2 === 0) { const cf = new THREE.Group(); cf.position.copy(p); cf.position.z += 0.04; cf.rotation.z = -(th - 0.25); w.add(cf); cf.add(new THREE.Mesh(leafGeo(0.14, len * 0.42, 3, 5), bone)); }
+  let torso = fig, chest = null, head = null, jaw = null, mouth = null, tail = null; const wings = [], spin = [];
+  if (creature) {
+    // body: a crystal teardrop, a chest gem, a head with glowing eyes
+    const T = dragon ? 1.12 : 1;
+    torso = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.72], [0.2, -0.6], [0.34, -0.32], [0.38, -0.02], [0.33, 0.28], [0.22, 0.48], [0.13, 0.6], [0.001, 0.64]].map(([x, y]) => new THREE.Vector2(x * T, y * T)), 14), body);
+    torso.rotation.x = 0.12; fig.add(torso);
+    if (dragon) for (let i = 0; i < 8; i++) { // metal belly plates down the front
+      const y = -0.62 + i * 0.16, r = 0.36 * T * Math.sin(Math.PI * (0.15 + 0.75 * (i / 7))) + 0.02, pl = new THREE.Mesh(new RoundedBoxGeometry(r * 1.1, 0.12, 0.05, 2, 0.02), bone);
+      pl.position.set(0, y, r * 0.93 + 0.05); pl.rotation.x = 0.12 - (i - 3.5) * 0.06; fig.add(pl);
+    } else { chest = new THREE.Mesh(diamondGeo(0.42), gem(S.glow, 0.55)); chest.position.set(0, 0.08, 0.34); chest.rotation.x = Math.PI / 2; fig.add(chest); }
+    head = new THREE.Group(); head.position.set(0, dragon ? 0.95 : 0.84, dragon ? 0.14 : 0.08); fig.add(head);
+    if (dragon) {
+      const neck = tube([[0, -0.45, -0.1], [0, -0.22, -0.02], [0, 0, 0]], 0.13, body); head.add(neck);
+      const skull = new THREE.Mesh(new THREE.IcosahedronGeometry(0.25, 1), body); skull.scale.set(1, 0.82, 1.05); head.add(skull);
+      const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.17, 0.36, 8), body); snout.rotation.x = Math.PI / 2; snout.position.set(0, -0.02, 0.27); head.add(snout);
+      jaw = new THREE.Group(); jaw.position.set(0, -0.1, 0.1); head.add(jaw);
+      const jw = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.13, 0.32, 8), bone); jw.rotation.x = Math.PI / 2; jw.position.set(0, -0.02, 0.17); jaw.add(jw);
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const th = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.06, 5), glowMat(0xffffff, 1.2)); th.position.set(sx * (0.05 - k * 0.01), 0.04, 0.3 - k * 0.07); jaw.add(th); }
+      mouth = new THREE.Object3D(); mouth.position.set(0, -0.06, 0.48); head.add(mouth);
+      for (const sx of [-1, 1]) { // big swept horns, small cheek horns, a frill of crystal spikes
+        head.add(tube([[sx * 0.12, 0.12, -0.04], [sx * 0.26, 0.36, -0.16], [sx * 0.3, 0.58, -0.38], [sx * 0.22, 0.72, -0.56]], 0.04)); mark(head, sx * 0.22, 0.74, -0.58);
+        head.add(tube([[sx * 0.18, 0.02, -0.02], [sx * 0.34, 0.12, -0.14], [sx * 0.42, 0.18, -0.3]], 0.022)); mark(head, sx * 0.42, 0.18, -0.32);
+        for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2 - k * 0.04, 5), tipM); sp.position.set(sx * (0.2 + k * 0.03), -0.1 - k * 0.08, -0.06 - k * 0.04); sp.rotation.z = sx * -1.9; sp.rotation.x = -0.3; head.add(sp); }
+      }
+      const crest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.36, 5), tipM); crest.position.set(0, 0.26, -0.02); crest.rotation.x = -0.35; head.add(crest);
+    } else {
+      head.add(new THREE.Mesh(new THREE.IcosahedronGeometry(bird ? 0.22 : 0.3, 1), body));
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(bird ? 0.07 : 0.11, bird ? 0.3 : 0.2, 10), bone); beak.position.set(0, -0.05, 0.27); beak.rotation.x = Math.PI / 2 + 0.35; head.add(beak);
+      mouth = new THREE.Object3D(); mouth.position.set(0, -0.08, 0.42); head.add(mouth);
     }
+    for (const sx of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(dragon ? 0.04 : 0.035, 10, 8), glowMat(S.glow, 3)); eye.position.set(sx * (dragon ? 0.13 : 0.1), dragon ? 0.07 : 0.04, dragon ? 0.19 : 0.17); head.add(eye); }
+    if (bird) for (let i = 0; i < 5; i++) { // crest: metal quills with crystal tips, fanned up and back
+      const a = -0.7 + i * 0.35, q = new THREE.Group(); q.rotation.set(-0.5, 0, a * 0.8); q.position.set(0, 0.12, -0.08); head.add(q);
+      const h = 0.42 + (2 - Math.abs(i - 2)) * 0.1; q.add(tube([[0, 0, 0], [0, h * 0.5, -0.04], [0, h, -0.1]], 0.012));
+      const f = new THREE.Mesh(leafGeo(0.09, 0.2, 3, 4), tipM); f.position.set(0, h - 0.02, -0.1); f.rotation.x = -0.2; q.add(f); mark(q, 0, h + 0.15, -0.12);
+    }
+    if (S.horns && !dragon) for (const sx of [-1, 1]) { const hz = tube([[sx * 0.12, 0.12, -0.02], [sx * 0.26, 0.34, -0.1], [sx * 0.22, 0.56, -0.26]], 0.035); head.add(hz); mark(head, sx * 0.22, 0.58, -0.27); }
+    if (S.spikes) for (let i = 0; i < 6; i++) { const t = i / 5, sp = new THREE.Mesh(new THREE.ConeGeometry(0.06 - t * 0.02, 0.26 - t * 0.08, 6), tipM); sp.position.set(0, -0.35 + t * 0.85, -0.3 + t * 0.06); sp.rotation.x = -1.2; fig.add(sp); mark(fig, 0, -0.35 + t * 0.85, -0.45); }
+    if (dragon) for (const sx of [-1, 1]) { // arms and legs with crystal claws
+      for (const [from, to, r] of [[[0.24, 0.3, 0.12], [0.34, 0.0, 0.36], 0.05], [[0.28, -0.5, 0.05], [0.36, -0.92, 0.2], 0.075]]) {
+        const [x0, y0, z0] = from, [x1, y1, z1] = to; fig.add(tube([[sx * x0, y0, z0], [sx * (x0 + x1) / 2 + sx * 0.08, (y0 + y1) / 2, (z0 + z1) / 2 - 0.04], [sx * x1, y1, z1]], r, body));
+        for (let k = -1; k <= 1; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.12, 5), bone); c.position.set(sx * x1 + k * 0.04, y1 - 0.04, z1 + 0.05); c.rotation.x = 2.2; fig.add(c); }
+        mark(fig, sx * x1, y1 - 0.1, z1 + 0.08);
+      }
+    }
+    // wings
+    if (S.wings && dragon) for (const side of [1, -1]) { // bat wings: a metal arm, four finger bones and a glowing crystal membrane
+      const w = new THREE.Group(); w.position.set(0.3 * side, 0.4, -0.12); w.scale.x = side; fig.add(w); wings.push(w);
+      const sh = [0, 0], el = [0.62, 0.42], wr = [1.2, 0.78], fing = [[2.15, 0.95], [2.05, 0.18], [1.65, -0.38], [1.0, -0.62]], root2 = [0.05, -0.48];
+      w.add(tube([[0, 0, 0], [el[0], el[1], -0.06], [wr[0], wr[1], -0.12]], 0.05));
+      for (const [fx, fy] of fing) { w.add(tube([[wr[0], wr[1], -0.12], [(wr[0] + fx) / 2, (wr[1] + fy) / 2 + 0.06, -0.14], [fx, fy, -0.12]], 0.022)); mark(w, fx, fy, -0.12); }
+      const thumb = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 5), bone); thumb.position.set(wr[0], wr[1] + 0.09, -0.1); w.add(thumb);
+      const outl = [sh, el, wr, fing[0]]; // membrane outline: scallops between the finger tips, pulled toward the wrist
+      const pts = [fing[0], fing[1], fing[2], fing[3], root2];
+      for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], mx = (ax + bx) / 2, my = (ay + by) / 2; outl.push([mx + (wr[0] - mx) * 0.24, my + (wr[1] - my) * 0.24], pts[i]); }
+      const shp = new THREE.Shape(outl.map(([x, y]) => new THREE.Vector2(x, y))), mg = new THREE.ShapeGeometry(shp, 12), pa = mg.attributes.position;
+      for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i); pa.setZ(i, -0.12 - 0.16 * Math.sin(Math.min(1, Math.hypot(x - wr[0], y - wr[1]) / 1.4) * Math.PI)); }
+      mg.computeVertexNormals();
+      const memM = cutCrystal(S.wing || S.glow, S.glow, 0.22); memM.transparent = true; memM.opacity = 0.8; memM.side = THREE.DoubleSide; w.add(new THREE.Mesh(mg, memM));
+    } else if (S.wings) for (const side of [1, -1]) { // feathered wings: a metal arm and two layers of feathers fanned from the shoulder
+      const w = new THREE.Group(); w.position.set(0.26 * side, 0.32, -0.08); w.scale.x = side; fig.add(w); wings.push(w);
+      const arm = [[0, 0, 0], [0.45, 0.36, -0.05], [0.95, 0.55, -0.12], [1.38, 0.86, -0.18]];
+      w.add(tube(arm, 0.035)); const cv = new THREE.CatmullRomCurve3(arm.map((q) => new THREE.Vector3(...q)));
+      const N = 11;
+      for (let i = 0; i < N; i++) {
+        const t = 0.08 + (i / (N - 1)) * 0.92, p = cv.getPoint(t), th = (168 - 118 * t) * Math.PI / 180, len = 0.62 + 0.55 * Math.sin(t * Math.PI * 0.85);
+        const fl = new THREE.Group(); fl.position.copy(p); fl.rotation.z = -th; w.add(fl);
+        fl.add(new THREE.Mesh(leafGeo(0.2 + t * 0.06, len, 4, 8), i >= N - 3 ? tipM : body)); mark(fl, 0, len, 0);
+        if (i % 2 === 0) { const cf = new THREE.Group(); cf.position.copy(p); cf.position.z += 0.04; cf.rotation.z = -(th - 0.25); w.add(cf); cf.add(new THREE.Mesh(leafGeo(0.14, len * 0.42, 3, 5), bone)); }
+      }
+    }
+    // tail
+    tail = new THREE.Group(); tail.position.set(0, -0.62, -0.1); fig.add(tail);
+    if (bird) for (let i = 0; i < 7; i++) { // long metal plumes ending in crystal "eyes" with a glowing gem
+      const dx = (i - 3) / 3, pl = new THREE.Group(); tail.add(pl);
+      const pts = [[0, 0, 0], [dx * 0.22, -0.45, -0.05], [dx * 0.6, -0.85, -0.12], [dx * 0.95, -1.08 + Math.abs(dx) * 0.2, -0.18]];
+      pl.add(tube(pts, 0.016));
+      const end = new THREE.Vector3(...pts[3]), f = new THREE.Mesh(leafGeo(0.24, 0.5, 4, 6), tipM); f.position.copy(end); f.rotation.z = Math.PI - dx * 0.6; pl.add(f);
+      const b = dx * 0.6, dir = new THREE.Vector3(-Math.sin(b), -Math.cos(b), 0);
+      const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), gem(S.glow, 1)); g.position.copy(end).addScaledVector(dir, 0.24).z += 0.03; pl.add(g);
+      const tp = end.clone().addScaledVector(dir, 0.5); mark(pl, tp.x, tp.y, tp.z);
+    }
+    if (dragon) { // a long tapering tail with crystal spikes and a spade tip
+      const P = [[0, 0, 0], [0.08, -0.4, -0.15], [-0.12, -0.85, -0.22], [0.04, -1.3, -0.12], [0.26, -1.66, 0.02]], cv = new THREE.CatmullRomCurve3(P.map((q) => new THREE.Vector3(...q)));
+      for (let k = 0; k < 4; k++) tail.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([cv.getPoint(k / 4), cv.getPoint((k + 0.5) / 4), cv.getPoint((k + 1.04) / 4)]), 12, 0.11 - k * 0.022, 8), k % 2 ? body : body));
+      for (let k = 1; k < 8; k++) { const q = cv.getPoint(k / 8), sp = new THREE.Mesh(new THREE.ConeGeometry(0.035 - k * 0.003, 0.14 - k * 0.008, 5), tipM); sp.position.copy(q).z -= 0.08; sp.rotation.x = -1.3; tail.add(sp); }
+      const end = cv.getPoint(1), spade = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), tipM); spade.scale.set(0.9, 1.4, 0.3); spade.position.copy(end); spade.rotation.z = -0.6; tail.add(spade);
+      mark(tail, end.x + 0.08, end.y - 0.12, end.z);
+    }
+  } else if (kind === 'gem') { // a giant brilliant: a 16-facet cut crystal in a metal girdle set with small stones
+    const s = 2.3, g = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.62], [0.5, 0], [0.56, 0.06], [0.47, 0.17], [0.3, 0.27], [0.001, 0.27]].map(([x, y]) => new THREE.Vector2(x * s, y * s)), 16), gem(S.primary, 0.28));
+    g.position.y = 0.15; fig.add(g); spin.push([g, 0.9]);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.56 * s + 0.02, 0.045, 12, 96), bone); band.rotation.x = Math.PI / 2; band.position.y = 0.15 + 0.03 * s; fig.add(band);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, st = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), gem(i % 2 ? S.glow : S.particle, 0.9)); st.position.set(Math.cos(a) * (0.56 * s + 0.07), band.position.y, Math.sin(a) * (0.56 * s + 0.07)); band.parent.add(st); spin.push([st, 0]); mark(fig, st.position.x, st.position.y, st.position.z); }
+    const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(S.glow, 0.8), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })); core.scale.setScalar(1.1); core.position.y = 0.1; fig.add(core);
+    mark(fig, 0, 0.15 + 0.27 * s, 0); mark(fig, 0, 0.15 - 0.62 * s, 0);
+  } else if (kind === 'crown') { // a royal crown: metal band, eight points with stones, a crystal cap, an orb and cross on top
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.8, 0.46, 48, 1, true), bone); band.position.y = -0.4; fig.add(band);
+    for (const y of [-0.63, -0.17]) { const r = new THREE.Mesh(new THREE.TorusGeometry(y < -0.3 ? 0.81 : 0.87, 0.04, 10, 96), bone); r.rotation.x = Math.PI / 2; r.position.y = y; fig.add(r); }
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.8, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), cutCrystal(S.primary, S.primary, 0.1)); cap.scale.y = 0.75; cap.position.y = -0.2; fig.add(cap);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a), tall = i % 2 === 0;
+      const pt = new THREE.Mesh(new THREE.ConeGeometry(0.13, tall ? 0.62 : 0.4, 4), bone); pt.position.set(x * 0.86, -0.17 + (tall ? 0.31 : 0.2), z * 0.86); pt.rotation.y = a; fig.add(pt);
+      const top = new THREE.Mesh(new THREE.SphereGeometry(tall ? 0.075 : 0.055, 14, 10), gem(tall ? S.glow : 0xffffff, 0.8)); top.position.set(x * 0.86, -0.17 + (tall ? 0.66 : 0.44), z * 0.86); fig.add(top); mark(fig, top.position.x, top.position.y + 0.08, top.position.z);
+      const st = new THREE.Mesh(diamondGeo(tall ? 0.26 : 0.18), gem(tall ? S.primary : S.glow, 0.7)); st.position.set(x * 0.87, -0.4, z * 0.87); st.rotation.set(Math.PI / 2, 0, 0); st.lookAt(x * 3, -0.4, z * 3); st.rotateX(Math.PI / 2); fig.add(st);
+    }
+    for (let i = 0; i < 4; i++) { const arch = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.03, 8, 48, Math.PI), bone); arch.scale.y = 0.75; arch.position.y = -0.2; arch.rotation.y = (i / 4) * Math.PI; fig.add(arch); }
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), bone); orb.position.y = 0.48; fig.add(orb);
+    const cross = new THREE.Group(); cross.position.y = 0.72; fig.add(cross);
+    const cb = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.07, 0.07, 2, 0.02), bone); cb.position.y = 0.05; cross.add(new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.34, 0.07, 2, 0.02), bone), cb);
+    const cg = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), gem(S.glow, 1.2)); cg.position.set(0, 0.05, 0.05); cross.add(cg); mark(cross, 0, 0.24, 0);
+    fig.rotation.x = 0.28; fig.position.y = 0.15; fig.scale.setScalar(1.25);
   }
-  // tail: long metal plumes ending in crystal "eyes" with a glowing gem
-  const tail = new THREE.Group(); tail.position.set(0, -0.62, -0.1); fig.add(tail);
-  if (bird) for (let i = 0; i < 7; i++) {
-    const dx = (i - 3) / 3, pl = new THREE.Group(); tail.add(pl);
-    const pts = [[0, 0, 0], [dx * 0.22, -0.45, -0.05], [dx * 0.6, -0.85, -0.12], [dx * 0.95, -1.08 + Math.abs(dx) * 0.2, -0.18]];
-    pl.add(tube(pts, 0.016));
-    const end = new THREE.Vector3(...pts[3]), f = new THREE.Mesh(leafGeo(0.24, 0.5, 4, 6), tipM); f.position.copy(end); f.rotation.z = Math.PI - dx * 0.6; pl.add(f);
-    const b = dx * 0.6, dir = new THREE.Vector3(-Math.sin(b), -Math.cos(b), 0);
-    const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.06), gem(S.glow, 1)); g.position.copy(end).addScaledVector(dir, 0.24).z += 0.03; pl.add(g);
-    const tp = end.clone().addScaledVector(dir, 0.5); mark(pl, tp.x, tp.y, tp.z);
-  }
-  // fire: particles born at the feather tips that rise and fade from the particle colour to the glow colour
-  let fire = null;
-  if (S.fire) {
-    const n = 520, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), life = new Float32Array(n), vel = new Float32Array(n * 3); let k = 0;
+  // fire: particles born at the tips that rise and fade from the particle colour to the glow colour
+  const particles = (n, size) => {
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), life = new Float32Array(n), vel = new Float32Array(n * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const m = pointsMat(0xffffff, 0.075); m.vertexColors = true; m.color = new THREE.Color(1, 1, 1);
-    fire = new THREE.Points(g, m); fire.frustumCulled = false; root.add(fire);
-    const cA = hot(S.particle, 1.5), cB = hot(S.glow, 1.15), cT = new THREE.Color(), v = new THREE.Vector3();
-    for (let i = 0; i < n; i++) pos[i * 3 + 1] = -99;
-    fire.userData.step = (dt, rate) => {
-      root.updateMatrixWorld(true);
-      const born = Math.min(60, Math.floor(rate * dt) + (Math.random() < (rate * dt) % 1 ? 1 : 0));
-      for (let j = 0; j < born; j++) {
-        const src = tips.length && Math.random() < 0.85 ? tips[(Math.random() * tips.length) | 0] : torso;
-        src.getWorldPosition(v); root.worldToLocal(v);
-        if (src === torso) v.add(new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.4 + Math.random() * 0.6, -0.1));
-        pos.set([v.x + (Math.random() - 0.5) * 0.08, v.y, v.z + (Math.random() - 0.5) * 0.08], k * 3);
-        vel.set([(Math.random() - 0.5) * 0.35, 0.6 + Math.random() * 0.9, (Math.random() - 0.5) * 0.2], k * 3); life[k] = 0.6 + Math.random() * 0.7; k = (k + 1) % n;
-      }
-      for (let i = 0; i < n; i++) {
-        if (life[i] <= 0) continue; life[i] -= dt; const L = Math.max(0, life[i]);
-        pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt; vel[i * 3] *= 0.98;
-        const f = Math.min(1, L / 0.9); cT.copy(cB).lerp(cA, f).multiplyScalar(Math.min(1, L * 2.2)); col.set([cT.r, cT.g, cT.b], i * 3);
-        if (life[i] <= 0) pos[i * 3 + 1] = -99;
-      }
-      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
-    };
-  }
+    const m = pointsMat(0xffffff, size); m.vertexColors = true; m.color = new THREE.Color(1, 1, 1);
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; root.add(pts); for (let i = 0; i < n; i++) pos[i * 3 + 1] = -99;
+    return { pts, g, pos, col, life, vel, n, k: 0 };
+  };
+  const runP = (q, dt, drag, grav, cA, cB, L0) => { const { pos, col, life, vel, n } = q, cT = new THREE.Color(), dk = Math.pow(drag, dt * 60);
+    for (let i = 0; i < n; i++) {
+      if (life[i] <= 0) continue; life[i] -= dt; const L = Math.max(0, life[i]);
+      pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt; vel[i * 3] *= dk; vel[i * 3 + 1] = vel[i * 3 + 1] * dk - grav * dt; vel[i * 3 + 2] *= dk;
+      const f = Math.min(1, L / L0); cT.copy(cB).lerp(cA, f).multiplyScalar(Math.min(1, L * 2.2)); col.set([cT.r, cT.g, cT.b], i * 3);
+      if (life[i] <= 0) pos[i * 3 + 1] = -99;
+    }
+    q.g.attributes.position.needsUpdate = true; q.g.attributes.color.needsUpdate = true; };
+  const emit = (q, x, y, z, vx, vy, vz, l) => { q.pos.set([x, y, z], q.k * 3); q.vel.set([vx, vy, vz], q.k * 3); q.life[q.k] = l; q.k = (q.k + 1) % q.n; };
+  const cA = hot(S.particle, 1.5), cB = hot(S.glow, 1.15), v = new THREE.Vector3(), v2 = new THREE.Vector3(), R = Math.random;
+  let fire = null;
+  if (S.fire) { fire = particles(520, 0.075); fire.step = (dt, rate) => {
+    root.updateMatrixWorld(true); const born = Math.min(60, Math.floor(rate * dt) + (R() < (rate * dt) % 1 ? 1 : 0));
+    for (let j = 0; j < born; j++) {
+      const src = tips.length && R() < 0.85 ? tips[(R() * tips.length) | 0] : torso; src.getWorldPosition(v); root.worldToLocal(v);
+      if (src === torso) v.add(new THREE.Vector3((R() - 0.5) * 0.5, -0.4 + R() * 0.6, -0.1));
+      emit(fire, v.x + (R() - 0.5) * 0.08, v.y, v.z + (R() - 0.5) * 0.08, (R() - 0.5) * 0.35, 0.6 + R() * 0.9, (R() - 0.5) * 0.2, 0.6 + R() * 0.7);
+    }
+    runP(fire, dt, 0.98, 0, cA, cB, 0.9); }; }
+  // breath: a cone of flame from the mouth toward the camera (dragon), in two bursts
+  let breath = null;
+  if (S.breath && (mouth || S.mouth)) { breath = particles(700, 0.12); const cW = hot(S.particle, 1.25), cY = hot(S.glow, 1.35);
+    breath.step = (dt, on) => {
+      if (on) { root.updateMatrixWorld(true); mouth.getWorldPosition(v); root.worldToLocal(v); head.getWorldPosition(v2); root.worldToLocal(v2); const d = v.clone().sub(v2).normalize(); d.y -= 0.55; d.x += Math.sin(tt * 2.4) * 0.35; d.normalize();
+        for (let j = 0; j < Math.min(40, 420 * dt + 1); j++) { const sp = 2.6 + R() * 1.6; emit(breath, v.x, v.y, v.z, (d.x + (R() - 0.5) * 0.45) * sp, (d.y + (R() - 0.5) * 0.35 - 0.12) * sp, (d.z + (R() - 0.5) * 0.3) * sp, 0.45 + R() * 0.4); } }
+      runP(breath, dt, 0.955, -0.9, R() < 0.5 ? cW : cY, cB, 0.55);
+    }; }
+  // blaze: the gift is born from an explosion of flame (the first second of the show)
+  let blaze = null, blazed = false;
+  if (S.blaze) { blaze = particles(900, 0.13); blaze.step = (dt) => {
+    if (!blazed) { blazed = true; for (let j = 0; j < 900; j++) { const u = R() * 2 - 1, a = R() * Math.PI * 2, r = Math.sqrt(1 - u * u), sp = 1.4 + R() * 3.4; emit(blaze, (R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 0, r * Math.cos(a) * sp, u * sp * 0.9 + 0.4, r * Math.sin(a) * sp * 0.4, 0.7 + R() * 0.9); } }
+    runP(blaze, dt, 0.93, -0.6, cA, cB, 1.1); }; }
+  // fountain: sparks thrown up from the gift that fall back (gold coins of light)
+  let fount = null;
+  if (S.fountain) { fount = particles(S.fountain, 0.07); const cF = hot(S.secondary, 1.7), cF2 = hot(S.secondary, 0.9);
+    fount.step = (dt, p) => { if (p > 0.08 && p < 0.86) for (let j = 0; j < Math.min(30, S.fountain * dt * 0.9 + 1); j++) { const a = R() * Math.PI * 2, s2 = 0.6 + R() * 1.1; emit(fount, (R() - 0.5) * 0.3, 0.9, (R() - 0.5) * 0.3, Math.cos(a) * s2, 2.4 + R() * 1.4, Math.sin(a) * s2, 1.1 + R() * 0.8); }
+      runP(fount, dt, 0.99, 3.2, cF, cF2, 1.6); }; }
+  // ---- stage effects of the template (ideas from premium-gift-renderer.js, kept inside this one system)
+  const fxs = [];
+  if (S.trails) for (let i = 0; i < S.trails; i++) fxs.push(ribbon(S.trail || S.glow, i, S.trails)); // light ribbons spiralling up around the gift
+  if (S.sparkle) fxs.push(sparkCloud(S.sparkle, S.particle, 2.4)); // a slow cloud of sparkles turning around it
+  if (S.petals) fxs.push(petalCloud(S.petals, S.glow, S.primary)); // soft glowing petals floating around
+  if (S.rings) for (let i = 0; i < S.rings; i++) fxs.push(glowRing(S.trail || S.glow, 0.8 + i * 0.32, i));
+  if (S.rays) fxs.push(lightRays(S.rays, S.glow)); // long light rays turning behind the gift
+  if (S.pulse !== false) { const L = new THREE.PointLight(S.glow, 3, 5, 2); L.position.set(0, 0.4, 0.9); L.userData.step = (dt, t) => { L.intensity = 2.5 + Math.sin(t * 11) * 0.8; }; fxs.push(L); }
+  for (const f of fxs) root.add(f);
+  // a real 3D model (GLB/GLTF with its own animations) replaces the built body when the file loads
+  let mixer = null;
+  // loaded only when the gift is sent (playGift3D waits for it); the built body stays if the file fails
+  if (S.model) { const gl = GLB_READY.get(S.model); if (gl) {
+    const m = cloneSkinned(gl.scene), wrap = new THREE.Group(); fitModel(m, S.modelSize || 2.6); wrap.add(m);
+    if (S.modelRot) wrap.rotation.set(...S.modelRot); wrap.position.y = S.modelY || 0;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const mt of [].concat(o.material)) { if ('envMapIntensity' in mt) mt.envMapIntensity = 1.5; } } });
+    fig.visible = false; root.add(wrap);
+    if (gl.animations && gl.animations.length) { mixer = new THREE.AnimationMixer(m); const c = gl.animations.find((a) => S.anim && a.name.includes(S.anim)) || gl.animations[0]; const act = mixer.clipAction(c); act.timeScale = S.animSpeed || 1; act.play(); }
+    if (S.mouth === 'auto') { wrap.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(wrap), h = b.max.y - b.min.y; S.mouth = [(b.min.x + b.max.x) / 2, b.max.y - h * 0.22, b.max.z - 0.05]; }
+    if (S.mouth) { mouth = new THREE.Object3D(); mouth.position.set(...S.mouth); root.add(mouth); head = new THREE.Object3D(); const bd = S.breathDir || [0, -0.4, 1]; head.position.set(S.mouth[0] - bd[0] * 0.3, S.mouth[1] - bd[1] * 0.3, S.mouth[2] - bd[2] * 0.3); root.add(head); }
+    if (S.fire) tips.length = 0, tips.push(...(S.fireAt || []).map(([x, y, z]) => { const o = new THREE.Object3D(); o.position.set(x, y, z); root.add(o); return o; }));
+  } }
   root.scale.setScalar(S.scale || 1);
+  const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const breathOn = (p) => (p > 0.3 && p < 0.56) || (p > 0.66 && p < 0.76);
   let tt = 0;
   root.userData.tick = (dt, e, p) => {
-    tt += dt; const flap = Math.sin(tt * 6.5);
-    for (const w of wings) { w.rotation.z = 0.12 + flap * 0.32; w.rotation.y = -0.15 + flap * 0.12; }
-    fig.position.y = -flap * 0.05; head.rotation.x = Math.sin(tt * 2.1) * 0.08; tail.rotation.z = Math.sin(tt * 1.7) * 0.08; tail.rotation.x = Math.sin(tt * 2.3) * 0.05;
-    aura.material.opacity = 0.16 + Math.sin(tt * 3) * 0.05; chest.rotation.z += dt * 1.5;
-    if (fire) fire.userData.step(dt, p != null && p < 0.18 ? 520 : 190); // a burst of flame when the bird is born
+    tt += dt; const P = p == null ? 0.5 : p, flap = Math.sin(tt * (dragon ? 4.2 : 6.5));
+    for (const w of wings) { w.rotation.z = (dragon ? 0.05 : 0.12) + flap * (dragon ? 0.42 : 0.32); w.rotation.y = -0.15 + flap * 0.12; }
+    if (creature) { fig.position.y = -flap * 0.05; head.rotation.x = Math.sin(tt * 2.1) * 0.08; tail.rotation.z = Math.sin(tt * 1.7) * (dragon ? 0.16 : 0.08); tail.rotation.x = Math.sin(tt * 2.3) * 0.05; }
+    aura.material.opacity = 0.16 + Math.sin(tt * 3) * 0.05; if (chest) chest.rotation.z += dt * 1.5;
+    for (const [o, sp] of spin) if (sp) o.rotation.y += dt * sp;
+    if (kind === 'gem') fig.rotation.z = Math.sin(tt * 0.9) * 0.08;
+    if (kind === 'crown') fig.rotation.y += dt * 0.9;
+    // face the camera (the stage turns its holder; a dragon breathing fire must look at you) with a slow sway
+    if (S.face) { let acc = 0; for (let o = root.parent; o; o = o.parent) acc += o.rotation.y; root.rotation.y = -acc + Math.sin(tt * 0.8) * 0.32; }
+    // approach: halfway through the show the gift flies up close to the camera, then goes back
+    if (S.approach) { let acc = 0; for (let o = root.parent; o; o = o.parent) acc += o.rotation.y; const a = sm(0.36, 0.5, P) * (1 - sm(0.66, 0.8, P)), Z = a * 1.7; root.position.set(-Z * Math.sin(acc), -a * 0.25 + (S.modelLift || 0), Z * Math.cos(acc)); }
+    const br = breath && breathOn(P); if (jaw) jaw.rotation.x = br ? 0.45 + Math.sin(tt * 30) * 0.04 : 0.06;
+    if (head && S.breath) head.rotation.x += br ? 0.18 : 0;
+    if (fire) fire.step(dt, P < 0.18 ? 520 : 190); // a burst of flame when the gift is born
+    if (breath) breath.step(dt, br);
+    if (blaze) blaze.step(dt);
+    if (fount) fount.step(dt, P);
+    for (const f of fxs) if (f.userData.step) f.userData.step(dt, tt, P);
+    if (mixer) mixer.update(dt);
   };
   return root;
 }
+function lightRays(n, color) { // long thin light rays behind the gift, turning slowly and flickering
+  const grp = new THREE.Group(); grp.position.set(0, 0.2, -0.8); const mats = [];
+  for (let i = 0; i < n; i++) { const m = new THREE.MeshBasicMaterial({ map: textures().beam, color: hot(color, 1.2), transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(0.16 + (i % 3) * 0.08, 4.2 + (i % 2) * 1.2), m); r.rotation.z = (i / n) * Math.PI; grp.add(r); mats.push(m); }
+  grp.userData.step = (dt, t, p) => { let acc = 0; for (let o = grp.parent; o; o = o.parent) acc += o.rotation.y; grp.rotation.y = -acc; grp.rotation.z += dt * 0.35; const vis = Math.min(1, p * 5) * Math.min(1, (1 - p) * 6); mats.forEach((m, i) => { m.opacity = vis * (0.13 + 0.09 * Math.sin(t * 5 + i * 1.7)); }); };
+  return grp;
+}
+// ---- gift sounds: made on the phone (no files), or a file path. 'roar@0.2+fire@1.8' = roar at 0.2 s, fire at 1.8 s
+let AC = null; const SFX = new Map(), SND_T = []; // sound files are loaded once and played once per show
+export function stopGiftSounds() { while (SND_T.length) clearTimeout(SND_T.pop()); for (const a of SFX.values()) try { a.pause(); } catch (e) { /* */ } }
+function giftSound(spec) {
+  if (!spec || !P.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    const out = AC.createGain(); out.gain.value = 0.5; out.connect(AC.destination);
+    const noise = (d) => { const b = AC.createBuffer(1, Math.ceil(AC.sampleRate * d), AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; return s; };
+    const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + d); };
+    const tone = (f, t, d, type = 'sine', v = 0.2, f2) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, 0.01, v, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05); };
+    const swept = (t, d, f0, f1, f2, v, type = 'bandpass', q = 1.2) => { const s = noise(d), fl = AC.createBiquadFilter(), g = AC.createGain(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f0, t); fl.frequency.exponentialRampToValueAtTime(f1, t + d * 0.35); fl.frequency.exponentialRampToValueAtTime(f2, t + d); env(g, t, d * 0.15, v, d); s.connect(fl); fl.connect(g); g.connect(out); s.start(t); s.stop(t + d); };
+    const KIT = {
+      roar: (t) => { swept(t, 1.6, 300, 1100, 220, 0.9, 'lowpass', 3); tone(68, t, 1.5, 'sawtooth', 0.22, 46); tone(103, t + 0.05, 1.3, 'sawtooth', 0.12, 70); },
+      fire: (t) => swept(t, 1.3, 700, 2400, 500, 0.55, 'bandpass', 0.8),
+      whoosh: (t) => swept(t, 0.9, 400, 3000, 900, 0.45, 'bandpass', 1.5),
+      boom: (t) => { swept(t, 1.2, 900, 160, 60, 0.9, 'lowpass', 1); tone(55, t, 0.9, 'sine', 0.5, 32); },
+      chime: (t) => [1568, 2093, 2637, 3136, 2349, 3520].forEach((f, i) => { tone(f, t + i * 0.09, 1.6, 'sine', 0.09); tone(f * 2.01, t + i * 0.09, 0.7, 'sine', 0.025); }),
+      sparkle: (t) => { for (let i = 0; i < 14; i++) tone(2500 + Math.random() * 3000, t + Math.random() * 1.6, 0.35, 'sine', 0.04); },
+      fanfare: (t) => [[523, 0], [659, 0.16], [784, 0.32], [1047, 0.5]].forEach(([f, d]) => { tone(f, t + d, d === 0.5 ? 1.1 : 0.22, 'sawtooth', 0.07); tone(f / 2, t + d, d === 0.5 ? 1.1 : 0.22, 'triangle', 0.08); }),
+    };
+    const t0 = AC.currentTime + 0.02;
+    for (const part of String(spec).split('+')) { const [k, at] = part.trim().split('@'), d = parseFloat(at) || 0;
+      if (KIT[k]) KIT[k](t0 + d);
+      else if (/\.(ogg|mp3|wav|m4a)$/i.test(k)) { const au = SFX.get(k) || new Audio(k); SFX.set(k, au); SND_T.push(setTimeout(() => { try { au.currentTime = 0; au.volume = 0.8; au.play().catch(() => {}); } catch (e) { /* no sound */ } }, d * 1000)); } }
+  } catch (e) { /* no audio */ }
+}
+
+// ---- template effects
+function ribbon(color, i, n) { // a glowing ribbon that spirals up around the gift (a real strip, not a 1px line)
+  const N = 26, pos = new Float32Array(N * 2 * 3), col = new Float32Array(N * 2 * 3), idx = [];
+  for (let k = 0; k < N - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; const c = hot(color, 1.6), ph = (i / n) * Math.PI * 2;
+  mesh.userData.step = (dt, t, p) => {
+    const vis = Math.min(1, p * 8) * Math.min(1, (1 - p) * 8);
+    for (let k = 0; k < N; k++) { const u = k / (N - 1), a = ph + t * 1.7 + u * 2.6, r = 0.35 + u * 0.95, y = -0.9 + u * 2.1 + Math.sin(t * 2 + u * 5) * 0.08, w = 0.05 * Math.sin(u * Math.PI);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r; pos.set([x, y - w, z, x, y + w, z], k * 6); const b = Math.sin(u * Math.PI) * vis; col.set([c.r * b, c.g * b, c.b * b, c.r * b, c.g * b, c.b * b], k * 6); }
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+  };
+  return mesh;
+}
+function sparkCloud(n, color, radius) {
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = Math.pow(Math.random(), 0.46) * radius; pos.set([Math.cos(a) * r, (Math.random() - 0.3) * radius * 1.3, Math.sin(a) * r], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(g, pointsMat(color, 0.05)); pts.userData.step = (dt, t, p) => { pts.rotation.y -= dt * 1.15; pts.rotation.x = Math.sin(t * 0.3) * 0.15; pts.material.opacity = Math.min(1, p * 6) * Math.min(1, (1 - p) * 6); };
+  return pts;
+}
+function petalCloud(n, cA, cB) {
+  const grp = new THREE.Group(), geo = leafGeo(0.1, 0.22, 3, 4);
+  const mats = [cA, cB].map((c) => new THREE.MeshBasicMaterial({ color: hot(c, 0.9), transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const spin = [];
+  for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, mats[i % 2]), a = Math.random() * Math.PI * 2, r = 0.5 + Math.random() * 1.5;
+    m.position.set(Math.cos(a) * r, -0.8 + Math.random() * 2.1, Math.sin(a) * r); m.rotation.set(Math.random() * 1.4, Math.random() * 6.3, Math.random() * 1.4); m.scale.setScalar(0.5 + Math.random() * 1.2); grp.add(m); spin.push((Math.random() - 0.5) * 2); }
+  grp.userData.step = (dt, t, p) => { grp.rotation.y += dt * 0.24; grp.children.forEach((m, i) => { m.rotation.z += dt * spin[i]; m.position.y += Math.sin(t * 1.3 + i) * dt * 0.05; }); const o = 0.6 * Math.min(1, p * 6) * Math.min(1, (1 - p) * 6); for (const mt of mats) mt.opacity = o; };
+  return grp;
+}
+function glowRing(color, radius, i) {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.016, 8, 96), glowMat(color, 1.4, { transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.position.y = -0.4 + i * 0.25; m.rotation.x = Math.PI / 2 + i * 0.25;
+  m.userData.step = (dt, t, p) => { m.rotation.z += dt * (1.2 + i * 0.5); m.scale.setScalar(0.8 + Math.sin(t * 4 + i) * 0.1); m.material.opacity = 0.7 * Math.min(1, p * 6) * Math.min(1, (1 - p) * 6); };
+  return m;
+}
+const GLB = new Map();
+const GLB_READY = new Map();
+function loadModel(url) { if (!GLB.has(url)) GLB.set(url, new GLTFLoader().loadAsync(url).then((gl) => { GLB_READY.set(url, gl); return gl; }).catch((e) => { console.warn('gift model', url, e && e.message); return null; })); return GLB.get(url); }
+function fitModel(m, size) { m.updateMatrixWorld(true); m.traverse((o) => { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); } }); const b = new THREE.Box3().setFromObject(m), s = b.getSize(new THREE.Vector3()), k = size / (Math.max(s.x, s.y, s.z) || 1); m.scale.multiplyScalar(k); m.updateMatrixWorld(true); m.traverse((o) => { if (o.isSkinnedMesh) o.computeBoundingBox(); }); b.setFromObject(m); m.position.sub(b.getCenter(new THREE.Vector3())); }
 // every gift is registered in the engine's ASSET_BUILDERS as gift_<id> and built with buildLuxuryAsset
 for (const id of ['rose', 'tea', 'heart', 'cake', 'crown', 'car', 'ring', 'rocket']) registerAsset('gift_' + id, (theme) => { TH = theme; return giftModel(id); });
 // gifts made from the template (giftspecs.js)
@@ -440,6 +647,7 @@ export class GiftStageController {
     const th = LUXURY_THEMES[config.theme] || LUXURY_THEMES.royal_gold_purple;
     if (R) { R.lights.keyLight.color.setHex(th.glowColor).lerp(new THREE.Color(0xffffff), 0.45); R.lights.rimLight.color.setHex(th.auraColor); R.bloom.strength = th.bloomStrength; }
     window.dispatchEvent(new CustomEvent('gift-show-start', { detail: { config, senderName, ...extra } }));
+    const sp = GIFT_SPECS[config.id]; if (sp && sp.sound) giftSound(sp.sound);
     // entrance: a burst of light the gift is born from
     const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: textures().dot, color: hot(config.glow, 1.3), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     flash.scale.setScalar(0.01); stageGroup.add(flash);
@@ -490,6 +698,10 @@ function loop(now) {
 // public: play a gift on the stage. Returns false when this phone has no WebGL (the caller then uses the 2D effect).
 export function playGift3D(id, senderName, extra) {
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
+  // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)
+  const sp = GIFT_SPECS[id]; if (sp && sp.model && !GLB_READY.has(sp.model) && !(extra && extra._w)) {
+    Promise.race([loadModel(sp.model), new Promise((r) => setTimeout(r, 4000))]).then(() => playGift3D(id, senderName, { ...(extra || {}), _w: 1 })); return true;
+  }
   if (!ctl) { ctl = new GiftStageController(R.scene, R.camera); fit(); }
   clearTimeout(hideT); R.canvas.classList.add('on'); // no dark backdrop: the room stays visible
   ctl.enqueueGift(id, senderName, extra);
@@ -510,6 +722,7 @@ export function giftThumbs3D(ids, size = 128) {
     const sc = new THREE.Scene(); const L = initLuxuryScene(r, sc, LUXURY_THEMES.royal_gold_purple); r.shadowMap.enabled = false; L.keyLight.color.lerp(new THREE.Color(0xffffff), 0.45);
     const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50); cam.position.set(0, 0.6, 5.6); cam.lookAt(0, 0, 0);
     for (const id of ids) {
+      if (GIFT_SPECS[id] && GIFT_SPECS[id].thumb) { thumbs[id] = GIFT_SPECS[id].thumb; continue; } // a picture rendered from the real model
       const m = buildGiftMesh(id); m.rotation.y = -0.5; if (id === 'tea' && m.userData.tick) m.userData.tick(0.016, 2000, 1);
       if (id === 'cake' || id === 'car') m.userData.tick && m.userData.tick(0.07, 0, 0); if (GIFT_SPECS[id] && m.userData.tick) for (let k = 0; k < 40; k++) m.userData.tick(0.03, k * 30, 0.5);
       sc.add(m); r.render(sc, cam); thumbs[id] = c.toDataURL('image/png'); sc.remove(m);

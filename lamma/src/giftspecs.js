@@ -14,7 +14,29 @@
 //   wings      two crystal wings that beat
 //   horns      two curved metal horns on the head
 //   spikes     a row of crystal spikes along the back
-//   body       'bird' (head, beak, crest, plume tail) or 'beast' (heavier head, no plumes)
+//   body       'bird' (head, beak, crest, plume tail), 'beast' (heavier head, no plumes),
+//              'dragon' (horned head with a jaw, bat wings with a crystal membrane, belly plates, claws, spiked tail),
+//              'gem' (a giant brilliant in a metal girdle set with small stones),
+//              'crown' (metal band, eight points with stones, crystal cap, orb and cross)
+//   wing       colour of a dragon's wing membrane (default: glow)
+//   breath     the dragon/bird breathes a cone of flame toward the camera, in two bursts
+//   blaze      the gift is born from an explosion of flame
+//   face       always faces the camera (with a slow sway) instead of turning
+//   approach   halfway through the show it flies up close to the camera, then goes back
+//   rays       how many long light rays turn behind the gift (0 = none)
+//   fountain   how many sparks of the secondary colour are thrown up and fall back (0 = none)
+//   trail      colour of the light ribbons (default: glow)
+//   trails     how many light ribbons spiral up around the gift (0 = none)
+//   sparkle    how many sparkles turn around it in a slow cloud (0 = none)
+//   petals     how many soft glowing petals float around it (0 = none)
+//   rings      how many extra glow rings turn around it (0 = none; the stage already has two orbits)
+//   pulse      a pulsing light in the gift's colour (default true)
+//   model      optional: path of a real 3D model (.glb / .gltf, with its own animations), e.g. 'gifts/phoenix.glb'
+//              in public/; while it loads, or if it fails, the built body is shown
+//   thumb      optional: a picture for the gift list (rendered from the model), e.g. 'gifts/dragon.png'
+//   modelSize, modelRot [x,y,z], anim (clip name), animSpeed, mouth ([x,y,z] or 'auto'), breathDir: how the model is placed
+//   sound      a sound file ('gifts/phoenix.ogg') or sounds made on the phone, with a start time in seconds:
+//              roar, fire, whoosh, boom, chime, sparkle, fanfare   e.g. 'boom+roar@0.3+fire@1.8'
 //   tier       'common' | 'epic' | 'mythic' (how strong the stage effects are)
 //   price      { c: coins } or { g: gems }
 //   charm      charm the receiver gets
@@ -31,6 +53,59 @@ export const GIFT_SPECS = {
     wings: true,
     horns: false,
     spikes: false,
+    trail: 0xf3a2ff, trails: 5, sparkle: 320, petals: 60, rings: 0, sound: 'whoosh+chime@0.25',
     body: 'bird', tier: 'mythic', price: { g: 99 }, charm: 1500,
+  },
+  // the fire dragon of the Manus preview video: born from an explosion of flame, faces you, flies close and breathes fire
+  dragon: {
+    name: 'التنين الناري',
+    primary: 0xa3201a, secondary: 0xffc04a, glow: 0xff6a1a, particle: 0xffd27a, wing: 0xff5a1f,
+    duration: 6.5, scale: 1.05,
+    fire: true, wings: true, horns: true, spikes: true, breath: true, blaze: true, face: true, approach: true,
+    trail: 0xffa040, trails: 0, sparkle: 220, petals: 0, rings: 0,
+    sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+gifts/dragon-fire.mp3@1.95+gifts/dragon-roar.mp3@2.9+gifts/dragon-fire.mp3@4.3',
+    // the real model (made with the gift bot); the crystal dragon above is shown if it fails to load
+    model: 'gifts/dragon.glb', thumb: 'gifts/dragon.png', anim: 'walk', animSpeed: 0.8, modelSize: 2.9, modelRot: [0, -1.05, 0], mouth: 'auto', breathDir: [0, -0.35, 1],
+    body: 'dragon', tier: 'mythic', price: { g: 149 }, charm: 2200,
+  },
+  // a real golden lion (model from the gift bot), born in a burst of gold
+  lion: {
+    name: 'الأسد الذهبي',
+    primary: 0xb8741a, secondary: 0xffd36a, glow: 0xffb02e, particle: 0xfff0a8,
+    duration: 6.5, scale: 1,
+    fire: false, wings: false, horns: false, spikes: false, blaze: true, face: true, approach: true, rays: 0, fountain: 140,
+    trail: 0xffc04a, trails: 4, sparkle: 220, petals: 0, rings: 1,
+    sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+gifts/dragon-roar.mp3@2.4+sparkle@3.2',
+    model: 'gifts/lion.glb', thumb: 'gifts/lion.png', anim: 'walk', animSpeed: 0.7, modelSize: 2.7, modelRot: [0, -0.7, 0],
+    body: 'beast', tier: 'mythic', price: { g: 89 }, charm: 1300,
+  },
+  // a luxury off-road car (model from the gift bot): turns on a ring of light with its engine sound
+  suv: {
+    name: 'سيارة الدفع الرباعي',
+    primary: 0x1c2333, secondary: 0xc9d4e6, glow: 0x6fc3ff, particle: 0xdff4ff,
+    duration: 6, scale: 1,
+    fire: false, wings: false, horns: false, spikes: false, rays: 0, fountain: 0, approach: true,
+    trail: 0x7fd0ff, trails: 4, sparkle: 160, petals: 0, rings: 2,
+    sound: 'gifts/suv-impact.mp3@0.1+gifts/suv-engine.mp3@0.7+whoosh@3.6',
+    model: 'gifts/suv.glb', thumb: 'gifts/suv.png', modelSize: 3.0, modelRot: [0.18, 0, 0],
+    body: 'none', tier: 'epic', price: { g: 69 }, charm: 900,
+  },
+  // a giant diamond that shines, with light rays and gold sparks thrown up around it
+  bigdiamond: {
+    name: 'الماسة العملاقة',
+    primary: 0x5fd0ff, secondary: 0xffc94a, glow: 0x3fb8ff, particle: 0xcff3ff,
+    duration: 5, scale: 0.9,
+    fire: false, wings: false, horns: false, spikes: false, rays: 8, fountain: 220,
+    sparkle: 180, petals: 0, rings: 0, trails: 0, sound: 'chime+sparkle@0.4',
+    body: 'gem', tier: 'epic', price: { g: 45 }, charm: 600,
+  },
+  // a royal crown set with diamonds and rubies
+  royalcrown: {
+    name: 'التاج الملكي',
+    primary: 0xc0123a, secondary: 0xffc94a, glow: 0x9fe8ff, particle: 0xfff1b8,
+    duration: 5.5, scale: 1,
+    fire: false, wings: false, horns: false, spikes: false, rays: 8, fountain: 160,
+    sparkle: 240, petals: 0, rings: 1, trails: 3, trail: 0xffd36a, sound: 'fanfare+sparkle@0.6',
+    body: 'crown', tier: 'mythic', price: { g: 75 }, charm: 1000,
   },
 };

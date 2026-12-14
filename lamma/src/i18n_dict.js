@@ -768,7 +768,12 @@ export const EN = {
 "لقينا لاعب! الماتش بيبدأ": "Player found! The match is starting",
 "دخل الغرفة": "joined the room",
 "أسطورة": "Legend",
-"طائر العنقاء": "Phoenix"
+"طائر العنقاء": "Phoenix",
+"التنين الناري": "Fire Dragon",
+"الماسة العملاقة": "Giant Diamond",
+"التاج الملكي": "Royal Crown",
+"الأسد الذهبي": "Golden Lion",
+"سيارة الدفع الرباعي": "Luxury 4x4"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1539,5 +1544,10 @@ export const IT = {
 "لقينا لاعب! الماتش بيبدأ": "Giocatore trovato! La partita sta per iniziare",
 "دخل الغرفة": "è entrato nella stanza",
 "أسطورة": "Leggenda",
-"طائر العنقاء": "Fenice"
+"طائر العنقاء": "Fenice",
+"التنين الناري": "Drago di fuoco",
+"الماسة العملاقة": "Diamante gigante",
+"التاج الملكي": "Corona reale",
+"الأسد الذهبي": "Leone d'oro",
+"سيارة الدفع الرباعي": "Fuoristrada di lusso"
 };
