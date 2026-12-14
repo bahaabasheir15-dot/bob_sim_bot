@@ -29,6 +29,7 @@ import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
 import { battleState, TIERS, tierOf, nextTier, tierBadge, leftText, CUPS, PLAYER_DIV } from './battle.js';
 import { BZ, bzInit, bzStart, bzHtml, bzPaint, bzClick, bzKey } from './mjbuzz.js';
 import { I, GAME_ART } from './icons.js';
+import { startIcons3D } from './icon3d.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -255,7 +256,7 @@ function render() {
   $('#nav').innerHTML = TABS.map(([k, ic, n]) => `<button data-go="${k}" class="${cur === k ? 'on' : ''} ${k === 'home' ? 'mid' : ''}" aria-current="${cur === k ? 'page' : 'false'}">${ic}<span>${t(n)}</span>${badge[k] ? `<i class="badge">${badge[k]}</i>` : ''}</button>`).join('');
 }
 
-const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<');
+const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<').replace('data-ga="words"', LANG === 'ar' ? 'data-ga="words"' : 'data-ga="words_en"');
 const pipsHtml = (d) => { const P5 = { 5: [0, 2, 4, 6, 8] }[d] || []; return '<i class="pp">' + Array.from({ length: 9 }, (_, k) => `<b class="${P5.includes(k) ? 'on' : ''}"></b>`).join('') + '</i>'; };
 function ago(ts) { const m = Math.round((Date.now() - ts) / 60000); return m < 60 ? t('منذ {n} دقيقة', { n: m }) : m < 1440 ? t('منذ {n} ساعة', { n: Math.round(m / 60) }) : t('منذ {n} يوم', { n: Math.round(m / 1440) }); }
 // home banners (auto slide)
@@ -1367,6 +1368,7 @@ window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM, BZ, mjOpen };
 applyDir();
 applyTheme();
 splash();
+startIcons3D();
 // developer mode (?dev in the link, or localStorage lamma_dev=1): a small FPS and memory meter in the corner
 if (/[?&]dev\b/.test(location.search) || localStorage.getItem('lamma_dev') === '1') {
   const m = document.createElement('div'); m.id = 'fpsm'; document.body.appendChild(m);

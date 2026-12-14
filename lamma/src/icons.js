@@ -1,6 +1,6 @@
 // Drawn icons (SVG): line icons for the controls, and a small picture for each game.
-const sv = (body, vb = 24) => `<svg class="svi" viewBox="0 0 ${vb} ${vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
-export const I = {
+const sv = (body, vb = 24) => `<svg class="svi0" viewBox="0 0 ${vb} ${vb}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+export const RAW_I = {
   home: sv('<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/>'),
   shop: sv('<path d="M4 8h16l-1.3 11.2a1.5 1.5 0 0 1-1.5 1.3H6.8a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M8.5 10V7a3.5 3.5 0 0 1 7 0v3"/>'),
   user: sv('<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20.5c1.2-4 4-5.5 7.5-5.5s6.3 1.5 7.5 5.5"/>'),
@@ -34,7 +34,7 @@ export const I = {
 };
 // game pictures (drawn white on the game's colour tile)
 const gs = (body) => `<svg viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
-export const GAME_ART = {
+export const RAW_GA = {
   football: gs('<rect x="7" y="4" width="34" height="40" rx="4" fill="#2fb35a"/><rect x="7" y="4" width="34" height="40" rx="4" fill="none" stroke="#fff" stroke-width="1.6"/><line x1="7" y1="24" x2="41" y2="24" stroke="#fff" stroke-width="1.4"/><circle cx="24" cy="24" r="5.5" fill="none" stroke="#fff" stroke-width="1.4"/><rect x="18" y="4" width="12" height="5" fill="none" stroke="#fff" stroke-width="1.4"/><rect x="18" y="39" width="12" height="5" fill="none" stroke="#fff" stroke-width="1.4"/><circle cx="16" cy="33" r="4" fill="#ff5a6e" stroke="#fff" stroke-width="1.3"/><circle cx="32" cy="15" r="4" fill="#4dd8ff" stroke="#fff" stroke-width="1.3"/><circle cx="25" cy="27.5" r="2.6" fill="#fff" stroke="#222" stroke-width="1"/>'),
   ludo: gs('<rect x="5" y="5" width="38" height="38" rx="6" fill="#fff"/><rect x="5" y="5" width="15" height="15" rx="4" fill="#ff5a6e"/><rect x="28" y="5" width="15" height="15" rx="4" fill="#4ee07a"/><rect x="28" y="28" width="15" height="15" rx="4" fill="#ffc83d"/><rect x="5" y="28" width="15" height="15" rx="4" fill="#4dd8ff"/><rect x="17" y="17" width="14" height="14" rx="3" fill="#2a1f66"/><circle cx="21" cy="21" r="1.8" fill="#fff"/><circle cx="27" cy="27" r="1.8" fill="#fff"/><circle cx="24" cy="24" r="1.8" fill="#fff"/>'),
   ludo4: gs('<rect x="5" y="5" width="38" height="38" rx="6" fill="#fff"/><path d="M24 24L5 5h38z" fill="#4ee07a"/><path d="M24 24L43 5v38z" fill="#ffc83d"/><path d="M24 24L43 43H5z" fill="#4dd8ff"/><path d="M24 24L5 43V5z" fill="#ff5a6e"/><circle cx="24" cy="24" r="7" fill="#fff"/><text x="24" y="28" text-anchor="middle" font-size="11" font-weight="900" fill="#2a1f66" font-family="sans-serif">4</text>'),
@@ -46,3 +46,9 @@ export const GAME_ART = {
   secret: gs('<rect x="5" y="13" width="9" height="9" rx="2" fill="#2f9e5a"/><rect x="15" y="13" width="9" height="9" rx="2" fill="#c99a1c"/><rect x="25" y="13" width="9" height="9" rx="2" fill="#fff" opacity=".5"/><rect x="35" y="13" width="9" height="9" rx="2" fill="#2f9e5a"/><rect x="5" y="25" width="9" height="9" rx="2" fill="#fff"/><rect x="15" y="25" width="9" height="9" rx="2" fill="#fff"/><rect x="25" y="25" width="9" height="9" rx="2" fill="#fff"/><rect x="35" y="25" width="9" height="9" rx="2" fill="#fff"/><circle cx="24" cy="42" r="3" fill="#fff"/><path d="M24 39v-3" stroke="#fff" stroke-width="2.4"/>'),
   xo: gs('<path d="M17 6v36M31 6v36M6 17h36M6 31h36" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".55"/><path d="M8 8l7 7M15 8l-7 7" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="24" r="4.2" stroke="#fff" stroke-width="3.2" fill="none"/><path d="M33 33l7 7M40 33l-7 7" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>'),
 };
+
+// what the screens use: each icon is a box that shows the 3D render (icon3d.js) and keeps the flat SVG as fallback
+const box = (cls, attr) => (svg, k) => `<span class="${cls}" ${attr}="${k}">${svg}</span>`;
+const wrap = (src, f) => Object.fromEntries(Object.entries(src).map(([k, v]) => [k, f(v, k)]));
+export const I = wrap(RAW_I, box('svi i3d', 'data-ic'));
+export const GAME_ART = wrap(RAW_GA, box('ga3d', 'data-ga'));

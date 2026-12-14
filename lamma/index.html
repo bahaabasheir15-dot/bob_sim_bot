@@ -1127,6 +1127,38 @@ button.mjname{color:#fff;font:inherit;text-align:inherit;border:1px solid rgba(2
 .msw input:disabled+i{opacity:.55}
 .mi-wel{display:flex;gap:6px}.mi-wel input{flex:1;min-width:0}
 .mi-ctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mi-ctl button{font-size:12.5px}
+
+/* 3D icons (icon3d.js): the flat SVG stays inside as a fallback until the 3D render is ready */
+.i3d{background:center/contain no-repeat}.i3d>svg{width:100%;height:100%;display:block}
+.ga3d{display:block;width:100%;height:100%;background:center/contain no-repeat}.ga3d>svg{width:100%!important;height:100%!important;display:block}
+.gic .ga3d{width:86%;height:86%}.gmini .ga3d{width:24px;height:24px}.mm-game .ga3d{width:34px;height:34px}
+.ic3d .i3d>svg,.ic3d .ga3d>svg{opacity:0}
+.ic3d .i3d{transform-origin:center;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.ic3d .ga3d{filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.ic3d #nav button:not(.on) .i3d{filter:saturate(.3) brightness(.72) drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+.ic3d #nav button.on .i3d{filter:drop-shadow(0 4px 8px rgba(255,200,61,.55))}
+.ic3d .svi.i3d{scale:1.18}
+
+/* 3D buttons: every button is a raised, bevelled block (top light edge, dark lower edge, a solid side and a soft
+   floor shadow) that sinks into the page when pressed */
+.btn-gold{background:linear-gradient(180deg,#fff4bf 0%,#ffd75a 30%,#f5b21c 62%,#d08807 100%);text-shadow:0 1px 0 rgba(255,246,200,.6);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.75),inset 0 -3px 0 rgba(150,85,0,.35),0 5px 0 #96600a,0 6px 0 #6e4404,0 12px 18px rgba(0,0,0,.38);transition:transform .08s,box-shadow .08s}
+.btn-gold:active{transform:translateY(5px);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(150,85,0,.35),0 1px 0 #6e4404,0 3px 6px rgba(0,0,0,.35)}
+.btn-ghost{background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 55%,rgba(0,0,0,.08));border-color:rgba(255,255,255,.16);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.25),0 4px 0 rgba(10,4,40,.75),0 9px 14px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s}
+.btn-ghost:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.25),0 0 0 rgba(10,4,40,.75),0 2px 4px rgba(0,0,0,.3)}
+.btn-ad,.free-coins{box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.2),0 5px 0 #0a4d3e,0 10px 16px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s}
+.btn-ad:active,.free-coins:active{transform:translateY(4px);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 1px 0 #0a4d3e}
+.big-btn{transition:transform .08s,box-shadow .08s}
+.big-btn.host{box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -4px 0 rgba(0,0,0,.18),0 6px 0 #2f1a99,0 7px 0 #1f0f70,0 14px 22px rgba(0,0,0,.35)}
+.big-btn.join{box-shadow:inset 0 2px 0 rgba(255,255,255,.3),inset 0 -4px 0 rgba(0,0,0,.18),0 6px 0 #0b5948,0 7px 0 #063a2f,0 14px 22px rgba(0,0,0,.35)}
+.big-btn.host:active,.big-btn.join:active{transform:translateY(5px)}
+.quickrow button{background:linear-gradient(180deg,color-mix(in srgb,var(--card) 80%,#fff 12%),var(--card) 45%,color-mix(in srgb,var(--card) 85%,#000));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.25),0 4px 0 rgba(8,3,32,.85),0 10px 16px rgba(0,0,0,.3);transition:transform .08s,box-shadow .08s}
+.quickrow button:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 rgba(8,3,32,.85)}
+.qic,.ic,.dic,.bic,.entp{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.25),inset 0 -2px 3px rgba(0,0,0,.28),0 3px 6px rgba(0,0,0,.3)}
+.seg2 button.on,.lbtabs button.on{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.35)}
+.gic{box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -3px 0 rgba(0,0,0,.2),0 4px 0 color-mix(in srgb,var(--gc) 55%,#000),0 9px 14px rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
