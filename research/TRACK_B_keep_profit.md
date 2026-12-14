@@ -24,5 +24,5 @@ volatility-regime model, ML trade filter, profit-lock floor (cut 2025/26), alloc
 
 Added 2026-12-13 (queue empty; log 18: the max DD at $2k and $5k is the calm window Mar-Sep 2023 where X1 and S1 lose):
 19. REJECTED (2026-12-13, vs V462: S1 off when D1 ATR < 0.7-1.0% = no effect (the scalper ATR floor already blocks those days); 1.2-1.7%: total 15,174-15,225 but 2024 lower in all (1,548-1,569 vs 1,588); all scalp setups off at 1.3/1.5%: DD 378 -> 354/342 but 2023 672/654 and 2024 1,480/1,439 lower - scalps still earn on calm days) — Calm-day scalp filter: no new S1 (or all scalp setups) when yesterday's D1 ATR is below X% of price (0.7/0.8/0.9/1.0/1.2).
-20. TODO — X1 at 0.25% risk (instead of 0.5%) on calm days (D1 ATR < X% of price); account runs only (fixed lot cannot see it).
+20. IN PROGRESS (2026-12-14 00:45 UTC, baseline V462) — X1 at 0.25% risk (instead of 0.5%) on calm days (D1 ATR < X% of price); account runs only (fixed lot cannot see it).
 21. TODO — Scalper lot x0.5 during a calm month (last 20 days' D1 ATR% in its lowest third of the last year) - check 2023 and that 2025/2026 are unchanged.
