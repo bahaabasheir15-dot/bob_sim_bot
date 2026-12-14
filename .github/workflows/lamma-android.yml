@@ -54,12 +54,19 @@ jobs:
         with:
           name: Lamma-apk
           path: lamma/Lamma.apk
+      - name: Pack full source (direct download for other tools)
+        working-directory: .
+        run: |
+          mkdir -p /tmp/pk/LammaClub/.github/workflows
+          rsync -a --exclude node_modules --exclude dist --exclude android --exclude '*.apk' --exclude '*.aab' lamma/ /tmp/pk/LammaClub/
+          cp .github/workflows/lamma-android.yml /tmp/pk/LammaClub/.github/workflows/
+          (cd /tmp/pk && zip -qr "$GITHUB_WORKSPACE/lamma/LammaClub-source.zip" LammaClub)
       - name: Publish APK as a release (direct phone download)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete lamma-latest --yes --cleanup-tag || true
-          gh release create lamma-latest Lamma.apk Lamma-unsigned.aab \
+          gh release create lamma-latest Lamma.apk Lamma-unsigned.aab LammaClub-source.zip \
             --target "${{ github.sha }}" --prerelease \
             --title "Lamma - latest APK" \
             --notes "Debug build of Lamma from branch ${{ github.ref_name }}."
