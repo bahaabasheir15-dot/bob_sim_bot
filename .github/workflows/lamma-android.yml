@@ -31,6 +31,8 @@ jobs:
           ./build.sh
       - name: Create Android project
         run: |
+          # without the Firebase file the Gmail plugin would crash the app on start: leave it out then
+          if [ ! -f google-services.json ]; then npm pkg delete "dependencies.@capacitor-firebase/authentication"; rm -rf node_modules/@capacitor-firebase; fi
           npx cap add android
           npx cap sync android
           pip install pillow

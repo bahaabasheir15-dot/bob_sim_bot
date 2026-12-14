@@ -66,3 +66,11 @@ if 'lammaKey' not in g:
     g = re.sub(r'(\n    buildTypes \{)', '\n    signingConfigs {\n        lammaKey {\n            storeFile file("' + key + '")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }\\1\n        debug {\n            signingConfig signingConfigs.lammaKey\n        }', g, count=1)
     open(gp, 'w', encoding='utf-8').write(g)
 print('patched')
+
+# Gmail sign-in: the Firebase file of the project goes into the app, and the plugin pulls in Google sign-in
+gs = os.path.join(here, '..', 'google-services.json')
+if os.path.exists(gs):
+    shutil.copy(gs, os.path.join(root, 'app', 'google-services.json'))
+    vg = os.path.join(root, 'variables.gradle'); v = open(vg).read()
+    if 'rgcfaIncludeGoogle' not in v:
+        v = v.replace('ext {', 'ext {\n    rgcfaIncludeGoogle = true', 1); open(vg, 'w').write(v)

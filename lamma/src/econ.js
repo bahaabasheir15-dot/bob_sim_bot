@@ -169,7 +169,8 @@ for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx', 
 if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
 for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted', 'glog', 'mh', 'ach', 'reports', 'reqs']) if (!Array.isArray(P[k])) P[k] = [];
 for (const [k, v] of [['bag', {}], ['priv', { stats: 1, gifts: 1, online: 1 }], ['notif', { msg: 1, fr: 1, ev: 1 }]]) if (!P[k] || typeof P[k] !== 'object' || Array.isArray(P[k])) P[k] = v;
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } }
+let saved = null; export const onSave = (f) => { saved = f; };
+export function save() { P.svT = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } if (saved) saved(); }
 export const level = (xp = P.xp) => Math.floor(Math.sqrt(xp / 120)) + 1;
 export const lvlProgress = () => { const l = level(), a = 120 * (l - 1) ** 2, b = 120 * l ** 2; return (P.xp - a) / (b - a); };
 export const totals = () => Object.values(P.stats).reduce((a, s) => { a.w += s.w || 0; a.n += (s.w || 0) + (s.l || 0) + (s.d || 0); return a; }, { w: 0, n: 0 });

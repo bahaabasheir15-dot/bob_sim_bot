@@ -7,7 +7,7 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
   DICE, BUBBLES, ENTRIES, GIFTS, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
-  CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES } from './econ.js';
+  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES } from './econ.js';
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
@@ -18,6 +18,7 @@ import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
 import { MJ, mjInit, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
+import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
@@ -201,6 +202,7 @@ function setPage() {
     <label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl ${P.sound ? '' : 'is-dis'}"><span>${t('صوت المؤثرات والهدايا')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.sfxVolume}" data-svol></label>
     <label class="sl"><span>${t('صوت الأوضة (الكلام والمزيكا)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label></div>
+    ${acctHtml()}
     <div class="sgroup"><h4>${t('الخصوصية')}</h4>
     <label class="sw"><span>${t('الناس تشوف عدد ماتشاتي وفوزي')}</span><input type="checkbox" data-priv="stats" ${P.priv.stats ? 'checked' : ''}></label>
     <label class="sw"><span>${t('الناس تشوف جاذبيتي')}</span><input type="checkbox" data-priv="gifts" ${P.priv.gifts ? 'checked' : ''}></label>
@@ -1087,12 +1089,46 @@ function splash() {
 // ------------------------------------------------ first run
 function welcome() {
   const c = modal(`<div class="welcome"><img class="wicon" src="icon.png" alt=""><div class="logo lc">Lamma Club</div><div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>
-    <p>${t('ألعاب حلوة تلعبها مع صحابك')}</p>${regForm()}
+    <p>${t('ألعاب حلوة تلعبها مع صحابك')}</p><button class="gbtn" data-cin="w">${GICON}${t('عندك حساب محفوظ؟ ادخل بجوجل')}</button>${regForm()}
     <button class="btn-gold" data-wgo>${t('يلا نبدأ')}</button><small>${t('هدية البداية: 300 عملة و20 جوهرة')}</small></div>`, 'sticky');
   on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const keep = regRead(c); setLang(b.dataset.wl); render(); welcome(); regFill($('#modal .card'), keep); });
   regWire(c);
   on($('[data-wgo]', c), 'click', () => { if (!regSave(c)) return; setLang(LANG); save(); closeModal(); sound('coin'); render(); bdayCheck(); });
 }
+// ---- account: Gmail sign-in + the profile saved in the cloud
+const GICON = '<svg class="gico" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+function acctHtml() {
+  const u = cloud.user, tm = cloud.last ? new Date(cloud.last).toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : LANG, { hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="sgroup acct"><h4>${t('حسابك')}</h4>${u ? `<div class="acrow">${GICON}<span><b dir="ltr">${esc(u.email || u.name)}</b><small>${cloud.busy ? t('بيتحفظ…') : tm ? t('آخر حفظ {t}', { t: tm }) : t('حسابك محفوظ على جوجل')}</small></span><i class="acok">✓</i></div>
+    <div class="row2"><button class="btn-ghost sm" data-cbk>${t('احفظ دلوقتي')}</button><button class="btn-ghost sm" data-cout>${t('اخرج من الحساب')}</button></div>`
+    : `<p class="note">${t('اربط حسابك بجوجل عشان ملفك وفلوسك وحاجتك ماتضيعش لو غيّرت الموبايل أو مسحت اللعبة.')}</p><button class="gbtn" data-cin>${GICON}${t('الدخول بحساب جوجل')}</button>`}</div>`;
+}
+async function cloudLogin(fromWelcome) {
+  if (cloud.busy) return; cloud.busy = true; toast(t('بندخل…'));
+  try {
+    const sv = await signInGoogle(); cloud.busy = false;
+    let o = null; try { o = sv && sv.data ? JSON.parse(sv.data) : null; } catch (e) { o = null; }
+    if (o && o.uid) {
+      const newer = o.uid !== P.uid || !P.name || (+sv.t || 0) > (P.svT || 0) + 60000;
+      if (newer) {
+        const yes = await ask(t('لقينا حساب محفوظ: {n} (مستوى {l}). ترجع له على الموبايل ده؟', { n: o.name || '?', l: lvOf(+o.xp || 0) }), t('رجّعه'), t('لأ'));
+        if (yes) { localStorage.setItem('lamma_profile_v1', sv.data); toast(t('رجّعنا حسابك')); setTimeout(() => location.reload(), 600); return; }
+        if (fromWelcome || !(await ask(t('يبقى هنحفظ الحساب اللي على الموبايل ده مكانه، والمحفوظ هيتمسح. متأكد؟'), t('أيوه احفظ ده'), t('لأ')))) { await signOutCloud(); render(); return; }
+      }
+    }
+    if (fromWelcome && !o) { toast(t('مفيش حساب محفوظ على الإيميل ده.. كمّل التسجيل وهيتحفظ عليه')); render(); return; }
+    await backupNow(); toast(t('حسابك اتحفظ على جوجل ✓')); render();
+  } catch (e) { cloud.busy = false; const m = cloudErr(e); if (m !== 'اتلغى') toast(t(m)); }
+}
+on(document, 'click', async (e) => {
+  const tg = e.target.closest('[data-cin],[data-cbk],[data-cout]'); if (!tg) return;
+  if (tg.hasAttribute('data-cin')) { const w = tg.dataset.cin === 'w'; if (w) closeModal(); await cloudLogin(w); if (w && !P.name) welcome(); return; }
+  if (tg.hasAttribute('data-cbk')) { const ok = await backupNow(); toast(ok ? t('اتحفظ ✓') : t(cloud.err || 'حصلت مشكلة، جرب تاني')); render(); return; }
+  if (tg.hasAttribute('data-cout') && await ask(t('تخرج من حسابك؟ اللعب هيفضل على الموبايل بس مش هيتحفظ على جوجل.'), t('اخرج'), t('لأ'))) { await signOutCloud(); toast(t('خرجت من الحساب')); render(); }
+});
+cloudInit(() => JSON.stringify(P), () => { if (page === 'set') render(); });
+onSave(backupSoon);
+document.addEventListener('visibilitychange', () => { if (document.hidden && cloud.user) backupNow(); });
 RM.blocked = (u) => P.blocked.includes(u);
 window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM };
 applyDir();
