@@ -169,12 +169,13 @@ function shopPage() {
   if (shopTab === 'coins') body = `<button class="free-coins" data-ad>${I.play}<span>${t('إعلان = {n} عملة ببلاش', { n: `<b>${AD_COINS}</b>` })} <small>(${adsLeft()})</small></span></button>
     <div class="packs">${COIN_PACKS.map((p, i) => `<button class="pack" data-cpack="${i}"><span class="coin big"></span><b>${fmt(p.c)}</b><em><span class="gem"></span>${p.g}</em></button>`).join('')}</div>
     <p class="note">${t('العملات بتكسبها من اللعب (الفوز = 60) والهدية اليومية والإعلانات.')}</p>`;
-  if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<span class="gem big"></span><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
+  if (shopTab === 'gems' && !PAY) body = `<p class="note">${t('الجواهر بتكسبها من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونص تمن الهدايا اللي بتوصلك.')}</p>`;
+  else if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<span class="gem big"></span><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
     <p class="note">${t('الدفع بيتفعّل لما التطبيق ينزل على جوجل بلاي.')}</p>`;
   if (shopTab === 'vip') body = `<div class="vip-card"><h2>${I.crown} ${t('لمّة VIP')}</h2>
     <ul>${['من غير إعلانات: المكافأة المضاعفة بدوسة', 'عملات أكتر ×1.5 في كل ماتش', 'الهدية اليومية ×2', 'زينة «ملك لمّة» + خلفية دهب + إطار ماسي', 'علامة VIP جنب اسمك في الأوضة'].map((x) => `<li>${t(x)}</li>`).join('')}</ul>
     ${isVip() ? `<p class="vip-on">${t('انت VIP — باقي {n} يوم', { n: vipDays() })}</p>` : ''}
-    <button class="btn-gold" data-vip>${t('اشترك {p}', { p: VIP_PRICE.replace('/ شهر', t('/ شهر')) })}</button>
+    ${PAY ? '' : '<!--'}<button class="btn-gold" data-vip>${t('اشترك {p}', { p: VIP_PRICE.replace('/ شهر', t('/ شهر')) })}</button>${PAY ? '' : '-->'}
     ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوم ببلاش')}</button>`}</div>`;
   return `<div class="shead"><button class="ic" data-scat="">${I.back}</button><b>${tabs.find(([k]) => k === shopTab)[1]}</b></div>${body}`;
 }
@@ -212,7 +213,9 @@ function mePage() {
     <button class="btn-ghost" data-go="shop" data-tab="deco">${t('غيّر شكلك من المتجر')}</button></div>`;
 }
 // TESTING: a button in the settings that adds gems and coins, for trying everything. Set to false before publishing.
-const TESTING = true;
+const TESTING = false;
+// PAY: real-money gems and VIP (Google Play Billing). Off in the first Play version: the packs are hidden.
+const PAY = false;
 on(document, 'click', (e) => {
   if (!TESTING) return;
   if (e.target.closest('[data-tgem]')) { P.gems += 1000; save(); sound('coin'); toast('+1000 💎'); render(); }

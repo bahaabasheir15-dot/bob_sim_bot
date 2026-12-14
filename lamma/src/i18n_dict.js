@@ -1089,7 +1089,8 @@ export const EN = {
 "إرسال الهدايا في المجلس": "Sending gifts in the majlis",
 "الشات للمشرفين بس دلوقتي": "Chat is for admins only right now",
 "الكراسي مقفولة.. صاحب المجلس بس اللي يفتحها": "Seats are locked.. only the owner can open them",
-"الهدايا مقفولة في المجلس ده": "Gifts are off in this majlis"
+"الهدايا مقفولة في المجلس ده": "Gifts are off in this majlis",
+"الجواهر بتكسبها من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونص تمن الهدايا اللي بتوصلك.": "You earn gems from the wheel, missions, the daily gift and the check-in calendar.. plus half the price of the gifts you get."
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2181,5 +2182,6 @@ export const IT = {
 "إرسال الهدايا في المجلس": "Invio di regali nel majlis",
 "الشات للمشرفين بس دلوقتي": "Ora la chat è solo per i moderatori",
 "الكراسي مقفولة.. صاحب المجلس بس اللي يفتحها": "I posti sono bloccati.. solo il proprietario può sbloccarli",
-"الهدايا مقفولة في المجلس ده": "I regali sono disattivati in questo majlis"
+"الهدايا مقفولة في المجلس ده": "I regali sono disattivati in questo majlis",
+"الجواهر بتكسبها من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونص تمن الهدايا اللي بتوصلك.": "Guadagni gemme dalla ruota, dalle missioni, dal regalo giornaliero e dal calendario presenze.. più metà del prezzo dei regali che ricevi."
 };
