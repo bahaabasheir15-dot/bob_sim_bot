@@ -15,6 +15,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { GIFT_SPECS } from './giftspecs.js';
 import { AudioManager } from './audio.js';
 import { loadAsset, assetReady } from './assets.js';
+import './moneygun.js'; // registers gift_gun (the money gun)
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
 
 // how strong each gift's show is (keyed by the gift id of econ.js GIFTS)
@@ -26,6 +27,7 @@ export const GIFT_CATALOG = {
   crown: { tier: 'epic', glow: 0xf59e0b, duration: 3800, shake: 0.06, theme: 'royal_gold_purple' },
   car: { tier: 'epic', glow: 0x38bdf8, duration: 3800, shake: 0.08, theme: 'celestial_sapphire' },
   ring: { tier: 'epic', glow: 0xfde68a, duration: 3800, shake: 0.06, theme: 'imperial_emerald' },
+  gun: { tier: 'epic', glow: 0x22c55e, duration: 5200, shake: 0.05, theme: 'royal_gold_purple' },
   rocket: { tier: 'mythic', glow: 0x0ea5e9, duration: 5200, shake: 0.14, theme: 'celestial_sapphire' },
 };
 

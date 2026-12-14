@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -296,6 +296,20 @@ function missionsModal() {
   on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
   on(c, 'click', (e) => { const b = e.target.closest('[data-claim]'); if (!b) return; const v = b.dataset.claim === 'bonus' ? claimBonus() : claimMission(b.dataset.claim); if (v) { sound('coin'); toast(b.dataset.claim === 'bonus' ? t('+{c} جواهر', { c: v }) : t('+{c} عملة', { c: v })); topbar(); missionsModal(); } });
 }
+// a gift sent ×N: the side card and a big gold number count up one by one (faster for big numbers)
+function countGift(fromP, toP, gf, q) {
+  const img = giftImg(gf, 62); q = Math.max(1, q | 0);
+  if (q === 1) { giftCard(fromP, toP, gf, img); return; }
+  const steps = Math.min(q, 30), per = Math.min(4200, q * 280) / steps; let done = 0, i = 0;
+  const big = document.createElement('div'); big.className = 'gcount'; big.innerHTML = `${img}<b><small>×</small><span>1</span></b>`; document.body.appendChild(big);
+  const num = big.querySelector('span');
+  const step = () => {
+    i++; const to = Math.round((q * i) / steps), add = to - done; done = to; giftCard(fromP, toP, gf, img, add);
+    num.textContent = done; big.classList.remove('bump'); void big.offsetWidth; big.classList.add('bump'); if (i % 2) sound('tap');
+    if (i < steps) setTimeout(step, per); else setTimeout(() => { big.classList.add('out'); setTimeout(() => big.remove(), 450); }, 1100);
+  };
+  step();
+}
 // gift and entrance effects in the room
 function giftFx(side, id, q = 1) {
   const gf = GIFTS.find((x) => x.id === id); if (!gf) return;
@@ -303,7 +317,7 @@ function giftFx(side, id, q = 1) {
   if (!$('#room [data-gfx]')) return;
   const from = side === 0 ? (P.name || t('انت')) : RM.them.name, to = side === 0 ? RM.them.name : (P.name || t('انت'));
   const fromP = side === 0 ? me() : RM.them, toP = side === 0 ? RM.them : me();
-  giftCard(fromP, toP, gf, giftImg(gf, 62));
+  countGift(fromP, toP, gf, q);
   const seat = $(`#room .seat[data-s="${side === 0 ? 1 : 0}"]`), sr = seat && seat.getBoundingClientRect();
   if (!playGift3D(gf.id, from, { gift: t(gf.n), to, toXY: sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null })) vfx(gf.fx, !!gf.g, `${t(gf.n)} ← ${from}`, sr && sr.width ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null);
   addChatLine(-1, t('{a} بعت {g} لـ{b}', { a: from, g: t(gf.n), b: to }));
@@ -408,7 +422,7 @@ function mjPeople() {
 function mjMember(m) {
   const mod = canModOn(m.uid), role = roleOf(m.uid), owner = mjOwner();
   const tag = role === 'owner' ? `<em class="rtag own">👑 ${t('صاحب المجلس')}</em>` : role === 'admin' ? `<em class="rtag adm">🛡 ${t('مشرف')}</em>` : '';
-  const btns = [`<button class="btn-gold" data-a="pf">${t('البروفايل')}</button>`, m.seat ? `<button class="btn-ghost" data-a="gift">🎁 ${t('ابعت هدية')}</button>` : '',
+  const btns = [`<button class="btn-gold" data-a="pf">${t('البروفايل')}</button>`, `<button class="btn-ghost" data-a="gift">🎁 ${t('ابعت هدية')}</button>`,
     mod && m.seat ? `<button class="btn-ghost" data-a="down">⬇ ${t('نزّله من المايك')}</button>` : '',
     mod ? (m.mu ? `<button class="btn-ghost" data-a="unmute">🎙 ${t('افتحله المايك')}</button>` : `<button class="btn-ghost" data-a="mute">🔇 ${t('اقفل المايك بتاعه')}</button>`) : '',
     mod ? `<button class="btn-ghost danger" data-a="out">🚪 ${t('اطرده من المجلس')}</button>` : '',
@@ -1036,20 +1050,27 @@ function renderMj() {
   el.classList.toggle('withscr', !!MJ.scr);
   const key = JSON.stringify([MJ.scr && MJ.scr.vid, MJ.scr && MJ.scr.by, MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
   if (mjLast !== key || !el.firstChild) { mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
-    el.innerHTML = roomView(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
+    el.innerHTML = roomView(); markGift(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
   else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
-  mjScreen(); bzSlot(); mjCounts();
+  gChip(); mjScreen(); bzSlot(); mjCounts();
   if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }
   const wl = $('[data-mjwal]', el); if (wl) { const h = wallet(); if (wl._h !== h) { wl._h = h; wl.innerHTML = h; } }
   lvLoop();
 }
-// hearts that float up from the tap button (mine bigger), and the live numbers in the room header
-function heartFx(n, mine) {
-  const b = $('#mj [data-mjtap]'), box = $('#mj'); if (!b || !box) return; const r = b.getBoundingClientRect();
-  for (let i = 0; i < Math.min(n, 6); i++) { const h = document.createElement('i'); h.className = 'tapfx' + (mine ? ' me' : ''); h.textContent = ['❤', '💖', '💗', '💛'][Math.floor(Math.random() * 4)]; h.style.left = r.left + r.width / 2 - 10 + (Math.random() * 30 - 15) + 'px'; h.style.top = r.top + 'px'; h.style.setProperty('--dx', Math.random() * 60 - 30 + 'px'); h.style.animationDelay = i * 90 + 'ms'; document.body.appendChild(h); setTimeout(() => h.remove(), 1700 + i * 90); }
-  if (mine) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+// hearts: mine pop where the finger tapped; other people's taps float up from the lower side of the screen (like TikTok)
+function heartFx(n, mine, x, y) {
+  const box = $('#mj'); if (!box) return; const W = innerWidth, H = innerHeight;
+  const cnt = mine ? 1 : Math.min(n, 6);
+  for (let i = 0; i < cnt; i++) {
+    const h = document.createElement('i'); h.className = 'tapfx' + (mine ? ' me' : '');
+    h.textContent = ['❤', '💖', '💗', '💛', '💜'][Math.floor(Math.random() * 5)];
+    const px = mine ? x : W * (document.dir === 'rtl' ? 0.1 : 0.82) + Math.random() * W * 0.08, py = mine ? y : H * 0.68;
+    h.style.left = px - 14 + 'px'; h.style.top = py - 16 + 'px'; h.style.setProperty('--dx', Math.random() * 60 - 30 + 'px'); h.style.setProperty('--rot', Math.random() * 40 - 20 + 'deg'); h.style.animationDelay = i * 90 + 'ms';
+    document.body.appendChild(h); setTimeout(() => h.remove(), 1700 + i * 90);
+  }
+  if (mine) { const rg = document.createElement('i'); rg.className = 'tapring'; rg.style.left = x + 'px'; rg.style.top = y + 'px'; document.body.appendChild(rg); setTimeout(() => rg.remove(), 600); }
 }
 function mjCounts() {
   const el = $('#mj'); if (!el) return; const tn = $('[data-mjtapn]', el); if (tn) tn.textContent = fmt(MJ.tap || 0);
@@ -1108,7 +1129,8 @@ on(document, 'click', (e) => {
   if (tg.closest('[data-mmmic]')) { mjMicToggle().then(miniSync); return; }
   if (tg.closest('[data-mmopen]')) { sound('tap'); mjOpen(MJ.rid); }
 });
-function mjOpen(rid) { audio(); const err = mjEnter(rid); if (err) { toast(t(err)); sound('error'); return; } mjLast = ''; render(); miniSync(); }
+function mjOpen(rid) { audio(); const err = mjEnter(rid); if (err) { toast(t(err)); sound('error'); return; } mjLast = ''; render(); miniSync();
+  if (!P.tapHint) { P.tapHint = 1; save(); setTimeout(() => { if (MJ.open) toast(t('دوس على أي مكان فاضي في الشاشة عشان تكبّس ❤')); }, 1800); } }
 function mjExit(stay) { clearInterval(lvT); lvT = 0; mjLeave(); clearRoomFx(); ytHide(); scrOff(); mjLast = ''; $('#mj').classList.add('hidden'); if (!stay) page = 'mj'; render(); miniSync(); }
 function mjCreate() {
   const c = modal(`<div class="mjnew"><h2>${t('مجلسك')}</h2><label>${t('اسم المجلس')}<input maxlength="24" data-mjn value="${esc(P.mjName || t('مجلس {n}', { n: P.name || '' }))}"></label>
@@ -1130,15 +1152,17 @@ const gameName = (gid) => { const g = GAMES.find((x) => x.id === gid); return g 
 const gamesPick = () => GAMES.map((g) => `<button style="--gc:${g.color}" data-mjplay="${g.id}"><span class="gic">${art(g.id)}</span><b>${t(g.name)}</b></button>`).join('');
 function mjSticker(e) { if (!MJ.open) return; const box = $('#mj [data-mjfx]'); if (!box) return; const x = document.createElement('div'); x.className = 'bigfly'; x.textContent = e; box.appendChild(x); setTimeout(() => x.remove(), 2200); }
 function mjEntry(p) { if (!MJ.open || roomShown()) return; const box = $('#mj [data-mjfx]'); if (box) rideFx(box, p); sound('join'); }
+let mjShow = { k: '', t: 0 };
 function mjGift(gf, to, from, q = 1) { if (!MJ.open || roomShown()) return; // small majlis: no show over other pages
   if (!$('#mj [data-mjfx]')) return; sound(gf.g ? 'win' : 'coin');
   const fromP = typeof from === 'string' ? { name: from } : { ...from, photo: photoOf(from.uid) }; from = fromP.name;
   const toP = to === P.uid ? me() : { ...(MJ.mem[to] || { name: '' }), photo: photoOf(to) };
-  giftCard(fromP, toP, gf, giftImg(gf, 62));
+  countGift(fromP, toP, gf, q);
+  const sk = (fromP.uid || from) + '|' + gf.id + '|' + q, now = Date.now(); if (mjShow.k === sk && now - mjShow.t < 1500) return; mjShow = { k: sk, t: now };
   const seat = [...$$('#mj .mseat')].find((x) => { const n = +x.dataset.ms; const m = n === MJ.seat ? { uid: P.uid } : seatOf(n); return m && m.uid === to; });
   const r = seat && seat.getBoundingClientRect();
   const toName = to === P.uid ? (P.name || t('انت')) : ((MJ.mem[to] || {}).name || '');
-  if (!playGift3D(gf.id, from || '', { gift: t(gf.n) + (q > 1 ? ' ×' + q : ''), to: toName, toXY: r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })) vfx(gf.fx, !!gf.g, t(gf.n), r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+  if (!playGift3D(gf.id, from || '', { gift: t(gf.n), to: toName, toXY: r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })) vfx(gf.fx, !!gf.g, t(gf.n), r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
 }
 // vehicle + entrance banner (rooms and majlis)
 function rideFx(box, p) {
@@ -1182,18 +1206,79 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-mjmic]')) { await mjMicToggle(); mjLast = ''; render(); return; }
   if (tg.closest('[data-mjspk]')) { mjSpk(); mjLast = ''; render(); return; }
   const st = tg.closest('[data-mjs]'); if (st) { mjStk(st.dataset.mjs); $('[data-mjstks]', r).classList.remove('on'); render(); return; }
-  const to = tg.closest('[data-mjto]'); if (to) { MJ.giftTo = to.dataset.mjto; mjLast = ''; render(); $('#mj [data-mjgs]').classList.add('on'); return; }
-  const gg = tg.closest('[data-mjg]'); if (gg && limited('gift', 6, 10000)) return; if (gg) { const tm = mjMembers().find((x) => x.uid === MJ.giftTo); if (!tm || !tm.seat) { toast(t('اختار حد قاعد على كرسي')); return; } const err = mjGive(gg.dataset.mjg, MJ.giftTo, GQ); if (err) toast(t(err)); else { $('[data-mjgs]', r).classList.remove('on'); render(); } return; }
+  // gift sheet: pick a gift (tap it again to send), pick who (▾) and how many (▾), send
+  const gg = tg.closest('[data-mjg]'); if (gg) { if (MJ.gsel === gg.dataset.mjg) mjSendGift(); else { MJ.gsel = gg.dataset.mjg; markGift(); sound('tap'); } return; }
+  if (tg.closest('[data-gsend]')) { mjSendGift(); return; }
+  if (tg.closest('[data-gtopick]')) { gPop('to'); return; }
+  if (tg.closest('[data-gqpick]')) { gPop('q'); return; }
+  const gto = tg.closest('[data-gto]'); if (gto) { MJ.giftTo = gto.dataset.gto; gPop(''); gChip(); sound('tap'); return; }
+  const gqv = tg.closest('[data-gqv]'); if (gqv) { GQ = +gqv.dataset.gqv || 1; gPop(''); const n = $('#mj [data-gqn]'); if (n) n.textContent = GQ; sound('tap'); return; }
+  if (tg.closest('[data-mjinfo]')) { mjInfo(); return; }
   const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
   const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); } return; }
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } joinRoom(me(), jn.dataset.mjjoin); render(); return; }
   const un = tg.closest('[data-mju]'); if (un) { openUid(un.dataset.mju); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
-  const tp = tg.closest('[data-mjtap]'); if (tp) { const now = Date.now(); RL.tap = (RL.tap || []).filter((x) => now - x < 1000); if (RL.tap.length >= 8) return; RL.tap.push(now); tapRoom(); heartFx(1, true); mjCounts(); return; }
   if (tg.closest('[data-mjinv]')) { mjInvite(); return; }
-  const gs = tg.closest('[data-go2shop]'); if (gs) { mjMin(); go('shop', gs.dataset.go2shop); }
+  const gs = tg.closest('[data-go2shop]'); if (gs) { mjMin(); go('shop', gs.dataset.go2shop); return; }
+  // like TikTok: a tap on any empty part of the room is a tap (تكبيس) with a heart where the finger is
+  if (tg.closest('button,a,input,textarea,select,label,form,iframe,[data-mju],[data-bzslot],.mjscr-slot,.mjnp,.mjbar,.mjrow,.mjtop3,.mjbt,.mjbot,.mjgifts,.mjstk,.mjgames,.mjms')) return;
+  const open = $$('[data-mjgs].on,[data-mjstks].on,[data-mjgm].on,[data-mjms].on', r); if (open.length) { open.forEach((x) => x.classList.remove('on')); return; }
+  const now = Date.now(); RL.tap = (RL.tap || []).filter((x) => now - x < 1000); if (RL.tap.length >= 8) return; RL.tap.push(now);
+  if (!tapRoom()) { if (!RL.tapOff || now - RL.tapOff > 4000) { RL.tapOff = now; toast(t('التكبيس مقفول في المجلس ده')); } return; }
+  heartFx(1, true, e.clientX, e.clientY); mjCounts(); try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* no vibration */ }
 });
-on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); if (i.value.trim() && limited('chat', 5, 8000)) return; mjSay(i.value); i.value = ''; render(); } });
+// the majlis gift sheet
+function markGift() { const id = MJ.gsel || GIFTS[0].id; $$('#mj [data-mjg]').forEach((b) => b.classList.toggle('sel', b.dataset.mjg === id)); }
+function gChip() { const c = $('#mj [data-gtopick]'); if (!c) return; const h = giftToHtml() + '<i class="dd">▾</i>'; if (c._h !== h) { c._h = h; c.innerHTML = h; } }
+const QLBL = { 66: '🍀', 99: '✨', 520: '❤' };
+function gPop(k) {
+  const p = $('#mj [data-gpop]'); if (!p) return;
+  if (!k || p.dataset.k === k) { p.classList.toggle('on', false); p.dataset.k = ''; return; }
+  p.dataset.k = k; p.className = 'gpop on ' + k;
+  p.innerHTML = k === 'q' ? `<b>${t('هتبعت كام؟')}</b><div class="gq-list">${GIFT_QTY.map((q) => `<button data-gqv="${q}" class="${GQ === q ? 'on' : ''}">×${q}${QLBL[q] ? ` <i>${QLBL[q]}</i>` : ''}</button>`).join('')}</div>`
+    : `<b>${t('هتبعت لمين؟')}</b><div class="gto-list">${giftToList()}</div>`;
+}
+function mjSendGift() {
+  if (limited('gift', 6, 10000)) return;
+  const gid = MJ.gsel || GIFTS[0].id, who = giftToNow();
+  if (!who) { toast(t('مفيش حد في المجلس تبعتله')); return; }
+  const tos = who === 'all' ? mjMembers().filter((m) => m.seat && m.uid !== P.uid).map((m) => m.uid) : [who];
+  let sent = 0;
+  for (const u of tos) { const err = mjGive(gid, u, GQ); if (err) { toast(t(err)); break; } sent++; }
+  if (!sent) return;
+  const r = $('#mj'); const gl = $('[data-mjglist]', r); if (gl) { gl.innerHTML = giftBtns('mjg'); markGift(); } const wl = $('[data-mjwal]', r); if (wl) wl.innerHTML = wallet(); topbar();
+}
+// the majlis card: level, numbers, top supporters, admins, everyone in the room, and the settings / controls
+function mjInfo() {
+  const i = MJ.info || {}, lv = roomLevel(), set = roomSet(), own = mjOwner(), mod = own || roleOf(P.uid) === 'admin', ms = mjMembers();
+  const tops = topList(10), adm = i.adm || [], ow = i.owner || { uid: MJ.rid, name: '?' };
+  const sw = (k, on, lbl, sub) => `<label class="msw"><span><b>${t(lbl)}</b><small>${t(sub)}</small></span><input type="checkbox" data-mset="${k}" ${on ? 'checked' : ''} ${own ? '' : 'disabled'}><i></i></label>`;
+  const cat = (MCATS.find((c) => c[0] === i.cat) || ['', 'دردشة'])[1];
+  const h = `<div class="mjinfo">
+    <div class="mi-head">${avHtml({ ...ow, photo: photoOf(ow.uid) }, 58)}<div><b>${esc(i.flag || '')} ${esc(i.name || '')}</b><small>ID ${esc(ow.vid || MJ.rid)} · ${t(cat)}</small><small>👑 ${esc(ow.name || '')}</small></div></div>
+    ${i.ann ? `<p class="mi-ann">📢 ${esc(i.ann)}</p>` : ''}
+    <div class="mi-lv"><div class="mi-badge"><small>${t('مستوى المجلس')}</small><b>${lv.lv}</b></div><div class="mi-lvr"><div class="mi-bar"><i style="width:${Math.round(lv.p * 100)}%"></i></div><small>${lv.to ? t('{a} من {b} دعم للمستوى {n}', { a: fmt(lv.at), b: fmt(lv.to), n: lv.lv + 1 }) : t('أعلى مستوى 🏆')}</small></div></div>
+    <div class="mi-stats"><span><b>${ms.length + 1}</b><small>${t('موجودين')}</small></span><span><b>${fmt(MJ.g || 0)}</b><small>${t('الدعم')}</small></span><span><b>${fmt(MJ.tap || 0)}</b><small>${t('التكبيس')}</small></span><span><b>${adm.length}</b><small>${t('مشرفين')}</small></span></div>
+    <h4>🏆 ${t('أكبر الداعمين')}</h4>${tops.length ? `<div class="mi-top">${tops.map((x, k) => `<button data-miu="${esc(x.uid)}" class="${k < 3 ? 'm' + (k + 1) : ''}"><em>${k + 1}</em>${avHtml({ uid: x.uid, name: x.name, sex: x.sex, photo: photoOf(x.uid) }, 34)}<b>${esc(x.name)}</b><i>${fmt(x.v)}</i></button>`).join('')}</div>` : `<p class="mi-none">${t('لسه محدش دعم المجلس.. ابعت أول هدية 🎁')}</p>`}
+    <h4>🛡 ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => { const m = ms.find((x) => x.uid === u); return `<button data-miu="${esc(u)}">${avHtml({ uid: u, name: m ? m.name : '', photo: photoOf(u) }, 34)}<b>${esc(m ? m.name : 'ID ' + u)}</b><small>${m ? t('موجود') : t('مش موجود دلوقتي')}</small></button>`; }).join('')}</div>` : `<p class="mi-none">${t('مفيش مشرفين.. صاحب المجلس يقدر يختار من قايمة الأعضاء')}</p>`}
+    <h4>👥 ${t('الأعضاء الموجودين')} <small>(${ms.length + 1})</small></h4><div class="mi-mem">${mjListHtml()}</div>
+    <h4>⚙️ ${t('إعدادات المجلس')}${own ? '' : ` <small>(${t('صاحب المجلس بس اللي يغيرها')})</small>`}</h4>
+    <div class="mi-set">${sw('lock', set.lock, 'قفل الكراسي', 'صاحب المجلس والمشرفين بس يقعدوا')}${sw('chat', set.chat, 'الشات للمشرفين بس', 'الباقي يسمعوا بس')}${sw('tap', set.tap, 'التكبيس', 'الناس تكبّس بالضغط على الشاشة')}${sw('gift', set.gift, 'الهدايا', 'إرسال الهدايا في المجلس')}
+      ${own ? `<form class="mi-wel" data-mwel><input maxlength="100" placeholder="${t('رسالة ترحيب للي يدخل')}" value="${esc(set.wel)}" data-mweli><button class="btn-gold sm">${t('حفظ')}</button></form>` : set.wel ? `<p class="mi-ann">📌 ${esc(set.wel)}</p>` : ''}</div>
+    ${mod ? `<h4>🎛 ${t('تحكم')}</h4><div class="mi-ctl"><button class="btn-ghost" data-mall="mute">🔇 ${t('اقفل مايك الكل')}</button><button class="btn-ghost" data-mall="unmute">🎙 ${t('افتح مايك الكل')}</button><button class="btn-ghost" data-mall="down">⬇ ${t('نزّل الكل من الكراسي')}</button>${own ? `<button class="btn-ghost" data-medit>✏️ ${t('تعديل الاسم والخلفية')}</button>` : ''}</div>` : ''}
+  </div>`;
+  const c = modal(h, 'plmodal mjim');
+  on(c, 'click', async (ev) => {
+    const u = ev.target.closest('[data-miu],[data-plu]'); if (u) { const id = u.dataset.miu || u.dataset.plu; closeModal(); if (id === P.uid) { go('me'); return; } const m = mjMembers().find((x) => x.uid === id); if (m) mjMember(m); else openUid(id); return; }
+    const a = ev.target.closest('[data-mall]'); if (a) { const k = a.dataset.mall; if (k === 'down' && !(await ask(t('تنزّل كل اللي على الكراسي؟'), t('نزّلهم')))) return; const n = modAll(k); toast(n ? t('تم ✓') + ` (${n})` : t('مفيش حد')); closeModal(); mjLast = ''; render(); return; }
+    if (ev.target.closest('[data-medit]')) { closeModal(); mjCreate(); }
+  });
+  on(c, 'change', (ev) => { const x = ev.target.closest('[data-mset]'); if (!x || !own) return; setRoom({ [x.dataset.mset]: x.checked }); sound('tap'); toast(t('اتحفظ ✓')); mjLast = ''; render(); });
+  const wf = $('[data-mwel]', c); if (wf) on(wf, 'submit', (ev) => { ev.preventDefault(); setRoom({ wel: $('[data-mweli]', c).value.trim() }); toast(t('اتحفظ ✓')); });
+}
+
+on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); if (i.value.trim() && limited('chat', 5, 8000)) return; const er = mjSay(i.value); if (er) { toast(t(er)); return; } i.value = ''; render(); } });
 async function mjMicToggle() { if (MJ.mic) { mjMicOff(); return; } const err = await mjMicOn(); if (err) toast(t(err)); }
 const myIdFor = () => (MJ.info && MJ.info.owner && MJ.info.owner.vid) || MJ.rid;
 setInterval(() => { if (MJ.open && !roomShown()) renderMj(); }, 2000);
@@ -1219,7 +1304,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 window.__back = backStep; // for tests in the browser
 
 // helpers for the store and the majlis modules
-const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
+const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
   mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; loadList().then(() => { MJ.loading = 0; if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
 storeInit(U); mjInit(U); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
 

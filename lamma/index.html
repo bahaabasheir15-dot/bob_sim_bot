@@ -1064,6 +1064,69 @@ button.mjcount{border:0;color:inherit;font:inherit;cursor:pointer}
 .btban>b{font-size:17px;display:block}.btban>small{color:#ffd25a;font-weight:700}.btban p{font-size:12px;opacity:.85;margin:6px 0 0}
 .btme{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px}.btme span{display:flex;align-items:center;gap:6px}.btme small{color:var(--mut)}
 .tiers{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px}.tiers .tierb{flex:none}
+
+/* majlis: room name opens the room card */
+button.mjname{color:#fff;font:inherit;text-align:inherit;border:1px solid rgba(255,215,90,.25)}button.mjname:active{transform:scale(.98)}
+.mjlv{font-style:normal;font-weight:800;color:#2a1700;background:linear-gradient(135deg,#ffe38a,#d89b12);border-radius:6px;padding:0 5px;margin-inline-end:4px;font-size:10px}
+/* taps: anywhere on the screen */
+.tapfx{position:fixed;z-index:60;font-style:normal;font-size:20px;pointer-events:none;animation:tapup 1.6s ease-out forwards}.tapfx.me{font-size:34px;animation:tapme 1.1s ease-out forwards;filter:drop-shadow(0 4px 10px rgba(255,45,106,.6))}
+@keyframes tapme{0%{transform:scale(.3) rotate(var(--rot));opacity:0}18%{transform:scale(1.35) rotate(var(--rot));opacity:1}35%{transform:scale(1) rotate(var(--rot))}100%{transform:translate(var(--dx),-130px) scale(.7) rotate(var(--rot));opacity:0}}
+.tapring{position:fixed;z-index:59;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid rgba(255,120,170,.9);pointer-events:none;animation:tapring .55s ease-out forwards}
+@keyframes tapring{to{transform:scale(7);opacity:0}}
+/* gift sheet: pick a gift, then who and how many */
+.glist.gsel button{transition:transform .12s}.glist.gsel button.sel{border-color:#ffe38a!important;box-shadow:0 0 0 2px #ffd34d,0 0 18px rgba(255,210,90,.55);transform:translateY(-2px)}
+.gbar{display:flex;gap:8px;align-items:center;position:sticky;bottom:-10px;background:linear-gradient(180deg,rgba(30,20,70,.0),rgba(24,15,58,.98) 30%);padding:8px 0 4px;margin-top:2px}
+.gbar .dd{font-style:normal;font-size:11px;opacity:.85}
+.gto{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:4px 10px 4px 4px;color:#fff}
+[dir=rtl] .gto{padding:4px 4px 4px 10px}
+.gto .gt-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700;text-align:start}
+.gt-all{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#7a5cff,#3a2f86);font-size:14px;flex:none}
+.gqb{display:flex;align-items:center;gap:3px;background:rgba(255,255,255,.08);border:1px solid rgba(255,215,90,.4);border-radius:999px;padding:6px 12px;color:#ffe38a;font-weight:800}
+.gqb b{font-size:15px}
+.gsend{flex:none;padding:9px 18px!important;border-radius:999px!important}
+.gpop{display:none;position:fixed;bottom:calc(126px + var(--safe-b));left:18px;right:18px;max-height:46vh;z-index:7!important;overflow-y:auto;background:linear-gradient(180deg,#3a2690,#1a1046);border:1px solid rgba(255,215,90,.45);border-radius:18px;padding:10px;box-shadow:0 -8px 30px rgba(0,0,0,.55);z-index:6;animation:shup .18s ease-out}
+#mj>.gpop{position:fixed!important;z-index:7!important}.gpop.on{display:block}.mjgifts:not(.on)~.gpop{display:none!important}.gpop>b{display:block;font-size:13px;margin-bottom:8px;color:#ffe38a}
+.gq-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gq-list button{padding:10px 4px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:#fff;font-weight:800;font-size:16px}
+.gq-list button i{font-style:normal}.gq-list button.on{background:linear-gradient(135deg,#ffe38a,#d89b12);color:#2a1700;border-color:#ffe38a}
+.gto-list{display:flex;flex-direction:column;gap:6px}
+.gto-list button{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid transparent;color:#fff;text-align:start}
+.gto-list button span{display:flex;flex-direction:column;min-width:0}.gto-list button b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gto-list button small{font-size:11px;color:var(--mut)}
+.gto-list button.on{border-color:#ffd34d;background:rgba(255,211,77,.12)}
+/* the big ×N that counts up when a gift is sent many times */
+.gcount{position:fixed;z-index:58;left:50%;top:58%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;pointer-events:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.6))}
+.gcount .gimg{width:54px;height:54px}
+.gcount b{font-size:46px;font-weight:900;font-style:italic;background:linear-gradient(180deg,#fff6cf,#ffd36b 45%,#c47e0c);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1px rgba(90,50,0,.5)}
+.gcount b small{font-size:28px}
+.gcount.bump b{animation:gcb .22s ease-out}@keyframes gcb{0%{transform:scale(1.6)}100%{transform:scale(1)}}
+.gcount.out{transition:opacity .4s,transform .4s;opacity:0;transform:translate(-50%,-80%)}
+/* the majlis card */
+.mjim .card{display:block!important;max-height:86vh;overflow-y:auto}.mjim .plist{flex:none}.mjinfo{clear:both;padding-top:4px}
+.mjinfo{display:flex;flex-direction:column;gap:10px}
+.mjinfo h4{margin:6px 0 0;font-size:14px;color:#ffe38a}.mjinfo h4 small{color:var(--mut);font-weight:400}
+.mi-head{display:flex;align-items:center;gap:12px}.mi-head>div{display:flex;flex-direction:column;gap:2px;min-width:0}.mi-head b{font-size:17px}.mi-head small{font-size:12px;color:var(--mut)}
+.mi-ann{margin:0;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:13px}
+.mi-lv{display:flex;align-items:center;gap:12px;padding:10px;border-radius:16px;background:linear-gradient(135deg,rgba(255,211,77,.16),rgba(122,92,255,.16));border:1px solid rgba(255,215,90,.35)}
+.mi-badge{width:58px;height:58px;flex:none;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#fff3c4,#e9a91a 55%,#8a5300);color:#2a1700;box-shadow:0 0 16px rgba(255,200,80,.5)}
+.mi-badge small{font-size:8.5px;font-weight:700}.mi-badge b{font-size:22px;line-height:1}
+.mi-lvr{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0}.mi-lvr small{font-size:11.5px;color:var(--mut)}
+.mi-bar{height:10px;border-radius:6px;background:rgba(0,0,0,.35);overflow:hidden}.mi-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#ffe38a,#ff9d2e)}
+.mi-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.mi-stats span{display:flex;flex-direction:column;align-items:center;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.06)}.mi-stats b{font-size:15px}.mi-stats small{font-size:10.5px;color:var(--mut)}
+.mi-top,.mi-adm{display:flex;flex-direction:column;gap:6px}
+.mi-top button,.mi-adm button{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.05);color:#fff;text-align:start}
+.mi-top em{font-style:normal;width:20px;text-align:center;font-weight:800;color:var(--mut)}.mi-top b,.mi-adm b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.mi-top i{font-style:normal;color:#ffe38a;font-weight:800;font-size:13px}
+.mi-top .m1{background:linear-gradient(90deg,rgba(255,211,77,.25),rgba(255,255,255,.04))}.mi-top .m1 em{color:#ffd34d}.mi-top .m2 em{color:#d8dee8}.mi-top .m3 em{color:#d9894a}
+.mi-adm small{font-size:11px;color:var(--mut)}
+.mi-none{margin:0;font-size:12.5px;color:var(--mut)}
+.mi-mem .plist h3{display:none}
+.mi-set{display:flex;flex-direction:column;gap:6px}
+.msw{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05)}.msw span{flex:1;display:flex;flex-direction:column}.msw b{font-size:13.5px}.msw small{font-size:11px;color:var(--mut)}
+.msw input{display:none}.msw i{width:42px;height:24px;border-radius:12px;background:rgba(255,255,255,.18);position:relative;transition:background .2s;flex:none}
+.msw i::after{content:'';position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.msw input:checked+i{background:linear-gradient(90deg,#ffd34d,#e9a91a)}[dir=ltr] .msw i::after{right:auto;left:3px}[dir=rtl] .msw input:checked+i::after{transform:translateX(-18px)}[dir=ltr] .msw input:checked+i::after{transform:translateX(18px)}
+.msw input:disabled+i{opacity:.55}
+.mi-wel{display:flex;gap:6px}.mi-wel input{flex:1;min-width:0}
+.mi-ctl{display:grid;grid-template-columns:1fr 1fr;gap:6px}.mi-ctl button{font-size:12.5px}
 </style>
 </head>
 <body>

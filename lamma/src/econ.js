@@ -40,7 +40,7 @@ export const ENTRIES = [
 // gifts sent in a room: they cost the sender and add "charm" to the one who gets them
 export const GIFTS = [
   { id: 'rose', fx: 'rose', n: 'وردة كريستال', c: 20, ch: 2 }, { id: 'tea', fx: 'meteor', n: 'شهاب', c: 40, ch: 4 }, { id: 'heart', fx: 'heart', n: 'قلب ياقوت', c: 80, ch: 8 },
-  { id: 'cake', fx: 'fireworks', n: 'صندوق الكريستال', c: 200, ch: 20 }, { id: 'crown', fx: 'crown', n: 'تاج دهب', g: 5, ch: 60 }, { id: 'car', fx: 'storm', n: 'كرة البرق', g: 15, ch: 180 },
+  { id: 'cake', fx: 'fireworks', n: 'صندوق الكريستال', c: 200, ch: 20 }, { id: 'crown', fx: 'crown', n: 'تاج دهب', g: 5, ch: 60 }, { id: 'car', fx: 'storm', n: 'كرة البرق', g: 15, ch: 180 }, { id: 'gun', fx: 'money', n: 'مسدس الفلوس', g: 20, ch: 250 },
   { id: 'ring', fx: 'ring', n: 'خاتم ألماظ', g: 30, ch: 360 }, { id: 'rocket', fx: 'galaxy', n: 'جوهرة المجرّة', g: 60, ch: 800 },
   // gifts made from the template (giftspecs.js)
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),

@@ -29,13 +29,18 @@ const card = () => { const m = me(); return { uid: P.uid, vid: P.vid || '', name
 const cleanM = (d, u) => ({ uid: u, vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), name: String(d.name || '?').slice(0, 16), sex: d.sex === 'f' || d.sex === 'm' ? d.sex : '', lv: +d.lv || 1, frame: String(d.frame || '').slice(0, 20), deco: String(d.deco || '').slice(0, 12), vip: !!d.vip,
   ride: String(d.ride || '').slice(0, 12), ent: String(d.ent || '').slice(0, 12), bubble: String(d.bubble || '').slice(0, 12), age: +d.age || 0, seat: Math.max(0, Math.min(SEATS, +d.seat || 0)), st: +d.st || 0, mic: !!d.mic, mu: !!d.mu, pid: String(d.pid || '').slice(0, 64), t: +d.t || 0 });
 const cleanInfo = (d, r) => d && d.name ? { rid: r, name: String(d.name).slice(0, 24), ann: String(d.ann || '').slice(0, 80), bg: String(d.bg || '').slice(0, 12), hang: String(d.hang || '').slice(0, 12), flag: FLAGS.includes(d.flag) ? d.flag : '🌍', cat: String(d.cat || 'chat').slice(0, 8),
-  owner: cleanM(d.owner || {}, r), t: +d.t || 0, made: +d.made || 0, adm: Array.isArray(d.adm) ? d.adm.map(String).filter(okId).slice(0, 10) : [], st: cleanSt(d.st) } : null;
+  owner: cleanM(d.owner || {}, r), t: +d.t || 0, made: +d.made || 0, adm: Array.isArray(d.adm) ? d.adm.map(String).filter(okId).slice(0, 10) : [], st: cleanSt(d.st), set: cleanSet(d.set) } : null;
+// the owner's room settings: seats locked (only owner/admins sit), chat for admins only, taps on/off, gifts on/off, a welcome line
+const cleanSet = (x) => ({ lock: !!(x && x.lock), chat: !!(x && x.chat), tap: !(x && (x.tap === 0 || x.tap === false)), gift: !(x && (x.gift === 0 || x.gift === false)), wel: String((x && x.wel) || '').slice(0, 100) });
+export const roomSet = () => (MJ.info && MJ.info.set) || cleanSet(null);
 // a room's saved totals: support (gift value), taps, and the battle (this one bk/bp, the last one pk/pp)
-const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0) } : null);
+const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0),
+  tp: Array.isArray(x.tp) ? x.tp.filter((y) => y && okId(y.uid)).slice(0, 10).map((y) => ({ uid: String(y.uid), name: String(y.name || '?').slice(0, 16), sex: y.sex === 'f' || y.sex === 'm' ? y.sex : '', v: Math.max(0, +y.v || 0) })) : [] } : null);
 function mergeSt(x) {
   if (!x) return; MJ.g = Math.max(MJ.g || 0, x.g || 0); MJ.tap = Math.max(MJ.tap || 0, x.tap || 0);
   if (x.bk) { if (!MJ.bk || x.bk > MJ.bk) { MJ.bk = x.bk; MJ.bp = x.bp || 0; } else if (x.bk === MJ.bk) MJ.bp = Math.max(MJ.bp || 0, x.bp || 0); }
   if (x.pk) { if (!MJ.pk || x.pk > MJ.pk) { MJ.pk = x.pk; MJ.pp = x.pp || 0; } else if (x.pk === MJ.pk) MJ.pp = Math.max(MJ.pp || 0, x.pp || 0); }
+  for (const y of x.tp || []) { const o = MJ.top[y.uid]; if (!o || o.v < y.v) MJ.top[y.uid] = { name: y.name, sex: y.sex, v: y.v }; }
   rollBattle();
 }
 function rollBattle() { // a battle that ended becomes 'the last battle'; a new one starts from zero
@@ -43,7 +48,11 @@ function rollBattle() { // a battle that ended becomes 'the last battle'; a new 
   if (MJ.bk && MJ.bk !== b.key) { if (!MJ.pk || MJ.bk >= MJ.pk) { MJ.pk = MJ.bk; MJ.pp = MJ.bp || 0; } MJ.bk = ''; MJ.bp = 0; }
   if (b.on && !MJ.bk) { MJ.bk = b.key; MJ.bp = 0; }
 }
-export const roomSt = () => ({ g: MJ.g || 0, tap: MJ.tap || 0, bk: MJ.bk || '', bp: MJ.bp || 0, pk: MJ.pk || '', pp: MJ.pp || 0 });
+export const topList = (n = 10) => Object.entries(MJ.top).filter(([, x]) => x.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, n).map(([uid, x]) => ({ uid, name: x.name, sex: x.sex, v: x.v }));
+export const roomSt = () => ({ g: MJ.g || 0, tap: MJ.tap || 0, bk: MJ.bk || '', bp: MJ.bp || 0, pk: MJ.pk || '', pp: MJ.pp || 0, tp: topList(10) });
+// the room's level grows with all the support it ever got
+export const ROOM_LV = [0, 2000, 6000, 15000, 40000, 100000, 250000, 600000, 1500000, 4000000, 10000000];
+export function roomLevel(g = MJ.g || 0) { let l = 1; while (l < ROOM_LV.length && g >= ROOM_LV[l]) l++; const a = ROOM_LV[l - 1], b = ROOM_LV[l]; return { lv: l, at: g, from: a, to: b || 0, p: b ? (g - a) / (b - a) : 1 }; }
 function addSupport(v) { MJ.g = (MJ.g || 0) + v; rollBattle(); if (MJ.bk) MJ.bp = (MJ.bp || 0) + v; }
 // roles: the owner, admins the owner picks (help run the room), everyone else
 export const roleOf = (u) => (u === MJ.rid ? 'owner' : MJ.info && (MJ.info.adm || []).includes(u) ? 'admin' : '');
@@ -88,7 +97,7 @@ function botSt(x) {
   const bs = battleState(), g = x.g || 0, day = bs.on ? Math.min(7, new Date().getDate()) : 0;
   return { g, tap: Math.round(g * (0.2 + hash(x.rid, 1))), bk: bs.key, bp: Math.round(g * (0.3 + 2.2 * hash(x.rid, 2) ** 2) * day / 7), pk: bs.last, pp: Math.round(g * (0.4 + 2.6 * hash(x.rid, 3) ** 2)) };
 }
-export function myRoomInfo() { return P.mjName ? { name: P.mjName, ann: P.mjAnn, bg: P.bg, hang: P.hang, flag: P.mjFlag, cat: P.mjCat || 'chat', owner: card(), t: Date.now(), made: P.mjMade || Date.now(), adm: P.mjAdm || [], st: P.mjSt || null } : null; }
+export function myRoomInfo() { return P.mjName ? { name: P.mjName, ann: P.mjAnn, bg: P.bg, hang: P.hang, flag: P.mjFlag, cat: P.mjCat || 'chat', owner: card(), t: Date.now(), made: P.mjMade || Date.now(), adm: P.mjAdm || [], st: P.mjSt || null, set: P.mjSet || null } : null; }
 export function saveMyRoom(name, ann, flag, cat) {
   P.mjName = String(name).trim().slice(0, 24); P.mjAnn = String(ann || '').trim().slice(0, 80); P.mjFlag = flag; P.mjCat = cat; if (!P.mjMade) P.mjMade = Date.now(); save();
   pub(T.info(P.uid), myRoomInfo());
@@ -121,12 +130,12 @@ export function enter(rid) {
   if (MJ.rid === rid) { MJ.open = true; return ''; }
   const ban = (P.mjBan || {})[rid]; if (ban && ban > Date.now()) return 'اتطردت من المجلس ده.. ترجع بعد شوية';
   leaveRoom(); joinedAt = Date.now();
-  Object.assign(MJ, { open: true, rid, info: null, mem: {}, cnt: null, chat: [], seat: rid === P.uid ? 1 : 0, st: Date.now(), mic: false, muted: false, g: 0, tap: 0, bk: '', bp: 0, pk: '', pp: 0, top: {} });
+  Object.assign(MJ, { open: true, rid, info: null, mem: {}, cnt: null, chat: [], welShown: 0, seat: rid === P.uid ? 1 : 0, st: Date.now(), mic: false, muted: false, g: 0, tap: 0, bk: '', bp: 0, pk: '', pp: 0, top: {} });
   if (rid === P.uid) mergeSt(cleanSt(P.mjSt));
   if (rid === P.uid) pub(T.info(P.uid), myRoomInfo());
   const bi = isBot(rid) && botRoomInfo(rid); if (bi) { MJ.info = cleanInfo(bi, rid); mergeSt(botSt(bi)); }
   MJ.botWant = bi ? Math.min(14, Math.max(4, bi.n)) : 2 + Math.floor(Math.random() * 6); botStart = Date.now();
-  offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x) { MJ.info = x; mergeSt(x.st); U.mjRender(); } }));
+  offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x) { MJ.info = x; mergeSt(x.st); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; mergeSt(cleanSt(d)); if (!MJ.cnt) { for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
   offs.push(sub(ROOT + 'm/' + rid + '/+', (d, tp) => {
     const u = tp.split('/').pop(); if (!okId(u) || u === P.uid) return;
@@ -177,7 +186,8 @@ export function leaveRoom() {
 }
 function line(f, x, stk, game) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(); // the seat of whoever writes pulses briefly
   const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
-export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return; line({ ...card() }, x); send('chat', { x }); track('chat'); }
+export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return '';
+  if (roomSet().chat && !canMod()) return 'الشات للمشرفين بس دلوقتي'; line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
 export function kick(uid) { modAct('down', uid); }
@@ -206,6 +216,14 @@ export function setAdmin(uid, on) {
   P.mjAdm = a; save(); if (MJ.info) MJ.info.adm = a.slice(); pub(T.info(P.uid), myRoomInfo());
   send('role', { to: uid, on: on ? 1 : 0 }); line(null, t(on ? '{a} عمل {b} مشرف 🛡' : '{a} شال الإشراف من {b}', { a: P.name, b: (MJ.mem[uid] || {}).name || '?' })); return true;
 }
+export function setRoom(o) {
+  if (!isOwner()) return false;
+  P.mjSet = cleanSet({ ...roomSet(), ...o }); save();
+  if (MJ.info) MJ.info.set = { ...P.mjSet }; pub(T.info(P.uid), myRoomInfo()); send('set', {}); return true;
+}
+export function modAll(k) { // mute / unmute / take down everyone on the seats the caller may act on
+  let n = 0; for (const m of members()) if (m.seat && canModOn(m.uid) && (k !== 'unmute' || m.mu) && (k !== 'mute' || !m.mu)) { modAct(k, m.uid); n++; } return n;
+}
 function roleIn(f, d) {
   if (f.uid !== MJ.rid) return; const b = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
   if (MJ.info) { const a = (MJ.info.adm || []).filter((x) => x !== d.to); if (d.on) a.push(String(d.to)); MJ.info.adm = a; }
@@ -215,11 +233,14 @@ function roleIn(f, d) {
 // taps (تكبيس): everyone can press the heart; the room counts them (sent in small batches)
 let tapQ = 0, tapT = 0;
 export function tapRoom() {
+  if (!roomSet().tap) return false;
   MJ.tap = (MJ.tap || 0) + 1; tapQ++; P.taps = (P.taps || 0) + 1;
   if (!tapT) tapT = setTimeout(() => { tapT = 0; if (tapQ && MJ.rid) send('tap', { n: Math.min(40, tapQ) }); tapQ = 0; }, 1500);
+  return true;
 }
 export function sit(n) {
   if (n === 1 && !isOwner()) return 'الكرسي ده لصاحب المجلس';
+  if (roomSet().lock && !canMod() && MJ.seat !== n) return 'الكراسي مقفولة.. صاحب المجلس بس اللي يفتحها';
   const s = seatOf(n); if (s && s.uid !== P.uid) return 'الكرسي ده عليه حد';
   MJ.seat = n; MJ.st = Date.now(); presence(); return '';
 }
@@ -237,6 +258,7 @@ function giftIn(f, d) {
 }
 export function giveGift(gid, to, q = 1) {
   const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية مش موجودة';
+  if (!roomSet().gift) return 'الهدايا مقفولة في المجلس ده';
   const err = payGift(gf, (MJ.mem[to] || {}).name, q); if (err) return err;
   const v = giftValue(gf) * q; addSupport(v); const x = MJ.top[P.uid] || { name: P.name, sex: P.sex, v: 0 }; x.v += v; MJ.top[P.uid] = x;
   send('gift', { gid, to, q }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: t(gf.n) + (q > 1 ? ' ×' + q : ''), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, { ...card(), photo: P.photo }, q); return '';
@@ -442,12 +464,35 @@ export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('عايز يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('مستنيك') : t('العب معاه')}</button></p>`
     : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('');
 }
+// who the gift goes to: one person in the room, or everyone on the seats
+export function giftTargets() {
+  const all = members().filter((m) => m.uid !== P.uid).map(withPhoto);
+  const rank = (m) => (m.uid === MJ.rid ? 0 : m.seat ? m.seat : 100);
+  return all.sort((a, b) => rank(a) - rank(b));
+}
+export function giftToNow() {
+  const ts = giftTargets(), seated = ts.filter((m) => m.seat);
+  if (MJ.giftTo === 'all' && seated.length) return 'all';
+  if (MJ.giftTo && ts.some((m) => m.uid === MJ.giftTo)) return MJ.giftTo;
+  const d = ts.find((m) => m.uid === MJ.rid) || seated[0] || ts[0]; return d ? d.uid : '';
+}
+export function giftToHtml() {
+  const g = giftToNow(); if (!g) return `<span class="gt-n">${t('مفيش حد')}</span>`;
+  if (g === 'all') return `<span class="gt-all">👥</span><span class="gt-n">${t('كل اللي على الكراسي')}</span>`;
+  const m = withPhoto(MJ.mem[g] || { uid: g, name: '?' });
+  return `${U.avHtml({ ...m, deco: '', vip: false, frame: '' }, 26)}<span class="gt-n">${esc(m.name)}</span>`;
+}
+export function giftToList() {
+  const ts = giftTargets(), g = giftToNow(), seated = ts.filter((m) => m.seat).length;
+  const row = (m) => `<button data-gto="${esc(m.uid)}" class="${g === m.uid ? 'on' : ''}">${U.avHtml({ ...m, deco: '', vip: false, frame: '' }, 30)}<span><b>${esc(m.name)}</b><small>${m.uid === MJ.rid ? '👑 ' + t('صاحب المجلس') : m.seat ? t('كرسي {n}', { n: m.seat }) : t('مستمع')}</small></span></button>`;
+  return (seated > 1 ? `<button data-gto="all" class="${g === 'all' ? 'on' : ''}"><span class="gt-all">👥</span><span><b>${t('كل اللي على الكراسي')}</b><small>${t('{n} أشخاص', { n: seated })}</small></span></button>` : '') + (ts.map(row).join('') || `<small>${t('مفيش حد غيرك في المجلس')}</small>`);
+}
 export function roomView() {
   const i = MJ.info || { name: '…', bg: '', hang: '', flag: '', ann: '' }, ms = members().length + 1;
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 4);
   return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
     <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjinv aria-label="${t('ادعي صحابك')}">${U.I.addf || '＋'}</button><button class="ic" data-mjshare>${U.I.share}</button>
-      <div class="mjname"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small>ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></div>
+      <button class="mjname" data-mjinfo aria-label="${t('معلومات المجلس')}"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small><i class="mjlv">Lv.${roomLevel().lv}</i>${roomSet().lock ? ' 🔒' : ''} ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></button>
       ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
     <div class="mjrow"><button class="mjcount" data-mjlist aria-label="${t('اللي في المجلس')}">👤 ${ms}</button><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span><span class="mjtn">❤ <b data-mjtapn>${U.fmt(MJ.tap || 0)}</b></span></div><div class="mjbt" data-mjbt></div>
     <div class="mjtop3" data-mjtop3>${top3Html()}</div>
@@ -458,8 +503,10 @@ export function roomView() {
     <div class="mjstage"><div class="mseats">${seatsHtml()}</div></div>
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${U.shHead('😀 ' + t('ستيكرات'))}${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
-    <div class="mjgifts" data-mjgs>${U.shHead('🎁 ' + t('ابعت هدية لـ'))}<div class="gwal"><span data-mjwal>${U.wallet()}</span><small class="gnote">${t('نص تمن الهدية بيروح للي بتهديه')}</small></div><div class="mjto">${members().filter((m) => m.seat).concat(MJ.seat ? [] : []).map((m) => `<button data-mjto="${m.uid}" class="${MJ.giftTo === m.uid ? 'on' : ''}">${U.avHtml(withPhoto(m), 34)}<small>${esc(m.name)}</small></button>`).join('') || `<small>${t('مفيش حد على الكراسي')}</small>`}</div>
-      ${U.qtyHtml()}<div class="glist">${U.giftBtns('mjg')}</div></div>
+    <div class="mjgifts" data-mjgs>${U.shHead('🎁 ' + t('الهدايا'))}<div class="gwal"><span data-mjwal>${U.wallet()}</span><small class="gnote">${t('نص تمن الهدية بيروح للي بتهديه')}</small></div>
+      <div class="glist gsel" data-mjglist>${U.giftBtns('mjg')}</div>
+      <div class="gbar"><button class="gto" data-gtopick>${giftToHtml()}<i class="dd">▾</i></button><button class="gqb" data-gqpick>×<b data-gqn>${U.gq()}</b><i class="dd">▾</i></button><button class="btn-gold gsend" data-gsend>${t('ابعت')}</button></div></div>
+    <div class="gpop" data-gpop></div>
     <div class="mjms" data-mjms>${U.shHead('📺 ' + t('شاشة نتفرج سوا'))}<small>${t('حط لينك فيديو يوتيوب يتعرض على الشاشة عند كل اللي في المجلس في نفس اللحظة. المحتوى +18 ممنوع.')}</small>
       <form class="ytf" data-mjscf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-mjscu><button class="btn-gold sm">${t('اعرض')}</button></form>${MJ.scr && (MJ.scr.by === P.uid || isOwner()) ? `<button class="btn-ghost danger" data-mjscstop>${U.I.stop}${t('وقّف الشاشة')}</button>` : ''}
       <b>${t('مزيكا للمجلس')}</b><small>${t('لينك يوتيوب يشتغل عند الكل.. والأغنية من موبايلك بتوصل للكل عن طريق المايك بتاعك')}</small>
@@ -469,7 +516,6 @@ export function roomView() {
     <div class="mjbot"><button class="ic gift-b" data-mjgift>🎁</button><button class="ic" data-mjgame>🎮</button><button class="ic" data-mjmus aria-label="${t('شاشة نتفرج سوا')}">📺</button>
       <form class="mjin" data-mjform><input maxlength="140" placeholder="${t('قول حاجة…')}" data-mjtx></form>
       <button class="ic" data-mjstk>😀</button><button class="ic ${MJ.spkOff ? 'off' : ''}" data-mjspk>${MJ.spkOff ? U.I.spkOff : U.I.spk}</button><button class="ic ${MJ.mic ? 'on' : ''}" data-mjmic>${MJ.mic ? U.I.mic : U.I.micOff}</button></div>
-    <button class="mjtap" data-mjtap aria-label="${t('كبّس')}">❤</button>
     <div class="gfx" data-mjfx></div>`;
 }
 

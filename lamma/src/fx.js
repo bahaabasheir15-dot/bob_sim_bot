@@ -102,6 +102,7 @@ export function objThumb(k, size = 96) {
   return (thumbs[key] = c.toDataURL());
 }
 const THUMB = { // light-only gifts: a still of their effect
+  money: (g, s) => { for (let i = 0; i < 3; i++) { g.save(); g.rotate(-0.4 + i * 0.35); g.fillStyle = ['#0f5132', '#1f8a55', '#29a366'][i]; g.fillRect(-s * 0.3, -s * 0.13, s * 0.6, s * 0.26); g.strokeStyle = '#e9c46a'; g.lineWidth = s * 0.02; g.strokeRect(-s * 0.27, -s * 0.1, s * 0.54, s * 0.2); g.restore(); } },
   meteor: (g, s) => { const q = g.createLinearGradient(-s * 0.4, s * 0.3, s * 0.25, -s * 0.2); q.addColorStop(0, 'rgba(120,180,255,0)'); q.addColorStop(1, 'rgba(220,240,255,1)'); g.strokeStyle = q; g.lineWidth = s * 0.06; g.lineCap = 'round'; g.beginPath(); g.moveTo(-s * 0.4, s * 0.3); g.lineTo(s * 0.22, -s * 0.18); g.stroke(); dot(g, s * 0.22, -s * 0.18, s * 0.16, 'rgba(150,200,255,1)'); },
   fireworks: (g, s) => { for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; g.strokeStyle = i % 2 ? '#ffd36b' : '#ff6bd6'; g.lineWidth = s * 0.025; g.beginPath(); g.moveTo(Math.cos(a) * s * 0.08, Math.sin(a) * s * 0.08); g.lineTo(Math.cos(a) * s * 0.36, Math.sin(a) * s * 0.36); g.stroke(); dot(g, Math.cos(a) * s * 0.38, Math.sin(a) * s * 0.38, s * 0.05, 'rgba(255,220,150,1)'); } dot(g, 0, 0, s * 0.14, 'rgba(255,255,255,1)'); },
   storm: (g, s) => { g.strokeStyle = '#bfe6ff'; g.lineWidth = s * 0.03; g.shadowColor = '#4fb8ff'; g.shadowBlur = s * 0.15; g.beginPath(); let x = -s * 0.05, y = -s * 0.4; g.moveTo(x, y); for (let i = 0; i < 6; i++) { x += (i % 2 ? 1 : -1) * s * 0.09; y += s * 0.13; g.lineTo(x, y); } g.stroke(); g.shadowBlur = 0; },
@@ -153,6 +154,7 @@ export function giftFx(kind, big, text, to) {
   if (kind === 'meteor') return meteor(text, tx, ty);
   if (kind === 'fireworks') return fireworks(text, big);
   if (kind === 'storm') return storm(text);
+  if (kind === 'money') return money(text, tx, ty);
   if (kind === 'galaxy') return galaxy(text);
   let boomed = false;
   job(dur, (j) => {
@@ -185,6 +187,18 @@ function fireworks(text, big) {
     for (let i = 0; i < n; i++) { const at = 0.2 + i * 0.4; if (j.t > at && !j['f' + i]) { j['f' + i] = 1; const x = W * rnd(0.2, 0.8), y = H * rnd(0.18, 0.45), c = [['rgba(255,214,120,1)', 'rgba(255,255,255,1)'], ['rgba(255,107,214,1)', 'rgba(255,200,240,1)'], ['rgba(120,220,255,1)', 'rgba(255,255,255,1)']][i % 3];
       emit(110, { x, y, v0: 60, v1: 330, l0: 0.9, l1: 1.8, s0: 1.5, s1: 4, cols: c, streak: true, drag: 0.95, g: 90, twinkle: true }); } }
     banner(text, Math.min(1, j.t * 2) * Math.min(1, (3.2 - j.t) * 2), H * 0.72); });
+}
+// money gun without WebGL: banknotes shoot from the left side, spin and float down
+function money(text, tx, ty) {
+  const bills = [];
+  job(3.4, (j, dt) => {
+    const k = Math.min(1, j.t * 3) * Math.min(1, (3.4 - j.t) * 2); vignette(k * 0.6);
+    if (j.t < 2.6 && Math.random() < 0.7) for (let i = 0; i < 2; i++) bills.push({ x: W * 0.12, y: H * 0.45, vx: rnd(260, 520), vy: rnd(-380, -120), r: rnd(0, TAU), w: rnd(-8, 8), f: rnd(0, TAU) });
+    for (const b of bills) { b.vy += 520 * dt; b.vx *= 1 - 1.4 * dt; b.vy *= 1 - 1.2 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.r += b.w * dt; b.f += dt * 9;
+      const bw = 46, bh = 22 * Math.abs(Math.cos(b.f)); cx.save(); cx.globalAlpha = k; cx.translate(b.x, b.y); cx.rotate(b.r);
+      const q = cx.createLinearGradient(-bw / 2, 0, bw / 2, 0); q.addColorStop(0, '#0f5132'); q.addColorStop(0.5, '#29a366'); q.addColorStop(1, '#0c4a2c');
+      cx.fillStyle = q; cx.fillRect(-bw / 2, -bh / 2, bw, bh); cx.strokeStyle = '#e9c46a'; cx.lineWidth = 1.5; cx.strokeRect(-bw / 2 + 2, -bh / 2 + 1, bw - 4, Math.max(0, bh - 2)); cx.restore(); }
+    banner(text, k, H * 0.72); });
 }
 function storm(text) {
   job(2.6, (j) => { vignette(Math.min(1, j.t * 3) * Math.min(1, (2.6 - j.t) * 2)); if (Math.random() < 0.25) bolt(); if (Math.random() < 0.08) { cx.fillStyle = 'rgba(200,230,255,.25)'; cx.fillRect(0, 0, W, H); }
