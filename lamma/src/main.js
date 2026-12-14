@@ -217,7 +217,16 @@ function mePage() {
 const TESTING = false;
 // PAY: real-money gems and VIP (Google Play Billing). Off in the first Play version: the packs are hidden.
 const PAY = false;
+// owner panel: only for the owner's Google account (cloud.owner, checked in cloud.js)
+const ownerOk = () => cloud.owner && cloud.user;
 on(document, 'click', (e) => {
+  const og = e.target.closest('[data-own]');
+  if (og && ownerOk()) {
+    const [k, n] = og.dataset.own.split(':'); let v = +n;
+    if (!v) { const i = $('[data-ownn]'); v = Math.floor(+((i && i.value) || 0)); if (!(v > 0 && v <= 10000000)) { toast(t('اكتب رقماً صحيحاً')); return; } }
+    if (k === 'g') P.gems += v; else P.coins += v;
+    save(); sound('coin'); toast(`+${v} ${k === 'g' ? '💎' : '🪙'}`); render(); return;
+  }
   if (!TESTING) return;
   if (e.target.closest('[data-tgem]')) { P.gems += 1000; save(); sound('coin'); toast('+1000 💎'); render(); }
   if (e.target.closest('[data-tcoin]')) { P.coins += 10000; save(); sound('coin'); toast('+10000 🪙'); render(); }
@@ -229,6 +238,10 @@ function setPage() {
     <label class="sl ${P.sound ? '' : 'is-dis'}"><span>${t('صوت المؤثرات والهدايا')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.sfxVolume}" data-svol></label>
     <label class="sl"><span>${t('صوت الغرفة (الكلام والموسيقى)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label></div>
     ${acctHtml()}
+    ${ownerOk() ? `<div class="sgroup owner"><h4>👑 ${t('لوحة المالك')}</h4><p class="note">${t('تظهر لحسابك فقط')}</p>
+      <div class="row2"><button class="btn-gold sm" data-own="g:100">+100 💎</button><button class="btn-gold sm" data-own="g:1000">+1000 💎</button><button class="btn-gold sm" data-own="g:10000">+10000 💎</button></div>
+      <div class="row2"><button class="btn-gold sm" data-own="c:1000">+1000 🪙</button><button class="btn-gold sm" data-own="c:10000">+10000 🪙</button><button class="btn-gold sm" data-own="c:100000">+100000 🪙</button></div>
+      <div class="row2"><input type="number" inputmode="numeric" min="1" data-ownn placeholder="${t('عدد آخر')}"><button class="btn-gold sm" data-own="g:0">💎</button><button class="btn-gold sm" data-own="c:0">🪙</button></div></div>` : ''}
     ${TESTING ? `<div class="sgroup"><h4>🧪 تجربة (ستُزال قبل النشر)</h4><div class="row2"><button class="btn-gold" data-tgem>+1000 💎</button><button class="btn-gold" data-tcoin>+10000 🪙</button></div></div>` : ''}
     <div class="sgroup"><h4>${t('الخصوصية')}</h4>
     <label class="sw"><span>${t('يرى الآخرون عدد مبارياتي وانتصاراتي')}</span><input type="checkbox" data-priv="stats" ${P.priv.stats ? 'checked' : ''}></label>

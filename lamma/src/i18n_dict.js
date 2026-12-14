@@ -1083,7 +1083,11 @@ export const EN = {
 "الدردشة للمشرفين فقط الآن": "Chat is for admins only right now",
 "المقاعد مقفلة.. صاحب المجلس فقط يمكنه فتحها": "Seats are locked.. only the owner can open them",
 "الهدايا مغلقة في هذا المجلس": "Gifts are off in this majlis",
-"تكسب الجواهر من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونصف ثمن الهدايا التي تصلك.": "You earn gems from the wheel, missions, the daily gift and the check-in calendar.. plus half the price of the gifts you get."
+"تكسب الجواهر من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونصف ثمن الهدايا التي تصلك.": "You earn gems from the wheel, missions, the daily gift and the check-in calendar.. plus half the price of the gifts you get.",
+"لوحة المالك": "Owner panel",
+"تظهر لحسابك فقط": "Only your account sees this",
+"عدد آخر": "Other amount",
+"اكتب رقماً صحيحاً": "Enter a valid number"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2169,5 +2173,9 @@ export const IT = {
 "الدردشة للمشرفين فقط الآن": "Ora la chat è solo per i moderatori",
 "المقاعد مقفلة.. صاحب المجلس فقط يمكنه فتحها": "I posti sono bloccati.. solo il proprietario può sbloccarli",
 "الهدايا مغلقة في هذا المجلس": "I regali sono disattivati in questo majlis",
-"تكسب الجواهر من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونصف ثمن الهدايا التي تصلك.": "Guadagni gemme dalla ruota, dalle missioni, dal regalo giornaliero e dal calendario presenze.. più metà del prezzo dei regali che ricevi."
+"تكسب الجواهر من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونصف ثمن الهدايا التي تصلك.": "Guadagni gemme dalla ruota, dalle missioni, dal regalo giornaliero e dal calendario presenze.. più metà del prezzo dei regali che ricevi.",
+"لوحة المالك": "Pannello del proprietario",
+"تظهر لحسابك فقط": "La vede solo il tuo account",
+"عدد آخر": "Altra quantità",
+"اكتب رقماً صحيحاً": "Inserisci un numero valido"
 };

@@ -16,7 +16,19 @@ const CFG = {
   appId: '1:949019113017:web:1e774ddbfabfae3f50ffe8',
 };
 const COL = 'lamma_saves', MAX = 650000;
-export const cloud = { user: null, ready: false, last: 0, busy: false, err: '' };
+export const cloud = { user: null, ready: false, last: 0, busy: false, err: '', owner: false };
+// The game owner: only this Google account gets the owner panel (add gems / coins). Only a hash of the address is
+// kept here, never the address itself. It must be a Google sign-in that Google has verified.
+const OWNER_HASH = 'cadf7d58595aeba16389cfd0dfa009f26e880e1ac94c67581cb37751b1c7c64a';
+async function checkOwner(u) {
+  try {
+    if (!u.email || !u.emailVerified) return false;
+    if (!(u.providerData || []).some((p) => p && p.providerId === 'google.com')) return false;
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.trim().toLowerCase()));
+    const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return hex === OWNER_HASH;
+  } catch (e) { return false; }
+}
 let auth, db, timer = 0, getData = null, onChange = () => {};
 
 function init() {
@@ -24,7 +36,10 @@ function init() {
   const app = initializeApp(CFG, 'lamma');
   auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver });
   db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-  onAuthStateChanged(auth, (u) => { cloud.user = u ? { uid: u.uid, email: u.email || '', name: u.displayName || '' } : null; cloud.ready = true; onChange(); });
+  onAuthStateChanged(auth, (u) => {
+    cloud.user = u ? { uid: u.uid, email: u.email || '', name: u.displayName || '' } : null; cloud.ready = true; cloud.owner = false; onChange();
+    if (u) checkOwner(u).then((ok) => { if (ok && cloud.user && cloud.user.uid === u.uid) { cloud.owner = true; onChange(); } });
+  });
 }
 // data() returns the profile JSON string to back up; change() is called when the account state changes
 export function cloudInit(data, change) { getData = data; onChange = change || onChange; try { init(); } catch (e) { cloud.err = String(e && e.message); } }
