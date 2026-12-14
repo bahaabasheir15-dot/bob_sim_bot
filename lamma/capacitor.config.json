@@ -1,6 +1,8 @@
 {
   "appId": "com.lamma.games",
-  "appName": "لمّة",
+  "appName": "Lamma Club",
   "webDir": "dist",
-  "android": { "backgroundColor": "#160f33" }
+  "android": {
+    "backgroundColor": "#160f33"
+  }
 }

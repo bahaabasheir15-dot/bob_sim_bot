@@ -209,7 +209,7 @@ function setPage() {
     <label class="sw"><span>${t('الرسايل')}</span><input type="checkbox" data-ntf="msg" ${P.notif.msg ? 'checked' : ''}></label>
     <label class="sw"><span>${t('طلبات الصداقة والعزومات')}</span><input type="checkbox" data-ntf="fr" ${P.notif.fr ? 'checked' : ''}></label>
     <label class="sw"><span>${t('الأحداث والمكافآت')}</span><input type="checkbox" data-ntf="ev" ${P.notif.ev ? 'checked' : ''}></label></div>
-    <div class="about"><b>${t('لَمّة')}</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
+    <div class="about"><img class="abrand" src="banner.jpg" alt="Lamma Club"><b>Lamma Club</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، مين الأسرع، كلمة السر، إكس أو.')}</small><small>${t('الألعاب بتتلعب بلغة اللي عامل الأوضة.')}</small>
     <small>${t('اللعب مع صاحبك بيتم عن طريق كود الأوضة. الكلام بالمايك بيروح لصاحبك مباشرة ومش بيتسجل.')}</small><small data-ver>${t('نسخة {v}', { v: '1.9' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
 function render() {
@@ -1059,7 +1059,7 @@ storeInit(U); mjInit(U);
 function splash() {
   const tips = ['نصيحة: لو النت فصل، ارجع للأوضة بنفس الكود وكمّل', 'نصيحة: سجّل دخول كل يوم عشان صندوق الكنز', 'نصيحة: اعمل مجلسك وادعي صحابك بالـ ID', 'نصيحة: الهدايا بتزوّد جاذبية صاحبك'];
   const el = document.createElement('div'); el.className = 'splash';
-  el.innerHTML = `<div class="splogo"><span>${t('لَمّة')}</span><i>🎲</i><i>⚽</i><i>🁣</i></div><div class="spload"><i class="spin"></i>${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
+  el.innerHTML = `<img class="spbrand" src="banner.jpg" alt="Lamma Club"><div class="spload"><i class="spin"></i>${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
   document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1300); setTimeout(() => el.remove(), 1800);
 }
 
