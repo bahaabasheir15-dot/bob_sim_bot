@@ -1108,7 +1108,8 @@ export const EN = {
 "السيارة الرياضية": "Sports Car",
 "نموذج السيارة الرياضية ثلاثي الأبعاد": "Sports car 3D model",
 "تنين الظلام": "Dark Dragon",
-"نموذج تنين الظلام ثلاثي الأبعاد": "Dark dragon 3D model"
+"نموذج تنين الظلام ثلاثي الأبعاد": "Dark dragon 3D model",
+"التنين الثلجي": "Ice Dragon"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2219,5 +2220,6 @@ export const IT = {
 "السيارة الرياضية": "Auto sportiva",
 "نموذج السيارة الرياضية ثلاثي الأبعاد": "Modello 3D auto sportiva",
 "تنين الظلام": "Drago oscuro",
-"نموذج تنين الظلام ثلاثي الأبعاد": "Modello 3D drago oscuro"
+"نموذج تنين الظلام ثلاثي الأبعاد": "Modello 3D drago oscuro",
+"التنين الثلجي": "Drago di ghiaccio"
 };

@@ -15,6 +15,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { GIFT_SPECS } from './giftspecs.js';
 import { AudioManager } from './audio.js';
 import { loadAsset, assetReady } from './assets.js';
+import { modelFx } from './modelfx.js'; // wing flap and ice skin for models without a skeleton
 import './moneygun.js'; // registers gift_gun (the money gun)
 import { CAR_URL, CAR_SOUND, CAR_SECONDS } from './supercar.js'; // registers gift_stingray (the sports car)
 import { LUXURY_THEMES, initLuxuryScene, createMetalMaterial, createGemMaterial, createOrnamentTexture, registerAsset, buildLuxuryAsset } from './LuxuryDesignEngine.js';
@@ -364,13 +365,14 @@ function specModel(spec) {
   if (S.pulse !== false) { const L = new THREE.PointLight(S.glow, 3, 5, 2); L.position.set(0, 0.4, 0.9); L.userData.step = (dt, t) => { L.intensity = 2.5 + Math.sin(t * 11) * 0.8; }; fxs.push(L); }
   for (const f of fxs) root.add(f);
   // a real 3D model (GLB/GLTF with its own animations) replaces the built body when the file loads
-  let mixer = null, mwrap = null, lean = 0;
+  let mixer = null, mwrap = null, lean = 0, fxUpd = null;
   // loaded only when the gift is sent (playGift3D waits for it); the built body stays if the file fails
   if (S.model) { const gl = GLB_READY.get(S.model); if (gl) {
     const m = cloneSkinned(gl.scene), wrap = new THREE.Group(); fitModel(m, S.modelSize || 2.6); wrap.add(m);
     if (S.modelRot) wrap.rotation.set(...S.modelRot); wrap.position.y = S.modelY || 0;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const mt of [].concat(o.material)) { if ('envMapIntensity' in mt) mt.envMapIntensity = 1.5; } } });
     fig.visible = false; root.add(wrap); mwrap = wrap;
+    if (S.flap || S.ice) fxUpd = modelFx(m, { flap: S.flap, ice: S.ice });
     // mouthM / headM: the mouth and the back of the head in the model's own units, so the breath comes out of the real mouth
     if (S.mouthM) { root.updateMatrixWorld(true); const at = (a) => root.worldToLocal(m.localToWorld(new THREE.Vector3(...a))); const mo = at(S.mouthM), hd = at(S.headM || S.mouthM);
       S.mouth = mo.toArray(); S.breathDir = mo.clone().sub(hd).normalize().toArray(); }
@@ -403,6 +405,7 @@ function specModel(spec) {
     if (fount) fount.step(dt, P);
     for (const f of fxs) if (f.userData.step) f.userData.step(dt, tt, P);
     if (mixer) mixer.update(dt);
+    if (fxUpd) fxUpd(tt);
     // a model with no animation of its own: it hovers, sways and leans toward you when it breathes fire
     if (S.idle && mwrap) { lean += ((br ? 0.16 : 0) - lean) * Math.min(1, dt * 6); mwrap.position.y = (S.modelY || 0) + Math.sin(tt * 1.7) * 0.07; mwrap.rotation.x = (S.modelRot ? S.modelRot[0] : 0) + lean + Math.sin(tt * 1.3) * 0.03; mwrap.rotation.z = (S.modelRot ? S.modelRot[2] : 0) + Math.sin(tt * 1.1) * 0.04; }
   };
