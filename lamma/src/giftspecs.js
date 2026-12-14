@@ -38,14 +38,15 @@
 //   mouthM, headM  the mouth and the back of the head in the model's own units (breath direction from them)
 //   idle       a model with no animation hovers, sways and leans in when it breathes fire
 //   clean      no stage rings, base or rising sparks around the gift
-//   flap       wing beat for a model with no skeleton (see modelfx.js);  ice: frosted blue ice skin
+//   rig        dragon motion for a model with no skeleton: wings, tail, neck, legs (see modelfx.js);  ice: frosted blue ice skin
 //   sound      a sound file ('gifts/phoenix.ogg') or sounds made on the phone, with a start time in seconds:
 //              roar, fire, whoosh, boom, chime, sparkle, fanfare   e.g. 'boom+roar@0.3+fire@1.8'
 //   tier       'common' | 'epic' | 'mythic' (how strong the stage effects are)
 //   price      { c: coins } or { g: gems }
 //   charm      charm the receiver gets
-// the dark dragon model's wings (found from its vertices: wings spread along z from |z| 0.15, shoulders at y 0.12)
-const DRAGON_FLAP = { z0: 0.11, z1: 0.22, y0: -0.2, y1: -0.12, py: 0.12, pz: 0.11, amp: 0.5, bias: 0.05, speed: 4.2 };
+// the dark dragon model's rig, found from its vertices (head to +x, wings along z from |z| 0.15, shoulders at y 0.12,
+// tail from x 0.06 back, neck pivot at x 0.3, feet below y -0.2); the motion itself is in modelfx.js
+const DRAGON_RIG = { z0: 0.11, z1: 0.22, y0: -0.2, y1: -0.12, py: 0.12, pz: 0.11, ez: 0.28, tx: 0.06, hx: 0.3, hy: 0.02, x0: 0.29, x1: 0.38, ly: -0.2 };
 export const GIFT_SPECS = {
   // the ice dragon (our own version of the dark dragon model): frosted blue skin, beating wings, a breath of frost
   phoenix: {
@@ -57,7 +58,7 @@ export const GIFT_SPECS = {
     sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+whoosh@1.9+chime@2.1+gifts/dragon-roar.mp3@2.9+whoosh@4.25+sparkle@4.4',
     model: 'gifts/dragon.glb', thumb: 'gifts/icedragon.png', modelSize: 3.1, modelRot: [0, -1.05, 0], ice: true,
     mouthM: [0.47, 0.05, 0], headM: [0.36, 0.1, 0],
-    flap: { ...DRAGON_FLAP, speed: 3.6, amp: 0.55 },
+    rig: { ...DRAGON_RIG, speed: 0.82, tailAmp: 1.25 }, // slower, wider beats and a longer tail sweep than the dark dragon
     body: 'dragon', tier: 'mythic', price: { g: 99 }, charm: 1500,
   },
   // the dark dragon: a real model ("Dark Evil Dragon with Ripped Leather Wings" by Pigcraft, CC BY 4.0, credit in settings).
@@ -71,7 +72,7 @@ export const GIFT_SPECS = {
     sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+gifts/dragon-fire.mp3@1.95+gifts/dragon-roar.mp3@2.9+gifts/dragon-fire.mp3@4.3',
     model: 'gifts/dragon.glb', thumb: 'gifts/dragon.png', modelSize: 3.1, modelRot: [0, -1.05, 0],
     mouthM: [0.47, 0.05, 0], headM: [0.36, 0.1, 0],
-    flap: DRAGON_FLAP,
+    rig: DRAGON_RIG,
     body: 'dragon', tier: 'mythic', price: { g: 149 }, charm: 2200,
   },
   // a real golden lion (model from the gift bot), born in a burst of gold
