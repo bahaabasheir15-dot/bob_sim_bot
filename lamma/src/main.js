@@ -13,9 +13,10 @@ import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
 import { AudioManager } from './audio.js';
 import { skel, empty, errorBox } from './states.js';
+import { createMajlisStage } from './mj3d.js';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, SH } from './store.js';
-import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
@@ -806,9 +807,28 @@ function renderMj() {
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
   if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }
+  stageSync();
 }
-function mjOpen(rid) { audio(); mjEnter(rid); mjLast = ''; render(); }
-function mjExit() { mjLeave(); clearRoomFx(); ytHide(); mjLast = ''; $('#mj').classList.add('hidden'); page = 'mj'; render(); }
+// ---- the majlis 3D stage (mj3d.js): one renderer kept while the room is open, freed when it closes
+let stage = null, stagePoll = 0;
+function placeSeats(pts) { for (const b of $$('#mj .mseat')) { const p = pts[+b.dataset.ms - 1]; if (!p) continue; b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.style.setProperty('--s', p.s.toFixed(3)); } }
+function stageSync() {
+  const box = $('#mj .mjstage'); if (!box || stage === false) return;
+  if (!stage) {
+    try { stage = createMajlisStage(); } catch (e) { console.warn('majlis 3d', e && e.message); stage = false; return; } // no WebGL: the seat grid stays
+    stage.onSeat((n) => { const b = $(`#mj .mseat[data-ms="${n}"]`); if (b) b.click(); }); stage.onMove(placeSeats);
+    stagePoll = setInterval(() => { if (stage && !$('#mj').classList.contains('hidden')) stage.poll(); }, 500);
+  }
+  box.classList.add('s3d');
+  if (stage.canvas.parentNode !== box) { box.prepend(stage.canvas); box._w = 0; }
+  const W = box.clientWidth; if (!W) return;
+  if (box._w !== W) { box._w = W; const H = Math.round(W * 0.98); box.style.height = H + 'px'; placeSeats(stage.resize(W, H)); } else placeSeats(stage.seats());
+  stage.update(seatStates);
+}
+function stageClose() { clearInterval(stagePoll); if (stage) stage.dispose(); stage = null; }
+addEventListener('resize', () => { const b = $('#mj .mjstage'); if (b) { b._w = 0; stageSync(); } });
+function mjOpen(rid) { audio(); mjEnter(rid); mjLast = ''; render(); if (stage) stage.intro(); }
+function mjExit() { stageClose(); mjLeave(); clearRoomFx(); ytHide(); mjLast = ''; $('#mj').classList.add('hidden'); page = 'mj'; render(); }
 function mjCreate() {
   const c = modal(`<div class="mjnew"><h2>${t('مجلسك')}</h2><label>${t('اسم المجلس')}<input maxlength="24" data-mjn value="${esc(P.mjName || t('مجلس {n}', { n: P.name || '' }))}"></label>
     <label>${t('الترحيب / القوانين')}<input maxlength="80" data-mja value="${esc(P.mjAnn || '')}" placeholder="${t('أهلا بيكم.. احترامك سر جمالك')}"></label>

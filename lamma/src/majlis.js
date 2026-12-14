@@ -4,7 +4,7 @@
 // on a seat with the mic on calls every member. Fine for a group of friends; a big public launch needs a server.
 import { Peer } from 'peerjs';
 import { sub, pub, photoOf } from './social.js';
-import { OPTS } from './room.js';
+import { OPTS, audio } from './room.js';
 import { P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track } from './econ.js';
 import { scene, hang } from './art.js';
 import { giftImg } from './fx.js';
@@ -18,7 +18,7 @@ const SEATS = 15, LIVE = 80000, BEAT = 25000;
 export const PIN_SLOTS = 3, PIN_H = 2, PIN_BASE = 200, PIN_STEP = 100;
 export const FLAGS = ['🇪🇬', '🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦', '🇯🇴', '🇲🇦', '🇩🇿', '🇹🇳', '🇮🇶', '🇱🇧', '🇸🇾', '🇵🇸', '🇱🇾', '🇸🇩', '🇮🇹'];
 export const MCATS = [['chat', 'دردشة'], ['fun', 'منطقة المرح'], ['games', 'ألعاب'], ['music', 'مزيكا']];
-export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false, g: 0, top: {}, list: null, pins: {}, tab: 'disc', cat: 'rec' };
+export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false, g: 0, top: {}, list: null, pins: {}, tab: 'disc', cat: 'rec', spoke: {} };
 let U = null, offs = [], beat = 0, peer = null, micStream = null, calls = new Map(), voices = new Map(), seen = new Set(), joinedAt = 0;
 export function mjInit(u) { U = u; }
 const okId = (u) => /^\d{5,10}$/.test(String(u || ''));
@@ -129,7 +129,8 @@ export function leaveRoom() {
   try { if (peer) peer.destroy(); } catch (e) { /* gone */ } peer = null;
   Object.assign(MJ, { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false });
 }
-function line(f, x, stk, game) { const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
+function line(f, x, stk, game) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(); // the seat of whoever writes pulses briefly
+  const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
 export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return; line({ ...card() }, x); send('chat', { x }); track('chat'); }
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
@@ -158,8 +159,13 @@ export function giveGift(gid, to) {
 }
 
 // ------------------------------------------------ voice (phone to phone)
-function play(pid, st) { stopAudio(pid); const a = new Audio(); a.srcObject = st; a.autoplay = true; a.muted = !!MJ.spkOff; voices.set(pid, a); a.play().catch(() => {}); }
-function stopAudio(pid) { const a = voices.get(pid); if (a) { a.pause(); a.srcObject = null; voices.delete(pid); } }
+function play(pid, st) { stopAudio(pid); const a = new Audio(); a.srcObject = st; a.autoplay = true; a.muted = !!MJ.spkOff; voices.set(pid, a); a.play().catch(() => {}); meters.set(pid, meterOf(st)); }
+function stopAudio(pid) { const a = voices.get(pid); if (a) { a.pause(); a.srcObject = null; voices.delete(pid); } dropMeter(pid); }
+// voice level of each speaker (0..1), read by the 3D stage to size the pulse ring; an analyser only listens, it plays nothing
+const meters = new Map();
+function meterOf(stream) { try { const ac = audio(), src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 256; src.connect(an); return { an, src, buf: new Uint8Array(256) }; } catch (e) { return null; } }
+function dropMeter(k) { const m = meters.get(k); if (m) { try { m.src.disconnect(); } catch (e) { /* gone */ } meters.delete(k); } }
+export function voiceLevel(k) { const m = meters.get(k); if (!m) return 0; m.an.getByteTimeDomainData(m.buf); let s = 0; for (let i = 0; i < m.buf.length; i++) { const d = (m.buf[i] - 128) / 128; s += d * d; } return Math.min(1, Math.sqrt(s / m.buf.length) * 7); }
 function hangUp(uid) { const c = calls.get(uid); if (c) { try { c.close(); } catch (e) { /* closed */ } calls.delete(uid); } }
 function callOne(m) {
   if (!MJ.mic || !micStream || !peer || !peer.open || !m.pid) return;
@@ -208,7 +214,7 @@ export async function micOn() {
   try {
     if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) { return 'المايك مش متاح.. اسمح للتطبيق يستخدم المايك'; }
-  micStream.getTracks().forEach((x) => { x.enabled = true; }); MJ.mic = true; presence();
+  micStream.getTracks().forEach((x) => { x.enabled = true; }); MJ.mic = true; presence(); if (!meters.has('me')) meters.set('me', meterOf(micStream));
   if (!peer || !peer.open) return 'الصوت محتاج اتصال مباشر.. ممكن مايوصلش على الشبكة دي';
   for (const m of members()) callOne(m);
   return '';
@@ -216,7 +222,7 @@ export async function micOn() {
 export function micOff() {
   if (mix) { stopMix(); if (MJ.music && MJ.music.by === P.uid) { send('music', { m: 'off' }); MJ.music = null; } }
   MJ.mic = false; for (const c of calls.values()) try { c.close(); } catch (e) { /* closed */ } calls.clear();
-  if (micStream) { micStream.getTracks().forEach((x) => x.stop()); micStream = null; }
+  dropMeter('me'); if (micStream) { micStream.getTracks().forEach((x) => x.stop()); micStream = null; }
 }
 export function speakerToggle() { MJ.spkOff = !MJ.spkOff; for (const a of voices.values()) a.muted = MJ.spkOff; return !MJ.spkOff; }
 export const talkingPids = () => [...voices.keys()];
@@ -251,12 +257,23 @@ export function listPage() {
     ${MJ.tab === 'disc' ? `<div class="chips">${cats.map(([k, n]) => `<button data-mjc="${k}" class="${MJ.cat === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>` : ''}
     ${body}<div class="row2">${mine}<button class="btn-ghost" data-mjre>↻ ${t('حدّث')}</button></div>`;
 }
+// what each seat shows: empty, taken, talking (voice level or a fresh chat line), mic off, room owner, VIP
+export function seatStates() {
+  const out = [], now = Date.now();
+  for (let n = 1; n <= SEATS; n++) {
+    const mine = n === MJ.seat, m = mine ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n);
+    if (!m) { out.push({ n, st: 'empty' }); continue; }
+    const lvl = mine ? (MJ.mic ? voiceLevel('me') : 0) : m.mic && m.pid ? voiceLevel(m.pid) : 0, chat = now - (MJ.spoke[m.uid] || 0) < 1800;
+    out.push({ n, uid: m.uid, st: 'taken', owner: m.uid === MJ.rid, vip: !!m.vip, mic: !!m.mic, me: mine, lvl, talk: lvl > 0.06 || chat });
+  }
+  return out;
+}
 export function seatsHtml() {
   let h = '';
   for (let n = 1; n <= SEATS; n++) {
     const s0 = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n), m = s0 && withPhoto(s0);
     const talk = m && m.uid !== P.uid && m.mic && m.pid && voices.has(m.pid);
-    h += `<button class="mseat ${m ? 'full' : ''} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''}" data-ms="${n}">${m ? U.avHtml(m, 50) : `<span class="mic0">${n === 1 ? '👑' : '🎙'}</span>`}<small>${m ? esc(m.name) : n}</small>${m && m.mic ? '<i class="mon">🎙</i>' : ''}${n === 1 ? '<i class="own">★</i>' : ''}</button>`;
+    h += `<button class="mseat ${m ? 'full' : 'free'} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('كرسي فاضي {n}', { n })}">${m ? U.avHtml(m, 50) : `<span class="mic0">${n === 1 ? '👑' : '🎙'}</span>`}<small>${m ? esc(m.name) : n}</small>${m ? (m.mic ? '<i class="mon">🎙</i>' : '<i class="mon off">🔇</i>') : ''}${m && m.vip ? '<i class="vipb">VIP</i>' : ''}${n === 1 ? '<i class="own">★</i>' : ''}</button>`;
   }
   return h;
 }
@@ -284,7 +301,7 @@ export function roomView() {
     <div class="mjtop3" data-mjtop3>${top3Html()}</div>
     ${i.ann ? `<div class="mjann">📢 ${esc(i.ann)}</div>` : ''}
     <div class="mjnp" data-mjnp></div>
-    <div class="mseats">${seatsHtml()}</div>
+    <div class="mjstage"><div class="mseats">${seatsHtml()}</div></div>
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
     <div class="mjgifts" data-mjgs><b>${t('ابعت هدية لـ')}</b><div class="mjto">${members().filter((m) => m.seat).concat(MJ.seat ? [] : []).map((m) => `<button data-mjto="${m.uid}" class="${MJ.giftTo === m.uid ? 'on' : ''}">${U.avHtml(withPhoto(m), 34)}<small>${esc(m.name)}</small></button>`).join('') || `<small>${t('مفيش حد على الكراسي')}</small>`}</div>

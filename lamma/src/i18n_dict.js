@@ -789,7 +789,8 @@ export const EN = {
 "لسه مفيش نت": "Still offline",
 "مفيش اتصال بالنت.. اللعب مع الكمبيوتر شغال": "No internet. You can still play against the computer",
 "مفيش مجالس شغالة دلوقتي": "No lounges open right now",
-"حسابي": "Me"
+"حسابي": "Me",
+"كرسي فاضي {n}": "Empty seat {n}"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1581,5 +1582,6 @@ export const IT = {
 "لسه مفيش نت": "Ancora offline",
 "مفيش اتصال بالنت.. اللعب مع الكمبيوتر شغال": "Nessuna connessione. Puoi giocare contro il computer",
 "مفيش مجالس شغالة دلوقتي": "Nessun salotto aperto ora",
-"حسابي": "Profilo"
+"حسابي": "Profilo",
+"كرسي فاضي {n}": "Posto libero {n}"
 };
