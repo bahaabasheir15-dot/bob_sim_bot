@@ -10,6 +10,7 @@ import { scene, hang } from './art.js';
 import { giftImg } from './fx.js';
 import { t } from './i18n.js';
 import { esc } from './games/util.js';
+import { isBot, botByUid, botCard, randomBot, botRoomInfo, botRooms, say as bsay, replyTo, cheapGifts } from './bots.js';
 
 const ROOT = 'lamma/s1/mj/';
 const SEATS = 15, LIVE = 80000, BEAT = 25000;
@@ -43,6 +44,8 @@ export function loadList(ms = 2600) {
       o1(); o2(); o3();
       MJ.pins = pins;
       MJ.list = Object.values(info).filter((x) => !P.blocked.includes(x.rid)).map((x) => { const c = cnt[x.rid], on = c && Date.now() - c.t < LIVE; return { ...x, n: on ? c.n : 0, g: c ? c.g : 0, pin: Object.entries(pins).find(([, p]) => p.rid === x.rid && p.until > Date.now()) }; });
+      const realIds = new Set(MJ.list.map((x) => x.rid));
+      for (const x of botRooms()) if (!realIds.has(x.rid) && !P.blocked.includes(x.rid)) { const c = cnt[x.rid], on = c && Date.now() - c.t < LIVE; MJ.list.push({ ...x, n: on ? Math.max(c.n, x.n) : x.n, g: c ? Math.max(c.g, x.g) : x.g }); }
       res(MJ.list);
     }, ms);
   });
@@ -65,12 +68,12 @@ export async function pinRoom(slot) {
 
 // ------------------------------------------------ inside a room
 function dedup(d) { const k = d && d.id; if (!k || seen.has(k)) return false; seen.add(k); if (seen.size > 400) seen = new Set([...seen].slice(-200)); return true; }
-function send(k, extra) { pub(T.x(MJ.rid), { id: Math.random().toString(36).slice(2, 10), k, from: card(), t: Date.now(), ...(extra || {}) }, false); }
+function send(k, extra) { pub(T.x(MJ.rid), { id: Math.random().toString(36).slice(2, 10), k, from: card(), t: Date.now(), ...(extra || {}) }, false); botReact(k, card(), extra || {}); }
 function presence() { if (!MJ.rid) return; const mu = MJ.music && MJ.music.by === P.uid ? { k: MJ.music.k, id: MJ.music.id || '', name: MJ.music.name, off: Date.now() - MJ.music.at } : null;
   pub(T.mem(MJ.rid, P.uid), { ...card(), seat: MJ.seat, st: MJ.st || 0, mic: MJ.mic, pid: peer && peer.open ? peer.id : '', mus: mu, t: Date.now() }); }
 function leaderBeat() {
   const ms = members();
-  const lead = [P.uid, ...ms.map((m) => m.uid)].sort()[0]; if (lead !== P.uid) return; // one member keeps the count up to date
+  const lead = [P.uid, ...ms.filter((m) => !isBot(m.uid)).map((m) => m.uid)].sort()[0]; if (lead !== P.uid) return; // one member keeps the count up to date
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 5).map(([u, x]) => ({ uid: u, name: x.name, sex: x.sex, v: x.v }));
   pub(T.cnt(MJ.rid), { n: ms.length + 1, g: MJ.g, top, t: Date.now() });
   if (isOwner()) pub(T.info(P.uid), myRoomInfo());
@@ -80,6 +83,8 @@ export function enter(rid) {
   leaveRoom(); joinedAt = Date.now();
   Object.assign(MJ, { open: true, rid, info: null, mem: {}, cnt: null, chat: [], seat: rid === P.uid ? 1 : 0, st: Date.now(), mic: false, g: 0, top: {} });
   if (rid === P.uid) pub(T.info(P.uid), myRoomInfo());
+  const bi = isBot(rid) && botRoomInfo(rid); if (bi) MJ.info = cleanInfo(bi, rid);
+  MJ.botWant = bi ? Math.min(14, Math.max(4, bi.n)) : 2 + Math.floor(Math.random() * 6); botStart = Date.now();
   offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x) { MJ.info = x; U.mjRender(); } }));
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; if (!MJ.cnt) { MJ.g = Math.max(MJ.g, +d.g || 0); for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
   offs.push(sub(ROOT + 'm/' + rid + '/+', (d, tp) => {
@@ -94,13 +99,14 @@ export function enter(rid) {
   offs.push(sub(T.x(rid), (d) => {
     if (!d || !dedup(d) || !d.from || !okId(d.from.uid) || d.from.uid === P.uid) return;
     const f = cleanM(d.from, d.from.uid); if (P.blocked.includes(f.uid)) return;
+    if (!isBot(f.uid)) botReact(d.k, f, d);
     const muted = P.muted.includes(f.uid);
     if (d.k === 'chat' && !muted) { line(f, String(d.x || '').slice(0, 140)); U.sound('msg'); }
     if (d.k === 'stk' && !muted) { line(f, '', String(d.e || '').slice(0, 8)); U.mjSticker(String(d.e || '').slice(0, 8)); }
     if (d.k === 'enter' && Date.now() - joinedAt > 1500) { line(null, t('{p} دخل المجلس', { p: f.name })); U.mjEntry(f); }
     if (d.k === 'gift') giftIn(f, d);
     if (d.k === 'music') musicIn(f, d);
-    if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12) });
+    if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12), bot: isBot(f.uid) ? f.uid : '' });
     if (d.k === 'kick' && d.to === P.uid) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('صاحب المجلس نزّلك من المايك')); }
     U.mjRender();
   }));
@@ -111,11 +117,12 @@ export function enter(rid) {
   presence(); setTimeout(() => send('enter'), 400);
   line(null, t('أهلا بيك في المجلس.. اقعد على كرسي عشان تتكلم'));
   clearInterval(beat); beat = setInterval(() => { presence(); leaderBeat(); }, BEAT); setTimeout(leaderBeat, 3000);
+  clearInterval(botTick); botTick = setInterval(director, 3200); setTimeout(director, 1800);
 }
 export function leaveRoom() {
   if (!MJ.rid) return;
   pub(T.mem(MJ.rid, P.uid), null); micOff(); MJ.music = null;
-  for (const o of offs) o(); offs = []; clearInterval(beat);
+  for (const o of offs) o(); offs = []; clearInterval(beat); clearInterval(botTick);
   for (const c of calls.values()) try { c.close(); } catch (e) { /* closed */ } calls.clear();
   for (const k of [...voices.keys()]) stopAudio(k);
   try { if (peer) peer.destroy(); } catch (e) { /* gone */ } peer = null;
@@ -260,7 +267,7 @@ export function peopleHtml() {
   return all.map((m) => `<span title="${esc(m.name)}" data-mju="${esc(m.uid)}">${U.avHtml({ ...withPhoto(m), deco: '', vip: false, frame: m.vip ? m.frame : '' }, 30)}</span>`).join('');
 }
 export function chatHtml() {
-  return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('عايز يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" data-mjjoin="${c.game.code}">${c.game.mine ? t('مستنيك') : t('العب معاه')}</button></p>`
+  return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('عايز يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('مستنيك') : t('العب معاه')}</button></p>`
     : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('');
 }
 export function roomView() {
@@ -286,4 +293,52 @@ export function roomView() {
       <form class="mjin" data-mjform><input maxlength="140" placeholder="${t('قول حاجة…')}" data-mjtx></form>
       <button class="ic" data-mjstk>😀</button><button class="ic ${MJ.spkOff ? 'off' : ''}" data-mjspk>${MJ.spkOff ? U.I.spkOff : U.I.spk}</button><button class="ic ${MJ.mic ? 'on' : ''}" data-mjmic>${MJ.mic ? U.I.mic : U.I.micOff}</button></div>
     <div class="gfx" data-mjfx></div>`;
+}
+
+// ------------------------------------------------ bots in the room
+// One real phone in the room (the same "leader" that keeps the count) plays all the bots: it publishes their
+// presence and their messages on the room topic, so every phone in the room sees the same bots.
+let botTick = 0, botStart = 0;
+const botLast = {}; // uid -> last presence beat
+const botsIn = () => members().filter((m) => isBot(m.uid));
+const iLead = () => !!MJ.rid && [P.uid, ...members().filter((m) => !isBot(m.uid)).map((m) => m.uid)].sort()[0] === P.uid;
+const freeSeat = () => { const f = []; for (let n = 2; n <= SEATS; n++) if (!seatOf(n) && MJ.seat !== n) f.push(n); return f.length ? f[Math.floor(Math.random() * f.length)] : 0; };
+function botPres(b, seat, st) { botLast[b.uid] = Date.now(); pub(T.mem(MJ.rid, b.uid), { ...botCard(b), seat, st: st || Date.now(), mic: false, pid: '', t: Date.now() }, false); }
+function botSend(b, k, extra) { pub(T.x(MJ.rid), { id: Math.random().toString(36).slice(2, 10), k, from: botCard(b), t: Date.now(), ...(extra || {}) }, false); }
+const later = (ms, f) => setTimeout(() => { if (MJ.rid && iLead()) f(); }, ms);
+function botEnter(b, quiet) {
+  const seat = b.uid === MJ.rid ? 1 : Math.random() < 0.55 ? freeSeat() : 0;
+  botPres(b, seat); if (!quiet) { later(500, () => botSend(b, 'enter')); if (Math.random() < 0.5) later(2500 + Math.random() * 4000, () => botSend(b, 'chat', { x: bsay('hi') })); }
+}
+function botLeave(m) { const b = botByUid(m.uid); if (!b) return; if (Math.random() < 0.3) botSend(b, 'chat', { x: bsay('bye') }); later(1200, () => pub(T.mem(MJ.rid, b.uid), null, false)); }
+function director() {
+  if (!MJ.rid || !iLead() || document.hidden) return;
+  const inn = botsIn(), have = new Set([P.uid, ...members().map((m) => m.uid)]);
+  for (const m of inn) if (Date.now() - (botLast[m.uid] || 0) > 30000) botPres(botByUid(m.uid) || m, m.seat, m.st); // keep them alive
+  if (isBot(MJ.rid) && !MJ.mem[MJ.rid]) { const o = botByUid(MJ.rid); if (o) botEnter(o, true); }
+  // the first seconds: fill the room quietly, as if they were already there
+  if (Date.now() - botStart < 9000 && inn.length < MJ.botWant * 0.75) { for (let i = 0; i < 3; i++) { const b = randomBot(have); if (b) { have.add(b.uid); botEnter(b, true); } } return; }
+  const r = Math.random();
+  if (inn.length < MJ.botWant && r < 0.22) { const b = randomBot(have); if (b) botEnter(b); return; }
+  if (inn.length > 2 && r > 0.95 && Date.now() - botStart > 40000) { const c = inn.filter((x) => x.uid !== MJ.rid); const m = c[Math.floor(Math.random() * c.length)]; if (m) botLeave(m); return; }
+  if (!inn.length) return;
+  const b = botByUid(inn[Math.floor(Math.random() * inn.length)].uid); if (!b) return;
+  const x = Math.random();
+  if (x < 0.30 * b.chat) botSend(b, 'chat', { x: bsay('chat') });
+  else if (x < 0.36) { const s = myStickers(); if (s.length) botSend(b, 'stk', { e: s[Math.floor(Math.random() * s.length)] }); }
+  else if (x < 0.42) { // a small gift to someone on a seat (sometimes a real person)
+    const seated = members().filter((m) => m.seat && m.uid !== b.uid).map((m) => m.uid).concat(MJ.seat ? [P.uid] : []);
+    const real = seated.filter((u) => !isBot(u)), pool = real.length && Math.random() < 0.25 ? real : seated.filter((u) => isBot(u));
+    const g = cheapGifts(); if (pool.length && g.length) botSend(b, 'gift', { gid: g[Math.floor(Math.random() * g.length)].id, to: pool[Math.floor(Math.random() * pool.length)] });
+  } else if (x < 0.48) { const m = MJ.mem[b.uid]; if (m && m.uid !== MJ.rid) botPres(b, m.seat ? (Math.random() < 0.4 ? 0 : m.seat) : freeSeat()); }
+  else if (x < 0.49) { const gid = ['ludo', 'domino', 'xo', 'football', 'words', 'quiz'][Math.floor(Math.random() * 6)]; botSend(b, 'game', { code: String(1000 + Math.floor(Math.random() * 9000)), gid }); }
+}
+// bots answer people: a hello, a question, a gift
+function botReact(k, f, d) {
+  if (!MJ.rid || isBot(f.uid) || !iLead()) return;
+  const inn = botsIn(); if (!inn.length) return;
+  const one = () => botByUid(inn[Math.floor(Math.random() * inn.length)].uid);
+  if (k === 'chat' && (Math.random() < 0.6 || /سلام|ازي|إزي|عامل|اخبار|أخبار|هلا|مساء|صباح/.test(String(d.x)))) { const b = one(), x = b && replyTo(d.x, f.name); if (x) later(1500 + Math.random() * 3500, () => botSend(b, 'chat', { x })); }
+  if (k === 'enter' && Math.random() < 0.7) { const b = one(); if (b) later(2000 + Math.random() * 3000, () => botSend(b, 'chat', { x: bsay('welcome', { n: f.name }) })); }
+  if (k === 'gift' && isBot(d.to)) { const b = botByUid(d.to); if (b) later(1800 + Math.random() * 2500, () => botSend(b, 'chat', { x: bsay('thanks') })); }
 }

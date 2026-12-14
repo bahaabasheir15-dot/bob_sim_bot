@@ -3,6 +3,7 @@
 // asks). Friend requests and invites go to a mailbox topic per pair of players. This works for testing with
 // friends, but anyone could write fake cards: a real server is needed before a public launch.
 import mqtt from 'mqtt/dist/mqtt.esm';
+import { isBot, botByUid, botCard, botOnline, boardBots } from './bots.js';
 import { P, save, me, level, totals } from './econ.js';
 
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
@@ -69,6 +70,7 @@ export function idFree(v, ms = 2500) {
 export function claimId(v) { pub(ROOT + 'id/' + v, { uid: P.uid, t: Date.now() }); publishMe(); }
 // a typed ID: a player's own ID, or a pretty ID someone bought
 export function resolveId(v, ms = 3000) {
+  if (isBot(v)) return Promise.resolve(String(v));
   return new Promise((res) => {
     let done = false; const fin = (u) => { if (done) return; done = true; off(); res(u); };
     const off = sub(ROOT + 'id/' + v, (d) => { if (d && okUid(d.uid)) fin(String(d.uid)); });
@@ -107,7 +109,9 @@ function addFriend(x) {
 export function askFriend(x) {
   if (!okUid(x.uid) || x.uid === P.uid || isFriend(x.uid)) return false;
   if (P.reqIn.some((r) => r.uid === x.uid)) { acceptFriend(x.uid); return true; }
-  P.reqOut = [clean(x), ...P.reqOut.filter((r) => r.uid !== x.uid)]; save(); send(x.uid, 'req'); fire('change'); return true;
+  P.reqOut = [clean(x), ...P.reqOut.filter((r) => r.uid !== x.uid)]; save();
+  if (isBot(x.uid)) { if (Math.random() < 0.75) setTimeout(() => { if (P.reqOut.some((r) => r.uid === x.uid)) { addFriend(clean(x)); fire('accepted', clean(x)); } }, 4000 + Math.random() * 20000); fire('change'); return true; }
+  send(x.uid, 'req'); fire('change'); return true;
 }
 export function acceptFriend(uid) { const r = P.reqIn.find((x) => x.uid === uid); if (!r) return; addFriend(r); send(uid, 'acc'); }
 export function declineFriend(uid) { P.reqIn = P.reqIn.filter((x) => x.uid !== uid); save(); fire('change'); }
@@ -131,12 +135,13 @@ function watchFriends() {
     fire('presence');
   }));
 }
-export const isOnline = (u) => Date.now() - (SOC.online[u] || 0) < 150000;
+export const isOnline = (u) => (isBot(u) ? botOnline(u) : Date.now() - (SOC.online[u] || 0) < 150000);
 export const lastSeen = (u) => SOC.online[u] || 0;
 
 // ------------------------------------------------ look up a card / the leaderboard
 export function fetchCard(uid, ms = 5000) {
   return new Promise((res) => {
+    if (isBot(uid)) { const b = botByUid(uid); res(b ? { ...botCard(b), xp: b.xp, w: b.w, n: Math.round(b.w * 1.8), charm: b.charm } : null); return; }
     if (!okUid(uid)) { res(null); return; }
     let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
@@ -154,6 +159,6 @@ export function fetchBoard(ms = 3500) {
   return new Promise((res) => {
     const all = new Map(), month = Date.now() - 30 * 864e5;
     const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, w: +d.w || 0, charm: +d.charm || 0 }); });
-    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, w: totals().w, charm: P.charm }; all.set(P.uid, me1); res([...all.values()]); }, ms);
+    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, w: totals().w, charm: P.charm }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
   });
 }

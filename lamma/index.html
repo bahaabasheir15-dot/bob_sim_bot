@@ -774,6 +774,20 @@ button.anp-c:not(:disabled){border-style:dashed;border-color:rgba(255,255,255,.2
 @keyframes eqb{0%,100%{height:3px}50%{height:12px}}
 .mjms{position:absolute!important;left:8px;right:8px;bottom:calc(60px + var(--safe-b));background:rgba(20,12,50,.96);border:1px solid var(--line);border-radius:18px;padding:10px;display:none;z-index:5!important}
 .mjms.on{display:flex;flex-direction:column;gap:8px}.mjms small{color:var(--mut);font-size:12px}.mjms label,.mjms .danger{display:flex;align-items:center;gap:8px;justify-content:center}.mjms svg{width:18px;height:18px}
+
+.sec .onl{display:inline-flex;align-items:center;gap:5px;color:#7dff9b}.sec .onl i{width:7px;height:7px;border-radius:50%;background:#3ee07a;box-shadow:0 0 8px #3ee07a;animation:onlp 1.6s ease-in-out infinite}
+@keyframes onlp{50%{opacity:.35}}
+.gbt .sm{padding-inline:6px;font-size:12px;white-space:nowrap}.gbt svg{width:15px;height:15px}
+.mmodal .card{background:radial-gradient(120% 90% at 50% 0%,#3a2380,#140c34 70%);text-align:center}
+.mmx{display:flex;flex-direction:column;align-items:center;gap:14px;padding:6px 0}
+.mm-game{display:flex;align-items:center;gap:8px;font-size:17px;color:#ffe9b0}.mm-game .gic,.mm-game svg{width:34px;height:34px}
+.mm-vs{display:flex;align-items:center;gap:16px}.mm-vs em{font-style:italic;font-weight:900;font-size:26px;color:#ffd77a;text-shadow:0 0 14px rgba(255,200,90,.6)}
+.mm-p{display:flex;flex-direction:column;align-items:center;gap:6px;width:104px}.mm-p small{max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mm-q{position:relative;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font-size:34px;color:#ffd77a;animation:mmpulse 1.4s ease-out infinite}
+.mm-q::before{content:'';position:absolute;inset:0;border-radius:50%;border:2px dashed rgba(255,215,120,.6);animation:mmspin 2.2s linear infinite}
+.mm-p.got .av{animation:mmgot .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes mmspin{to{transform:rotate(360deg)}}@keyframes mmpulse{0%{box-shadow:0 0 0 0 rgba(255,215,120,.45)}100%{box-shadow:0 0 0 22px rgba(255,215,120,0)}}@keyframes mmgot{from{transform:scale(.3);opacity:0}}
+.mm-st{color:var(--mut);font-size:14px}.mm-st b{color:#ffe9b0}
 </style>
 </head>
 <body>

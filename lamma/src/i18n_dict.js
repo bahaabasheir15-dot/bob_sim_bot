@@ -758,7 +758,14 @@ export const EN = {
 "مزيكا للمجلس": "Music for the lounge",
 "وقّف": "Stop",
 "يوتيوب": "YouTube",
-"افتح المايك الأول عشان الكل يسمع الأغنية": "Turn on your mic first so everyone hears the song"
+"افتح المايك الأول عشان الكل يسمع الأغنية": "Turn on your mic first so everyone hears the song",
+"{n} لاعب أونلاين": "{n} players online",
+"أونلاين": "Online",
+"إلغاء": "Cancel",
+"بندور على لاعب أونلاين…": "Looking for an online player…",
+"بندور…": "Searching…",
+"لاعب كمبيوتر": "Computer player",
+"لقينا لاعب! الماتش بيبدأ": "Player found! The match is starting"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1519,5 +1526,12 @@ export const IT = {
 "مزيكا للمجلس": "Musica per la sala",
 "وقّف": "Ferma",
 "يوتيوب": "YouTube",
-"افتح المايك الأول عشان الكل يسمع الأغنية": "Accendi prima il microfono così tutti sentono la canzone"
+"افتح المايك الأول عشان الكل يسمع الأغنية": "Accendi prima il microfono così tutti sentono la canzone",
+"{n} لاعب أونلاين": "{n} giocatori online",
+"أونلاين": "Online",
+"إلغاء": "Annulla",
+"بندور على لاعب أونلاين…": "Cerco un giocatore online…",
+"بندور…": "Cerco…",
+"لاعب كمبيوتر": "Giocatore computer",
+"لقينا لاعب! الماتش بيبدأ": "Giocatore trovato! La partita sta per iniziare"
 };

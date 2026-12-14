@@ -202,7 +202,7 @@ export function leave() {
   try { if (RM.conn) RM.conn.close(); } catch (e) { /* closed */ }
   try { if (RM.peer) RM.peer.destroy(); } catch (e) { /* gone */ }
   const r = RM.relay; if (r) setTimeout(() => { try { r.close(); } catch (e) { /* gone */ } }, 600);
-  Object.assign(RM, { st: 'idle', host: false, bot: false, code: '', them: { name: t('صاحبك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [], mutedThem: false });
+  Object.assign(RM, { st: 'idle', host: false, bot: false, mm: false, code: '', them: { name: t('صاحبك'), av: '🙂', frame: '' }, peer: null, conn: null, relay: null, other: '', remoteId: '', greeted: false, gameId: '', gs: null, themMic: false, chat: [], mutedThem: false });
   ui('render');
 }
 function keepAlive(peer) {
@@ -243,10 +243,11 @@ export function joinRoom(me, code) {
   peer.on('error', () => { /* the relay is enough */ });
 }
 // practice: the phone plays as player 2
-export function botRoom(me, gameId) {
-  leave(); RM.bot = true; RM.host = true; RM.me = me;
+export function botRoom(me, gameId, persona) {
+  leave(); RM.bot = true; RM.host = true; RM.me = me; RM.mm = !!persona;
   const G = GAMES.find((g) => g.id === gameId);
-  RM.them = { name: t((G && G.botName) || 'الكمبيوتر'), av: '🤖', frame: '', lv: 1 };
+  RM.them = persona ? { ...persona, av: '' } : { name: t((G && G.botName) || 'الكمبيوتر'), av: '🤖', frame: '', lv: 1 };
+  if (persona && Math.random() < 0.6) setTimeout(() => RM.bot && addChat(1, ['السلام عليكم', 'يلا بينا 🔥', 'بالتوفيق 🤝', 'هاي 👋', 'جاهز؟'][Math.floor(Math.random() * 5)]), 2500);
   startGame(gameId);
 }
 
