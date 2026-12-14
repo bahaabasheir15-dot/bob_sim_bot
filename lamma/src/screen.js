@@ -1,0 +1,92 @@
+// "نتفرج سوا": the shared screen of a majlis. One person (the controller) plays a YouTube video in the official
+// embedded player; everyone else's player follows his position and play/pause. The player lives in a fixed box on
+// <body> laid over an empty slot in the room, so re-drawing the room never reloads the video.
+// Blocked: videos YouTube won't embed (age-restricted / 18+ ones are never embeddable) and titles with adult words.
+import { t } from './i18n.js';
+import { esc } from './games/util.js';
+
+const BAD = /(porn|p[o0]rn|xxx|nsfw|hentai|onlyfans|nude|nudity|naked|erotic|\bsex\b|sexy|18\s*\+|\+\s*18|adult only|سكس|نيك|اباحي|إباحي|اباحى|عاري|عارية|عريان|للكبار فقط|\+١٨|١٨\+|بورن|سحاق|شرموط|قحب|مثير جنسي|جنسي)/i;
+export const badTitle = (s) => BAD.test(String(s || ''));
+
+let box = null, cur = null, lst = null, beat = 0, follow = 0;
+const yt = { ct: 0, ps: -1, title: '', ready: false };
+const post = (func, args = []) => { const f = box && box.querySelector('iframe'); if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }), '*'); };
+const target = (s) => (s.pz ? s.pos : s.pos + (Date.now() - s.at) / 1000);
+
+function onMsg(e) {
+  if (!box || !/youtube(-nocookie)?\.com$/.test(new URL(e.origin).hostname)) return;
+  let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (er) { return; }
+  if (!d || !cur) return;
+  if (d.event === 'onError') { cur.cb.block(+d.info === 101 || +d.info === 150 ? 'embed' : 'error'); return; }
+  const i = d.info; if (!i || typeof i !== 'object') return;
+  yt.ready = true;
+  if (i.videoData && i.videoData.title && i.videoData.title !== yt.title) { yt.title = i.videoData.title; const tt = box.querySelector('[data-scrt]'); if (tt) tt.textContent = yt.title; if (badTitle(yt.title)) { cur.cb.block('adult'); return; } if (cur.ctl && cur.cb.title) cur.cb.title(yt.title); }
+  const prevPs = yt.ps, prevCt = yt.ct;
+  if (typeof i.currentTime === 'number') yt.ct = i.currentTime;
+  if (typeof i.playerState === 'number') yt.ps = i.playerState;
+  if (cur.ctl && (prevPs !== yt.ps && (yt.ps === 1 || yt.ps === 2)) ) cur.cb.state(yt.ct, yt.ps === 2);
+  else if (cur.ctl && yt.ps === 1 && Math.abs(yt.ct - prevCt) > 3) cur.cb.state(yt.ct, false); // he jumped in the video
+}
+
+// bring every follower back to the controller's position
+function keepUp() {
+  if (!cur || cur.ctl || !yt.ready) return;
+  const s = cur.s, want = target(s);
+  if (s.pz) { if (yt.ps === 1) post('pauseVideo'); if (Math.abs(yt.ct - want) > 1.5) post('seekTo', [want, true]); return; }
+  if (yt.ps !== 1 && yt.ps !== 3) post('playVideo');
+  if (Math.abs(yt.ct - want) > 3) post('seekTo', [want, true]);
+}
+
+function build(s, ctl) {
+  if (!box) { box = document.createElement('div'); box.id = 'mjscr'; document.body.appendChild(box); }
+  if (!lst) { lst = onMsg; window.addEventListener('message', lst); }
+  yt.ct = 0; yt.ps = -1; yt.title = ''; yt.ready = false;
+  const st = Math.max(0, Math.floor(target(s)));
+  const src = `https://www.youtube-nocookie.com/embed/${s.vid}?enablejsapi=1&playsinline=1&autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&controls=${ctl ? 1 : 0}&disablekb=${ctl ? 0 : 1}&start=${st}&origin=${encodeURIComponent(location.origin)}`;
+  box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : '<i class="scr-lock"></i>'}</div>
+    <button class="scr-x" data-scrfull aria-label="${t('اقفل الشاشة الكاملة')}">✕</button>
+    <div class="scr-bar"><span class="scr-live">${ctl ? t('انت اللي مشغّل') : t('مباشر')}</span><b data-scrt>${esc(s.title || '…')}</b>
+      <button data-scrmute aria-label="${t('الصوت')}">🔊</button>${ctl ? '' : `<button data-scrsync aria-label="${t('ارجع للبث')}">⟳</button>`}<button data-scrfull aria-label="${t('شاشة كاملة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('وقّف الشاشة')}">■</button>` : ''}</div>`;
+  const f = box.querySelector('iframe');
+  const hello = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) { /* not yet */ } };
+  f.addEventListener('load', () => { hello(); let n = 0; const k = setInterval(() => { if (yt.ready || ++n > 20 || !box) clearInterval(k); else hello(); }, 400); });
+  box.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-scrfull')) { box.classList.toggle('full'); place(); }
+    if (b.hasAttribute('data-scrmute')) { cur.muted = !cur.muted; post(cur.muted ? 'mute' : 'unMute'); b.textContent = cur.muted ? '🔇' : '🔊'; }
+    if (b.hasAttribute('data-scrsync')) { post('seekTo', [target(cur.s), true]); if (!cur.s.pz) post('playVideo'); }
+    if (b.hasAttribute('data-scrstop')) cur.cb.stop();
+  };
+}
+
+// lay the box over the slot in the room (or hide it while the room is not on screen)
+function place() {
+  if (!box) return;
+  if (box.classList.contains('full')) { box.style.cssText = ''; return; }
+  const sl = document.querySelector('#mj:not(.hidden) .mjscr-slot');
+  if (!sl) { box.style.cssText = 'left:-9999px;top:0;width:320px;visibility:hidden'; return; }
+  const r = sl.getBoundingClientRect(); box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`;
+}
+
+// get() returns the room's screen state { vid, by, pos, at, pz, title } or null; me = my uid
+// cb = { state(pos, paused, quiet), stop(), block(why), canStop() }
+function tick() {
+  if (!cur) return; const s = cur.get();
+  if (!s) { scrOff(); return; }
+  const ctl = s.by === cur.me, canStop = cur.cb.canStop();
+  if (!box || cur.vid !== s.vid || cur.ctl !== ctl || cur.canStop !== canStop) { cur.vid = s.vid; cur.ctl = ctl; cur.canStop = canStop; build(s, ctl); }
+  cur.s = s; place(); keepUp();
+  if (!yt.title && s.title) { const tt = box.querySelector('[data-scrt]'); if (tt && tt.textContent !== s.title) tt.textContent = s.title; }
+}
+export function scrSync(get, me, cb) {
+  if (!get()) { scrOff(); return; }
+  if (!cur) cur = { muted: false };
+  cur.get = get; cur.me = me; cur.cb = cb; tick();
+  if (!follow) follow = setInterval(tick, 1500);
+  if (!beat) beat = setInterval(() => { if (cur && cur.ctl && yt.ready && (yt.ps === 1 || yt.ps === 2)) cur.cb.state(yt.ct, yt.ps === 2, true); }, 8000);
+}
+export function scrOff() {
+  clearInterval(follow); clearInterval(beat); follow = beat = 0; cur = null;
+  if (box) { box.remove(); box = null; }
+  if (lst) { window.removeEventListener('message', lst); lst = null; }
+}

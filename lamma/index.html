@@ -943,6 +943,20 @@ button.mjcount{border:0;color:inherit;font:inherit;cursor:pointer}
 .pl-g{display:flex;flex-wrap:wrap;gap:4px}.pl-g em{font-style:normal;font-size:11.5px;padding:1px 8px;border-radius:10px;background:rgba(255,255,255,.08);color:#d9d2ff;display:inline-flex;align-items:center;gap:3px}
 .pl-g .pl-lv{background:linear-gradient(90deg,#3b2fa0,#5b46d6);color:#fff}.pl-g .pl-host{background:rgba(255,200,61,.18);color:#ffd66b}.pl-g .pl-ls{color:var(--mut)}
 .pl-g svg{width:12px;height:12px}.pl-mic{color:#ff8aa3}.pl-mic.on{color:#7dffd0}.pl-go{font-style:normal;color:var(--mut);font-size:20px}html[dir=ltr] .pl-go{transform:scaleX(-1)}
+/* shared screen (نتفرج سوا) */
+.mjscr-slot{margin:6px 10px 0;flex:none;height:calc((100vw - 20px) * 9 / 16 + 40px)}
+#mj.withscr .mseats{zoom:.78;padding-top:6px}#mj.withscr .mjtop3{display:none}
+#mjscr{position:fixed;z-index:7;background:#000;border-radius:14px;overflow:hidden;box-shadow:0 10px 26px rgba(0,0,0,.55),0 0 0 1px rgba(233,195,106,.35)}
+#mjscr .scr-v{position:relative;aspect-ratio:16/9;background:#000}#mjscr iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.scr-lock{position:absolute;inset:0;z-index:1}.scr-x{display:none}
+.scr-bar{display:flex;align-items:center;gap:6px;padding:0 8px;height:40px;background:linear-gradient(#1b1546,#100c2c)}
+.scr-bar b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.scr-live{font-size:11px;background:#e0245e;color:#fff;border-radius:8px;padding:1px 7px;white-space:nowrap}
+.scr-bar button{border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:10px;min-width:32px;height:28px;font-size:15px;flex:none}.scr-bar .stop{color:#ff8aa3}
+#mjscr.full{inset:0;border-radius:0;z-index:70;box-shadow:none}#mjscr.full .scr-bar{display:none}
+#mjscr.full .scr-v{position:fixed;top:50%;left:50%;width:100vh;height:100vw;aspect-ratio:auto;transform:translate(-50%,-50%) rotate(90deg)}
+@media (orientation:landscape){#mjscr.full .scr-v{width:100vw;height:100vh;transform:translate(-50%,-50%)}}
+#mjscr.full .scr-x{display:block;position:fixed;top:calc(12px + var(--safe-t));right:12px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:18px}
 </style>
 </head>
 <body>

@@ -16,7 +16,8 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, seatOf, seatStates, members as mjMembers, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { scrSync, scrOff } from './screen.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, SHOW_BOT_TAG } from './bots.js';
@@ -795,7 +796,7 @@ on(document, 'click', async (e) => {
   const tn = tg.closest('[data-tune]'); if (tn) { tune(tn.dataset.tune); $('[data-msheet]', r).classList.remove('on'); return; }
   if (tg.closest('[data-mstop]')) { musicStop(); $('[data-msheet]', r).classList.remove('on'); return; }
 });
-on(document, 'submit', (e) => { if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
+on(document, 'submit', (e) => { if (e.target.matches('[data-mjscf]')) { e.preventDefault(); const err = scrStart(ytId($('[data-mjscu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); render(); return; } if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
   if (e.target.matches('[data-ytf]')) { e.preventDefault(); const id = ytId($('[data-ytu]', e.target).value); if (!id) { toast(t('اللينك ده مش لينك يوتيوب')); return; } ytMusic(id); $('[data-ytu]', e.target).value = ''; $('#room [data-msheet]').classList.remove('on'); return; }
   if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim() && !limited('chat', 5, 8000)) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
 on(document, 'change', (e) => { if (e.target.matches('[data-mjsong]')) { const err = mjSong(e.target.files[0]); e.target.value = ''; if (err) toast(t(err)); else $('#mj [data-mjms]').classList.remove('on'); return; }
@@ -893,14 +894,25 @@ on(document, 'click', async (e) => {
 
 // ------------------------------------------------ the majlis screen
 let mjLast = '';
+// the shared screen: synced YouTube over the slot in the room
+function mjScreen() {
+  if (!MJ.scr) { scrOff(); return; }
+  scrSync(() => MJ.scr, P.uid, {
+    state: (pos, pz, quiet) => scrState(pos, pz, quiet), title: (x) => scrTitle(x), canStop: () => !!MJ.scr && (MJ.scr.by === P.uid || MJ.rid === P.uid),
+    stop: () => { scrStop(); scrOff(); },
+    block: (why) => { toast(why === 'adult' ? t('المحتوى ده ممنوع هنا') : why === 'embed' ? t('الفيديو ده مش متاح هنا (ممكن يكون +18 أو صاحبه مانع العرض)') : t('الفيديو ده مش شغال')); if (MJ.scr && (MJ.scr.by === P.uid || MJ.rid === P.uid)) scrStop(why === 'adult' ? 'adult' : 'embed'); else MJ.scr = null; scrOff(); render(); },
+  });
+}
 function renderMj() {
   $('#app').classList.add('hidden'); $('#room').classList.add('hidden');
   const el = $('#mj'); el.classList.remove('hidden');
-  const key = JSON.stringify([MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
+  el.classList.toggle('withscr', !!MJ.scr);
+  const key = JSON.stringify([MJ.scr && MJ.scr.vid, MJ.scr && MJ.scr.by, MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
   if (mjLast !== key || !el.firstChild) { mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
     el.innerHTML = roomView(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
   else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } const gg = $('.mjg', el); if (gg) gg.textContent = '🏆 ' + fmt(MJ.g); }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
+  mjScreen();
   if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }
   lvLoop();
@@ -952,7 +964,7 @@ on(document, 'click', (e) => {
   if (tg.closest('[data-mmopen]')) { sound('tap'); mjOpen(MJ.rid); }
 });
 function mjOpen(rid) { audio(); mjEnter(rid); mjLast = ''; render(); miniSync(); }
-function mjExit(stay) { clearInterval(lvT); lvT = 0; mjLeave(); clearRoomFx(); ytHide(); mjLast = ''; $('#mj').classList.add('hidden'); if (!stay) page = 'mj'; render(); miniSync(); }
+function mjExit(stay) { clearInterval(lvT); lvT = 0; mjLeave(); clearRoomFx(); ytHide(); scrOff(); mjLast = ''; $('#mj').classList.add('hidden'); if (!stay) page = 'mj'; render(); miniSync(); }
 function mjCreate() {
   const c = modal(`<div class="mjnew"><h2>${t('مجلسك')}</h2><label>${t('اسم المجلس')}<input maxlength="24" data-mjn value="${esc(P.mjName || t('مجلس {n}', { n: P.name || '' }))}"></label>
     <label>${t('الترحيب / القوانين')}<input maxlength="80" data-mja value="${esc(P.mjAnn || '')}" placeholder="${t('أهلا بيكم.. احترامك سر جمالك')}"></label>
@@ -1010,6 +1022,7 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-mjfol]')) { toast(mjFollow() ? t('بقيت متابع المجلس ❤') : t('لغيت المتابعة')); mjLast = ''; render(); return; }
   const sheets = { '[data-mjgift]': '[data-mjgs]', '[data-mjstk]': '[data-mjstks]', '[data-mjgame]': '[data-mjgm]', '[data-mjmus]': '[data-mjms]' };
   for (const [btn, sh] of Object.entries(sheets)) if (tg.closest(btn)) { const x = $(sh, r), was = x.classList.contains('on'); $$('[data-mjgs],[data-mjstks],[data-mjgm],[data-mjms]', r).forEach((y) => y.classList.remove('on')); x.classList.toggle('on', !was); return; }
+  if (tg.closest('[data-mjscstop]')) { scrStop(); scrOff(); $('[data-mjms]', r).classList.remove('on'); render(); return; }
   if (tg.closest('[data-mjmstop]')) { mjMusicStop(); $('[data-mjms]', r).classList.remove('on'); return; }
   const ms = tg.closest('[data-ms]');
   if (ms) {
@@ -1041,6 +1054,7 @@ setInterval(() => { if (MJ.open && !roomShown()) renderMj(); }, 2000);
 // ------------------------------------------------ the phone's back button: one step back each press; on home, twice to close the app
 let backAt = 0;
 async function backStep() {
+  const fs = $('#mjscr.full'); if (fs) { fs.classList.remove('full'); render(); return; }
   if ($('#modal').classList.contains('on')) { const x = $('#modal [data-mclose], #modal [data-n], #modal [data-mmx]'); if (x) x.click(); else closeModal(); return; }
   const sheet = document.querySelector('#room .on[data-gsheet], #room .on[data-emos], #room .on[data-msheet], #mj .on[data-mjgs], #mj .on[data-mjstks], #mj .on[data-mjgm], #mj .on[data-mjms]');
   if (sheet) { sheet.classList.remove('on'); return; }
