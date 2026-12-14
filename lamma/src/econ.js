@@ -44,12 +44,27 @@ export const GIFTS = [
   // gifts made from the template (giftspecs.js)
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];
-export function payGift(gf) {
-  if (gf.c && P.coins < gf.c) return 'العملات مش كفاية';
-  if (gf.g && P.gems < gf.g) return 'الجواهر مش كفاية';
-  P.coins -= gf.c || 0; P.gems -= gf.g || 0; P.given += gf.ch; track('gift'); save(); return '';
+// a gift log on this phone: what I sent and what I got (newest first)
+function glog(d, gf, who) { P.glog.unshift({ d, id: gf.id, who: String(who || '').slice(0, 24), t: Date.now() }); P.glog = P.glog.slice(0, 80); }
+// sending a gift: one from the bag (bought before in the store) is used first, then coins or gems
+export function payGift(gf, to) {
+  if ((P.bag[gf.id] || 0) > 0) { if (--P.bag[gf.id] <= 0) delete P.bag[gf.id]; }
+  else {
+    if (gf.c && P.coins < gf.c) return 'العملات مش كفاية';
+    if (gf.g && P.gems < gf.g) return 'الجواهر مش كفاية';
+    P.coins -= gf.c || 0; P.gems -= gf.g || 0;
+  }
+  P.given += gf.ch; P.sentN = (P.sentN || 0) + 1; glog('out', gf, to); track('gift'); save(); return '';
 }
-export function gotGift(gf, from) { P.charm += gf.ch; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + 1; save(); }
+export function gotGift(gf, from) { P.charm += gf.ch; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + 1; glog('in', gf, from); save(); }
+// buying gifts into the bag from the store (n of one gift)
+export function buyGift(gf, n = 1) {
+  const c = (gf.c || 0) * n, g = (gf.g || 0) * n;
+  if (c && P.coins < c) return 'العملات مش كفاية';
+  if (g && P.gems < g) return 'الجواهر مش كفاية';
+  P.coins -= c; P.gems -= g; P.bag[gf.id] = (P.bag[gf.id] || 0) + n; logBuy('gift', { id: gf.id, name: gf.n + (n > 1 ? ' ×' + n : '') }, c, g); save(); return '';
+}
+export const bagCount = (id) => P.bag[id] || 0;
 // lucky wheel: one free spin a day, one more with an ad, more for gems
 export const WHEEL = [{ c: 20 }, { c: 50 }, { g: 3 }, { c: 100 }, { c: 30 }, { g: 10 }, { c: 200 }, { c: 500 }];
 const WHEEL_W = [22, 20, 12, 14, 18, 3, 8, 3];
@@ -146,30 +161,33 @@ const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 function fresh() {
   return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', uid: '', friends: [], reqIn: [], reqOut: [], blocked: [], muted: [], dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
     bg: '', tok: '', card: '', hang: '', stk: '', ride: '', vid: '', exp: {}, hist: [], inbox: [], ci: { m: '' }, follow: [], mjName: '', mjAnn: '', mjFlag: '🇪🇬',
+    bag: {}, glog: [], mh: [], ach: [], reports: [], priv: { stats: 1, gifts: 1, online: 1 }, notif: { msg: 1, fr: 1, ev: 1 }, reqs: [], sentN: 0,
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
 for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
 if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
-for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted']) if (!Array.isArray(P[k])) P[k] = [];
+for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted', 'glog', 'mh', 'ach', 'reports', 'reqs']) if (!Array.isArray(P[k])) P[k] = [];
+for (const [k, v] of [['bag', {}], ['priv', { stats: 1, gifts: 1, online: 1 }], ['notif', { msg: 1, fr: 1, ev: 1 }]]) if (!P[k] || typeof P[k] !== 'object' || Array.isArray(P[k])) P[k] = v;
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } }
 export const level = (xp = P.xp) => Math.floor(Math.sqrt(xp / 120)) + 1;
 export const lvlProgress = () => { const l = level(), a = 120 * (l - 1) ** 2, b = 120 * l ** 2; return (P.xp - a) / (b - a); };
 export const totals = () => Object.values(P.stats).reduce((a, s) => { a.w += s.w || 0; a.n += (s.w || 0) + (s.l || 0) + (s.d || 0); return a; }, { w: 0, n: 0 });
 export const isVip = () => P.vip > Date.now();
 export const vipDays = () => Math.max(0, Math.ceil((P.vip - Date.now()) / 864e5));
-export const me = () => ({ bg: P.bg, tok: P.tok, card: P.card, hang: P.hang, ride: P.ride, vid: P.vid, name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo, uid: P.uid });
+export const me = () => ({ bg: P.bg, tok: P.tok, card: P.card, hang: P.hang, ride: P.ride, vid: P.vid, name: P.name || 'لاعب', av: P.av, frame: P.frame, lv: level(), vip: isVip(), dice: P.dice, bubble: P.bubble, ent: P.ent, charm: P.charm, sex: P.sex, age: ageOf(P.birth), deco: P.deco, fx: P.fx, bday: isBirthday(), photo: P.photo, uid: P.uid, ps: P.priv.stats ? 0 : 1 });
 // the profile picture travels separately (it is a few KB)
 export const myPhoto = () => P.photo || '';
 
 // after a match: coins and XP (VIP +50% coins)
-export function reward(gameId, res) {
+export function reward(gameId, res, extra) {
   const base = res === 'win' ? { c: 60, x: 50 } : res === 'draw' ? { c: 25, x: 25 } : { c: 15, x: 15 };
   const c = Math.round(base.c * (isVip() ? 1.5 : 1)), l0 = level();
   P.coins += c; P.xp += base.x;
   const st = P.stats[gameId] = P.stats[gameId] || { w: 0, l: 0, d: 0 };
   st[res === 'win' ? 'w' : res === 'draw' ? 'd' : 'l']++;
   const up = level() > l0; if (up) P.gems += 5;
+  if (extra) { P.mh.unshift({ g: gameId, r: res, sc: extra.sc || null, them: String(extra.them || '').slice(0, 24), bot: extra.bot ? 1 : 0, t: Date.now() }); P.mh = P.mh.slice(0, 40); }
   track('play'); if (res === 'win') track('win'); if (gameId === 'ludo' || gameId === 'ludo4' || gameId === 'domino') track('ludo');
   save(); return { c, x: base.x, up };
 }
@@ -330,3 +348,40 @@ export function buyId(v) {
   P.gems -= g; P.vid = String(v); logBuy('id', { id: v, name: 'ID ' + v }, 0, g); save(); return '';
 }
 export const myId = () => P.vid || P.uid;
+
+// ------------------------------------------------ one purchase at a time, each with its own request id
+// (ready for a server: the id stops the same purchase from being charged twice)
+let buying = false;
+export const newReq = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+export async function purchase(req, fn) {
+  if (buying) return 'استنى.. فيه عملية شراء شغالة';
+  if (P.reqs.includes(req)) return 'العملية دي اتعملت قبل كده';
+  buying = true;
+  try { await new Promise((r) => setTimeout(r, 350)); const err = fn(); if (!err) { P.reqs.unshift(req); P.reqs = P.reqs.slice(0, 30); save(); } return err; }
+  catch (e) { return 'الشراء ما تمّش.. جرّب تاني'; }
+  finally { buying = false; }
+}
+
+// ------------------------------------------------ achievements: badges earned from what you did (a small reward each)
+const allW = () => Object.values(P.stats).reduce((a, s) => a + (s.w || 0), 0);
+const allN = () => Object.values(P.stats).reduce((a, s) => a + (s.w || 0) + (s.l || 0) + (s.d || 0), 0);
+const gotN = () => Object.values(P.gifts).reduce((a, b) => a + b, 0);
+export const ACHS = [
+  { id: 'w1', i: '🥇', name: 'أول فوز', d: 'اكسب أول ماتش', v: () => allW(), n: 1, g: 2 },
+  { id: 'w10', i: '🏅', name: 'كسيب', d: 'اكسب 10 ماتشات', v: () => allW(), n: 10, g: 5 },
+  { id: 'w50', i: '🏆', name: 'بطل لمّة', d: 'اكسب 50 ماتش', v: () => allW(), n: 50, g: 20 },
+  { id: 'p25', i: '🎮', name: 'لعّيب', d: 'العب 25 ماتش', v: () => allN(), n: 25, g: 5 },
+  { id: 'all', i: '🧩', name: 'جرّب كله', d: 'العب كل الألعاب مرة على الأقل', v: () => Object.keys(P.stats).length, n: 9, g: 10 },
+  { id: 'lv5', i: '⭐', name: 'مستوى 5', d: 'وصل لمستوى 5', v: () => level(), n: 5, g: 5 },
+  { id: 'lv10', i: '🌟', name: 'مستوى 10', d: 'وصل لمستوى 10', v: () => level(), n: 10, g: 15 },
+  { id: 'gs1', i: '🎁', name: 'كريم', d: 'ابعت أول هدية', v: () => P.sentN || 0, n: 1, g: 2 },
+  { id: 'gs20', i: '💝', name: 'إيده مفتوحة', d: 'ابعت 20 هدية', v: () => P.sentN || 0, n: 20, g: 10 },
+  { id: 'gr10', i: '💖', name: 'محبوب', d: 'توصلك 10 هدايا', v: () => gotN(), n: 10, g: 8 },
+  { id: 'fr5', i: '🤝', name: 'اجتماعي', d: 'يبقى عندك 5 صحاب', v: () => P.friends.length, n: 5, g: 5 },
+  { id: 'buy1', i: '🛍️', name: 'أول شروة', d: 'اشتري أي حاجة من المتجر', v: () => P.hist.length, n: 1, g: 2 },
+];
+export const achState = (a) => { const v = Math.min(a.n, a.v()); return { v, done: v >= a.n, got: P.ach.includes(a.id) }; };
+export const achReady = () => ACHS.filter((a) => { const s = achState(a); return s.done && !s.got; }).length;
+export function achClaim(id) { const a = ACHS.find((x) => x.id === id); if (!a) return 0; const s = achState(a); if (!s.done || s.got) return 0; P.ach.push(id); P.gems += a.g; save(); return a.g; }
+// a report about another player: kept here and sent to the moderators' queue when there is a server
+export function report(uid, name, why) { P.reports.unshift({ uid, name: String(name || '').slice(0, 24), why, t: Date.now() }); P.reports = P.reports.slice(0, 30); save(); }

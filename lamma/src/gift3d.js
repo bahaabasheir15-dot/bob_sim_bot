@@ -514,6 +514,9 @@ function galaxyPoints(n) {
 // ------------------------------------------------------------------ the stage (approved in lab/gift_lab.js)
 // No podium and no backdrop: the room and the players stay visible. The gift is medium size and floats in the middle,
 // over a light halo base, with two orbit rings around it and a soft violet veil behind so it reads on any room.
+// every gift runs the same five phases (as parts of its duration; for a 7.2 s gift: 0.25 / 1.1 / 3.8 / 5.8 / 7.2 s)
+export const GIFT_PHASES = [['enter', 0.035], ['appear', 0.153], ['ability', 0.528], ['peak', 0.806], ['exit', 1]];
+const phaseAt = (p) => (GIFT_PHASES.find(([, end]) => p < end) || GIFT_PHASES[4])[0];
 export const STAGE = { giftScale: 0.55, giftY: 0.12, baseY: -0.82, camZ: 9, glowOverRoom: 0.55 };
 function radialTex(stops, size = 128) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d');
@@ -656,6 +659,8 @@ export class GiftStageController {
     // 4. camera shake at the start of strong gifts
     if (progress < 0.22 && show.config.shake > 0) { const p = show.config.shake * (1 - progress / 0.22); this.camera.position.set(this.baseCameraPos.x + (Math.random() - 0.5) * p, this.baseCameraPos.y + (Math.random() - 0.5) * p, this.baseCameraPos.z); }
     else this.camera.position.copy(this.baseCameraPos);
+    // phase change: tell the page once per phase (not every frame)
+    const ph = phaseAt(progress); if (show.phase !== ph) { show.phase = ph; window.dispatchEvent(new CustomEvent('gift-phase', { detail: { id: show.config.id, phase: ph } })); }
     // 5. end of show: clean up, next one
     if (progress >= 1) {
       this.scene.remove(show.stageGroup); show.stageGroup.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });

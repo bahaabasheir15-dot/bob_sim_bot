@@ -1,9 +1,10 @@
 // The store hub: a shelf of categories (like a real shop), each with filters, try-before-you-buy previews,
 // the purchase history, pretty IDs and pinning a majlis to the top.
 import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CARDS, HANGS, STICKERS, RIDES, FRAMES, DICE, BUBBLES, ENTRIES,
-  ID_TIERS, idTier, idPrice, idList, buyId, myId } from './econ.js';
+  ID_TIERS, idTier, idPrice, idList, buyId, myId, GIFTS, buyGift, bagCount, purchase, newReq } from './econ.js';
+import { GIFT_CATALOG, GIFT_PHASES, playGift3D } from './gift3d.js';
 import { scene, cover, hang, TOK_MARK } from './art.js';
-import { arriveFx, arriveThumb } from './fx.js';
+import { arriveFx, arriveThumb, giftImg, giftFx as gift2d } from './fx.js';
 import { still } from './shaders.js';
 const ID_SH = { common: 'ocean', rare: 'nebula', epic: 'silk', top: 'gold' };
 const plate = (sh, w, h) => { const s = still(sh, w, h); return s ? `background-image:url(${s})` : ''; };
@@ -13,10 +14,10 @@ import { esc } from './games/util.js';
 
 let U = null; // helpers from the app shell
 export function storeInit(u) { U = u; }
-export const SH = { cat: '', filt: 'all', bgTier: 'b', idTab: 'sug', idSeed: Date.now() % 9973, idQ: '' };
+export const SH = { q: '', type: 'all', sort: 'new', cat: '', filt: 'all', bgTier: 'b', idTab: 'sug', idSeed: Date.now() % 9973, idQ: '' };
 
 const SHELF = [
-  ['dice', '🎲', 'الزهر'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الشات'],
+  ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'الزهر'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الشات'],
   ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['hang', '🏮', 'المعلقات'],
   ['bg', '🎨', 'ثيم الأوضة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
   ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
@@ -60,6 +61,74 @@ function shelf(kind) {
       <b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${look(kind, it)}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`).join('')}</div>` : `<p class="note">${t('مفيش حاجة هنا دلوقتي')}</p>`)
     + (kind === 'bg' ? `<p class="note">${t('الثيم بيبقى خلفية أوضتك ومجلسك.. واللي بيدخلوا بيشوفوه')}</p>` : kind === 'stk' ? `<p class="note">${t('الملصقات بتتبعت كبيرة ومتحركة في الشات')}</p>` : kind === 'ride' ? `<p class="note">${t('أول ما تدخل أي أوضة أو مجلس بتدخل بمركبتك')}</p>` : '');
 }
+// ------------------------------------------------ the catalog: search by name, filter by type, sort (one list for the whole store)
+const TYPES = [['all', 'الكل'], ['gift', 'الهدايا'], ['frame', 'الإطارات'], ['stk', 'الملصقات'], ['vip', 'VIP']];
+const SORTS = [['new', 'الجديد'], ['pop', 'الأكثر استخدامًا'], ['up', 'السعر ↑'], ['down', 'السعر ↓']];
+const worth = (it) => (it.g || 0) * 50 + (it.c || 0) + (it.vip ? 1e6 : 0);
+const TIER = { common: 'عادية', epic: 'ملحمية', mythic: 'أسطورية' };
+function catalog() {
+  let all = [];
+  for (const g of GIFTS) all.push(['gift', { ...g, name: g.n, pop: g.ch >= 60 ? 1 : 0, n: g.spec ? 1 : 0 }]);
+  for (const [kind, list] of Object.entries(CATS)) for (const it of list) if (it.id && !it.p) all.push([kind, it]);
+  const ty = SH.type, q = SH.q.trim().toLowerCase();
+  if (ty === 'vip') all = all.filter(([, it]) => it.vip); else if (ty !== 'all') all = all.filter(([k]) => k === ty);
+  if (q) all = all.filter(([, it]) => (it.name || '').toLowerCase().includes(q) || t(it.name || '').toLowerCase().includes(q));
+  const by = { new: (a, b) => (b[1].n || 0) - (a[1].n || 0), pop: (a, b) => (b[1].pop || 0) - (a[1].pop || 0), up: (a, b) => worth(a[1]) - worth(b[1]), down: (a, b) => worth(b[1]) - worth(a[1]) }[SH.sort];
+  return all.map((x, i) => [x, i]).sort((a, b) => by(a[0], b[0]) || a[1] - b[1]).map(([x]) => x);
+}
+const giftTag = (g) => (bagCount(g.id) ? `<i class="exp">🎒 ×${bagCount(g.id)}</i>` : '') + `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${U.fmt(g.c)}`}</em>`;
+function card(kind, it) {
+  if (kind === 'gift') return `<button class="sitem gitem ${it.n ? 'isnew' : ''}" data-sgift="${it.id}"><b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${giftImg(it, 64)}</span>${giftTag(it)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`;
+  const pv = kind === 'deco' ? U.avHtml({ ...me(), vip: false, deco: it.id }, 54) : kind === 'fx' ? `<span class="pv-fx">${U.fxHtml(it.id)}</span>` : kind === 'theme' || kind === 'av' ? `<small>${esc(it.name || it.id)}</small>` : look(kind, it);
+  const attr = kind === 'deco' || kind === 'fx' ? `data-oc="${kind}|${it.id}"` : `data-sit="${kind}|${it.id}"`;
+  return `<button class="sitem ${P[kind] === it.id && owned(kind, it.id) ? 'sel' : ''} ${it.n ? 'isnew' : ''}" ${attr}><b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${pv}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`;
+}
+function searchBar() {
+  return `<form class="srch" data-sq><input type="search" placeholder="${t('دوّر باسم الحاجة…')}" data-sqv value="${esc(SH.q)}" dir="auto"><button class="btn-gold sm">${t('دوّر')}</button></form>
+    <div class="chips" data-types>${TYPES.map(([k, n]) => `<button data-sty="${k}" class="${SH.type === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+}
+function catalogBody() {
+  const list = catalog();
+  return searchBar() + `<div class="sortr"><small>${t('{n} حاجة', { n: list.length })}</small><select data-ssort>${SORTS.map(([k, n]) => `<option value="${k}" ${SH.sort === k ? 'selected' : ''}>${t(n)}</option>`).join('')}</select>${SH.q || SH.type !== 'all' ? `<button class="btn-ghost sm" data-sclr>${t('مسح')}</button>` : ''}</div>`
+    + (list.length ? `<div class="shelf">${list.map(([k, it]) => card(k, it)).join('')}</div>` : `<div class="st-empty"><i>🔎</i><b>${t('مفيش نتايج')}</b><small>${t('جرّب كلمة تانية أو امسح الفلتر')}</small><button class="btn-ghost sm" data-sclr>${t('مسح')}</button></div>`);
+}
+function giftShelf() {
+  return `<p class="note">${t('اشتري الهدايا من هنا وتفضل في شنطتك.. وأول ما تبعت هدية بتتاخد من الشنطة الأول')}</p><div class="shelf">${GIFTS.map((g) => card('gift', { ...g, name: g.n, n: g.spec ? 1 : 0 })).join('')}</div>`;
+}
+// the gift preview screen: a big picture, what it does, a live 3D preview with sound, then buy into the bag
+async function giftOpen(id) {
+  const g = GIFTS.find((x) => x.id === id); if (!g) return;
+  const cf = GIFT_CATALOG[id] || {}, secs = ((cf.duration || 4000) / 1000).toFixed(1);
+  let n = 1;
+  const cost = (k) => (g.g ? `<span class="gem"></span>${g.g * k}` : `<span class="coin"></span>${U.fmt(g.c * k)}`);
+  const c = U.modal(`<div class="ocv gpv"><h2>${t(g.n)}</h2><div class="gpv-img">${giftImg(g, 150)}<i class="gtier t-${cf.tier || 'common'}">${t(TIER[cf.tier] || TIER.common)}</i></div>
+    <div class="gpv-info"><span>💖 +${g.ch} ${t('جاذبية')}</span><span>⏱ ${secs} ${t('ثانية')}</span>${bagCount(id) ? `<span>🎒 ${t('في شنطتك')} ×${bagCount(id)}</span>` : ''}</div>
+    <div class="gph">${GIFT_PHASES.map(([k, end], i) => `<i data-gph="${k}"><small>${((cf.duration || 4000) * end / 1000).toFixed(1)}s</small><b>${t({ enter: 'دخول', appear: 'ظهور', ability: 'قدرة', peak: 'ذروة', exit: 'خروج' }[k])}</b></i>`).join('')}</div>
+    <button class="btn-ghost" data-gplay>▶ ${t('شوف الهدية بالصوت')}</button>
+    <div class="qty">${[1, 5, 10].map((k) => `<button data-gq="${k}" class="${k === 1 ? 'on' : ''}">×${k}</button>`).join('')}</div>
+    <button class="btn-gold" data-gbuy>${t('اشتري للشنطة')} · <span data-gcost>${cost(1)}</span></button>
+    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
+  const q = (x) => c.querySelector(x);
+  q('[data-mclose]').onclick = U.closeModal;
+  c.querySelectorAll('[data-gq]').forEach((b) => { b.onclick = () => { n = +b.dataset.gq; c.querySelectorAll('[data-gq]').forEach((y) => y.classList.toggle('on', y === b)); q('[data-gcost]').innerHTML = cost(n); }; });
+  q('[data-gplay]').onclick = () => {
+    U.closeModal();
+    const back = () => { removeEventListener('gift-show-end', back); setTimeout(() => { if (U.isShop()) giftOpen(id); }, 300); };
+    if (playGift3D(id, t('معاينة'), { gift: t(g.n), preview: 1 })) addEventListener('gift-show-end', back);
+    else { gift2d(g.fx, !!g.g, t(g.n)); setTimeout(back, 2600); } // no 3D on this phone: the 2D effect
+  };
+  q('[data-gbuy]').onclick = (e) => buyFlow(e.currentTarget, `${t(g.n)} ×${n}`, g.g ? t('{n} جوهرة', { n: g.g * n }) : t('{n} عملة', { n: g.c * n }), () => buyGift(g, n), () => { U.closeModal(); U.render(); });
+}
+// one purchase flow for the whole store: confirm, then a loading button (a second tap does nothing), a request id, a short success message
+export async function buyFlow(btn, name, costTxt, doBuy, done) {
+  if (btn.classList.contains('is-loading')) return;
+  if (!(await U.ask(t('تشتري «{n}» بـ {c}؟', { n: name, c: costTxt }), t('اشتري')))) return;
+  const req = newReq(); btn.classList.add('is-loading'); btn.disabled = true;
+  const err = await purchase(req, doBuy);
+  btn.classList.remove('is-loading'); btn.disabled = false;
+  if (err) { U.sound('error'); U.toast('⚠️ ' + t(err)); return false; }
+  U.sound('coin'); U.confetti(); U.toast('✓ ' + t('اتشترى: {n}', { n: name })); if (done) done(); return true;
+}
 // ------------------------------------------------ pretty IDs
 function idsBody() {
   const tabs = [['sug', 'مقترح'], ['top', 'الأفضل'], ['epic', 'ملحمي'], ['rare', 'نادر'], ['common', 'شائع']];
@@ -79,12 +148,13 @@ async function idBuy(v) {
   U.toast(t('بنشوف لو متاح…'));
   const free = await idFree(v); if (!free) { U.toast(t('الـ ID ده محجوز.. جرّب غيره')); return; }
   if (!(await U.ask(t('ID {v} ({k}) متاح! تشتريه بـ {g} جوهرة؟', { v, k: t(ID_TIERS[tr].name), g }), t('اشتري')))) return;
-  const err = buyId(v); if (err) { U.toast(t(err)); return; }
+  const err = await purchase(newReq(), () => buyId(v)); if (err) { U.toast('⚠️ ' + t(err)); return; }
   claimId(v); U.sound('win'); U.confetti(); U.toast(t('مبروك! الـ ID بتاعك بقى {v}', { v })); U.render();
 }
 // ------------------------------------------------ the page
 export function storePage() {
-  if (!SH.cat) return `<div class="hub">${SHELF.map(([k, e, n]) => `<button class="hubi" data-scat="${k}"><span class="hub-e">${e}</span><b>${t(n)}</b></button>`).join('')}</div>
+  if (!SH.cat && (SH.q || SH.type !== 'all')) return catalogBody();
+  if (!SH.cat) return searchBar() + `<div class="hub">${SHELF.map(([k, e, n]) => `<button class="hubi" data-scat="${k}"><span class="hub-e">${e}</span><b>${t(n)}</b></button>`).join('')}</div>
     <div class="row2"><button class="btn-ghost" data-stab="coins"><span class="coin"></span>${t('عملات')}</button><button class="btn-ghost" data-stab="gems"><span class="gem"></span>${t('جواهر')}</button><button class="btn-ghost" data-stab="vip">VIP 👑</button></div>`;
   const nm = (SHELF.find(([k]) => k === SH.cat) || [])[2] || '';
   const head = `<div class="shead"><button class="ic" data-scat="">${U.I.back}</button><b>${t(nm)}</b></div>`;
@@ -92,6 +162,7 @@ export function storePage() {
   if (SH.cat === 'pin') return head + U.pinPage();
   if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لسه مشتريتش حاجة')}</p>`);
   if (SH.cat === 'deco') return head + U.decoShop();
+  if (SH.cat === 'gift') return head + giftShelf();
   return head + shelf(SH.cat);
 }
 // a bigger preview before buying
@@ -114,13 +185,15 @@ async function itemOpen(kind, id0) {
   const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('اتلبست ✓')); };
   if (q('[data-iuse]')) q('[data-iuse]').onclick = use;
   if (q('[data-iun]')) q('[data-iun]').onclick = () => { wear(kind, ''); U.closeModal(); U.render(); };
-  if (q('[data-ibuy]')) q('[data-ibuy]').onclick = () => {
+  if (q('[data-ibuy]')) q('[data-ibuy]').onclick = (e) => {
     if (it.vip && !isVip()) { U.closeModal(); U.goShop('vip'); U.toast(t('ده للـ VIP')); return; }
-    const err = buy(kind, it); if (err) { U.toast(t(err)); return; }
-    U.sound('coin'); U.confetti(); use();
+    buyFlow(e.currentTarget, t(it.name), it.g ? t('{n} جوهرة', { n: it.g }) : t('{n} عملة', { n: it.c }), () => buy(kind, it), () => { wear(kind, id0); U.closeModal(); U.render(); });
   };
 }
 export function storeClick(tg) {
+  const sg = tg.closest('[data-sgift]'); if (sg) { U.sound('tap'); giftOpen(sg.dataset.sgift); return true; }
+  const sty = tg.closest('[data-sty]'); if (sty) { SH.type = sty.dataset.sty; SH.cat = ''; U.sound('tap'); U.render(); return true; }
+  if (tg.closest('[data-sclr]')) { SH.q = ''; SH.type = 'all'; U.render(); return true; }
   const sc = tg.closest('[data-scat]'); if (sc) { SH.cat = sc.dataset.scat; SH.filt = 'all'; U.sound('tap'); U.render(); U.top(); return true; }
   const fl = tg.closest('[data-sfl]'); if (fl) { SH.filt = fl.dataset.sfl; U.render(); return true; }
   const bt = tg.closest('[data-bgt]'); if (bt) { SH.bgTier = bt.dataset.bgt; U.render(); return true; }
@@ -130,7 +203,9 @@ export function storeClick(tg) {
   const ib = tg.closest('[data-idb]'); if (ib) { idBuy(ib.dataset.idb); return true; }
   return false;
 }
+export function storeChange(el) { if (!el.matches('[data-ssort]')) return false; SH.sort = el.value; U.render(); return true; }
 export function storeSubmit(f) {
+  if (f.matches('[data-sq]')) { SH.q = f.querySelector('[data-sqv]').value.slice(0, 30); SH.cat = ''; U.render(); return true; }
   if (!f.matches('[data-idq]')) return false;
   const v = f.querySelector('[data-idv]').value.replace(/\D/g, ''); SH.idQ = v; if (v) idBuy(v); return true;
 }

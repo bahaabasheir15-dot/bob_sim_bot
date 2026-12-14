@@ -148,12 +148,12 @@ function giftIn(f, d) {
   const x = MJ.top[f.uid] || { name: f.name, sex: f.sex, v: 0 }; x.v += v; MJ.top[f.uid] = x;
   const to = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
   line(null, t('{a} بعت {g} لـ{b}', { a: f.name, g: t(gf.n), b: to }));
-  if (d.to === P.uid) { gotGift(gf); addMsg('act', t('هدية من {n}', { n: f.name }), t('{n} بعتلك {g} في المجلس (+{c} جاذبية)', { n: f.name, g: t(gf.n), c: gf.ch })); }
+  if (d.to === P.uid) { gotGift(gf, f.name); addMsg('act', t('هدية من {n}', { n: f.name }), t('{n} بعتلك {g} في المجلس (+{c} جاذبية)', { n: f.name, g: t(gf.n), c: gf.ch })); }
   U.mjGift(gf, d.to, f);
 }
 export function giveGift(gid, to) {
   const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية مش موجودة';
-  const err = payGift(gf); if (err) return err;
+  const err = payGift(gf, (MJ.mem[to] || {}).name); if (err) return err;
   const v = (gf.c || 0) + (gf.g || 0) * 50; MJ.g += v; const x = MJ.top[P.uid] || { name: P.name, sex: P.sex, v: 0 }; x.v += v; MJ.top[P.uid] = x;
   send('gift', { gid, to }); line(null, t('{a} بعت {g} لـ{b}', { a: P.name, g: t(gf.n), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, { ...card(), photo: P.photo }); return '';
 }
@@ -305,7 +305,7 @@ export function roomView() {
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
     <div class="mjgifts" data-mjgs><b>${t('ابعت هدية لـ')}</b><div class="mjto">${members().filter((m) => m.seat).concat(MJ.seat ? [] : []).map((m) => `<button data-mjto="${m.uid}" class="${MJ.giftTo === m.uid ? 'on' : ''}">${U.avHtml(withPhoto(m), 34)}<small>${esc(m.name)}</small></button>`).join('') || `<small>${t('مفيش حد على الكراسي')}</small>`}</div>
-      <div class="glist">${GIFTS.map((g) => `<button data-mjg="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small><em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em></button>`).join('')}</div></div>
+      <div class="glist">${U.giftBtns('mjg')}</div></div>
     <div class="mjms" data-mjms><b>${t('مزيكا للمجلس')}</b><small>${t('لينك يوتيوب يشتغل عند الكل.. والأغنية من موبايلك بتوصل للكل عن طريق المايك بتاعك')}</small>
       <form class="ytf" data-mjytf><input dir="ltr" placeholder="${t('حط لينك يوتيوب')}" data-mjytu><button class="btn-gold sm">${t('شغّل')}</button></form>
       <label class="btn-ghost">${U.I.song}${t('أغنية من موبايلك')}<input type="file" accept="audio/*" hidden data-mjsong></label><button class="btn-ghost danger" data-mjmstop>${U.I.stop}${t('وقّف المزيكا')}</button></div>

@@ -15,7 +15,7 @@ let clients = [], timer = 0;
 const subs = new Map(); // topic -> Set of callbacks
 const fire = (k, ...a) => { if (SOC.ui && SOC.ui[k]) SOC.ui[k](...a); };
 const okUid = (u) => /^\d{6,10}$/.test(String(u || ''));
-export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.charm, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '' }; };
+export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.priv && !P.priv.gifts ? 0 : P.charm, ps: P.priv && !P.priv.stats ? 1 : 0, pg: P.priv && !P.priv.gifts ? 1 : 0, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '' }; };
 
 function onMsg(topic, buf) {
   const txt = buf.toString(); let d = null;
@@ -53,7 +53,7 @@ export function socialStart() {
 export function publishMe(onlyOnline) {
   if (!P.name || !clients.length) return;
   const sm = summary(), t = Date.now();
-  pub(T.on(P.uid), { ...sm, t });
+  if (!P.priv || P.priv.online) pub(T.on(P.uid), { ...sm, t });
   if (onlyOnline) return;
   pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', t });
   pub(T.lb(P.uid), { ...sm, t });
