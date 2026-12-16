@@ -23,6 +23,11 @@ const SHELF = [
   ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
   ['deco', '💫', 'زينة وخلفيات'], ['hist', '🧾', 'السجل'],
 ];
+// each shelf: a gold 3D icon (from the line icons / game pictures) over its own soft light (a still of a live background)
+const HUB_IC = { gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
+  id: ['i', 'key'], pin: ['i', 'crown'], ride: ['i', 'wheel'], ent: ['i', 'door'], frame: ['i', 'cam'], deco: ['i', 'users'], hist: ['i', 'task'] };
+const HUB_SH = ['royal', 'nebula', 'aurora', 'silk', 'ocean', 'gold', 'bokeh', 'crystal', 'sunset', 'royal', 'nebula', 'silk', 'aurora', 'gold', 'ocean'];
+function hubIcon(k, e) { const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
 const FILTERS = [['all', 'الكل'], ['gems', 'الماس'], ['ev', 'الأحداث'], ['lux', 'الفاخر'], ['rec', 'الموصى به']];
 const priceTag = (it, kind) => {
   if (owned(kind, it.id)) { const e = expiresIn(kind, it.id); return (P[kind] === it.id ? `<em class="cur">${t('مستخدم')}</em>` : `<em>${t('استخدم')}</em>`) + (e ? `<i class="exp">${t('{n} يوم', { n: e })}</i>` : ''); }
@@ -154,7 +159,7 @@ async function idBuy(v) {
 // ------------------------------------------------ the page
 export function storePage() {
   if (!SH.cat && (SH.q || SH.type !== 'all')) return catalogBody();
-  if (!SH.cat) return searchBar() + `<div class="hub">${SHELF.map(([k, e, n]) => `<button class="hubi" data-scat="${k}"><span class="hub-e">${e}</span><b>${t(n)}</b></button>`).join('')}</div>
+  if (!SH.cat) return searchBar() + `<div class="hub">${SHELF.map(([k, e, n], i) => { const bg = still(HUB_SH[i % HUB_SH.length], 120, 120); return `<button class="hubi" data-scat="${k}"${bg ? ` style="background-image:linear-gradient(180deg,rgba(20,12,52,.25),rgba(14,8,40,.78)),url(${bg})"` : ''}><span class="hub-e">${hubIcon(k, e)}</span><b>${t(n)}</b></button>`; }).join('')}</div>
     <div class="row2"><button class="btn-ghost" data-stab="coins"><span class="coin"></span>${t('عملات')}</button><button class="btn-ghost" data-stab="gems"><span class="gem"></span>${t('جواهر')}</button><button class="btn-ghost" data-stab="vip">VIP 👑</button></div>`;
   const nm = (SHELF.find(([k]) => k === SH.cat) || [])[2] || '';
   const head = `<div class="shead"><button class="ic" data-scat="">${U.I.back}</button><b>${t(nm)}</b></div>`;

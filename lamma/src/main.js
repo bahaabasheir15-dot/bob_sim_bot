@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -109,14 +109,14 @@ function applyTheme() {
 function topbar() {
   $('#top').innerHTML = `<button class="me-chip" data-go="me">${avHtml(me(), 40)}<span><b>${esc(P.name || t('لاعب'))}</b><small>${t('مستوى {n}', { n: level() })} <i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i></small></span></button>
     <button class="money" data-go="shop" data-tab="coins"><span class="coin"></span>${fmt(P.coins)}<em>+</em></button>
-    <button class="money gem-m" data-go="shop" data-tab="gems"><span class="gem"></span>${fmt(P.gems)}<em>+</em></button><button class="ic topfr" data-go="fr" aria-label="${t('أصدقائي')}">${I.users}${frBadge() ? `<i class="badge">${frBadge()}</i>` : ''}</button>`;
+    <button class="money gem-m" data-go="shop" data-tab="gems"><span class="gem"></span>${fmt(P.gems)}<em>+</em></button><button class="ic topfr" data-go="set" aria-label="${t('الإعدادات')}">${I.gear}</button>`;
 }
 let page = 'home', shopTab = 'hub';
 // navigation: five main tabs; friends and settings open on top of a tab and have a back button.
 // Each page keeps its scroll place, so coming back puts you where you were.
-const TABS = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], ['home', I.home, 'الألعاب'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'حسابي']];
+const TABS = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], ['home', I.home, 'الألعاب'], ['fr', I.users, 'الأصدقاء'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'حسابي']];
 const TITLES = { cards: 'بطاقات اللمة', lb: 'المتصدرين', ev: 'الأحداث', mj: 'المجلس', home: 'الألعاب', shop: 'المتجر', me: 'حسابي', fr: 'أصدقائي', set: 'الإعدادات' };
-const SUB = { fr: 1, set: 1, lb: 1, cards: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
+const SUB = { set: 1, lb: 1, cards: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
 const frBadge = () => (P.notif.fr ? P.reqIn.length : 0) + (P.notif.msg ? unreadMsgs() + dmUnread() : 0);
 function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco') ? tab : ''; SH.filt = 'all'; } }
 function go(p, tab) { if (p === page && !tab) { $('#page').scrollTo({ top: 0, behavior: 'smooth' }); return; } SCROLL[page] = $('#page').scrollTop; if (SUB[p] && !SUB[page]) backTo = page; page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = tab ? 0 : SCROLL[p] || 0; sound('tap'); }
@@ -270,7 +270,7 @@ function render() {
   const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(page === 'lb' ? (lbMode === 'game' ? 'متصدرو الألعاب' : 'متصدرو المجالس') : TITLES[page] || '')}</h2></div>`;
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
-  const badge = { me: frBadge() + achReady(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
+  const badge = { me: achReady(), fr: frBadge(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
   miniSync();
   $('#nav').innerHTML = TABS.map(([k, ic, n]) => `<button data-go="${k}" class="${cur === k ? 'on' : ''} ${k === 'home' ? 'mid' : ''}" aria-current="${cur === k ? 'page' : 'false'}">${ic}<span>${t(n)}</span>${badge[k] ? `<i class="badge">${badge[k]}</i>` : ''}</button>`).join('');
 }
@@ -1268,7 +1268,8 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-gqpick]')) { gPop('q'); return; }
   const gto = tg.closest('[data-gto]'); if (gto) { MJ.giftTo = gto.dataset.gto; gPop(''); gChip(); sound('tap'); return; }
   const gqv = tg.closest('[data-gqv]'); if (gqv) { GQ = +gqv.dataset.gqv || 1; gPop(''); const n = $('#mj [data-gqn]'); if (n) n.textContent = GQ; sound('tap'); return; }
-  if (tg.closest('[data-mjinfo]')) { mjInfo(); return; }
+  if (tg.closest('[data-mjinfo]')) { miQ = ''; mjInfo('info'); return; }
+  if (tg.closest('[data-mjmb]')) { if (mjJoinRoom()) { sound('coin'); toast(t('أصبحت عضواً في المجلس 🎉')); } mjLast = ''; render(); return; }
   const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
   const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); } return; }
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } joinRoom(me(), jn.dataset.mjjoin); render(); return; }
@@ -1313,32 +1314,50 @@ function admRow(u, ms) {
   const who = { ...(b ? botCard(b) : fr || {}), ...(m || {}), uid: u, name, photo: (m && m.photo) || ph };
   return `<button data-miu="${esc(u)}">${avHtml(who, 34)}<b>${esc(name || 'ID ' + u)}</b><small>${m ? t('موجود') : t('غير موجود الآن')}</small></button>`;
 }
-function mjInfo() {
+let miTab = 'info', miQ = '';
+function mjInfo(tab) {
+  if (tab) miTab = tab;
   const i = MJ.info || {}, lv = roomLevel(), set = roomSet(), own = mjOwner(), mod = own || roleOf(P.uid) === 'admin', ms = mjMembers();
-  const tops = topList(10), adm = i.adm || [], ow = i.owner || { uid: MJ.rid, name: '?' };
+  const tops = topList(10), adm = i.adm || [], ow = i.owner || { uid: MJ.rid, name: '?' }, mem = isMember(), nM = memberCount();
   const sw = (k, on, lbl, sub) => `<label class="msw"><span><b>${t(lbl)}</b><small>${t(sub)}</small></span><input type="checkbox" data-mset="${k}" ${on ? 'checked' : ''} ${own ? '' : 'disabled'}><i></i></label>`;
   const cat = (MCATS.find((c) => c[0] === i.cat) || ['', 'دردشة'])[1];
-  const h = `<div class="mjinfo">
+  const tabs = [['info', 'المعلومات'], ['mem', 'الأعضاء'], ['top', 'الداعمون']];
+  const head = `<div class="mi-tabs">${tabs.map(([k, n]) => `<button data-mitab="${k}" class="${miTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+  let body = '';
+  if (miTab === 'info') body = `
     <div class="mi-head">${avHtml({ ...ow, photo: photoOf(ow.uid) }, 58)}<div><b>${esc(i.flag || '')} ${esc(i.name || '')}</b><small>ID ${esc(ow.vid || MJ.rid)} · ${t(cat)}</small><small>👑 ${esc(ow.name || '')}</small></div></div>
     ${i.ann ? `<p class="mi-ann">📢 ${esc(i.ann)}</p>` : ''}
     <div class="mi-lv"><div class="mi-badge"><small>${t('مستوى المجلس')}</small><b>${lv.lv}</b></div><div class="mi-lvr"><div class="mi-bar"><i style="width:${Math.round(lv.p * 100)}%"></i></div><small>${lv.to ? t('{a} من {b} دعم للمستوى {n}', { a: fmt(lv.at), b: fmt(lv.to), n: lv.lv + 1 }) : t('أعلى مستوى 🏆')}</small></div></div>
-    <div class="mi-stats"><span><b>${ms.length + 1}</b><small>${t('حاضرون')}</small></span><span><b>${fmt(MJ.g || 0)}</b><small>${t('الدعم')}</small></span><span><b>${fmt(MJ.tap || 0)}</b><small>${t('القلوب')}</small></span><span><b>${adm.length}</b><small>${t('مشرفين')}</small></span></div>
-    <h4>🏆 ${t('أكبر الداعمين')}</h4>${tops.length ? `<div class="mi-top">${tops.map((x, k) => `<button data-miu="${esc(x.uid)}" class="${k < 3 ? 'm' + (k + 1) : ''}"><em>${k + 1}</em>${avHtml({ uid: x.uid, name: x.name, sex: x.sex, photo: photoOf(x.uid) }, 34)}<b>${esc(x.name)}</b><i>${fmt(x.v)}</i></button>`).join('')}</div>` : `<p class="mi-none">${t('لم يدعم أحد المجلس بعد.. أرسل أول هدية 🎁')}</p>`}
-    <h4>🛡 ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => admRow(u, ms)).join('')}</div>` : `<p class="mi-none">${t('لا يوجد مشرفون.. يمكن لصاحب المجلس الاختيار من قائمة الأعضاء')}</p>`}
-    <h4>👥 ${t('الأعضاء الحاضرون')} <small>(${ms.length + 1})</small></h4><div class="mi-mem">${mjListHtml()}</div>
+    <div class="mi-stats"><span><b>${fmt(nM)}</b><small>${t('الأعضاء')}</small></span><span><b>${ms.length + 1}</b><small>${t('حاضرون')}</small></span><span><b>${fmt(MJ.g || 0)}</b><small>${t('الدعم')}</small></span><span><b>${fmt(MJ.tap || 0)}</b><small>${t('القلوب')}</small></span></div>
+    ${own ? '' : mem ? `<button class="btn-ghost sm" data-miquit>${t('اترك عضوية المجلس')}</button>` : `<button class="btn-gold" data-mijoin>＋ ${t('انضم إلى المجلس')}</button>`}
     <h4>⚙️ ${t('إعدادات المجلس')}${own ? '' : ` <small>(${t('صاحب المجلس فقط يمكنه تغييرها')})</small>`}</h4>
     <div class="mi-set">${sw('lock', set.lock, 'قفل المقاعد', 'يجلس صاحب المجلس والمشرفون فقط')}${sw('chat', set.chat, 'الدردشة للمشرفين فقط', 'الباقون يستمعون فقط')}${sw('tap', set.tap, 'القلوب', 'يرسل الحاضرون قلوباً بالضغط على الشاشة')}${sw('gift', set.gift, 'الهدايا', 'إرسال الهدايا في المجلس')}
       ${own ? `<form class="mi-wel" data-mwel><input maxlength="100" placeholder="${t('رسالة ترحيب لمن يدخل')}" value="${esc(set.wel)}" data-mweli><button class="btn-gold sm">${t('حفظ')}</button></form>` : set.wel ? `<p class="mi-ann">📌 ${esc(set.wel)}</p>` : ''}</div>
-    ${mod ? `<h4>🎛 ${t('تحكم')}</h4><div class="mi-ctl"><button class="btn-ghost" data-mall="mute">🔇 ${t('أغلق ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="unmute">🎙 ${t('افتح ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="down">⬇ ${t('أنزل الجميع من المقاعد')}</button>${own ? `<button class="btn-ghost" data-medit>✏️ ${t('تعديل الاسم والخلفية')}</button>` : ''}</div>` : ''}
-  </div>`;
-  const c = modal(h, 'plmodal mjim');
-  on(c, 'click', async (ev) => {
-    const u = ev.target.closest('[data-miu],[data-plu]'); if (u) { const id = u.dataset.miu || u.dataset.plu; closeModal(); if (id === P.uid) { go('me'); return; } const m = mjMembers().find((x) => x.uid === id); if (m) mjMember(m); else openUid(id); return; }
+    ${mod ? `<h4>🎛 ${t('تحكم')}</h4><div class="mi-ctl"><button class="btn-ghost" data-mall="mute">🔇 ${t('أغلق ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="unmute">🎙 ${t('افتح ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="down">⬇ ${t('أنزل الجميع من المقاعد')}</button>${own ? `<button class="btn-ghost" data-medit>✏️ ${t('تعديل الاسم والخلفية')}</button>` : ''}</div>` : ''}`;
+  if (miTab === 'mem') {
+    const q = miQ.trim(), list = memberList().filter((m) => !q || String(m.vid || m.uid).includes(q) || String(m.name || '').includes(q));
+    const row = (m) => { const r = roleOf(m.uid), days = m.j ? Math.max(1, Math.ceil((Date.now() - m.j) / 864e5)) : 0;
+      return `<div class="mi-mrow"><button class="mi-mu" data-miu="${esc(m.uid)}">${avHtml(m, 44)}<span><b>${esc(m.name)} <i class="mi-lvb">${m.lv || 1}</i></b><small>${r === 'owner' ? '👑 ' + t('صاحب المجلس') : r === 'admin' ? '🛡 ' + t('مشرف') : days ? t('مدة الانضمام: {n} من الأيام', { n: days }) : t('عضو')}</small></span></button>${mod && canModOn(m.uid) && m.j ? `<button class="ic mi-out" data-midrop="${esc(m.uid)}" aria-label="${t('أزله من الأعضاء')}">✕</button>` : ''}</div>`; };
+    body = `<div class="mi-mhead"><b>${t('الأعضاء')}: ${fmt(nM)}/1000</b>${!own && !mem ? `<button class="btn-gold sm" data-mijoin>＋ ${t('انضم')}</button>` : ''}</div>
+      <form class="mi-search" data-misf><input dir="auto" placeholder="${t('ابحث عن معرف أو اسم')}" value="${esc(miQ)}" data-misq><button class="ic">🔍</button></form>
+      <div class="mi-mlist">${list.map(row).join('') || `<p class="mi-none">${t('لا أحد')}</p>`}</div>`;
+  }
+  if (miTab === 'top') body = `<h4>🏆 ${t('أكبر الداعمين')}</h4>${tops.length ? `<div class="mi-top">${tops.map((x, k) => `<button data-miu="${esc(x.uid)}" class="${k < 3 ? 'm' + (k + 1) : ''}"><em>${k + 1}</em>${avHtml({ uid: x.uid, name: x.name, sex: x.sex, photo: photoOf(x.uid) }, 34)}<b>${esc(x.name)}</b><i>${fmt(x.v)}</i></button>`).join('')}</div>` : `<p class="mi-none">${t('لم يدعم أحد المجلس بعد.. أرسل أول هدية 🎁')}</p>`}
+    <h4>🛡 ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => admRow(u, ms)).join('')}</div>` : `<p class="mi-none">${t('لا يوجد مشرفون.. يمكن لصاحب المجلس الاختيار من قائمة الأعضاء')}</p>`}
+    <h4>👥 ${t('الأعضاء الحاضرون')} <small>(${ms.length + 1})</small></h4><div class="mi-mem">${mjListHtml()}</div>`;
+  const c = modal(`<div class="mjinfo">${head}${body}</div>`, 'plmodal mjim psheet');
+  c.onclick = async (ev) => {
+    const tb = ev.target.closest('[data-mitab]'); if (tb) { sound('tap'); mjInfo(tb.dataset.mitab); return; }
+    if (ev.target.closest('[data-mijoin]')) { if (mjJoinRoom()) { sound('coin'); toast(t('أصبحت عضواً في المجلس 🎉')); } mjLast = ''; render(); mjInfo(); return; }
+    if (ev.target.closest('[data-miquit]')) { if (!(await ask(t('هل تترك عضوية هذا المجلس؟'), t('اترك')))) return; quitRoom(); toast(t('تركت العضوية')); mjLast = ''; render(); mjInfo(); return; }
+    const dr = ev.target.closest('[data-midrop]'); if (dr) { if (dropMember(dr.dataset.midrop)) { sound('tap'); toast(t('تم ✓')); } mjInfo(); return; }
+    const u = ev.target.closest('[data-miu],[data-plu]'); if (u) { const id = u.dataset.miu || u.dataset.plu; closeModal(); if (id === P.uid) { mjMin(); go('me'); return; } const m = mjMembers().find((x) => x.uid === id); if (m) mjMember(m); else openUid(id); return; }
     const a = ev.target.closest('[data-mall]'); if (a) { const k = a.dataset.mall; if (k === 'down' && !(await ask(t('هل تُنزل كل من على المقاعد؟'), t('أنزلهم')))) return; const n = modAll(k); toast(n ? t('تم ✓') + ` (${n})` : t('لا أحد')); closeModal(); mjLast = ''; render(); return; }
     if (ev.target.closest('[data-medit]')) { closeModal(); mjCreate(); }
-  });
+  };
   on(c, 'change', (ev) => { const x = ev.target.closest('[data-mset]'); if (!x || !own) return; setRoom({ [x.dataset.mset]: x.checked }); sound('tap'); toast(t('تم الحفظ ✓')); mjLast = ''; render(); });
   const wf = $('[data-mwel]', c); if (wf) on(wf, 'submit', (ev) => { ev.preventDefault(); setRoom({ wel: $('[data-mweli]', c).value.trim() }); toast(t('تم الحفظ ✓')); });
+  const sf = $('[data-misf]', c); if (sf) { on(sf, 'submit', (ev) => { ev.preventDefault(); miQ = $('[data-misq]', c).value; mjInfo(); }); }
 }
 
 on(document, 'focusout', (e) => { if (mjDirty && e.target.matches && e.target.matches('[data-mjtx]')) setTimeout(() => { if (MJ.open) renderMj(); }, 60); });

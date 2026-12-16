@@ -26,7 +26,7 @@ export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: 
 let U = null, offs = [], beat = 0, peer = null, micStream = null, calls = new Map(), voices = new Map(), seen = new Set(), joinedAt = 0;
 export function mjInit(u) { U = u; }
 const okId = (u) => /^\d{5,10}$/.test(String(u || ''));
-const T = { info: (r) => ROOT + 'i/' + r, cnt: (r) => ROOT + 'c/' + r, mem: (r, u) => ROOT + 'm/' + r + '/' + u, x: (r) => ROOT + 'x/' + r, pin: (i) => ROOT + 'pin/' + i };
+const T = { mb: (r, u) => ROOT + 'mb/' + r + '/' + u, info: (r) => ROOT + 'i/' + r, cnt: (r) => ROOT + 'c/' + r, mem: (r, u) => ROOT + 'm/' + r + '/' + u, x: (r) => ROOT + 'x/' + r, pin: (i) => ROOT + 'pin/' + i };
 const card = () => { const m = me(); return { uid: P.uid, vid: P.vid || '', name: m.name, sex: P.sex, lv: level(), frame: P.frame, deco: P.deco, vip: m.vip, ride: P.ride, ent: P.ent, bubble: P.bubble, age: m.age }; };
 const cleanM = (d, u) => ({ uid: u, vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), name: String(d.name || '?').slice(0, 16), sex: d.sex === 'f' || d.sex === 'm' ? d.sex : '', lv: +d.lv || 1, frame: String(d.frame || '').slice(0, 20), deco: String(d.deco || '').slice(0, 12), vip: !!d.vip,
   ride: String(d.ride || '').slice(0, 12), ent: String(d.ent || '').slice(0, 12), bubble: String(d.bubble || '').slice(0, 12), age: +d.age || 0, seat: Math.max(0, Math.min(SEATS, +d.seat || 0)), st: +d.st || 0, mic: !!d.mic, mu: !!d.mu, pid: String(d.pid || '').slice(0, 64), t: +d.t || 0 });
@@ -142,6 +142,8 @@ export function enter(rid) {
   if (!MJ.info) { const li = rid === P.uid ? myRoomInfo() : (MJ.list || []).find((x) => x.rid === rid); if (li) MJ.info = cleanInfo(li, rid); } // show the room at once, the live card follows
   MJ.botWant = bi ? Math.min(14, Math.max(4, bi.n)) : 2 + Math.floor(Math.random() * 6); botStart = Date.now();
   offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x) { MJ.info = x; mergeSt(x.st); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
+  MJ.mbs = {};
+  offs.push(sub(ROOT + 'mb/' + rid + '/+', (d, tp) => { const u = tp.split('/').pop(); if (!okId(u)) return; if (!d) delete MJ.mbs[u]; else MJ.mbs[u] = { ...cleanM(d, u), j: +d.j || 0 }; }));
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; mergeSt(cleanSt(d)); if (!MJ.cnt) { for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
   offs.push(sub(ROOT + 'm/' + rid + '/+', (d, tp) => {
     const u = tp.split('/').pop(); if (!okId(u) || u === P.uid) return;
@@ -167,6 +169,8 @@ export function enter(rid) {
     if (d.k === 'card' && !muted && LEG[String(d.id)]) { line(f, '', '', null, String(d.id)); U.sound('coin'); }
     if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12), bot: isBot(f.uid) ? f.uid : '' });
     if (MJH[d.k]) MJH[d.k](f, d);
+    if (d.k === 'join') line(null, t('انضم {p} إلى أعضاء المجلس 🎉', { p: f.name }));
+    if (d.k === 'mbout' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { P.mjJoined = (P.mjJoined || []).filter((x) => x !== MJ.rid); save(); U.toast(t('أزالك {a} من أعضاء المجلس', { a: f.name })); }
     if (d.k === 'mod') modIn(f, d);
     if (d.k === 'role') roleIn(f, d);
     if (d.k === 'tap') { const n = Math.max(1, Math.min(40, +d.n || 1)); MJ.tap = (MJ.tap || 0) + n; if (U.mjTap) U.mjTap(n); }
@@ -263,6 +267,29 @@ export function sit(n) {
   MJ.seat = n; MJ.st = Date.now(); presence(); return '';
 }
 export function stand() { MJ.seat = 0; MJ.mic = false; micOff(); presence(); }
+// membership: a member belongs to the room (listed in its members, the room is in "my rooms"), not just passing by
+export const isMember = (rid = MJ.rid) => rid === P.uid || (P.mjJoined || []).includes(rid);
+export function joinRoom() {
+  if (!MJ.rid || isMember()) return false;
+  P.mjJoined = [...(P.mjJoined || []).filter((x) => x !== MJ.rid), MJ.rid].slice(-50); if (!P.follow.includes(MJ.rid)) P.follow.push(MJ.rid); save();
+  const j = Date.now(); pub(T.mb(MJ.rid, P.uid), { ...card(), j, t: j }); MJ.mbs[P.uid] = { ...card(), uid: P.uid, j };
+  send('join'); line(null, t('انضم {p} إلى أعضاء المجلس 🎉', { p: P.name })); return true;
+}
+export function quitRoom() {
+  if (!MJ.rid || MJ.rid === P.uid) return; P.mjJoined = (P.mjJoined || []).filter((x) => x !== MJ.rid); save();
+  pub(T.mb(MJ.rid, P.uid), null); delete MJ.mbs[P.uid];
+}
+export function dropMember(uid) { // the owner or an admin takes someone out of the members
+  if (!canModOn(uid) || !okId(uid)) return false; pub(T.mb(MJ.rid, uid), null); delete (MJ.mbs || {})[uid]; send('mbout', { to: uid }); return true;
+}
+// the members list: real members, the owner first; a computer room also lists the computer people sitting in it
+export function memberList() {
+  const o = Object.values(MJ.mbs || {}).filter((m) => m.uid !== MJ.rid);
+  if (isBot(MJ.rid)) for (const m of members()) if (isBot(m.uid) && m.uid !== MJ.rid && !o.some((x) => x.uid === m.uid)) o.push({ ...m, j: 0 });
+  const ow = MJ.rid === P.uid ? { ...card(), uid: P.uid } : MJ.mem[MJ.rid] || (MJ.info && MJ.info.owner && { ...MJ.info.owner, uid: MJ.rid });
+  return [ow, ...o.sort((a, b) => (b.lv || 1) - (a.lv || 1))].filter(Boolean).map(withPhoto);
+}
+export const memberCount = () => memberList().length + (isBot(MJ.rid) ? 20 + Math.floor(hash(MJ.rid, 9) * 600) : 0);
 export function follow() { const i = P.follow.indexOf(MJ.rid); if (i < 0) P.follow.push(MJ.rid); else P.follow.splice(i, 1); save(); return i < 0; }
 function giftIn(f, d) {
   const gf = GIFTS.find((x) => x.id === d.gid); if (!gf || !okId(d.to)) return;
@@ -424,7 +451,7 @@ export function listPage() {
   if (!MJ.list) { body = skel('card', 6); U.loadMj(); }
   else {
     let l = MJ.list.slice();
-    if (MJ.tab === 'mine') l = l.filter((r) => r.rid === P.uid || P.follow.includes(r.rid));
+    if (MJ.tab === 'mine') l = l.filter((r) => r.rid === P.uid || P.follow.includes(r.rid) || (P.mjJoined || []).includes(r.rid));
     else if (MJ.tab === 'pop') l.sort((a, b) => b.g - a.g || b.n - a.n);
     else {
       if (MJ.cat === 'fun') l = l.filter((r) => r.cat === 'fun' || r.cat === 'games');
@@ -516,7 +543,7 @@ export function roomView() {
   return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
     <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjinv aria-label="${t('ادعُ أصدقاءك')}">${U.I.addf || '＋'}</button><button class="ic" data-mjshare>${U.I.share}</button>
       <button class="mjname" data-mjinfo aria-label="${t('معلومات المجلس')}"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small><i class="mjlv">Lv.${roomLevel().lv}</i>${roomSet().lock ? ' 🔒' : ''} ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></button>
-      ${isOwner() ? '' : `<button class="heart ${P.follow.includes(MJ.rid) ? 'on' : ''}" data-mjfol>${P.follow.includes(MJ.rid) ? '❤' : '♡'}</button>`}</div>
+      ${isOwner() ? '' : isMember() ? `<button class="mjmb on" data-mjinfo aria-label="${t('عضو')}">✓ ${t('عضو')}</button>` : `<button class="mjmb" data-mjmb>＋ ${t('انضم')}</button>`}</div>
     <div class="mjrow"><button class="mjcount" data-mjlist aria-label="${t('الحاضرون في المجلس')}">👤 ${ms}</button><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span><span class="mjtn">❤ <b data-mjtapn>${U.fmt(MJ.tap || 0)}</b></span></div><div class="mjbt" data-mjbt></div>
     <div class="mjtop3" data-mjtop3>${top3Html()}</div>
     ${i.ann ? `<div class="mjann">📢 ${esc(i.ann)}</div>` : ''}

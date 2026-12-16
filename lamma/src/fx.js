@@ -151,26 +151,16 @@ const GOLD = ['rgba(255,214,120,1)', 'rgba(255,180,60,1)', 'rgba(255,240,200,1)'
 // kind: object name (OBJ) or a light-only effect; big = long cinematic version; to = {x,y} where it lands (or centre)
 export function giftFx(kind, big, text, to) {
   ensure(); const cxp = W / 2, cyp = H * 0.42, tx = to ? to.x : cxp, ty = to ? to.y : cyp, dur = big ? 3.8 : 2.2;
-  if (kind === 'meteor') return meteor(text, tx, ty);
-  if (kind === 'fireworks') return fireworks(text, big);
-  if (kind === 'storm') return storm(text);
+  // clean show for every gift (like the car): the object alone with a soft glow, no rays, bursts or fireworks
   if (kind === 'money') return money(text, tx, ty);
-  if (kind === 'galaxy') return galaxy(text);
-  let boomed = false;
-  job(dur, (j) => {
+    job(dur, (j) => {
     const t = j.t, inK = ease(t / 0.5), outK = t > dur - 0.5 ? (dur - t) / 0.5 : 1;
-    if (big) { vignette(inK * outK); rays(j, cxp, cyp, inK * outK, 'rgba(255,210,130,A)'); }
-    if (t > 0.35 && !boomed) { boomed = true; emit(big ? 140 : 50, { x: cxp, y: cyp, v0: 120, v1: big ? 520 : 300, l0: 0.6, l1: big ? 1.8 : 1.1, s0: 2, s1: 6, cols: GOLD, streak: true, drag: 0.96, g: 60 });
-      if (big) emit(90, { x: W / 2, y: -20, jx: W / 2, ang: Math.PI / 2, spread: 0.2, v0: 60, v1: 180, l0: 1.5, l1: 3, s0: 1.5, s1: 4, cols: GOLD, g: 40, twinkle: true }); }
-    if (big) shock(cxp, cyp, (t - 0.35) / 0.9);
     // the object: drops in, holds with a slow turn, then flies to the receiver
     const fly = t > dur - 0.7 ? ease((t - (dur - 0.7)) / 0.7) : 0;
     const x = cxp + (tx - cxp) * fly, y = cyp - (1 - inK) * H * 0.25 + (ty - cyp) * fly + Math.sin(t * 3) * 4;
     const r = Math.min(W, 520) * (big ? 0.2 : 0.14) * (0.6 + 0.4 * inK) * (1 - fly * 0.75);
-    cx.save(); cx.globalAlpha = outK; cx.globalCompositeOperation = 'lighter'; cx.drawImage(sprite('rgba(255,200,120,1)'), x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4); cx.restore();
-    cx.save(); cx.globalAlpha = outK; cx.translate(x, y); cx.rotate(Math.sin(t * 1.6) * 0.08); (OBJ[kind] || OBJ.gem)(cx, r, t); cx.restore();
-    if (Math.random() < 0.5) emit(1, { x, y, jx: r, jy: r, v0: 5, v1: 30, l0: 0.4, l1: 0.9, s0: 1.5, s1: 4, cols: ['rgba(255,255,255,1)', 'rgba(255,230,170,1)'], twinkle: true });
-    if (big) flare(x, y - r * 0.4, inK * outK * (0.6 + 0.4 * Math.sin(t * 2)));
+    cx.save(); cx.globalAlpha = outK * 0.45; cx.globalCompositeOperation = 'lighter'; cx.drawImage(sprite('rgba(255,200,120,1)'), x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4); cx.restore();
+    cx.save(); cx.globalAlpha = outK; cx.translate(x, y); cx.rotate(Math.sin(t * 1.6) * 0.08); (({ meteor: 1, fireworks: 1, storm: 1, galaxy: 1 })[kind] ? OBJ.gem : (OBJ[kind] || OBJ.gem))(cx, r, t); cx.restore();
     banner(text, Math.min(inK, outK) * (t > 0.4 ? 1 : 0), H * 0.72);
   });
 }

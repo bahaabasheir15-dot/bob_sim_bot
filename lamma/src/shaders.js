@@ -38,7 +38,7 @@ export const SHADERS = {
       c+=vec3(1.,.55,.15)*smoothstep(.07,0.,length(fr-(vec2(h(g+2.),h(g+4.))-.5)*.7))*step(.75,r)*(1.2-uv.y);}`),
   crystal: MAIN(`vec2 q=p*2.5;float t=T*.15;vec2 g=floor(q),f=fract(q);float m=9.;vec2 cell;
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y);vec2 r=o+.5+.4*sin(t+6.28*vec2(h(g+o),h(g+o+3.)))-f;float d=dot(r,r);if(d<m){m=d;cell=g+o;}}
-    float e=sqrt(m);c=mix(vec3(.05,.1,.25),vec3(.3,.6,1.),h(cell))*(.5+.5*e);c+=vec3(.8,.95,1.)*pow(1.-e,12.)*.4;
+    float e=sqrt(m);c=mix(vec3(.04,.09,.22),vec3(.16,.36,.7),smoothstep(.0,.9,e)*.8+.2*fbm(p*1.5+t));c+=vec3(.7,.9,1.)*pow(1.-e,14.)*.25;
     c+=vec3(1.)*pow(max(0.,sin(p.x*4.-p.y*3.+T*.7)),40.)*.5;c*=1.-.35*length(p);`),
   silk: MAIN(`float t=T*.2;float v=sin(p.x*2.+sin(p.y*3.+t)+t)+sin(p.y*2.5+sin(p.x*2.+t*1.3));float s=.5+.5*sin(v*2.);
     c=mix(vec3(.12,.0,.06),vec3(.6,.05,.2),s)+vec3(1.,.6,.7)*pow(s,18.)*.7;c+=vec3(1.,.85,.5)*stars(uv,80.)*.6;c*=1.-.35*length(p);`),
@@ -98,12 +98,14 @@ export function live(el, k) {
   c._k = k; lives.add(c);
   if (!raf) raf = requestAnimationFrame(loop);
 }
+let lastTs = 0;
 function loop(ts) {
   raf = 0; let any = false;
+  if (ts - lastTs < 30) { raf = requestAnimationFrame(loop); return; } lastTs = ts; // ~30 frames a second: slow light needs no more
   for (const c of [...lives]) {
     if (!c.isConnected) { lives.delete(c); continue; }
     const r = c.getBoundingClientRect(); if (!r.width || document.hidden) { any = true; continue; }
-    const s = Math.min(1, 560 / Math.max(r.width, r.height)), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const s = Math.min(1, 1100 / Math.max(r.width, r.height)), dpr = Math.min(2, window.devicePixelRatio || 1); // sharp enough that no square shows
     const w = Math.round(r.width * dpr * s), h = Math.round(r.height * dpr * s); // render smaller, scale up (soft, cheap)
     if (!draw(c._k, w, h, ts / 1000)) { lives.delete(c); continue; }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }

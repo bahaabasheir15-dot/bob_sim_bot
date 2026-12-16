@@ -1179,7 +1179,22 @@ export const EN = {
 "المزيد": "More",
 "إدارة المجلس": "Majlis controls",
 "لا يمكنك ذلك": "You cannot do that",
-"كل المقاعد مشغولة": "All seats are taken"
+"كل المقاعد مشغولة": "All seats are taken",
+"أصبحت عضواً في المجلس 🎉": "You are now a member of the majlis 🎉",
+"الأعضاء": "Members",
+"اترك عضوية المجلس": "Leave majlis membership",
+"انضم إلى المجلس": "Join the majlis",
+"مدة الانضمام: {n} من الأيام": "Member for {n} days",
+"عضو": "Member",
+"أزله من الأعضاء": "Remove from members",
+"انضم": "Join",
+"ابحث عن معرف أو اسم": "Search by ID or name",
+"هل تترك عضوية هذا المجلس؟": "Leave this majlis membership?",
+"اترك": "Leave",
+"تركت العضوية": "You left the membership",
+"انضم {p} إلى أعضاء المجلس 🎉": "{p} joined the majlis members 🎉",
+"أزالك {a} من أعضاء المجلس": "{a} removed you from the majlis members",
+"المعلومات": "Info"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2361,5 +2376,20 @@ export const IT = {
 "المزيد": "Altro",
 "إدارة المجلس": "Gestione majlis",
 "لا يمكنك ذلك": "Non puoi farlo",
-"كل المقاعد مشغولة": "Tutti i posti sono occupati"
+"كل المقاعد مشغولة": "Tutti i posti sono occupati",
+"أصبحت عضواً في المجلس 🎉": "Ora sei membro del majlis 🎉",
+"الأعضاء": "Membri",
+"اترك عضوية المجلس": "Lascia l’iscrizione al majlis",
+"انضم إلى المجلس": "Unisciti al majlis",
+"مدة الانضمام: {n} من الأيام": "Membro da {n} giorni",
+"عضو": "Membro",
+"أزله من الأعضاء": "Rimuovi dai membri",
+"انضم": "Unisciti",
+"ابحث عن معرف أو اسم": "Cerca per ID o nome",
+"هل تترك عضوية هذا المجلس؟": "Lasciare l’iscrizione a questo majlis?",
+"اترك": "Lascia",
+"تركت العضوية": "Hai lasciato l’iscrizione",
+"انضم {p} إلى أعضاء المجلس 🎉": "{p} si è unito ai membri del majlis 🎉",
+"أزالك {a} من أعضاء المجلس": "{a} ti ha rimosso dai membri del majlis",
+"المعلومات": "Info"
 };
