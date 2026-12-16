@@ -169,6 +169,7 @@ export function enter(rid) {
     if (d.k === 'card' && !muted && LEG[String(d.id)]) { line(f, '', '', null, String(d.id)); U.sound('coin'); }
     if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12), bot: isBot(f.uid) ? f.uid : '' });
     if (MJH[d.k]) MJH[d.k](f, d);
+    if (d.k === 'call' && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { line(null, t('📣 {a} يستدعي أعضاء المجلس', { a: f.name })); U.sound('join'); }
     if (d.k === 'join') line(null, t('انضم {p} إلى أعضاء المجلس 🎉', { p: f.name }));
     if (d.k === 'mbout' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { P.mjJoined = (P.mjJoined || []).filter((x) => x !== MJ.rid); save(); U.toast(t('أزالك {a} من أعضاء المجلس', { a: f.name })); }
     if (d.k === 'mod') modIn(f, d);
@@ -423,7 +424,7 @@ export async function micOn() {
   }
   if (MJ.muted) return 'أغلق المشرف ميكروفونك';
   try {
-    if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: P.mjNs !== 0, autoGainControl: true } });
   } catch (e) { return 'الميكروفون غير متاح.. اسمح للتطبيق باستخدام الميكروفون'; }
   micStream.getTracks().forEach((x) => { x.enabled = true; }); MJ.mic = true; loud(true); presence(); if (!meters.has('me')) meters.set('me', meterOf(micStream));
   if (!peer || !peer.open) return 'الصوت يحتاج اتصالاً مباشراً.. قد لا يصل على هذه الشبكة';
@@ -541,7 +542,7 @@ export function roomView() {
   const i = MJ.info || { name: '…', bg: '', hang: '', flag: '', ann: '' }, ms = members().length + 1;
   const top = Object.entries(MJ.top).sort((a, b) => b[1].v - a[1].v).slice(0, 4);
   return `<div class="mjbg">${scene(i.bg, true)}</div>${hang(i.hang)}
-    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${isOwner() ? '<button class="ic" data-mjedit>⋯</button>' : ''}<button class="ic" data-mjinv aria-label="${t('ادعُ أصدقاءك')}">${U.I.addf || '＋'}</button><button class="ic" data-mjshare>${U.I.share}</button>
+    <div class="mjbar"><button class="ic" data-mjmin aria-label="${t('صغّر المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><button class="ic mjoff" data-mjx aria-label="${t('اخرج من المجلس')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button class="ic" data-mjmenu aria-label="${t('قائمة المجلس')}">⋯</button><button class="ic" data-mjinv aria-label="${t('ادعُ أصدقاءك')}">${U.I.addf || '＋'}</button><button class="ic" data-mjshare>${U.I.share}</button>
       <button class="mjname" data-mjinfo aria-label="${t('معلومات المجلس')}"><b>${esc(i.flag || '')} ${esc(i.name)}</b><small><i class="mjlv">Lv.${roomLevel().lv}</i>${roomSet().lock ? ' 🔒' : ''} ID ${esc((i.owner && i.owner.vid) || MJ.rid)}</small></button>
       ${isOwner() ? '' : isMember() ? `<button class="mjmb on" data-mjinfo aria-label="${t('عضو')}">✓ ${t('عضو')}</button>` : `<button class="mjmb" data-mjmb>＋ ${t('انضم')}</button>`}</div>
     <div class="mjrow"><button class="mjcount" data-mjlist aria-label="${t('الحاضرون في المجلس')}">👤 ${ms}</button><span class="mjppl">${peopleHtml()}</span><span class="mjg">🏆 ${U.fmt(MJ.g)}</span><span class="mjtn">❤ <b data-mjtapn>${U.fmt(MJ.tap || 0)}</b></span></div><div class="mjbt" data-mjbt></div>
@@ -554,7 +555,7 @@ export function roomView() {
     <div class="mjlog" data-mjlog>${chatHtml()}</div>
     <div class="mjstk" data-mjstks>${U.shHead('😀 ' + t('ستيكرات'))}${myStickers().map((e) => `<button data-mjs="${e}">${e}</button>`).join('')}<button class="more" data-go2shop="stk">＋</button></div>
     <div class="mjgifts" data-mjgs>${U.shHead('🎁 ' + t('الهدايا'))}<div class="gwal"><span data-mjwal>${U.wallet()}</span><small class="gnote">${t('يذهب نصف ثمن الهدية لمن تهديه')}</small></div>
-      <div class="glist gsel" data-mjglist>${U.giftBtns('mjg')}</div>
+      ${U.giftTabs()}<div class="glist gsel" data-tab="${U.gTab()}" data-empty="${t('الحقيبة فارغة.. اشترِ هدايا من المتجر')}" data-mjglist>${U.giftBtns('mjg')}</div>
       <div class="gbar"><button class="gto" data-gtopick>${giftToHtml()}<i class="dd">▾</i></button><button class="gqb" data-gqpick>×<b data-gqn>${U.gq()}</b><i class="dd">▾</i></button><button class="btn-gold gsend" data-gsend>${t('أرسل')}</button></div></div>
     <div class="gpop" data-gpop></div>
     <div class="mjms" data-mjms>${U.shHead('📺 ' + t('شاشة المشاهدة الجماعية'))}<small>${t('ضع رابط فيديو يوتيوب ليُعرض على الشاشة لدى كل من في المجلس في اللحظة نفسها. المحتوى +18 ممنوع.')}</small>
@@ -622,3 +623,9 @@ export function top3Html() {
   return Object.entries(MJ.top).filter(([, x]) => x.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 3)
     .map(([u, x], i) => `<span class="m${i + 1}" data-mju="${esc(u)}">${U.I.crown}${U.avHtml({ ...withPhoto({ uid: u, name: x.name, sex: x.sex }), deco: '', vip: false, frame: '' }, 22)}<b>${esc(x.name)}</b><em>${U.fmt(x.v)}</em></span>`).join('');
 }
+
+// room menu helpers
+export function clearChat() { MJ.chat.length = 0; }
+export async function voiceReset() { const was = MJ.mic; if (was) micOff(); if (micStream) { micStream.getTracks().forEach((x) => x.stop()); micStream = null; } loud(!!was); return was ? micOn() : ''; }
+let lastCall = 0;
+export function callMembers() { if (!canMod()) return 'هذا للمالك والمشرفين'; if (Date.now() - lastCall < 10 * 60e3) return 'يمكنك الاستدعاء مرة كل 10 دقائق'; lastCall = Date.now(); send('call', {}); line(null, t('📣 {a} يستدعي أعضاء المجلس', { a: P.name || '' })); return ''; }

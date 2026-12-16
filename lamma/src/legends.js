@@ -65,7 +65,9 @@ export const LEG = Object.fromEntries(LEGENDS.map((c) => [c.id, c]));
 export const RARITY = { c: { n: 'عادي', en: 'Common' }, r: { n: 'نادر', en: 'Rare' }, u: { n: 'نادر جداً', en: 'Ultra Rare' } };
 export const cardImg = (id) => `cards/${id}.webp`;
 // the cards whose picture is in the app; the rest show as "coming soon" and do not drop from packs yet
-export const ART = new Set(['guard_knight', 'scout_falcon', 'lucky_charm', 'novice_warrior', 'village_gate', 'herbalist', 'moon_rabbit', 'river_spirit', 'iron_squire', 'lantern_keeper']);
+export const ART = new Set(['guard_knight', 'scout_falcon', 'lucky_charm', 'novice_warrior', 'village_gate', 'herbalist', 'moon_rabbit', 'river_spirit', 'iron_squire', 'lantern_keeper',
+  'eldritch_stag', 'ice_dragon', 'bronze_golem', 'starry_fox', 'dire_wolf', 'pegasus_wing', 'obsidian_gargoyle', 'golden_lion', 'phoenix_hatchling', 'emerald_serpent',
+  'ancient_library', 'whispering_woods', 'sunken_galleon', 'astronomy_observatory', 'royal_arena', 'crystal_cavern', 'treasury_vault', 'clockwork_tower', 'sanctuary_shrine', 'wind_weaver']);
 export const ready = (c) => ART.has(c.id);
 export const power = (c) => c.pw[0] + c.pw[1] + c.pw[2];
 
@@ -79,19 +81,36 @@ export const isNewCard = (id) => S().new.includes(id);
 export function seenCard(id) { const s = S(), i = s.new.indexOf(id); if (i >= 0) { s.new.splice(i, 1); save(); } }
 export function addCard(id, n = 1) { const s = S(); if (!LEG[id]) return; if (!s.n[id]) s.new.push(id); s.n[id] = (s.n[id] || 0) + n; save(); }
 
-// packs: 3 cards. Free once a day (after an ad), or bought with gems. The odds are shown in the pack sheet.
+// packs. Coin side (cards page): a free pack once a day after an ad, extra ad packs, and a coin pack.
+// Gem side (store only, priced above the dearest gift): the gem pack and the rare gem pack. The odds are shown on every pack.
 export const PACKS = {
-  daily: { n: 3, odds: { c: 0.84, r: 0.14, u: 0.02 } },
-  gold: { n: 3, g: 150, odds: { c: 0.62, r: 0.32, u: 0.06 }, sure: 'r' }, // at least one rare
-  royal: { n: 5, g: 400, odds: { c: 0.45, r: 0.43, u: 0.12 }, sure: 'u' }, // at least one ultra rare
+  daily: { n: 3, ad: 1, odds: { c: 0.84, r: 0.14, u: 0.02 }, name: 'الباكج اليومي' },
+  adp: { n: 2, ad: 1, day: 3, odds: { c: 0.84, r: 0.14, u: 0.02 }, name: 'باكج الإعلان' },
+  coin: { n: 3, c: 2500, odds: { c: 0.76, r: 0.21, u: 0.03 }, name: 'باكج العملات' },
+  gem: { n: 5, g: 3500, odds: { c: 0.45, r: 0.43, u: 0.12 }, sure: 'r', name: 'باكج الجواهر' }, // at least one rare
+  rare: { n: 5, g: 8000, odds: { c: 0.1, r: 0.6, u: 0.3 }, sure: 'u', name: 'باكج الجواهر النادرة' }, // at least one ultra rare
 };
+PACKS.gold = PACKS.gem; PACKS.royal = PACKS.rare; // old names
+export const COIN_SIDE = ['daily', 'adp', 'coin'], GEM_SIDE = ['gem', 'rare'];
 export const freePackReady = () => S().d !== today();
+export const adPacksLeft = () => { const s = S(); if (s.ad !== today()) return PACKS.adp.day; return Math.max(0, PACKS.adp.day - (s.adn || 0)); };
 function pick(odds, rnd = Math.random) { const x = rnd(); const r = x < odds.u ? 'u' : x < odds.u + odds.r ? 'r' : 'c'; let pool = LEGENDS.filter((c) => c.r === r && ready(c)); if (!pool.length) pool = LEGENDS.filter(ready); return pool[Math.floor(rnd() * pool.length)].id; }
-// open a pack: returns the card ids, or an error text
+// can this pack be opened now? '' = yes, else the reason
+export function packBlock(kind) {
+  const pk = PACKS[kind]; if (!pk) return 'خطأ';
+  if (kind === 'daily' && !freePackReady()) return 'استلمت الباكج المجاني اليوم.. عد غداً';
+  if (kind === 'adp' && adPacksLeft() <= 0) return 'انتهت باكجات الإعلانات اليوم.. عد غداً';
+  if (pk.c && P.coins < pk.c) return 'العملات غير كافية';
+  if (pk.g && P.gems < pk.g) return 'الجواهر غير كافية';
+  return '';
+}
+// open a pack (after the ad, when it needs one): returns the card ids, or an error text
 export function openPack(kind) {
-  const pk = PACKS[kind]; if (!pk) return { err: 'خطأ' };
-  if (kind === 'daily') { if (!freePackReady()) return { err: 'استلمت الباكج المجاني اليوم.. عد غداً' }; S().d = today(); }
-  else { if (P.gems < pk.g) return { err: 'الجواهر غير كافية' }; P.gems -= pk.g; }
+  const pk = PACKS[kind]; const err = packBlock(kind); if (err) return { err };
+  const s = S();
+  if (kind === 'daily') s.d = today();
+  else if (kind === 'adp') { if (s.ad !== today()) { s.ad = today(); s.adn = 0; } s.adn = (s.adn || 0) + 1; }
+  else if (pk.c) P.coins -= pk.c; else P.gems -= pk.g;
   const ids = Array.from({ length: pk.n }, () => pick(pk.odds));
   if (pk.sure && !ids.some((id) => LEG[id].r === pk.sure || (pk.sure === 'r' && LEG[id].r === 'u'))) { const pool = LEGENDS.filter((c) => c.r === pk.sure && ready(c)); if (pool.length) ids[ids.length - 1] = pool[Math.floor(Math.random() * pool.length)].id; }
   for (const id of ids) addCard(id);

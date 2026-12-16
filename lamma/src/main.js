@@ -4,8 +4,8 @@ import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoo
 import { ytId, ytShow, ytHide } from './yt.js';
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
-  AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial,
-  DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, metPlayer,
+  AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial, VIP_TIERS, vipTier, buyVip,
+  DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, ACT_CHESTS, actPoints, openChest, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
   onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals } from './econ.js';
 import { scene, cover, hang } from './art.js';
@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -32,6 +32,7 @@ import { I, GAME_ART } from './icons.js';
 import { startIcons3D } from './icon3d.js';
 import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
 import { legendsInit, cardsPage, cardsClick, miniCard, viewCard } from './legendsui.js';
+import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree } from './legends.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -118,7 +119,7 @@ const TABS = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], 
 const TITLES = { cards: 'بطاقات اللمة', lb: 'المتصدرين', ev: 'الأحداث', mj: 'المجلس', home: 'الألعاب', shop: 'المتجر', me: 'حسابي', fr: 'أصدقائي', set: 'الإعدادات' };
 const SUB = { set: 1, lb: 1, cards: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
 const frBadge = () => (P.notif.fr ? P.reqIn.length : 0) + (P.notif.msg ? unreadMsgs() + dmUnread() : 0);
-function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco') ? tab : ''; SH.filt = 'all'; } }
+function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco' || tab === 'cards') ? tab : ''; SH.filt = 'all'; } }
 function go(p, tab) { if (p === page && !tab) { $('#page').scrollTo({ top: 0, behavior: 'smooth' }); return; } SCROLL[page] = $('#page').scrollTop; if (SUB[p] && !SUB[page]) backTo = page; page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = tab ? 0 : SCROLL[p] || 0; sound('tap'); }
 on(document, 'click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go, b.dataset.tab); });
 // connection state: a bar on top when the phone has no internet, with a retry button
@@ -179,11 +180,11 @@ function shopPage() {
   if (shopTab === 'gems' && !PAY) body = `<p class="note">${t('تكسب الجواهر من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونصف ثمن الهدايا التي تصلك.')}</p>`;
   else if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<span class="gem big"></span><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
     <p class="note">${t('يُفعّل الدفع عند نزول التطبيق على جوجل بلاي.')}</p>`;
-  if (shopTab === 'vip') body = `<div class="vip-card"><h2>${I.crown} ${t('لمّة VIP')}</h2>
-    <ul>${['بدون إعلانات: المكافأة المضاعفة بضغطة واحدة', 'عملات أكثر ×1.5 في كل مباراة', 'الهدية اليومية ×2', 'زينة «ملك لمّة» + خلفية ذهبية + إطار ماسي', 'علامة VIP بجانب اسمك في الغرفة'].map((x) => `<li>${t(x)}</li>`).join('')}</ul>
-    ${isVip() ? `<p class="vip-on">${t('أنت VIP — متبقٍ {n} يوم', { n: vipDays() })}</p>` : ''}
-    ${PAY ? '' : '<!--'}<button class="btn-gold" data-vip>${t('اشترك {p}', { p: VIP_PRICE.replace('/ شهر', t('/ شهر')) })}</button>${PAY ? '' : '-->'}
-    ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوماً مجاناً')}</button>`}</div>`;
+  if (shopTab === 'vip') { const vt = vipTier();
+    body = `<div class="vipt">${isVip() ? `<p class="vip-on">${t('أنت VIP {n} — متبقٍ {d} يوم', { n: t((VIP_TIERS.find((v) => v.id === vt) || VIP_TIERS[0]).n), d: vipDays() })}</p>` : ''}
+    ${VIP_TIERS.map((v) => `<div class="vtc${vt === v.id ? ' cur' : ''}" style="--vc:${v.col}"><div class="vth"><span class="vtb">${I.crown}</span><div><b>VIP ${t(v.n)}</b><small>${t('30 يوماً')}</small></div><em><span class="gem"></span>${fmt(v.g)}</em></div>
+      <ul>${v.perks.map((x) => `<li>${t(x)}</li>`).join('')}</ul><button class="btn-gold" data-vbuy="${v.id}" ${vt > v.id ? 'disabled' : ''}>${vt === v.id ? t('جدّد') : vt > v.id ? t('لديك أعلى منه') : t('اشترك')}</button></div>`).join('')}
+    ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوماً مجاناً')}</button>`}</div>`; }
   return `<div class="shead"><button class="ic" data-scat="">${I.back}</button><b>${tabs.find(([k]) => k === shopTab)[1]}</b></div>${body}`;
 }
 let meTab = 'st', glTab = 'in';
@@ -313,12 +314,16 @@ function wheelModal() {
 // daily missions
 function missionsModal() {
   const m = missions();
-  const c = modal(`<div class="misbox"><h2>${I.task} ${t('مهام اليوم')}</h2>${MISSIONS.map((x) => { const v = Math.min(x.n, m.c[x.id] || 0), got = m.got.includes(x.id);
+  const ap = actPoints();
+  const chests = `<div class="actb"><div class="actt"><b>${t('نقاط النشاط')}</b><em>${ap}/100</em></div><div class="actbar"><i style="width:${ap}%"></i>${ACT_CHESTS.map((x, i) => { const got = (m.ch || []).includes(i), ok = ap >= x.p;
+    return `<button class="chest${got ? ' got' : ok ? ' ok' : ''}" style="inset-inline-start:${x.p}%" data-chest="${i}"><span class="chb"></span><small>${x.p}</small></button>`; }).join('')}</div><small class="note">${t('كل مهمة تستلمها = {n} نقطة نشاط', { n: 20 })}</small></div>`;
+  const c = modal(`<div class="misbox"><h2>${I.task} ${t('مهام اليوم')}</h2>${chests}${MISSIONS.map((x) => { const v = Math.min(x.n, m.c[x.id] || 0), got = m.got.includes(x.id);
     return `<div class="mis ${got ? 'got' : ''}"><div><b>${t(x.name)}</b><i class="lv"><i style="width:${(v / x.n) * 100}%"></i></i><small>${v}/${x.n}</small></div>${got ? '<em>✓</em>' : `<button class="btn-gold sm" data-claim="${x.id}" ${v < x.n ? 'disabled' : ''}><span class="coin"></span>${x.c}</button>`}</div>`; }).join('')}
     <div class="mis bonus"><div><b>${t('أكمل كل المهام')}</b><small>${m.got.length}/${MISSIONS.length}</small></div>${m.bonus ? '<em>✓</em>' : `<button class="btn-gold sm" data-claim="bonus" ${m.got.length < MISSIONS.length ? 'disabled' : ''}><span class="gem"></span>${MISSION_BONUS}</button>`}</div>
     <p class="note">${t('تتجدد المهام كل يوم')}</p><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
   on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
-  on(c, 'click', (e) => { const b = e.target.closest('[data-claim]'); if (!b) return; const v = b.dataset.claim === 'bonus' ? claimBonus() : claimMission(b.dataset.claim); if (v) { sound('coin'); toast(b.dataset.claim === 'bonus' ? t('+{c} جواهر', { c: v }) : t('+{c} عملة', { c: v })); topbar(); missionsModal(); } });
+  on(c, 'click', (e) => { const ch = e.target.closest('[data-chest]'); if (ch) { const x = openChest(+ch.dataset.chest); if (x) { sound('win'); confetti(); toast(x.g ? t('+{c} جواهر', { c: x.g }) : t('+{c} عملة', { c: x.c })); topbar(); missionsModal(); } else { const y = ACT_CHESTS[+ch.dataset.chest]; toast(t('الصندوق: {r}.. يفتح عند {p} نقطة', { r: y.g ? t('{n} جوهرة', { n: y.g }) : t('{n} عملة', { n: y.c }), p: y.p })); } return; }
+    const b = e.target.closest('[data-claim]'); if (!b) return; const v = b.dataset.claim === 'bonus' ? claimBonus() : claimMission(b.dataset.claim); if (v) { sound('coin'); toast(b.dataset.claim === 'bonus' ? t('+{c} جواهر', { c: v }) : t('+{c} عملة', { c: v })); topbar(); missionsModal(); } });
 }
 // a gift sent ×N: the side card and a big gold number count up one by one (faster for big numbers)
 function countGift(fromP, toP, gf, q) {
@@ -357,7 +362,11 @@ function entryFx(p) {
 // gift buttons for the room and majlis sheets: a gift waiting in the bag shows ×n instead of the price
 const gPrice = (g) => bagCount(g.id) ? `<em class="inbag">🎒 ×${bagCount(g.id)}</em>` : `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em>`;
 const wallet = () => `<em class="wal"><span class="gem"></span>${fmt(P.gems)}</em><em class="wal"><span class="coin"></span>${fmt(P.coins)}</em>`;
-const giftBtns = (attr) => GIFTS.map((g) => `<button data-${attr}="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small>${gPrice(g)}</button>`).join('');
+// gift tabs: classic (coins), luxury (gems), legendary (100+ gems), my bag (bought in the store); the list keeps every gift and CSS shows one tab
+let gTab = 'c';
+const gTier = (g) => (g.c ? 'c' : g.g >= 100 ? 'u' : 'l');
+const giftTabs = () => `<div class="gtabs">${[['c', 'كلاسيك'], ['l', 'فاخر'], ['u', 'أسطوري'], ['b', 'حقيبتي']].map(([k, n]) => `<button data-gtab="${k}" class="${gTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+const giftBtns = (attr) => GIFTS.map((g) => `<button class="gt-${gTier(g)}${P.bag[g.id] ? ' gt-b' : ''}" data-${attr}="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small>${gPrice(g)}</button>`).join('');
 const sexIc = (x) => (x === 'f' ? '<i class="sxi f">♀</i>' : x === 'm' ? '<i class="sxi m">♂</i>' : '');
 function profileCard(p, mine) {
   const age = mine ? ageOf(P.birth) : p.age, z = mine ? zodiac(P.birth) : null;
@@ -429,6 +438,59 @@ async function openUid(uid) {
   otherProfile(c, false);
 }
 // majlis: invite friends; the invite lands in your private chat with each of them, one tap takes them in
+// the room menu: a grid of tiles in a sheet from the bottom (eye comfort, gift effects, voice, themes, owner tools...)
+const SV = (d) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const MI = {
+  eye: SV('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  ns: SV('<path d="M3 12h2l2-5 3 10 3-14 3 12 2-3h3"/>'),
+  help: SV('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>'),
+  lock: SV('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+  bell: SV('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/>'),
+  trash: SV('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  gift: SV('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4 8 8 12 8zm0 0s2-5 4.5-4S16 8 12 8"/>'),
+  theme: SV('<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.6-1 1.1-1.9-.6-1 .1-2.1 1.2-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>'),
+  gear: SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  users: SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.5 3.5 5.4"/>'),
+  shop: SV('<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'),
+  daily: SV('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>'),
+  chat: SV('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/>'),
+  addf: SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/>'),
+  share: SV('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
+};
+function mjMenu() {
+  const own = mjOwner(), mod = mjCanMod(), lock = roomSet().lock;
+  const tile = (k, ic, n, on2) => `<button class="mm-t${on2 ? ' on' : ''}" data-mm="${k}"><span>${ic}</span><b>${t(n)}</b>${on2 != null ? `<i class="mm-sw">${on2 ? t('تشغيل') : t('إيقاف')}</i>` : ''}</button>`;
+  const grp = (n, tiles) => `<div class="mm-g"><h4>${t(n)}</h4><div class="mm-grid">${tiles.join('')}</div></div>`;
+  const html = `<div class="mm"><div class="ps-handle"></div>
+    ${grp('الأدوات', [tile('eye', MI.eye, 'راحة العين', !!P.eye), tile('gfx', MI.gift, 'تأثيرات الهدايا', !P.gfxOff), tile('ns', MI.ns, 'تقليل الضوضاء', P.mjNs !== 0), tile('voice', MI.help, 'مشكلة في الصوت'), tile('bg', MI.theme, 'الثيمات'), tile('clr', MI.trash, 'مسح الرسائل')])}
+    ${mod || own ? grp('إدارة المجلس', [own ? tile('set', MI.gear, 'إعدادات المجلس') : '', own ? tile('lock', MI.lock, 'قفل المقاعد', !!lock) : '', tile('call', MI.bell, 'استدعاء الأعضاء'), tile('info', MI.users, 'الأعضاء')].filter(Boolean)) : ''}
+    ${grp('المزيد', [tile('shop', MI.shop, 'متجر المجلس'), tile('daily', MI.daily, 'المكافآت اليومية'), tile('msg', MI.chat, 'الرسائل'), tile('inv', MI.addf, 'ادعُ أصدقاءك'), tile('share', MI.share, 'شارك المجلس')])}
+  </div>`;
+  const c = modal(html, 'plmodal psheet mmsheet');
+  c.onclick = async (e) => {
+    const b = e.target.closest('[data-mm]'); if (!b) return; const k = b.dataset.mm; sound('tap');
+    if (k === 'eye') { P.eye = !P.eye; save(); $('#mj').classList.toggle('eyec', !!P.eye); mjMenu(); return; }
+    if (k === 'gfx') { P.gfxOff = !P.gfxOff; save(); toast(P.gfxOff ? t('تأثيرات الهدايا متوقفة.. ستظهر بطاقة الهدية فقط') : t('تأثيرات الهدايا تعمل')); mjMenu(); return; }
+    if (k === 'ns') { P.mjNs = P.mjNs === 0 ? 1 : 0; save(); if (MJ.mic) await mjVoiceReset(); mjMenu(); return; }
+    if (k === 'voice') { voiceHelp(); return; }
+    if (k === 'clr') { mjClearChat(); closeModal(); mjDirty = 1; renderMj(); toast(t('تم مسح الرسائل عندك')); return; }
+    if (k === 'lock') { setRoom({ lock: !lock }); toast(!lock ? t('المقاعد مقفلة.. يجلس المالك والمشرفون فقط') : t('المقاعد مفتوحة للجميع')); mjMenu(); return; }
+    if (k === 'call') { const er = mjCallMembers(); toast(er ? t(er) : t('تم استدعاء الأعضاء 📣')); if (!er) closeModal(); return; }
+    closeModal();
+    if (k === 'set') { mjCreate(); return; }
+    if (k === 'info') { mjInfo('mem'); return; }
+    if (k === 'inv') { mjInvite(); return; }
+    if (k === 'share') { const msg = t('تعال إلى مجلسي في لَمّة! ID: {c}', { c: myIdFor() }); try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast(t('تم نسخ الرسالة')); } } catch (er) { /* cancelled */ } return; }
+    mjMin();
+    if (k === 'bg') go('shop', 'bg'); else if (k === 'shop') go('shop'); else if (k === 'daily') go('ev'); else if (k === 'msg') { frTab = 'dm'; go('fr'); }
+  };
+}
+function voiceHelp() {
+  const c = modal(`<div class="mm"><div class="ps-handle"></div><h3>${t('مشكلة في الصوت')}</h3>
+    <ol class="vh">${['تأكد أنك سمحت للتطبيق باستخدام الميكروفون من إعدادات الهاتف', 'اجلس على مقعد ثم افتح الميكروفون', 'ارفع صوت الوسائط وتأكد أن السماعة غير مكتومة', 'إذا كنت على شبكة عمل أو جامعة جرّب بيانات الهاتف', 'اضغط «أعد الاتصال» بالأسفل'].map((x) => `<li>${t(x)}</li>`).join('')}</ol>
+    <button class="btn-gold" data-vre>${t('أعد الاتصال بالصوت')}</button></div>`, 'plmodal psheet mmsheet');
+  c.onclick = async (e) => { if (!e.target.closest('[data-vre]')) return; const er = await mjVoiceReset(); toast(er ? t(er) : t('تمت إعادة الاتصال ✓')); closeModal(); };
+}
 function mjInvite() {
   const fr = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0)), inRoom = new Set(mjMembers().map((m) => m.uid));
   const rows = fr.map((f) => `<div class="frow">${avHtml(f, 42)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(f.uid) ? `<i class="dot on"></i>${t('متصل')}` : t('مستوى {n}', { n: f.lv || 1 })}</small></span>${inRoom.has(f.uid) ? `<em class="cur">${t('موجود')}</em>` : `<button class="btn-gold sm" data-mji="${esc(f.uid)}">${t('ادعُ')}</button>`}</div>`).join('');
@@ -758,6 +820,7 @@ on(document, 'click', async (e) => {
   const lb = tg.closest('[data-lang]'); if (lb) { setLang(lb.dataset.lang); const r = $('#room'); r.innerHTML = ''; delete r.dataset.built; sound('tap'); render(); return; }
   if (tg.closest('[data-wheel]')) { sound('tap'); wheelModal(); return; }
   if (tg.closest('[data-mis]')) { sound('tap'); missionsModal(); return; }
+  if (tg.closest('[data-league]')) { sound('tap'); leagueModal(); return; }
   if (tg.closest('[data-ver]')) { clearTimeout(verT); verT = setTimeout(() => { verTaps = 0; }, 1500); if (++verTaps >= 7) { verTaps = 0; setTestAds(!testAds()); toast(testAds() ? t('تم تفعيل إعلانات التجربة على هذا الهاتف') : t('عادت الإعلانات الحقيقية')); render(); } return; }
   if (tg.closest('[data-daily]') || tg.closest('[data-ci]')) { sound('tap'); checkinModal(); return; }
   const gi = tg.closest('[data-ginfo]'); if (gi) { sound('tap'); gameSheet(gi.dataset.ginfo); return; }
@@ -810,6 +873,7 @@ on(document, 'click', async (e) => {
   }
   const cp = tg.closest('[data-cpack]'); if (cp) { const p = COIN_PACKS[+cp.dataset.cpack]; if (!(await ask(t('هل تستبدل {g} جوهرة بـ {c} عملة؟', { g: p.g, c: p.c }), t('استبدل')))) return; const err = coinPack(p); if (err) toast(t(err)); else { sound('coin'); render(); } return; }
   if (tg.closest('[data-gpack]') || tg.closest('[data-vip]')) { toast(t('سيُفعّل الدفع بعد نزول التطبيق على جوجل بلاي')); return; }
+  const vb = tg.closest('[data-vbuy]'); if (vb) { const v = VIP_TIERS.find((x) => x.id === +vb.dataset.vbuy); if (!(await ask(t('هل تشترك في VIP {n} لمدة 30 يوماً مقابل {g} جوهرة؟', { n: t(v.n), g: fmt(v.g) }), t('اشترك')))) return; const er = buyVip(v.id); if (er) { sound('error'); toast(t(er)); return; } sound('win'); confetti(); toast(t('مبارك! أنت الآن VIP {n}', { n: t(v.n) })); topbar(); render(); return; }
   if (tg.closest('[data-vtrial]')) { if (vipTrial()) { sound('win'); confetti(); toast(t('مبارك! أنت VIP لمدة يوم')); render(); } return; }
 });
 on(document, 'submit', (e) => {
@@ -865,7 +929,7 @@ function roomShell() {
     <div class="msheet" data-msheet>${shHead('🎵 ' + t('موسيقى للغرفة'))}<small>${t('سيسمعها كل من في الغرفة')}</small>${TUNES.map((x) => `<button data-tune="${x.id}">${I.music}${esc(t(x.name))}</button>`).join('')}
       <form class="ytf" data-ytf><input dir="ltr" placeholder="${t('ضع رابط يوتيوب')}" data-ytu><button class="btn-gold sm">${t('شغّل')}</button></form>
       <label class="btn-ghost">${I.song}${t('أغنية من هاتفك')}<input type="file" accept="audio/*" hidden data-song></label><button class="btn-ghost danger" data-mstop>${I.stop}${t('أوقف الموسيقى')}</button></div>
-    <div class="gsheet" data-gsheet>${shHead('🎁 ' + t('أرسل هدية'))}<div class="gwal"><span data-gwal>${wallet()}</span></div>${qtyHtml()}<small>${t('الهدية تزيد جاذبية صديقك، ويذهب إليه نصف ثمنها')}</small><div class="glist" data-glist>${giftBtns('gift')}</div></div>
+    <div class="gsheet" data-gsheet>${shHead('🎁 ' + t('أرسل هدية'))}<div class="gwal"><span data-gwal>${wallet()}</span></div>${qtyHtml()}<small>${t('الهدية تزيد جاذبية صديقك، ويذهب إليه نصف ثمنها')}</small>${giftTabs()}<div class="glist" data-tab="${gTab}" data-empty="${t('الحقيبة فارغة.. اشترِ هدايا من المتجر')}" data-glist>${giftBtns('gift')}</div></div>
     <div class="floats" data-floats></div><div class="gfx" data-gfx></div>`;
   r.dataset.built = '1';
 }
@@ -1026,6 +1090,28 @@ setInterval(() => {
 
 // ------------------------------------------------ events page
 let evBan = 0;
+// the weekly league table: promotion zone (top 5), relegation zone (bottom 5), prizes for the top 10
+function leagueModal() {
+  const st = lgState(), L = LEAGUES[st.t], rows = lgTable(), me2 = rows.find((x) => x.me);
+  const left = Math.max(0, weekEnds() - Date.now()), d = Math.floor(left / 864e5), h = Math.floor((left % 864e5) / 36e5);
+  const pz = (r) => { const p = prizeOf(r); return p ? (p.g ? `<span class="gem"></span>${p.g}` : `<span class="coin"></span>${p.c}`) : ''; };
+  const row = (x) => `<div class="lgr${x.me ? ' me' : ''}${x.rank <= LG_MOVE && st.t < LEAGUES.length - 1 ? ' up' : ''}${x.rank > LG_SIZE - LG_MOVE && st.t > 0 ? ' dn' : ''}"><i class="lgn">${x.rank}</i>${avHtml({ ...x, photo: x.me ? P.photo : photoOf(x.uid), deco: '', frame: '', vip: false }, 32)}<b>${esc(x.me ? (P.name || t('أنت')) : x.name)}</b><em>${pz(x.rank)}</em><span>${fmt(x.p)}</span></div>`;
+  const c = modal(`<div class="lgbox" style="--lc:${L.c}"><div class="lghead"><span class="lgshield">${I.crown}</span><div><b>${t('الدوري {n}', { n: t(L.n) })}</b><small>${t('ينتهي بعد {d} يوم و{h} ساعة', { d, h })}</small></div></div>
+    <div class="lgtiers">${LEAGUES.map((x, i) => `<i class="${i === st.t ? 'on' : i < st.t ? 'past' : ''}" style="--lc:${x.c}" title="${t(x.n)}"></i>`).join('')}</div>
+    <p class="note">${t('فوز +{w} · تعادل +{d} · خسارة +{l} نقاط. أول {m} يصعدون وآخر {m} يهبطون كل أسبوع.', { w: LG_PTS.win, d: LG_PTS.draw, l: LG_PTS.lose, m: LG_MOVE })}</p>
+    <div class="lgme">${t('ترتيبك')} <b>#${me2.rank}</b> · ${fmt(me2.p)} ${t('نقطة')}</div>
+    <div class="lgrows">${rows.map(row).join('')}</div><button class="btn-gold" data-lgplay>${t('العب الآن')}</button></div>`, 'plmodal');
+  c.onclick = (e) => { if (e.target.closest('[data-lgplay]')) { closeModal(); go('home'); } };
+  setTimeout(() => { const m = c.querySelector('.lgr.me'); if (m) m.scrollIntoView({ block: 'center' }); }, 60);
+}
+function leagueResult() {
+  const r = lgState().res; if (!r || r.got) return;
+  const L0 = LEAGUES[r.from], L1 = LEAGUES[lgState().t];
+  const c = modal(`<div class="lvup"><div class="lvrays"></div><div class="lvbadge" style="background:radial-gradient(circle at 35% 30%,#fff,${L1.c} 50%,#3a2a5a)"><small>#</small><b>${r.rank}</b></div>
+    <h2>${r.up ? t('صعدت إلى الدوري {n}!', { n: t(L1.n) }) : r.down ? t('هبطت إلى الدوري {n}', { n: t(L1.n) }) : t('بقيت في الدوري {n}', { n: t(L0.n) })}</h2><p>${t('انتهى أسبوع الدوري وترتيبك {n}', { n: r.rank })}</p>
+    ${r.prize ? `<div class="lvrw"><span>${r.prize.g ? `<span class="gem"></span>+${r.prize.g}` : `<span class="coin"></span>+${r.prize.c}`}</span></div>` : ''}<button class="btn-gold" data-lgok>${r.prize ? t('استلم') : t('حسناً')}</button></div>`, 'lvmodal');
+  c.onclick = (e) => { if (!e.target.closest('[data-lgok]')) return; takeLeaguePrize(); closeModal(); topbar(); sound('coin'); };
+}
 function eventsPage() {
   const d = ciState(), ms = missions(), misN = MISSIONS.filter((x) => (ms.c[x.id] || 0) >= x.n).length;
   const bans = [
@@ -1038,6 +1124,7 @@ function eventsPage() {
     ${card('c-ci', 'data-ci', t('تسجيل الدخول الشهري'), t('اليوم {n} · الأسبوع {w}/4', { n: d.slot + 1, w: d.week + 1 }), '📅', ciReady())}
     ${card('c-free', 'data-ad', t('مكافآت مجانية'), t('شاهد إعلاناً واحصل على {n} عملة (متبقٍ {m})', { n: AD_COINS, m: adsLeft() }), '📺')}
     ${card('c-vip', 'data-go="shop" data-tab="vip"', t('الاشتراك في VIP'), isVip() ? t('أنت VIP — متبقٍ {n} يوم', { n: vipDays() }) : t('مكافآت مضاعفة وشكل مميز'), '👑')}
+    ${card('c-lg', 'data-league', t('الدوري الأسبوعي'), (() => { const st = lgState(), me2 = lgTable().find((x) => x.me); return t('الدوري {n}', { n: t(LEAGUES[st.t].n) }) + ' · #' + me2.rank; })(), '🏅')}
     ${card('c-mis', 'data-mis', t('المهام اليومية'), `${misN}/${MISSIONS.length}`, '📋', missionsReady())}
     ${card('c-chest', 'data-ci', t('صندوق كنز الوصول'), `<span class="evbar"><i style="width:${Math.min(100, (d.n / 7) * 100)}%"></i></span>${t('{n}/7 أيام', { n: Math.min(7, d.n) })}`, '🧰')}
     ${card('c-wheel', 'data-wheel', t('عجلة الحظ'), t('لفة مجانية كل يوم'), '🎡', wheelState().free ? 1 : 0)}`;
@@ -1100,7 +1187,7 @@ function mjScreen() {
 function renderMj() {
   $('#app').classList.add('hidden'); $('#room').classList.add('hidden');
   const el = $('#mj'); el.classList.remove('hidden');
-  el.classList.toggle('withscr', !!MJ.scr);
+  el.classList.toggle('withscr', !!MJ.scr); el.classList.toggle('eyec', !!P.eye);
   const key = JSON.stringify([MJ.scr && MJ.scr.vid, MJ.scr && MJ.scr.by, MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
   const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('#mj [data-mjtx]');
   if (typing && el.firstChild && mjLast !== key) mjDirty = 1; // never rebuild the room while someone is typing: the keyboard would close
@@ -1217,6 +1304,7 @@ function mjGift(gf, to, from, q = 1) { if (!MJ.open || roomShown()) return; // s
   const seat = [...$$('#mj .mseat')].find((x) => { const n = +x.dataset.ms; const m = n === MJ.seat ? { uid: P.uid } : seatOf(n); return m && m.uid === to; });
   const r = seat && seat.getBoundingClientRect();
   const toName = to === P.uid ? (P.name || t('أنت')) : ((MJ.mem[to] || {}).name || '');
+  if (P.gfxOff) return;
   if (!playGift3D(gf.id, from || '', { gift: t(gf.n), to: toName, toXY: r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null })) vfx(gf.fx, !!gf.g, t(gf.n), r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
 }
 // vehicle + entrance banner (rooms and majlis)
@@ -1276,6 +1364,7 @@ on(document, 'click', async (e) => {
   const un = tg.closest('[data-mju]'); if (un) { const u = un.dataset.mju, m = mjMembers().find((x) => x.uid === u); if (u === P.uid) { mjMin(); go('me'); } else if (m) mjMember(m); else openUid(u); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
   if (tg.closest('[data-mjinv]')) { mjInvite(); return; }
+  if (tg.closest('[data-mjmenu]')) { mjMenu(); return; }
   const gs = tg.closest('[data-go2shop]'); if (gs) { mjMin(); go('shop', gs.dataset.go2shop); return; }
   // like TikTok: a tap on any empty part of the room is a tap (تكبيس) with a heart where the finger is
   if (tg.closest('button,a,input,textarea,select,label,form,iframe,[data-mju],[data-bzslot],.mjscr-slot,.mjnp,.mjbar,.mjrow,.mjtop3,.mjbt,.mjbot,.mjgifts,.mjstk,.mjgames,.mjms')) return;
@@ -1387,10 +1476,11 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 window.__back = backStep; // for tests in the browser
 
 // helpers for the store and the majlis modules
-const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
+const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, giftTabs, gTab: () => gTab, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
   mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; const re = () => { if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }; loadList(2600, re).then(() => { MJ.loading = 0; re(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
 storeInit(U); mjInit(U);
-legendsInit({ modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
+on(document, 'click', (e) => { const b = e.target.closest('[data-gtab]'); if (!b) return; gTab = b.dataset.gtab; const box = b.parentElement; box.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === b)); const gl = box.nextElementSibling; if (gl) gl.dataset.tab = gTab; sound('tap'); e.stopPropagation(); }, true);
+legendsInit({ goShop: (tab) => go('shop', tab), modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
 on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) { viewCard(v.dataset.lcv); return; } if (page === 'cards' && !MJ.open && !roomShown() && !e.target.closest('#modal')) cardsClick(e); }); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
 
 // splash screen
@@ -1442,7 +1532,18 @@ on(document, 'click', async (e) => {
   if (tg.hasAttribute('data-cout') && await ask(t('هل تخرج من حسابك؟ سيبقى اللعب على الهاتف لكن لن يُحفظ على جوجل.'), t('اخرج'), t('لا'))) { await signOutCloud(); toast(t('خرجت من الحساب')); render(); }
 });
 cloudInit(() => JSON.stringify(P), () => { if (page === 'set') render(); });
-onSave(backupSoon);
+// level-up popup: shown once per new level, when no sheet is open (waits otherwise)
+let lvBusy = 0;
+function lvCheck() {
+  const l = level(); if (!P.lvSeen) { P.lvSeen = l; return; } if (l <= P.lvSeen || lvBusy) return; lvBusy = 1;
+  const show = () => { if ($('#modal').classList.contains('on') || roomShown()) { setTimeout(show, 3000); return; }
+    P.lvSeen = l; lvBusy = 0; const c = modal(`<div class="lvup"><div class="lvrays"></div><div class="lvbadge"><small>LEVEL</small><b>${l}</b></div><h2>${t('ترقية المستوى!')}</h2><p>${t('وصلت إلى المستوى {n}', { n: l })}</p>
+      <div class="lvrw"><span><span class="gem"></span>+5</span></div><button class="btn-gold" data-mclose>${t('رائع')}</button></div>`, 'lvmodal');
+    sound('win'); confetti(); on($('[data-mclose]', c), 'click', () => { closeModal(); save(); }); };
+  setTimeout(show, 1200);
+}
+onSave(() => { backupSoon(); lvCheck(); });
+setTimeout(() => { if (!$('#modal').classList.contains('on') && !roomShown()) leagueResult(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && cloud.user) backupNow(); });
 RM.blocked = (u) => P.blocked.includes(u);
 window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM, BZ, mjOpen };

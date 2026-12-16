@@ -99,10 +99,16 @@ export function missions() { if (P.mis.d !== today()) P.mis = { d: today(), c: {
 export function track(k, n = 1) { const m = missions(); m.c[k] = (m.c[k] || 0) + n; save(); }
 export function claimMission(id) {
   const m = missions(), x = MISSIONS.find((q) => q.id === id); if (!x || m.got.includes(id) || (m.c[id] || 0) < x.n) return 0;
-  m.got.push(id); P.coins += x.c; save(); return x.c;
+  m.got.push(id); P.coins += x.c; m.pts = (m.pts || 0) + ACT_PER; save(); return x.c;
 }
 export function claimBonus() { const m = missions(); if (m.bonus || m.got.length < MISSIONS.length) return 0; m.bonus = 1; P.gems += MISSION_BONUS; save(); return MISSION_BONUS; }
-export const missionsReady = () => { const m = missions(); return MISSIONS.filter((x) => !m.got.includes(x.id) && (m.c[x.id] || 0) >= x.n).length + (!m.bonus && m.got.length === MISSIONS.length ? 1 : 0); };
+export const missionsReady = () => { const m = missions(); return MISSIONS.filter((x) => !m.got.includes(x.id) && (m.c[x.id] || 0) >= x.n).length + (!m.bonus && m.got.length === MISSIONS.length ? 1 : 0) + chestsReady(); };
+// activity points: each claimed task gives points; chests open at 20/40/60/80/100
+export const ACT_PER = 20;
+export const ACT_CHESTS = [{ p: 20, c: 100 }, { p: 40, c: 250 }, { p: 60, g: 5 }, { p: 80, c: 600 }, { p: 100, g: 15 }];
+export const actPoints = () => Math.min(100, missions().pts || 0);
+export const chestsReady = () => { const m = missions(); return ACT_CHESTS.filter((x, i) => (m.pts || 0) >= x.p && !(m.ch || []).includes(i)).length; };
+export function openChest(i) { const m = missions(), x = ACT_CHESTS[i]; if (!x || (m.pts || 0) < x.p) return null; m.ch = m.ch || []; if (m.ch.includes(i)) return null; m.ch.push(i); P.coins += x.c || 0; P.gems += x.g || 0; save(); return x; }
 // people I played with (kept on this phone)
 export function metPlayer(p) {
   if (!p || !p.name) return;
@@ -190,10 +196,11 @@ export const myPhoto = () => P.photo || '';
 
 // after a match: coins and XP (VIP +50% coins)
 import { applyRank } from './rank.js';
+import { leagueTrack } from './league.js';
 export function reward(gameId, res, extra) {
   const base = res === 'win' ? { c: 60, x: 50 } : res === 'draw' ? { c: 25, x: 25 } : { c: 15, x: 15 };
   const c = Math.round(base.c * (isVip() ? 1.5 : 1)), l0 = level();
-  P.coins += c; P.xp += base.x;
+  P.coins += c; P.xp += base.x; leagueTrack(res);
   const st = P.stats[gameId] = P.stats[gameId] || { w: 0, l: 0, d: 0 };
   st[res === 'win' ? 'w' : res === 'draw' ? 'd' : 'l']++;
   const up = level() > l0; if (up) P.gems += 5;
@@ -228,6 +235,15 @@ export function buy(kind, item) {
   P.coins -= item.c || 0; P.gems -= item.g || 0; P.owned[kind].push(item.id); logBuy(kind, item, item.c, item.g); save(); return '';
 }
 export function coinPack(pk) { if (P.gems < pk.g) return 'الجواهر غير كافية'; P.gems -= pk.g; P.coins += pk.c; save(); return ''; }
+// VIP tiers: bought with gems for 30 days (real money later, on Google Play). A higher tier replaces a lower one.
+export const VIP_TIERS = [
+  { id: 1, n: 'فارس', g: 1500, col: '#7fc8ff', perks: ['بدون إعلانات: المكافأة المضاعفة بضغطة واحدة', 'عملات أكثر ×1.5 في كل مباراة', 'الهدية اليومية ×2', 'علامة VIP بجانب اسمك في الغرفة'] },
+  { id: 2, n: 'أمير', g: 4000, col: '#c58bff', perks: ['كل مزايا الفارس', 'زينة «ملك لمّة» + خلفية ذهبية + إطار ماسي', 'دخول مميز للمجلس', '+300 جوهرة هدية فورية'], bonus: 300 },
+  { id: 3, n: 'ملك', g: 9000, col: '#ffd36b', perks: ['كل مزايا الأمير', 'اسم ملوّن ذهبي في الدردشة', 'أولوية في المقاعد عند امتلاء المجلس', '+900 جوهرة هدية فورية'], bonus: 900 },
+];
+export const vipTier = () => (isVip() ? P.vipT || 1 : 0);
+export function buyVip(id) { const x = VIP_TIERS.find((v) => v.id === id); if (!x) return 'خطأ'; if (P.gems < x.g) return 'الجواهر غير كافية';
+  P.gems -= x.g; P.gems += x.bonus || 0; const base = isVip() && (P.vipT || 1) === id ? P.vip : Date.now(); P.vip = base + 30 * 864e5; P.vipT = Math.max(id, isVip() ? P.vipT || 1 : 0); save(); return ''; }
 export function vipTrial() { if (P.vipTrial) return false; P.vipTrial = true; P.vip = Math.max(Date.now(), P.vip) + 864e5; save(); return true; }
 
 // ------------------------------------------------ more cosmetics (v1.6)

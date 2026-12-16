@@ -5,6 +5,7 @@ import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CAR
 import { GIFT_CATALOG, GIFT_PHASES, playGift3D } from './gift3d.js';
 import { scene, cover, hang, TOK_MARK } from './art.js';
 import { arriveFx, arriveThumb, giftImg, giftFx as gift2d } from './fx.js';
+import { gemPacksStore, packClick } from './legendsui.js';
 import { still } from './shaders.js';
 const ID_SH = { common: 'ocean', rare: 'nebula', epic: 'silk', top: 'gold' };
 const plate = (sh, w, h) => { const s = still(sh, w, h); return s ? `background-image:url(${s})` : ''; };
@@ -17,17 +18,17 @@ export function storeInit(u) { U = u; }
 export const SH = { q: '', type: 'all', sort: 'new', cat: '', filt: 'all', bgTier: 'b', idTab: 'sug', idSeed: Date.now() % 9973, idQ: '' };
 
 const SHELF = [
-  ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'النرد'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الدردشة'],
+  ['cards', '🃏', 'باكجات البطاقات'], ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'النرد'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الدردشة'],
   ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['hang', '🏮', 'المعلقات'],
   ['bg', '🎨', 'ثيم الغرفة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
   ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
   ['deco', '💫', 'زينة وخلفيات'], ['hist', '🧾', 'السجل'],
 ];
 // each shelf: a gold 3D icon (from the line icons / game pictures) over its own soft light (a still of a live background)
-const HUB_IC = { gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
+const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
   id: ['i', 'key'], pin: ['i', 'crown'], ride: ['i', 'wheel'], ent: ['i', 'door'], frame: ['i', 'cam'], deco: ['i', 'users'], hist: ['i', 'task'] };
 const HUB_SH = ['royal', 'nebula', 'aurora', 'silk', 'ocean', 'gold', 'bokeh', 'crystal', 'sunset', 'royal', 'nebula', 'silk', 'aurora', 'gold', 'ocean'];
-function hubIcon(k, e) { const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
+function hubIcon(k, e) { const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'c') return `<img class="hubcard" src="cards/${x[1]}.webp" alt="">`; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
 const FILTERS = [['all', 'الكل'], ['gems', 'الماس'], ['ev', 'الأحداث'], ['lux', 'الفاخر'], ['rec', 'الموصى به']];
 const priceTag = (it, kind) => {
   if (owned(kind, it.id)) { const e = expiresIn(kind, it.id); return (P[kind] === it.id ? `<em class="cur">${t('مستخدم')}</em>` : `<em>${t('استخدم')}</em>`) + (e ? `<i class="exp">${t('{n} يوم', { n: e })}</i>` : ''); }
@@ -168,6 +169,7 @@ export function storePage() {
   if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لم تشترِ شيئاً بعد')}</p>`);
   if (SH.cat === 'deco') return head + U.decoShop();
   if (SH.cat === 'gift') return head + giftShelf();
+  if (SH.cat === 'cards') return head + gemPacksStore();
   return head + shelf(SH.cat);
 }
 // a bigger preview before buying
@@ -196,6 +198,7 @@ async function itemOpen(kind, id0) {
   };
 }
 export function storeClick(tg) {
+  if (SH.cat === 'cards' && packClick(tg)) return true;
   const sg = tg.closest('[data-sgift]'); if (sg) { U.sound('tap'); giftOpen(sg.dataset.sgift); return true; }
   const sty = tg.closest('[data-sty]'); if (sty) { SH.type = sty.dataset.sty; SH.cat = ''; U.sound('tap'); U.render(); return true; }
   if (tg.closest('[data-sclr]')) { SH.q = ''; SH.type = 'all'; U.render(); return true; }

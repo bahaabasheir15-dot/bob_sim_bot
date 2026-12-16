@@ -1,6 +1,6 @@
 // Lamma Legends cards: the cards page, pack opening, the card sheet (tilt + shine), show-off in the majlis,
 // the quick duel against the computer and the market (melt spares, give a spare to a friend).
-import { LEGENDS, LEG, RARITY, cardImg, ready, legCount, legOwned, legProgress, isNewCard, seenCard, PACKS, freePackReady, openPack,
+import { LEGENDS, LEG, RARITY, cardImg, ready, legCount, legOwned, legProgress, isNewCard, seenCard, PACKS, freePackReady, openPack, packBlock, adPacksLeft, COIN_SIDE, GEM_SIDE,
   MELT, melt, shownCard, setShown, giveCard, STATS, botHand, DUEL_PRIZE, duelResult } from './legends.js';
 import { t, LANG } from './i18n.js';
 import { esc } from './games/util.js';
@@ -29,17 +29,30 @@ const backHtml = (i) => `<div class="lc lc-back" data-flip="${i}"><div class="lc
 
 // ------------------------------------------------ the page
 function packLeft() { const d = new Date(), m = 24 * 60 - d.getUTCHours() * 60 - d.getUTCMinutes(); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
-const gemPacksOn = () => LEGENDS.some((c) => c.r !== 'c' && ready(c));
+// one pack tile: its foil, name, cards, odds by rarity (like the cards) and its price button
+const pct = (x) => Math.round(x * 100);
+function packTile(k) {
+  const pk = PACKS[k], blk = packBlock(k), o = pk.odds;
+  let btn;
+  if (k === 'daily') btn = freePackReady() ? `<button class="btn-ad" data-lgpack="daily">▶ ${t('مجاناً (شاهد إعلان)')}</button>` : `<button class="btn-ghost" disabled>⏱ ${t('بعد {t}', { t: packLeft() })}</button>`;
+  else if (k === 'adp') btn = adPacksLeft() ? `<button class="btn-ad" data-lgpack="adp">▶ ${t('شاهد إعلان')} <small>(${adPacksLeft()})</small></button>` : `<button class="btn-ghost" disabled>⏱ ${t('بعد {t}', { t: packLeft() })}</button>`;
+  else btn = `<button class="btn-gold${blk ? ' dim' : ''}" data-lgpack="${k}">${pk.c ? `<span class="coin"></span>${pk.c.toLocaleString('en')}` : `<span class="gem"></span>${pk.g.toLocaleString('en')}`}</button>`;
+  return `<div class="lg-pk lg-pk-${k}"><div class="lg-foil" data-lgpack="${k}"><i></i><b>${t('ل')}</b></div>
+    <div class="lg-ptx"><h3>${t(pk.name)}</h3><small>${t('{n} بطاقات', { n: pk.n })}${pk.sure ? ' · ' + t(pk.sure === 'u' ? 'نادرة جداً مضمونة' : 'نادرة مضمونة') : ''}</small>
+      <div class="lg-odds"><span class="oc">${t('عادي')} ${pct(o.c)}%</span><span class="or">${t('نادر')} ${pct(o.r)}%</span><span class="ou">${t('نادر جداً')} ${pct(o.u)}%</span></div>${btn}</div></div>`;
+}
+export const packsHtml = (keys) => `<div class="lg-pks">${keys.map(packTile).join('')}</div>`;
+// the store shelf: the gem packs only
+export const gemPacksStore = () => `<div class="lg lg-store">${packsHtml(GEM_SIDE)}<p class="note">${t('الجواهر النادرة تضمن بطاقة نادرة جداً في كل باكج')}</p></div>`;
 export function cardsPage() {
   const pr = legProgress(), mine = legOwned().sort(byRarity), list = LEGENDS.filter((c) => filt === 'all' || c.r === filt);
   const free = freePackReady();
   return `<div class="lg">
     <div class="lg-hero"><h2>${t('بطاقات اللمة الأسطورية')}</h2><small>Lamma Legends Cards</small>
       <div class="lg-prog"><span>${t('مجموعتي')} <b>${pr.have}/${pr.all}</b></span><i><i style="width:${Math.round(pr.have / pr.all * 100)}%"></i></i></div></div>
-    <div class="lg-pack"><div class="lg-foil" data-lgpack="daily"><i></i><b>${t('ل')}</b></div>
-      <div class="lg-ptx"><h3>${t('افتح الباكج اليومي')}</h3><small>${t('{n} بطاقات في كل باكج', { n: PACKS.daily.n })}</small>
-        ${free ? `<button class="btn-ad" data-lgpack="daily">▶ ${t('افتح مجاناً (شاهد إعلان)')}</button>` : `<button class="btn-ghost" disabled>⏱ ${t('الباكج القادم بعد {t}', { t: packLeft() })}</button>`}
-        ${gemPacksOn() ? `<button class="btn-gold" data-lgpack="gold"><span class="gem"></span>${PACKS.gold.g} ${t('باكج ذهبي')}</button><button class="btn-gold lg-royal" data-lgpack="royal"><span class="gem"></span>${PACKS.royal.g} ${t('باكج ملكي')}</button>` : ''}</div></div>
+    <h3 class="sec">${t('افتح الباكجات')}</h3>
+    ${packsHtml(COIN_SIDE)}
+    <button class="lg-act" data-lggems><span><span class="gem"></span></span><div><b>${t('باكجات الجواهر')}</b><small>${t('باكج الجواهر وباكج الجواهر النادرة في المتجر')}</small></div><em>‹</em></button>
     <h3 class="sec">${t('مجموعتي والبطاقات النشطة')}</h3>
     ${mine.length ? `<div class="lg-row">${mine.map((c) => cardHtml(c)).join('')}</div>` : `<p class="note">${t('ليس لديك بطاقات بعد.. افتح الباكج اليومي مجاناً')}</p>`}
     <button class="lg-act" data-lgshow><span>🏅</span><div><b>${t('استعراض في المجلس')}</b><small>${t('اعرض أندر بطاقاتك أمام أصدقائك في الغرفة')}</small></div><em>‹</em></button>
@@ -48,7 +61,7 @@ export function cardsPage() {
     <h3 class="sec">${t('ألبوم البطاقات')}</h3>
     <div class="lg-filt">${[['all', 'الكل'], ['c', 'عادي'], ['r', 'نادر'], ['u', 'نادر جداً']].map(([k, n]) => `<button data-lgf="${k}" class="${filt === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>
     <div class="lg-grid">${list.map((c) => cardHtml(c)).join('')}</div>
-    <p class="note">${t('فرص الباكج اليومي: عادي {a}% · نادر {b}% · نادر جداً {c}%', { a: Math.round(PACKS.daily.odds.c * 100), b: Math.round(PACKS.daily.odds.r * 100), c: Math.round(PACKS.daily.odds.u * 100) })}</p>
+    <p class="note">${t('البطاقات المكررة تتحول إلى عملات من سوق البطاقات')}</p>
   </div>`;
 }
 
@@ -97,7 +110,8 @@ function giftFlow(id) {
 
 // ------------------------------------------------ pack opening: the pack shakes, bursts, the cards come face down; tap to flip
 async function packFlow(kind) {
-  if (kind === 'daily') { if (!freePackReady()) return; if (!(await U.watchAd())) return; }
+  const blk = packBlock(kind); if (blk) { U.sound('error'); U.toast(t(blk)); return; }
+  if (PACKS[kind].ad && !(await U.watchAd())) return;
   const r = openPack(kind); if (r.err) { U.sound('error'); U.toast(t(r.err)); return; }
   const best = r.ids.reduce((a, id) => (ORDER[LEG[id].r] < ORDER[a] ? LEG[id].r : a), 'c');
   const md = U.modal(`<div class="lg-open lg-b${best}"><div class="lg-foil big shake"><i></i><b>${t('ل')}</b></div><div class="lg-deal">${r.ids.map((id, i) => backHtml(i)).join('')}</div>
@@ -173,7 +187,8 @@ function chooser() {
 export function cardsClick(e) {
   const tg = e.target;
   const f = tg.closest('[data-lgf]'); if (f) { filt = f.dataset.lgf; U.sound('tap'); U.render(); return true; }
-  const p = tg.closest('[data-lgpack]'); if (p && !p.disabled) { if (p.dataset.lgpack === 'daily' && !freePackReady()) { U.toast(t('استلمت الباكج المجاني اليوم.. عد غداً')); return true; } packFlow(p.dataset.lgpack); return true; }
+  const p = tg.closest('[data-lgpack]'); if (p && !p.disabled) { packFlow(p.dataset.lgpack); return true; }
+  if (tg.closest('[data-lggems]')) { U.goShop && U.goShop('cards'); return true; }
   if (tg.closest('[data-lgshow]')) { chooser(); return true; }
   if (tg.closest('[data-lgduel]')) { duelFlow(); return true; }
   if (tg.closest('[data-lgmarket]')) { market(); return true; }
@@ -184,3 +199,4 @@ export function cardsClick(e) {
 export const miniCard = (id) => { const c = LEG[id]; return c ? `<span class="lc-mini lc-${c.r}" data-lcv="${c.id}">${ready(c) ? `<img src="${cardImg(c.id)}" alt="">` : ''}<b>${esc(nm(c))}</b><small>${stars(c.st)}</small></span>` : ''; };
 export function viewCard(id) { if (LEG[id] && ready(LEG[id])) { const md = U.modal(`<div class="lg-sheet">${cardHtml(LEG[id], { big: 1, open: 1, noCount: 1 })}<div class="lg-info"><b>${esc(nm(LEG[id]))}</b><small>${rarN(LEG[id].r)}</small>${bars(LEG[id])}</div></div>`, 'lgmodal'); tilt($('.lc.big', md)); } }
 export { shownCard };
+export function packClick(tg) { const p = tg.closest('[data-lgpack]'); if (!p || p.disabled) return false; packFlow(p.dataset.lgpack); return true; }
