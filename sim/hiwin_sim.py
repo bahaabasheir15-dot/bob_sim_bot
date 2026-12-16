@@ -36,7 +36,7 @@ DEFAULTS = dict(
     lot_per_1000=0.01, fixed_lot=0.0, max_lot=5.0, max_margin_pct=30.0, max_loss_at_min_lot=5.0,
     recover_at_atr=2.0, recover_tp_atr=0.75, recover_lot_mult=1.0, group_stop_atr=0.0,
     max_positions=2, friday_filter=True, friday_stop_hour=20,
-    sw_calm_atr_pct=0.0, sw_calm_mult=0.5, sc_calm_atr_pct=0.0, sc_calm_tags=('S1',), sw_fri_cut_h=0, sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
+    sw_calm_atr_pct=0.0, sw_fail_exit=False, sw_fail_pct=0.0, sw_confirm=False, sw_confirm_h=8.0, sc_calm_month_mult=1.0, sc_calm_q=0.33, sw_calm_mult=0.5, sc_calm_atr_pct=0.0, sc_calm_tags=('S1',), sw_fri_cut_h=0, sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
     rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0, rr_trail_atr=0.0, rr_trail_start=1.0, rr_trail_keep_tp=False,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
@@ -367,6 +367,18 @@ class Sim:
             new = abs(price - sl) * lots * self.p['contract']
             if eq <= 0 or self.open_risk_pct(price, price) + new / eq * 100.0 > self.p['pr_cap_pct']:
                 return None
+        if self.p['sc_calm_month_mult'] < 1.0 and tag in ('S1', 'S4', 'S5', 'S6'):
+            if not hasattr(self, 'cm_rank'):
+                ap = self.d1atr / self.d1c
+                m20 = np.convolve(ap, np.ones(20) / 20.0, mode='full')[:len(ap)]
+                rk = np.full(len(ap), 0.5)
+                for i in range(80, len(ap)):
+                    w = m20[max(20, i - 250):i + 1]     # expanding window early on (data starts Jan 2023)
+                    rk[i] = (w < m20[i]).mean()
+                self.cm_rank = rk
+            jd = int(np.searchsorted(self.d1t, t, side='right') - 2)
+            if jd >= 0 and self.cm_rank[jd] < self.p['sc_calm_q']:
+                lots = max(0.01, math.floor(lots * self.p['sc_calm_month_mult'] / 0.01 + 1e-9) * 0.01)   # track B 21
         if self.p['sw_calm_atr_pct'] > 0 and tag == 'X1':
             jd = int(np.searchsorted(self.d1t, t, side='right') - 2)
             if jd >= 1 and self.d1atr[jd] / self.d1c[jd] * 100 < self.p['sw_calm_atr_pct']:
@@ -1278,6 +1290,13 @@ class Sim:
                 self.sw2_k = k
             else:
                 self.sw_k = k
+                if P['sw_fail_exit'] and k >= 1:
+                    c4 = self.h4c[k - 1]
+                    for x in list(self.pos):
+                        if x.tag == 'X1' and hasattr(x, 'swlv') and ((x.sl - x.op) * (1 if x.buy else -1)) < 0:
+                            dd = 1 if x.buy else -1
+                            if (x.swlv - c4) * dd >= x.swlv * P['sw_fail_pct'] / 100.0 and (x.swlv - c4) * dd > 0:
+                                self.close_pos(x, bid if x.buy else ask, t, 'x1_fail')   # track A 20
             n = P['sw_n']
             if k > n:
                 hi = self.h4h[k - n:k].max() + P['sw_buf']
@@ -1295,6 +1314,40 @@ class Sim:
                         pend.append((d, lv))
                     elif len(same) < P['sw_stack']:
                         pend.append((d, lv))
+        if P['sw_confirm'] and not second:
+            # track C 21: a tick through the level only arms it; enter when an H1 candle CLOSES beyond it
+            conf = getattr(self, 'sw_conf', None)
+            if conf is None:
+                conf = self.sw_conf = []
+            for o in list(pend):
+                d, lv = o
+                if (d == 1 and ask >= lv) or (d == -1 and bid <= lv):
+                    pend.remove(o)
+                    conf[:] = [c for c in conf if c[0] != d]
+                    conf.append([d, lv, t])
+            jh = int(np.searchsorted(self.h1t, t, side='right') - 2)
+            keep = []
+            for c in conf:
+                d, lv, ta = c
+                if t - ta > P['sw_confirm_h'] * 3600:
+                    continue
+                if jh >= 0 and self.h1t[jh] + 3600 > ta and (self.h1['c'][jh] - lv) * d > 0 and not self.locked:
+                    keep.append(None)
+                    op = ask if d == 1 else bid
+                    sld = op * P['sw_sl_pct'] / 100.0
+                    lpl = sld * P['contract']
+                    eq = self.equity(bid, ask)
+                    lot = eq * P['sw_risk_pct'] / 100.0 / lpl
+                    if lot < 0.01 and lpl * 0.01 > eq * P['sw_max_minlot_risk'] / 100.0:
+                        continue
+                    lot = max(0.01, min(math.floor(lot / 0.01 + 1e-9) * 0.01, P['max_lot']))
+                    xo = self.open_pos(tag, d == 1, lot, op, round(op - d * sld, 2), round(op + d * op * P['sw_tp_pct'] / 100.0, 2), t, sld)
+                    if xo is not None:
+                        xo.swlv = lv
+                    continue
+                keep.append(c)
+            conf[:] = [c for c in keep if c is not None]
+            return
         for o in list(pend):
             d, lv = o
             if (d == 1 and ask >= lv) or (d == -1 and bid <= lv):
