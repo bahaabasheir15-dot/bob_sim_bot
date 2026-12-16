@@ -1285,7 +1285,13 @@ export const EN = {
 "اجلس على مقعد ثم افتح الميكروفون": "Take a seat, then turn on the mic",
 "ارفع صوت الوسائط وتأكد أن السماعة غير مكتومة": "Raise media volume and make sure the speaker is not muted",
 "إذا كنت على شبكة عمل أو جامعة جرّب بيانات الهاتف": "On a work or university network, try mobile data",
-"اضغط «أعد الاتصال» بالأسفل": "Tap “Reconnect” below"
+"اضغط «أعد الاتصال» بالأسفل": "Tap “Reconnect” below",
+"الدب البني": "Brown Bear",
+"التنين الصغير": "Little Dragon",
+"كوكب الأرض": "Planet Earth",
+"طائرة الشبح": "Stealth Jet",
+"الطائرة المقاتلة": "Fighter Jet",
+"نماذج الهدايا ثلاثية الأبعاد من Sketchfab": "3D gift models from Sketchfab"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2573,5 +2579,11 @@ export const IT = {
 "اجلس على مقعد ثم افتح الميكروفون": "Siediti, poi attiva il microfono",
 "ارفع صوت الوسائط وتأكد أن السماعة غير مكتومة": "Alza il volume e controlla che l’altoparlante non sia muto",
 "إذا كنت على شبكة عمل أو جامعة جرّب بيانات الهاتف": "Su una rete di lavoro o università, prova i dati mobili",
-"اضغط «أعد الاتصال» بالأسفل": "Tocca «Ricollega» qui sotto"
+"اضغط «أعد الاتصال» بالأسفل": "Tocca «Ricollega» qui sotto",
+"الدب البني": "Orso bruno",
+"التنين الصغير": "Draghetto",
+"كوكب الأرض": "Pianeta Terra",
+"طائرة الشبح": "Jet stealth",
+"الطائرة المقاتلة": "Caccia",
+"نماذج الهدايا ثلاثية الأبعاد من Sketchfab": "Modelli 3D dei regali da Sketchfab"
 };

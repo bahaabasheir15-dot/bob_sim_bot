@@ -370,7 +370,7 @@ function specModel(spec) {
   if (S.model) { const gl = GLB_READY.get(S.model); if (gl) {
     const m = cloneSkinned(gl.scene), wrap = new THREE.Group(); fitModel(m, S.modelSize || 2.6); wrap.add(m);
     if (S.modelRot) wrap.rotation.set(...S.modelRot); wrap.position.y = S.modelY || 0;
-    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const mt of [].concat(o.material)) { if ('envMapIntensity' in mt) mt.envMapIntensity = 1.5; } } });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const mt of [].concat(o.material)) { if ('envMapIntensity' in mt) mt.envMapIntensity = S.envI ?? 1.5; if (S.emis != null && mt.emissive) mt.emissiveIntensity *= S.emis; } } });
     fig.visible = false; root.add(wrap); mwrap = wrap; mdl = m;
     if (S.rig || S.ice) fxUpd = modelFx(m, { rig: S.rig, ice: S.ice });
     // mouthM / headM: the mouth and the back of the head in the model's own units, so the breath comes out of the real mouth

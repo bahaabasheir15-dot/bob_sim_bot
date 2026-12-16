@@ -75,16 +75,14 @@ export const GIFT_SPECS = {
     rig: DRAGON_RIG,
     body: 'dragon', tier: 'mythic', price: { g: 149 }, charm: 2200,
   },
-  // a real golden lion (model from the gift bot), born in a burst of gold
+  // the lion: "Black-Maned Male Lion - Rigged & Animated" by Animal Animator (CC BY 4.0, credit in settings): it roars on the stage
   lion: {
     name: 'الأسد الذهبي',
     primary: 0xb8741a, secondary: 0xffd36a, glow: 0xffb02e, particle: 0xfff0a8,
-    duration: 6.5, scale: 1,
-    fire: false, wings: false, horns: false, spikes: false, blaze: true, face: true, approach: true, rays: 0, fountain: 140,
-    trail: 0xffc04a, trails: 4, sparkle: 220, petals: 0, rings: 1,
-    sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+gifts/dragon-roar.mp3@2.4+sparkle@3.2',
-    model: 'gifts/lion.glb', thumb: 'gifts/lion.png', anim: 'walk', animSpeed: 0.7, modelSize: 2.7, modelRot: [0, -0.7, 0],
-    body: 'beast', tier: 'mythic', price: { g: 89 }, charm: 1300,
+    duration: 6.5, scale: 1, face: true, approach: true,
+    sound: 'gifts/dragon-impact.mp3@0.1+gifts/dragon-roar.mp3@1.6',
+    model: 'gifts/lion.glb', thumb: 'gifts/lion.png', anim: 'Roar', animSpeed: 0.9, modelSize: 5.2, modelRot: [0, -0.7, 0], pulse: false, envI: 0.7,
+    body: 'none', tier: 'mythic', price: { g: 89 }, charm: 1300,
   },
   // a luxury off-road car (model from the gift bot): turns on a ring of light with its engine sound
   suv: {
@@ -97,22 +95,41 @@ export const GIFT_SPECS = {
     model: 'gifts/suv.glb', thumb: 'gifts/suv.png', modelSize: 3.0, modelRot: [0.18, 0, 0],
     body: 'none', tier: 'epic', price: { g: 69 }, charm: 900,
   },
-  // a giant diamond that shines, with light rays and gold sparks thrown up around it
-  bigdiamond: {
-    name: 'الماسة العملاقة',
-    primary: 0x5fd0ff, secondary: 0xffc94a, glow: 0x3fb8ff, particle: 0xcff3ff,
-    duration: 5, scale: 0.9,
-    fire: false, wings: false, horns: false, spikes: false, rays: 8, fountain: 220,
-    sparkle: 180, petals: 0, rings: 0, trails: 0, sound: 'chime+sparkle@0.4',
-    body: 'gem', tier: 'epic', price: { g: 45 }, charm: 600,
+  // the gifts below are real 3D models the owner chose (Sketchfab, CC BY 4.0, credits in settings)
+  firebird: { // "Real-time Bones Demo: Phoenix Bird" by Sketchfab, with its own flight animation
+    name: 'طائر العنقاء', primary: 0xff7a2a, secondary: 0xffd36a, glow: 0xff9a3c, particle: 0xffe0a0,
+    duration: 6, scale: 1, face: true, approach: true, sound: 'whoosh@0.2+chime@1.2+whoosh@3.6',
+    model: 'gifts/firebird.glb', thumb: 'gifts/firebird.png', anim: 'fly', animSpeed: 1, modelSize: 4.2, modelRot: [0, 0.6, 0], pulse: false, envI: 0.8,
+    body: 'none', tier: 'mythic', price: { g: 49 }, charm: 700,
   },
-  // a royal crown set with diamonds and rubies
-  royalcrown: {
-    name: 'التاج الملكي',
-    primary: 0xc0123a, secondary: 0xffc94a, glow: 0x9fe8ff, particle: 0xfff1b8,
-    duration: 5.5, scale: 1,
-    fire: false, wings: false, horns: false, spikes: false, rays: 8, fountain: 160,
-    sparkle: 240, petals: 0, rings: 1, trails: 3, trail: 0xffd36a, sound: 'fanfare+sparkle@0.6',
-    body: 'crown', tier: 'mythic', price: { g: 75 }, charm: 1000,
+  bear: { // "bear anim" by blam
+    name: 'الدب البني', primary: 0x6b4a2a, secondary: 0xd9b07a, glow: 0xffc07a, particle: 0xfff0d0,
+    duration: 5.5, scale: 1, face: true, approach: true, sound: 'gifts/dragon-impact.mp3@0.1+roar@1.3',
+    model: 'gifts/bear.glb', thumb: 'gifts/bear.png', anim: 'roar', animSpeed: 1, modelSize: 4.2, modelRot: [0, -0.6, 0], pulse: false, envI: 0.7,
+    body: 'none', tier: 'epic', price: { c: 300 }, charm: 30,
+  },
+  mascot: { // "Cute Dragon Mascot" by Ilse Schulz
+    name: 'التنين الصغير', primary: 0x2fb59a, secondary: 0xf4e3c0, glow: 0x7ff0d0, particle: 0xe8fff8,
+    duration: 5, scale: 1, face: true, approach: true, idle: true, sound: 'chime@0.2+sparkle@0.6',
+    model: 'gifts/mascot.glb', thumb: 'gifts/mascot.png', modelSize: 3.4, modelRot: [0, 2.74, 0], pulse: false, envI: 0.5, emis: 0,
+    body: 'none', tier: 'common', price: { c: 100 }, charm: 10,
+  },
+  earth: { // "Earth 8K" by ADITYA 3D: the earth turns, clouds drift and the moon goes round
+    name: 'كوكب الأرض', primary: 0x1d4f8f, secondary: 0xffffff, glow: 0x6fb8ff, particle: 0xdff0ff,
+    duration: 6, scale: 1, approach: true, sound: 'whoosh@0.2+chime@1.0',
+    model: 'gifts/earth.glb', thumb: 'gifts/earth.png', anim: 'Animation', animSpeed: 1, modelSize: 6.4, modelRot: [0.3, 0, 0], pulse: false,
+    body: 'none', tier: 'epic', price: { g: 15 }, charm: 180,
+  },
+  f117: { // "F-117 with GBU-27 LGB" by Jeyhun1985
+    name: 'طائرة الشبح', primary: 0x1a1c22, secondary: 0x9aa4b2, glow: 0x8fb0ff, particle: 0xe0e8ff,
+    duration: 5.5, scale: 1, approach: true, idle: true, sound: 'gifts/suv-impact.mp3@0.1+whoosh@0.3+whoosh@3.2',
+    model: 'gifts/f117.glb', thumb: 'gifts/f117.png', modelSize: 4.6, modelRot: [0.5, -0.8, 0],
+    body: 'none', tier: 'epic', price: { g: 60 }, charm: 800,
+  },
+  f16: { // "F-16CM PoBIT with GBU-64 JDAM-ER" by Jeyhun1985
+    name: 'الطائرة المقاتلة', primary: 0x5a6270, secondary: 0xc9d4e6, glow: 0x8fc8ff, particle: 0xe0f0ff,
+    duration: 5.5, scale: 1, approach: true, idle: true, sound: 'gifts/suv-impact.mp3@0.1+whoosh@0.3+boom@2.6+whoosh@3.4',
+    model: 'gifts/f16.glb', thumb: 'gifts/f16.png', modelSize: 4.6, modelRot: [0.5, -0.8, 0],
+    body: 'none', tier: 'mythic', price: { g: 80 }, charm: 1100,
   },
 };
