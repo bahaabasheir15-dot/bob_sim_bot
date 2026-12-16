@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -31,6 +31,8 @@ import { BZ, bzInit, bzStart, bzHtml, bzPaint, bzClick, bzKey } from './mjbuzz.j
 import { I, GAME_ART } from './icons.js';
 import { startIcons3D } from './icon3d.js';
 import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
+import { legendsInit, cardsPage, cardsClick, miniCard, viewCard } from './legendsui.js';
+import { freePackReady as legFree } from './legends.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -50,7 +52,7 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 // every window has an X in its corner (it counts as "no" for a question)
 let onModalX = null;
 function modal(html, cls = '') {
-  const m = $('#modal'); m.className = 'modal on ' + cls; onModalX = null;
+  const m = $('#modal'); m.className = 'modal on ' + cls; onModalX = null; $('#modal .card').onclick = null; // a module's own click handler belongs to its modal only
   $('#modal .card').innerHTML = `<button class="mx" data-mx aria-label="${t('أغلق')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` + html;
   return $('#modal .card');
 }
@@ -112,8 +114,8 @@ let page = 'home', shopTab = 'hub';
 // navigation: five main tabs; friends and settings open on top of a tab and have a back button.
 // Each page keeps its scroll place, so coming back puts you where you were.
 const TABS = [['ev', I.gift, 'الأحداث'], ['mj', I.chat, 'المجلس'], ['home', I.home, 'الألعاب'], ['shop', I.shop, 'المتجر'], ['me', I.user, 'حسابي']];
-const TITLES = { lb: 'المتصدرين', ev: 'الأحداث', mj: 'المجلس', home: 'الألعاب', shop: 'المتجر', me: 'حسابي', fr: 'أصدقائي', set: 'الإعدادات' };
-const SUB = { fr: 1, set: 1, lb: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
+const TITLES = { cards: 'بطاقات اللمة', lb: 'المتصدرين', ev: 'الأحداث', mj: 'المجلس', home: 'الألعاب', shop: 'المتجر', me: 'حسابي', fr: 'أصدقائي', set: 'الإعدادات' };
+const SUB = { fr: 1, set: 1, lb: 1, cards: 1 }; let backTo = 'home'; const SCROLL = {}; let lastPage = '';
 const frBadge = () => (P.notif.fr ? P.reqIn.length : 0) + (P.notif.msg ? unreadMsgs() + dmUnread() : 0);
 function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco') ? tab : ''; SH.filt = 'all'; } }
 function go(p, tab) { if (p === page && !tab) { $('#page').scrollTo({ top: 0, behavior: 'smooth' }); return; } SCROLL[page] = $('#page').scrollTop; if (SUB[p] && !SUB[page]) backTo = page; page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = tab ? 0 : SCROLL[p] || 0; sound('tap'); }
@@ -136,11 +138,12 @@ function homePage() {
       <div class="dots">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<i class="${i < d.slot + (d.claimed ? 1 : 0) ? 'got' : i === d.slot && !d.claimed ? 'now' : ''}">${i === 6 ? '💎' : i + 1}</i>`).join('')}</div>
       <button class="btn-gold sm">${d.claimed ? t('افتح') : t('استلام')}</button>
     </div>
-    <div class="banners" data-ban><div class="btrack">${banners()}</div><div class="bdots">${[0, 1, 2].map((i) => `<i class="${i === banIdx ? 'on' : ''}"></i>`).join('')}</div></div>
+    <div class="banners" data-ban><div class="btrack">${banners()}</div><div class="bdots">${[0, 1, 2, 3].map((i) => `<i class="${i === banIdx ? 'on' : ''}"></i>`).join('')}</div></div>
     <div class="quickrow"><button data-wheel><span class="qic" style="--qc:#ff8a3d">${I.wheel}</span>${t('عجلة الحظ')}${wheelState().free ? '<i class="badge">1</i>' : ''}</button>
       <button data-mis><span class="qic" style="--qc:#4ee07a">${I.task}</span>${t('المهام')}${missionsReady() ? `<i class="badge">${missionsReady()}</i>` : ''}</button>
       <button data-go="shop" data-tab="vip"><span class="qic" style="--qc:#ffc83d">${I.crown}</span>VIP</button>
-      <button data-golb="game"><span class="qic" style="--qc:#c08bff">🏆</span>${t('المتصدرين')}</button></div>
+      <button data-golb="game"><span class="qic" style="--qc:#c08bff">🏆</span>${t('المتصدرين')}</button>
+      <button data-go="cards"><span class="qic" style="--qc:#4dd8ff">🃏</span>${t('البطاقات')}${legFree() ? '<i class="badge">1</i>' : ''}</button></div>
     <div class="play2">
       <button class="big-btn host" data-host><span class="bic">${I.door}</span><b>${t('أنشئ غرفة')}</b><small>${t('وأرسل الرمز لصديقك')}</small></button>
       <form class="big-btn join" data-join><span class="bic">${I.key}</span><b>${t('ادخل غرفة')}</b><input inputmode="numeric" maxlength="4" placeholder="${t('الرمز')}" data-code><button class="btn-gold sm">${t('ادخل')}</button></form>
@@ -264,7 +267,7 @@ function render() {
   if (MJ.open) { renderMj(); miniSync(); return; }
   $('#mj').classList.add('hidden');
   const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(page === 'lb' ? (lbMode === 'game' ? 'متصدرو الألعاب' : 'متصدرو المجالس') : TITLES[page] || '')}</h2></div>`;
-  pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : homePage());
+  pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
   const badge = { me: frBadge() + achReady(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
   miniSync();
@@ -280,10 +283,11 @@ function banners() {
   return [
     `<div class="ban b1" data-wheel><div><b>${t('أدر العجلة مجاناً!')}</b><small>${t('لفة مجانية كل يوم.. حتى 500 عملة')}</small></div><span class="bart">${I.wheel}</span></div>`,
     `<div class="ban b2" data-bot="ludo"><div><b>${t('وصل لودو ودومينو!')}</b><small>${t('العبهما مع صديقك أو ضد الحاسوب')}</small></div><span class="bart">${GAME_ART.ludo}</span></div>`,
+    `<div class="ban b4" data-go="cards"><div><b>${t('بطاقات اللمة الأسطورية')}</b><small>${t('اجمع 50 بطاقة.. باكج مجاني كل يوم')}</small></div><span class="bart"><img src="cards/guard_knight.webp" alt=""></span></div>`,
     `<div class="ban b3" data-go="shop" data-tab="vip"><div><b>${t('كن VIP')}</b><small>${t('مكافآت مضاعفة وشكل مميز')}</small></div><span class="bart">${I.crown}</span></div>`,
   ].join('');
 }
-setInterval(() => { const tr = document.querySelector('.btrack'); if (!tr || document.hidden) return; banIdx = (banIdx + 1) % 3; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * banIdx * 100}%)`; document.querySelectorAll('.bdots i').forEach((x, i) => x.classList.toggle('on', i === banIdx)); }, 4500);
+setInterval(() => { const tr = document.querySelector('.btrack'); if (!tr || document.hidden) return; banIdx = (banIdx + 1) % 4; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * banIdx * 100}%)`; document.querySelectorAll('.bdots i').forEach((x, i) => x.classList.toggle('on', i === banIdx)); }, 4500);
 // lucky wheel
 function wheelModal() {
   const w = wheelState(), n = WHEEL.length;
@@ -493,7 +497,7 @@ function friendsPage() {
   if (frTab === 'dm') {
     const f = friendOf(dmWith), l = (P.dms && P.dms[dmWith]) || [];
     setTimeout(() => { dmRead(dmWith); const g = $('[data-dmlog]'); if (g) g.scrollTop = g.scrollHeight; }, 30);
-    const bub = (m) => `<div class="dmb ${m.me ? 'me' : ''}">${m.k === 'mj' ? `<div class="dminv">🎙️ <b>${m.me ? t('دعوته إلى مجلس {n}', { n: esc(m.rn || '') }) : t('يدعوك إلى مجلس {n}', { n: esc(m.rn || '') })}</b>${m.me ? '' : `<button class="btn-gold sm" data-dmj="${esc(m.rid)}">${t('ادخل المجلس')}</button>`}</div>` : esc(m.x)}<small>${ago(m.t)}</small></div>`;
+    const bub = (m) => `<div class="dmb ${m.me ? 'me' : ''}">${m.k === 'cd' ? `<div class="dminv">🃏 <b>${m.me ? t('أهديته بطاقة') : t('أهداك بطاقة!')}</b>${miniCard(m.id2)}</div>` : m.k === 'mj' ? `<div class="dminv">🎙️ <b>${m.me ? t('دعوته إلى مجلس {n}', { n: esc(m.rn || '') }) : t('يدعوك إلى مجلس {n}', { n: esc(m.rn || '') })}</b>${m.me ? '' : `<button class="btn-gold sm" data-dmj="${esc(m.rid)}">${t('ادخل المجلس')}</button>`}</div>` : esc(m.x)}<small>${ago(m.t)}</small></div>`;
     body = `<div class="dmhead"><button class="lnk back" data-ftb="msg">‹</button><span data-uid="${esc(dmWith)}" class="dmwho">${avHtml(f, 38)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(dmWith) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(dmWith) ? t('آخر ظهور') + ' ' + ago(lastSeen(dmWith)) : ''}</small></span></span></div>
       <div class="dmlog" data-dmlog>${l.length ? l.map(bub).join('') : `<p class="note">${t('قل مرحباً 👋')}</p>`}</div>
       <form class="dmf" data-dmf><input maxlength="300" placeholder="${t('اكتب رسالة…')}" data-dmx autocomplete="off"><button class="btn-gold sm">${t('أرسل')}</button></form>`;
@@ -595,7 +599,7 @@ SOC.ui = {
   accepted: (w) => { if (!P.notif.fr) return; sound('coin'); toast(t('قبل {n} طلب الصداقة ✓', { n: w.name })); },
   dm: (who, m) => {
     if (page === 'fr' && frTab === 'dm' && dmWith === who.uid && !roomShown()) { dmRead(who.uid); render(); return; }
-    if (P.notif.msg) { sound('msg'); toast(m.k === 'mj' ? t('{n} يدعوك إلى مجلس {r}', { n: who.name, r: m.rn || '' }) : `${who.name}: ${m.x.slice(0, 60)}`); }
+    if (P.notif.msg) { sound('msg'); toast(m.k === 'cd' ? t('{n} أهداك بطاقة!', { n: who.name }) : m.k === 'mj' ? t('{n} يدعوك إلى مجلس {r}', { n: who.name, r: m.rn || '' }) : `${who.name}: ${m.x.slice(0, 60)}`); }
     if (!roomShown() && !$('#modal').classList.contains('on')) render();
   },
   invite: (iv) => {
@@ -1353,7 +1357,9 @@ window.__back = backStep; // for tests in the browser
 // helpers for the store and the majlis modules
 const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
   mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; loadList().then(() => { MJ.loading = 0; if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
-storeInit(U); mjInit(U); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
+storeInit(U); mjInit(U);
+legendsInit({ modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
+on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) { viewCard(v.dataset.lcv); return; } if (page === 'cards' && !MJ.open && !roomShown() && !e.target.closest('#modal')) cardsClick(e); }); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
 
 // splash screen
 function splash() {

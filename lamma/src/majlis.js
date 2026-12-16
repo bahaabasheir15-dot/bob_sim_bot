@@ -13,6 +13,8 @@ import { skel, empty } from './states.js';
 import { esc } from './games/util.js';
 import { giftValue, battleState } from './battle.js';
 import { isBot, botByUid, botCard, randomBot, botRoomInfo, botRooms, say as bsay, replyTo, cheapGifts } from './bots.js';
+import { LEG, legCount } from './legends.js';
+import { miniCard } from './legendsui.js';
 
 const ROOT = 'lamma/s1/mj/';
 const SEATS = 15, LIVE = 80000, BEAT = 25000;
@@ -158,6 +160,7 @@ export function enter(rid) {
     if (d.k === 'gift') giftIn(f, d);
     if (d.k === 'music') musicIn(f, d);
     if (d.k === 'scr') scrIn(f, d);
+    if (d.k === 'card' && !muted && LEG[String(d.id)]) { line(f, '', '', null, String(d.id)); U.sound('coin'); }
     if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12), bot: isBot(f.uid) ? f.uid : '' });
     if (MJH[d.k]) MJH[d.k](f, d);
     if (d.k === 'mod') modIn(f, d);
@@ -184,11 +187,12 @@ export function leaveRoom() {
   try { if (peer) peer.destroy(); } catch (e) { /* gone */ } peer = null;
   Object.assign(MJ, { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false });
 }
-function line(f, x, stk, game) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(); // the seat of whoever writes pulses briefly
-  const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
+function line(f, x, stk, game, cd) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(); // the seat of whoever writes pulses briefly
+  const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, cd, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
 export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return '';
   if (roomSet().chat && !canMod()) return 'الدردشة للمشرفين فقط الآن'; line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
+export function shareCard(id) { if (!LEG[id] || !legCount(id)) return; send('card', { id }); line({ ...card() }, '', '', null, id); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
 export function kick(uid) { modAct('down', uid); }
 // moderation by the owner or an admin: take down from the seat, mute, unmute, put out of the room (30 minutes)
@@ -461,7 +465,7 @@ export function listHtml() {
   return `<div class="plist"><h3>${t('الحاضرون في المجلس')} <small>(${all.length})</small></h3><div class="pl-rows">${all.map(row).join('')}</div></div>`;
 }
 export function chatHtml() {
-  return MJ.chat.slice(-30).map((c) => c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
+  return MJ.chat.slice(-30).map((c) => c.cd && c.f ? `<p class="mcard"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b> ${t('يستعرض بطاقته')} ${miniCard(c.cd)}</p>` : c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
     : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('');
 }
 // who the gift goes to: one person in the room, or everyone on the seats

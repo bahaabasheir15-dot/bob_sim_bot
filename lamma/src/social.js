@@ -6,6 +6,7 @@ import mqtt from 'mqtt/dist/mqtt.esm';
 import { battleState } from './battle.js';
 import { isBot, botByUid, botCard, botOnline, boardBots } from './bots.js';
 import { P, save, me, level, totals } from './econ.js';
+import { LEG, addCard } from './legends.js';
 
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const urls = () => (typeof window !== 'undefined' && window.__relayUrls) || BROKERS;
@@ -131,8 +132,9 @@ export function dmRead(u) { if (!P.dmR) P.dmR = {}; const l = (P.dms && P.dms[u]
 const BOTSAY = ['أهلا 👋', 'تمام الحمد لله', 'هيا نلعب', 'حسناً 😄', 'مشغول قليلاً الآن.. لاحقاً', 'تسلم ❤️', 'قادم حالاً'];
 export function dmSend(to, msg) {
   if (!okUid(to)) return '';
-  const m = { id: Math.random().toString(36).slice(2, 10), me: 1, t: Date.now(), k: msg.k === 'mj' ? 'mj' : 't', x: String(msg.x || '').slice(0, 300) };
+  const m = { id: Math.random().toString(36).slice(2, 10), me: 1, t: Date.now(), k: msg.k === 'mj' || msg.k === 'cd' ? msg.k : 't', x: String(msg.x || '').slice(0, 300) };
   if (m.k === 'mj') { m.rid = String(msg.rid || '').slice(0, 12); m.rn = String(msg.rn || '').slice(0, 24); }
+  if (m.k === 'cd') m.id2 = String(msg.id || '').slice(0, 30); // a Legends card given to this friend
   const l = thread(to); l.push(m); if (l.length > DMAX) l.splice(0, l.length - DMAX); if (!P.dmR) P.dmR = {}; P.dmR[to] = m.t; save();
   if (isBot(to)) { setTimeout(() => { const r = { id: Math.random().toString(36).slice(2, 10), me: 0, t: Date.now(), k: 't', x: BOTSAY[Math.floor(Math.random() * BOTSAY.length)] }; thread(to).push(r); save(); const b = P.friends.find((f) => f.uid === to) || { uid: to, name: '?' }; fire('dm', b, r); }, 2500 + Math.random() * 6000); fire('change'); return m.id; }
   pub(ROOT + 'dm/' + to + '/' + P.uid, { from: summary(), list: l.filter((x) => x.me).slice(-20).map(({ me: _m, ...r }) => r) });
@@ -143,8 +145,9 @@ function dmIn(d, topic) {
   const l = thread(from), have = new Set(l.map((m) => m.id)); let got = null;
   for (const r of d.list.slice(-20)) {
     if (!r || typeof r.id !== 'string' || have.has(r.id) || !(+r.t)) continue;
-    const m = { id: r.id.slice(0, 12), me: 0, t: Math.min(Date.now(), +r.t), k: r.k === 'mj' ? 'mj' : 't', x: String(r.x || '').slice(0, 300) };
+    const m = { id: r.id.slice(0, 12), me: 0, t: Math.min(Date.now(), +r.t), k: r.k === 'mj' || r.k === 'cd' ? r.k : 't', x: String(r.x || '').slice(0, 300) };
     if (m.k === 'mj') { m.rid = String(r.rid || '').replace(/[^\d]/g, '').slice(0, 12); m.rn = String(r.rn || '').slice(0, 24); }
+    if (m.k === 'cd') { m.id2 = String(r.id2 || ''); if (!LEG[m.id2]) continue; addCard(m.id2); } // the card arrives once: messages are kept by id
     l.push(m); got = m;
   }
   if (!got) return;
