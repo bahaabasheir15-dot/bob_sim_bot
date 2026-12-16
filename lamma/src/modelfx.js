@@ -72,7 +72,7 @@ export function modelFx(model, { rig = null, ice = false } = {}) {
   // the motion: t = seconds, p = progress of the show 0..1, breath = breathing fire now
   const sm = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   let ph = 0, last = 0, rear = 0, lunge = 0;
-  return (t, p = 0.5, breath = false, manual = null) => {
+  const upd = (t, p = 0.5, breath = false, manual = null) => {
     if (!rig) return;
     const dt = Math.max(0, Math.min(0.1, t - last)); last = t; const k = rig.speed || 1;
     if (manual) { U.uT.value = t; U.uF1.value = manual.f1 ?? 0; U.uF2.value = manual.f2 ?? 0; U.uTail.value = manual.tail ?? 0; U.uHead.value.set(manual.hp ?? 0, manual.hy ?? 0); return; }
@@ -83,9 +83,18 @@ export function modelFx(model, { rig = null, ice = false } = {}) {
     U.uF1.value = bias + amp * Math.sin(ph); U.uF2.value = (0.1 + 0.55 * amp * Math.sin(ph - 0.9)) * (rig.tip ?? 1); // the tip follows the shoulder a little later
     U.uT.value = t; U.uTail.value = (0.22 + (breath ? 0.1 : 0) + born * 0.1) * (rig.tailAmp ?? 1);
     // neck: rears up just before each breath, lunges forward while breathing, otherwise looks around slowly
-    const pre = (P0, P1) => sm(P0 - 0.06, P0, p) * (1 - sm(P0, P0 + 0.02, p)) + 0 * P1;
+    const pre = (P0) => sm(P0 - 0.06, P0, p) * (1 - sm(P0, P0 + 0.02, p)); // (a stray "0 * undefined" here once made the head NaN: it vanished)
     rear += ((pre(0.3) + pre(0.66)) * 0.32 - rear) * Math.min(1, dt * 8);
     lunge += ((breath ? -0.16 + Math.sin(t * 22) * 0.02 : 0) - lunge) * Math.min(1, dt * 7);
     U.uHead.value.set(rear + lunge + Math.sin(t * 1.3) * 0.05, Math.sin(t * 0.7) * 0.16 * (breath ? 0.4 : 1));
+    if (!Number.isFinite(U.uHead.value.x + U.uHead.value.y)) U.uHead.value.set(0, 0);
   };
+  // where a point of the head is now (model units): the same neck turn as the shader, so the fire leaves the real mouth
+  upd.head = (v) => {
+    if (!rig) return v; const a = U.uHead.value.x, b = U.uHead.value.y, px = rig.hx, py = rig.hy;
+    let dx = v.x - px, dy = v.y - py; const x1 = px + dx * Math.cos(a) - dy * Math.sin(a), y1 = py + dx * Math.sin(a) + dy * Math.cos(a);
+    dx = x1 - px; return new THREE.Vector3(px + dx * Math.cos(b) + v.z * Math.sin(b), y1, -dx * Math.sin(b) + v.z * Math.cos(b));
+  };
+  upd.beat = () => Math.sin(ph); // the wing beat (+1 = wings up), for the body to rise and fall with it
+  return upd;
 }

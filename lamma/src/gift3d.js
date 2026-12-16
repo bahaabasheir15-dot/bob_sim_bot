@@ -341,8 +341,8 @@ function specModel(spec) {
   let breath = null;
   if (S.breath && (mouth || S.mouth)) { breath = particles(700, 0.12); const cW = hot(S.particle, 1.25), cY = hot(S.glow, 1.35);
     breath.step = (dt, on) => {
-      if (on) { root.updateMatrixWorld(true); mouth.getWorldPosition(v); root.worldToLocal(v); head.getWorldPosition(v2); root.worldToLocal(v2); const d = v.clone().sub(v2).normalize(); d.y -= 0.55; d.x += Math.sin(tt * 2.4) * 0.35; d.normalize();
-        for (let j = 0; j < Math.min(40, 420 * dt + 1); j++) { const sp = 2.6 + R() * 1.6; emit(breath, v.x, v.y, v.z, (d.x + (R() - 0.5) * 0.45) * sp, (d.y + (R() - 0.5) * 0.35 - 0.12) * sp, (d.z + (R() - 0.5) * 0.3) * sp, 0.45 + R() * 0.4); } }
+      if (on) { root.updateMatrixWorld(true); mouth.getWorldPosition(v); root.worldToLocal(v); head.getWorldPosition(v2); root.worldToLocal(v2); const d = v.clone().sub(v2).normalize(); d.y -= 0.12; d.x += Math.sin(tt * 1.6) * 0.08; d.normalize(); // straight out of the mouth, a slow small sweep
+        for (let j = 0; j < Math.min(40, 420 * dt + 1); j++) { const sp = 2.6 + R() * 1.6; emit(breath, v.x, v.y, v.z, (d.x + (R() - 0.5) * 0.22) * sp, (d.y + (R() - 0.5) * 0.18) * sp, (d.z + (R() - 0.5) * 0.22) * sp, 0.4 + R() * 0.3); } }
       runP(breath, dt, 0.955, -0.9, R() < 0.5 ? cW : cY, cB, 0.55);
     }; }
   // blaze: the gift is born from an explosion of flame (the first second of the show)
@@ -365,13 +365,13 @@ function specModel(spec) {
   if (S.pulse !== false) { const L = new THREE.PointLight(S.glow, 3, 5, 2); L.position.set(0, 0.4, 0.9); L.userData.step = (dt, t) => { L.intensity = 2.5 + Math.sin(t * 11) * 0.8; }; fxs.push(L); }
   for (const f of fxs) root.add(f);
   // a real 3D model (GLB/GLTF with its own animations) replaces the built body when the file loads
-  let mixer = null, mwrap = null, lean = 0, fxUpd = null;
+  let mixer = null, mwrap = null, lean = 0, fxUpd = null, mdl = null;
   // loaded only when the gift is sent (playGift3D waits for it); the built body stays if the file fails
   if (S.model) { const gl = GLB_READY.get(S.model); if (gl) {
     const m = cloneSkinned(gl.scene), wrap = new THREE.Group(); fitModel(m, S.modelSize || 2.6); wrap.add(m);
     if (S.modelRot) wrap.rotation.set(...S.modelRot); wrap.position.y = S.modelY || 0;
     m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; for (const mt of [].concat(o.material)) { if ('envMapIntensity' in mt) mt.envMapIntensity = 1.5; } } });
-    fig.visible = false; root.add(wrap); mwrap = wrap;
+    fig.visible = false; root.add(wrap); mwrap = wrap; mdl = m;
     if (S.rig || S.ice) fxUpd = modelFx(m, { rig: S.rig, ice: S.ice });
     // mouthM / headM: the mouth and the back of the head in the model's own units, so the breath comes out of the real mouth
     if (S.mouthM) { root.updateMatrixWorld(true); const at = (a) => root.worldToLocal(m.localToWorld(new THREE.Vector3(...a))); const mo = at(S.mouthM), hd = at(S.headM || S.mouthM);
@@ -407,7 +407,14 @@ function specModel(spec) {
     if (mixer) mixer.update(dt);
     if (fxUpd) fxUpd(tt, P, !!br);
     // a model with no animation of its own: it hovers, sways and leans toward you when it breathes fire
-    if (S.idle && mwrap) { lean += ((br ? 0.16 : 0) - lean) * Math.min(1, dt * 6); mwrap.position.y = (S.modelY || 0) + Math.sin(tt * 1.7) * 0.07; mwrap.rotation.x = (S.modelRot ? S.modelRot[0] : 0) + lean + Math.sin(tt * 1.3) * 0.03; mwrap.rotation.z = (S.modelRot ? S.modelRot[2] : 0) + Math.sin(tt * 1.1) * 0.04; }
+    if (S.idle && mwrap) { lean += ((br ? 0.16 : 0) - lean) * Math.min(1, dt * 6); mwrap.position.y = (S.modelY || 0) + Math.sin(tt * 1.7) * 0.07; mwrap.rotation.x = (S.modelRot ? S.modelRot[0] : 0) + lean + Math.sin(tt * 1.3) * 0.03; mwrap.rotation.z = (S.modelRot ? S.modelRot[2] : 0) + Math.sin(tt * 1.1) * 0.04;
+      if (fxUpd && fxUpd.beat) mwrap.position.y += Math.sin(Math.asin(Math.max(-1, Math.min(1, fxUpd.beat()))) - 1.2) * 0.045; } // the body lifts a little on each down-beat
+    // the flame follows the real mouth while the neck rears and lunges
+    if (fxUpd && fxUpd.head && S.mouthM && mouth && mdl) {
+      root.updateMatrixWorld(true); const at = (a) => root.worldToLocal(mdl.localToWorld(fxUpd.head(new THREE.Vector3(...a))));
+      const mo = at(S.mouthM), hd = at(S.headM || S.mouthM), d = mo.clone().sub(hd).normalize();
+      mouth.position.copy(mo); if (head) head.position.copy(mo).addScaledVector(d, -0.3);
+    }
   };
   return root;
 }
@@ -466,6 +473,10 @@ function fitModel(m, size) { m.updateMatrixWorld(true); m.traverse((o) => { if (
 // every gift is registered in the engine's ASSET_BUILDERS as gift_<id> and built with buildLuxuryAsset
 for (const id of ['rose', 'tea', 'heart', 'cake', 'crown', 'car', 'ring', 'rocket']) registerAsset('gift_' + id, (theme) => { TH = theme; return giftModel(id); });
 // gifts made from the template (giftspecs.js)
+// every gift is shown clean, like the car: the gift itself, its light and its own effect (fire, breath, blaze) only;
+// no stage rings, sparkle clouds, rays, ribbons, petals or fountains around it
+for (const sp of Object.values(GIFT_SPECS)) Object.assign(sp, { clean: true, trails: 0, sparkle: 0, petals: 0, rings: 0, rays: 0, fountain: 0 });
+for (const c of Object.values(GIFT_CATALOG)) c.clean = 1;
 for (const [id, sp] of Object.entries(GIFT_SPECS)) {
   GIFT_CATALOG[id] = { clean: sp.clean ? 1 : 0, tier: sp.tier || 'mythic', glow: sp.glow, duration: Math.round((sp.duration || 5) * 1000), shake: sp.tier === 'common' ? 0.03 : sp.tier === 'epic' ? 0.07 : 0.13, theme: 'royal_gold_purple' };
   registerAsset('gift_' + id, (theme) => { TH = theme; return specModel(sp); });
