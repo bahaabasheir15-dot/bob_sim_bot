@@ -100,3 +100,6 @@ Added 2026-12-14 (queue empty):
 
 Added 2026-12-14 evening (queue empty):
 40. ACCEPTED (2026-12-14, vs V462, with min-lot cap 0.2%: fixed 691/1,588/4,654/8,264 -> 859/1,862/4,616/8,594 = 15,930 (2025 -0.8% with lower 2025 DD), DD 378 -> 339; engine PF 1.28, 910 trades, win 72.6%; 5/6 neighbours; $2k 1,421,486 every year better DD 14.2 -> 13.5% worst -4.4% same; $5k 2,258,875 every year better DD 13.2 -> 10.9% worst -5.2%; max lot 50 DD 18.0 -> 16.9%. Without the cap $2k May 2023 = -7% (min-lot forcing). Candidate ea/XAU_HiWin_EA_v46_5.mq5, NOT tested in MT5) — Midday quiet-range fade (AF2): range 12:00-15:00 server; if it is <= 0.3 D1 ATR, fade the first touch of top/bottom +-0.1 range until 18:00, TP 0.5 range, SL 1 range, risk 0.15% (AF's rules in a second quiet window; NY opens 15:30 - check it does not get run over).
+
+Added 2026-12-16 (queue empty; A2 quiet-window fade worked):
+41. IN PROGRESS (2026-12-16 19:30 UTC, baseline V462) — Evening quiet-range fade (A3): AF/A2 rules on the 18:00-21:00 range, fade 21:00-23:45, range <= 0.3 D1 ATR, SL 1 range, TP 0.5 range, risk 0.15%, min-lot cap 0.2%.
