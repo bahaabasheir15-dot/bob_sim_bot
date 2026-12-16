@@ -74,3 +74,39 @@ if os.path.exists(gs):
     vg = os.path.join(root, 'variables.gradle'); v = open(vg).read()
     if 'rgcfaIncludeGoogle' not in v:
         v = v.replace('ext {', 'ext {\n    rgcfaIncludeGoogle = true', 1); open(vg, 'w').write(v)
+
+# voice: when the microphone is on, Android sends the other voices to the earpiece (very quiet, sounds "broken").
+# A small bridge lets the page put the sound on the loud speaker: window.LammaAudio.speaker(true)
+ma = os.path.join(app, 'java', 'com', 'lamma', 'games', 'MainActivity.java')
+if os.path.exists(ma):
+    open(ma, 'w', encoding='utf-8').write('''package com.lamma.games;
+
+import android.content.Context;
+import android.media.AudioManager;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    public class LammaAudio {
+        @JavascriptInterface
+        public void speaker(final boolean on) {
+            runOnUiThread(() -> {
+                try {
+                    AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                    am.setMode(on ? AudioManager.MODE_IN_COMMUNICATION : AudioManager.MODE_NORMAL);
+                    am.setSpeakerphoneOn(on);
+                    setVolumeControlStream(on ? AudioManager.STREAM_VOICE_CALL : AudioManager.STREAM_MUSIC);
+                } catch (Exception e) { /* no audio service */ }
+            });
+        }
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        try { getBridge().getWebView().addJavascriptInterface(new LammaAudio(), "LammaAudio"); } catch (Exception e) { /* no bridge */ }
+    }
+}
+''')
+    print('voice bridge added')

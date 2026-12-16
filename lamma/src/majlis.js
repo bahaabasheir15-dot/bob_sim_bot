@@ -66,21 +66,24 @@ export const isOwner = () => MJ.rid === P.uid;
 export const seatOf = (n) => { const ms = members().filter((m) => m.seat === n).sort((a, b) => (a.uid === MJ.rid ? -1 : b.uid === MJ.rid ? 1 : a.st - b.st)); return ms[0] || null; };
 
 // ------------------------------------------------ list of rooms
-export function loadList(ms = 2600) {
-  MJ.list = null;
+// the list shows at once (the computer rooms and the last list), then fills in as the rooms answer
+let lastReal = [];
+export function loadList(ms = 2600, onMore) {
   return new Promise((res) => {
     const info = {}, cnt = {}, pins = {};
     const o1 = sub(ROOT + 'i/+', (d, tp) => { const r = tp.split('/').pop(); const x = okId(r) && cleanInfo(d, r); if (x && Date.now() - x.t < 30 * 864e5) info[r] = x; });
     const o2 = sub(ROOT + 'c/+', (d, tp) => { const r = tp.split('/').pop(); if (d && okId(r)) cnt[r] = { n: Math.max(0, Math.min(999, +d.n || 0)), ...cleanSt(d), t: +d.t || 0, top: Array.isArray(d.top) ? d.top.slice(0, 5) : [] }; });
     const o3 = sub(ROOT + 'pin/+', (d, tp) => { const i = +tp.split('/').pop(); if (d && i >= 1 && i <= PIN_SLOTS && okId(d.rid)) pins[i] = { rid: String(d.rid), name: String(d.name || '').slice(0, 24), until: +d.until || 0, bid: +d.bid || 0, by: String(d.by || '') }; });
-    setTimeout(() => {
-      o1(); o2(); o3();
+    const build = () => {
       MJ.pins = pins;
       MJ.list = Object.values(info).filter((x) => !P.blocked.includes(x.rid)).map((x) => { const c = cnt[x.rid], on = c && Date.now() - c.t < LIVE; return { ...x, n: on ? c.n : 0, ...listSt(c, x.st), pin: Object.entries(pins).find(([, p]) => p.rid === x.rid && p.until > Date.now()) }; });
       const realIds = new Set(MJ.list.map((x) => x.rid));
+      for (const x of lastReal) if (!realIds.has(x.rid)) { MJ.list.push(x); realIds.add(x.rid); }
       for (const x of botRooms()) if (!realIds.has(x.rid) && !P.blocked.includes(x.rid)) { const c = cnt[x.rid], on = c && Date.now() - c.t < LIVE; MJ.list.push({ ...x, n: on ? Math.max(c.n, x.n) : x.n, ...listSt(c, botSt(x)) }); }
-      res(MJ.list);
-    }, ms);
+    };
+    const fast = Math.min(600, ms);
+    setTimeout(() => { build(); res(MJ.list); }, fast);
+    setTimeout(() => { o1(); o2(); o3(); build(); lastReal = MJ.list.filter((x) => !isBot(x.rid)); if (onMore) onMore(MJ.list); }, ms);
   });
 }
 // the totals a room card shows: the best of the live count and the owner's saved copy (a battle that ended counts as the last one)
@@ -136,6 +139,7 @@ export function enter(rid) {
   if (rid === P.uid) mergeSt(cleanSt(P.mjSt));
   if (rid === P.uid) pub(T.info(P.uid), myRoomInfo());
   const bi = isBot(rid) && botRoomInfo(rid); if (bi) { MJ.info = cleanInfo(bi, rid); mergeSt(botSt(bi)); }
+  if (!MJ.info) { const li = rid === P.uid ? myRoomInfo() : (MJ.list || []).find((x) => x.rid === rid); if (li) MJ.info = cleanInfo(li, rid); } // show the room at once, the live card follows
   MJ.botWant = bi ? Math.min(14, Math.max(4, bi.n)) : 2 + Math.floor(Math.random() * 6); botStart = Date.now();
   offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x) { MJ.info = x; mergeSt(x.st); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; mergeSt(cleanSt(d)); if (!MJ.cnt) { for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
@@ -174,7 +178,7 @@ export function enter(rid) {
   presence(); setTimeout(() => send('enter'), 400);
   line(null, t('أهلاً بك في المجلس.. اجلس على مقعد لتتحدث'));
   clearInterval(beat); beat = setInterval(() => { presence(); leaderBeat(); }, BEAT); setTimeout(leaderBeat, 3000);
-  clearInterval(botTick); botTick = setInterval(director, 3200); setTimeout(director, 1800);
+  clearInterval(botTick); botTick = setInterval(director, 3200); setTimeout(director, 300);
   return '';
 }
 export function leaveRoom() {
@@ -200,13 +204,23 @@ const MODS = { down: 'أنزل {b} من الميكروفون', mute: 'أغلق �
 export function modAct(k, uid) {
   if (!MODS[k] || !canModOn(uid)) return false;
   const b = (MJ.mem[uid] || {}).name || '?'; send('mod', { m: k, to: uid }); line(null, P.name + ' ' + t(MODS[k], { b }));
-  if (k === 'out') { const m = MJ.mem[uid]; if (m) m.t = 0; } return true;
+  const m = MJ.mem[uid]; if (m) { if (k === 'down') m.seat = 0; if (k === 'mute') m.mu = true; if (k === 'unmute') m.mu = false; if (k === 'out') m.t = 0; } // show it at once
+  botMod(k, uid); return true;
+}
+// the computer members obey the owner too: the phone that plays them applies the order (seat, mic, out for 30 minutes)
+const botMu = {}, botBan = {};
+function botMod(k, uid) {
+  if (!isBot(uid) || !iLead()) return; const b = botByUid(uid), m = MJ.mem[uid]; if (!b) return;
+  if (k === 'mute') botMu[uid] = 1; if (k === 'unmute') delete botMu[uid];
+  if (k === 'out') { botBan[uid] = Date.now() + 30 * 60e3; delete MJ.mem[uid]; pub(T.mem(MJ.rid, uid), null, false); return; }
+  botPres(b, k === 'down' ? 0 : (m && m.seat) || 0, m && m.st);
 }
 function modIn(f, d) {
   const k = d.m;
   if (!MODS[k] || !(f.uid === MJ.rid || roleOf(f.uid) === 'admin')) return;
   if (roleOf(f.uid) === 'admin' && roleOf(d.to) === 'admin') return; // an admin cannot act on another admin
   if (d.to === MJ.rid) return;
+  botMod(k, d.to);
   if (d.to !== P.uid) { line(null, f.name + ' ' + t(MODS[k], { b: (MJ.mem[d.to] || {}).name || '?' })); return; }
   if (k === 'down') { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك {a} من الميكروفون', { a: f.name })); }
   if (k === 'mute') { MJ.muted = true; if (MJ.mic) micOff(); MJ.mic = false; presence(); U.toast(t('أغلق {a} ميكروفونك', { a: f.name })); }
@@ -269,8 +283,8 @@ export function giveGift(gid, to, q = 1) {
 }
 
 // ------------------------------------------------ voice (phone to phone)
-function play(pid, st) { stopAudio(pid); const a = new Audio(); a.srcObject = st; a.autoplay = true; a.muted = !!MJ.spkOff; voices.set(pid, a); a.play().catch(() => {}); meters.set(pid, meterOf(st)); }
-function stopAudio(pid) { const a = voices.get(pid); if (a) { a.pause(); a.srcObject = null; voices.delete(pid); } dropMeter(pid); }
+function play(pid, st) { stopAudio(pid); const a = new Audio(); a.srcObject = st; a.autoplay = true; a.setAttribute('playsinline', ''); a.style.display = 'none'; document.body.appendChild(a); a.muted = !!MJ.spkOff; voices.set(pid, a); a.play().catch(() => {}); meters.set(pid, meterOf(st)); }
+function stopAudio(pid) { const a = voices.get(pid); if (a) { a.pause(); a.srcObject = null; a.remove(); voices.delete(pid); } dropMeter(pid); }
 // voice level of each speaker (0..1), read by the 3D stage to size the pulse ring; an analyser only listens, it plays nothing
 const meters = new Map();
 function meterOf(stream) { try { const ac = audio(), src = ac.createMediaStreamSource(stream), an = ac.createAnalyser(); an.fftSize = 256; src.connect(an); return { an, src, buf: new Uint8Array(256) }; } catch (e) { return null; } }
@@ -373,13 +387,18 @@ function musicIn(f, d) {
   if (!d.quiet) line(null, t('شغّل {p} موسيقى', { p: f.name }));
   U.mjRender();
 }
+const loud = (on) => { try { if (window.LammaAudio) window.LammaAudio.speaker(!!on); } catch (e) { /* browser */ } };
 export async function micOn() {
-  if (!MJ.seat) return 'اجلس على مقعد أولاً';
+  if (!MJ.seat) { // pressing the mic while listening takes the first free seat (like "take the mic")
+    const f = []; for (let n = 2; n <= SEATS; n++) if (!seatOf(n)) f.push(n);
+    if (isOwner()) f.unshift(1);
+    const err = f.length ? sit(f[0]) : 'كل المقاعد مشغولة'; if (err) return err;
+  }
   if (MJ.muted) return 'أغلق المشرف ميكروفونك';
   try {
     if (!micStream) micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch (e) { return 'الميكروفون غير متاح.. اسمح للتطبيق باستخدام الميكروفون'; }
-  micStream.getTracks().forEach((x) => { x.enabled = true; }); MJ.mic = true; presence(); if (!meters.has('me')) meters.set('me', meterOf(micStream));
+  micStream.getTracks().forEach((x) => { x.enabled = true; }); MJ.mic = true; loud(true); presence(); if (!meters.has('me')) meters.set('me', meterOf(micStream));
   if (!peer || !peer.open) return 'الصوت يحتاج اتصالاً مباشراً.. قد لا يصل على هذه الشبكة';
   for (const m of members()) callOne(m);
   return '';
@@ -387,7 +406,7 @@ export async function micOn() {
 export function micOff() {
   if (mix) { stopMix(); if (MJ.music && MJ.music.by === P.uid) { send('music', { m: 'off' }); MJ.music = null; } }
   MJ.mic = false; for (const c of calls.values()) try { c.close(); } catch (e) { /* closed */ } calls.clear();
-  dropMeter('me'); if (micStream) { micStream.getTracks().forEach((x) => x.stop()); micStream = null; }
+  dropMeter('me'); if (micStream) { micStream.getTracks().forEach((x) => x.stop()); micStream = null; } loud(false);
 }
 export function speakerToggle() { MJ.spkOff = !MJ.spkOff; for (const a of voices.values()) a.muted = MJ.spkOff; return !MJ.spkOff; }
 export const talkingPids = () => [...voices.keys()];
@@ -531,7 +550,7 @@ const botLast = {}, thanked = {}; // uid -> last presence beat; bot+sender -> la
 const botsIn = () => members().filter((m) => isBot(m.uid));
 const iLead = () => !!MJ.rid && [P.uid, ...members().filter((m) => !isBot(m.uid)).map((m) => m.uid)].sort()[0] === P.uid;
 const freeSeat = () => { const f = []; for (let n = 2; n <= SEATS; n++) if (!seatOf(n) && MJ.seat !== n) f.push(n); return f.length ? f[Math.floor(Math.random() * f.length)] : 0; };
-function botPres(b, seat, st) { botLast[b.uid] = Date.now(); pub(T.mem(MJ.rid, b.uid), { ...botCard(b), seat, st: st || Date.now(), mic: false, pid: '', t: Date.now() }, false); }
+function botPres(b, seat, st) { botLast[b.uid] = Date.now(); pub(T.mem(MJ.rid, b.uid), { ...botCard(b), seat, st: st || Date.now(), mic: false, mu: botMu[b.uid] ? 1 : 0, pid: '', t: Date.now() }, false); }
 function botSend(b, k, extra) { pub(T.x(MJ.rid), { id: Math.random().toString(36).slice(2, 10), k, from: botCard(b), t: Date.now(), ...(extra || {}) }, false); }
 const later = (ms, f) => setTimeout(() => { if (MJ.rid && iLead()) f(); }, ms);
 function botEnter(b, quiet) {
@@ -541,7 +560,7 @@ function botEnter(b, quiet) {
 function botLeave(m) { const b = botByUid(m.uid); if (!b) return; if (Math.random() < 0.3) botSend(b, 'chat', { x: bsay('bye') }); later(1200, () => pub(T.mem(MJ.rid, b.uid), null, false)); }
 function director() {
   if (!MJ.rid || !iLead() || document.hidden) return;
-  const inn = botsIn(), have = new Set([P.uid, ...members().map((m) => m.uid)]);
+  const inn = botsIn(), have = new Set([P.uid, ...members().map((m) => m.uid), ...Object.keys(botBan).filter((u) => botBan[u] > Date.now())]);
   for (const m of inn) if (Date.now() - (botLast[m.uid] || 0) > 30000) botPres(botByUid(m.uid) || m, m.seat, m.st); // keep them alive
   if (isBot(MJ.rid) && !MJ.mem[MJ.rid]) { const o = botByUid(MJ.rid); if (o) botEnter(o, true); }
   // the first seconds: fill the room quietly, as if they were already there

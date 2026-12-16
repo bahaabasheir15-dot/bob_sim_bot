@@ -1173,7 +1173,13 @@ export const EN = {
 "نادر جداً": "Ultra rare",
 "هجوم": "Attack",
 "دفاع": "Defence",
-"سحر": "Magic"
+"سحر": "Magic",
+"راسله": "Message",
+"اذكره": "Mention",
+"المزيد": "More",
+"إدارة المجلس": "Majlis controls",
+"لا يمكنك ذلك": "You cannot do that",
+"كل المقاعد مشغولة": "All seats are taken"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2349,5 +2355,11 @@ export const IT = {
 "نادر جداً": "Ultra rara",
 "هجوم": "Attacco",
 "دفاع": "Difesa",
-"سحر": "Magia"
+"سحر": "Magia",
+"راسله": "Scrivigli",
+"اذكره": "Menziona",
+"المزيد": "Altro",
+"إدارة المجلس": "Gestione majlis",
+"لا يمكنك ذلك": "Non puoi farlo",
+"كل المقاعد مشغولة": "Tutti i posti sono occupati"
 };

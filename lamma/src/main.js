@@ -52,7 +52,8 @@ function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add
 // every window has an X in its corner (it counts as "no" for a question)
 let onModalX = null;
 function modal(html, cls = '') {
-  const m = $('#modal'); m.className = 'modal on ' + cls; onModalX = null; $('#modal .card').onclick = null; // a module's own click handler belongs to its modal only
+  const m = $('#modal'); m.className = 'modal on ' + cls; onModalX = null;
+  const o = $('#modal .card'); const n = o.cloneNode(false); n.onclick = null; o.replaceWith(n); // a fresh card: the click handlers of the last sheet must not fire here too
   $('#modal .card').innerHTML = `<button class="mx" data-mx aria-label="${t('أغلق')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` + html;
   return $('#modal .card');
 }
@@ -443,22 +444,31 @@ function mjPeople() {
 }
 // one person in the majlis: profile, gift, and for the owner / admins: seat, mic, put out, make admin
 function mjMember(m) {
-  const mod = canModOn(m.uid), role = roleOf(m.uid), owner = mjOwner();
+  const mod = canModOn(m.uid), role = roleOf(m.uid), owner = mjOwner(), fr = isFriend(m.uid), sent = P.reqOut.some((x) => x.uid === m.uid);
   const tag = role === 'owner' ? `<em class="rtag own">👑 ${t('صاحب المجلس')}</em>` : role === 'admin' ? `<em class="rtag adm">🛡 ${t('مشرف')}</em>` : '';
-  const btns = [`<button class="btn-gold" data-a="pf">${t('البروفايل')}</button>`, `<button class="btn-ghost" data-a="gift">🎁 ${t('أرسل هدية')}</button>`,
-    mod && m.seat ? `<button class="btn-ghost" data-a="down">⬇ ${t('أنزله من الميكروفون')}</button>` : '',
-    mod ? (m.mu ? `<button class="btn-ghost" data-a="unmute">🎙 ${t('افتح له الميكروفون')}</button>` : `<button class="btn-ghost" data-a="mute">🔇 ${t('أغلق ميكروفونه')}</button>`) : '',
-    mod ? `<button class="btn-ghost danger" data-a="out">🚪 ${t('اطرده من المجلس')}</button>` : '',
-    owner ? (role === 'admin' ? `<button class="btn-ghost" data-a="unadm">${t('ألغِ الإشراف')}</button>` : `<button class="btn-ghost" data-a="adm">🛡 ${t('اجعله مشرفاً')}</button>`) : ''].join('');
-  const c = modal(`<div class="mjsm">${avHtml(withPhotoM(m), 64)}<b>${esc(m.name)}</b>${tag}${btns}</div>`, 'small');
-  on(c, 'click', async (ev) => {
-    const a = ev.target.closest('[data-a]'); if (!a) return; const k = a.dataset.a; closeModal();
-    if (k === 'pf') openUid(m.uid);
+  const big = (k, ic, tx, cl = '') => `<button class="ms-b ${cl}" data-a="${k}"><i>${ic}</i><span>${tx}</span></button>`;
+  const main = [fr ? big('msg', '💬', t('راسله')) : sent ? big('', '⏳', t('تم إرسال الطلب'), 'dim') : big('friend', '➕', t('أضفه صديقاً'), 'gold'),
+    big('gift', '🎁', t('أرسل هدية'), 'gold'), big('at', '@', t('اذكره')), big('more', '⋯', t('المزيد'))].join('');
+  const mods = [mod && m.seat ? big('down', '⬇', t('أنزله من الميكروفون')) : '',
+    mod ? (m.mu ? big('unmute', '🎙', t('افتح له الميكروفون')) : big('mute', '🔇', t('أغلق ميكروفونه'))) : '',
+    mod ? big('out', '🚪', t('اطرده'), 'danger') : '',
+    owner ? (role === 'admin' ? big('unadm', '🛡', t('ألغِ الإشراف')) : big('adm', '🛡', t('اجعله مشرفاً'))) : ''].join('');
+  const p = withPhotoM(m);
+  const c = modal(`<div class="mjsm2">${profileCard(p, false)}${tag ? `<div class="ms-tag">${tag}</div>` : ''}
+    <div class="ms-row">${main}</div>${mods ? `<div class="ms-mod"><small>${t('إدارة المجلس')}</small><div class="ms-row">${mods}</div></div>` : ''}</div>`, 'psheet');
+  fetchCard(m.uid).then((x) => { if (x && $('#modal').classList.contains('psheet') && $('#modal .card') === c) { const pc = $('.pcard', c); if (pc) pc.outerHTML = profileCard({ ...p, ...x, photo: x.photo || p.photo }, false); } }).catch(() => {});
+  c.onclick = async (ev) => {
+    const a = ev.target.closest('[data-a]'); if (!a || !a.dataset.a) return; const k = a.dataset.a;
+    if (k === 'friend') { if (askFriend(m)) { sound('tap'); toast(isFriend(m.uid) ? t('أصبحتما صديقين ✓') : t('تم إرسال طلب الصداقة')); } mjMember(m); return; }
+    if (k === 'more') { closeModal(); otherProfile(m, false); return; }
+    closeModal();
+    if (k === 'msg') { dmWith = m.uid; frTab = 'dm'; if (MJ.open) mjMin(); go('fr'); return; }
+    if (k === 'at') { const i = $('#mj [data-mjtx]'); if (i) { i.value = '@' + m.name + ' '; i.focus(); } return; }
     if (k === 'gift') { MJ.giftTo = m.uid; mjLast = ''; render(); $('#mj [data-mjgs]').classList.add('on'); }
     if (k === 'out' && !(await ask(t('هل تطرد {n} من المجلس؟ لن يستطيع العودة لمدة نصف ساعة', { n: m.name }), t('اطرده')))) return;
-    if (['down', 'mute', 'unmute', 'out'].includes(k)) { if (modAct(k, m.uid)) { sound('tap'); toast(t('تم ✓')); } mjLast = ''; render(); }
+    if (['down', 'mute', 'unmute', 'out'].includes(k)) { if (modAct(k, m.uid)) { sound('tap'); toast(t('تم ✓')); } else toast(t('لا يمكنك ذلك')); mjLast = ''; render(); }
     if (k === 'adm' || k === 'unadm') { if (setAdmin(m.uid, k === 'adm')) { sound('coin'); toast(k === 'adm' ? t('أصبح مشرفاً 🛡') : t('أُلغي الإشراف')); } else toast(t('الحد الأقصى 10 مشرفين')); mjLast = ''; render(); }
-  });
+  };
 }
 const withPhotoM = (m) => (m.photo ? m : { ...m, photo: photoOf(m.uid) });
 function inviteFriend(p) {
@@ -1077,7 +1087,7 @@ on(document, 'click', async (e) => {
 });
 
 // ------------------------------------------------ the majlis screen
-let mjLast = '';
+let mjLast = '', mjDirty = 0;
 // the shared screen: synced YouTube over the slot in the room
 function mjScreen() {
   if (!MJ.scr) { scrOff(); return; }
@@ -1092,7 +1102,9 @@ function renderMj() {
   const el = $('#mj'); el.classList.remove('hidden');
   el.classList.toggle('withscr', !!MJ.scr);
   const key = JSON.stringify([MJ.scr && MJ.scr.vid, MJ.scr && MJ.scr.by, MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
-  if (mjLast !== key || !el.firstChild) { mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
+  const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('#mj [data-mjtx]');
+  if (typing && el.firstChild && mjLast !== key) mjDirty = 1; // never rebuild the room while someone is typing: the keyboard would close
+  if (!typing && (mjLast !== key || mjDirty || !el.firstChild)) { mjDirty = 0; mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
     el.innerHTML = roomView(); markGift(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
   else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
@@ -1260,7 +1272,7 @@ on(document, 'click', async (e) => {
   const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
   const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); } return; }
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } joinRoom(me(), jn.dataset.mjjoin); render(); return; }
-  const un = tg.closest('[data-mju]'); if (un) { openUid(un.dataset.mju); return; }
+  const un = tg.closest('[data-mju]'); if (un) { const u = un.dataset.mju, m = mjMembers().find((x) => x.uid === u); if (u === P.uid) { mjMin(); go('me'); } else if (m) mjMember(m); else openUid(u); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
   if (tg.closest('[data-mjinv]')) { mjInvite(); return; }
   const gs = tg.closest('[data-go2shop]'); if (gs) { mjMin(); go('shop', gs.dataset.go2shop); return; }
@@ -1329,6 +1341,7 @@ function mjInfo() {
   const wf = $('[data-mwel]', c); if (wf) on(wf, 'submit', (ev) => { ev.preventDefault(); setRoom({ wel: $('[data-mweli]', c).value.trim() }); toast(t('تم الحفظ ✓')); });
 }
 
+on(document, 'focusout', (e) => { if (mjDirty && e.target.matches && e.target.matches('[data-mjtx]')) setTimeout(() => { if (MJ.open) renderMj(); }, 60); });
 on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); if (i.value.trim() && limited('chat', 5, 8000)) return; const er = mjSay(i.value); if (er) { toast(t(er)); return; } i.value = ''; render(); } });
 async function mjMicToggle() { if (MJ.mic) { mjMicOff(); return; } const err = await mjMicOn(); if (err) toast(t(err)); }
 const myIdFor = () => (MJ.info && MJ.info.owner && MJ.info.owner.vid) || MJ.rid;
@@ -1356,7 +1369,7 @@ window.__back = backStep; // for tests in the browser
 
 // helpers for the store and the majlis modules
 const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
-  mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; loadList().then(() => { MJ.loading = 0; if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
+  mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; const re = () => { if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }; loadList(2600, re).then(() => { MJ.loading = 0; re(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
 storeInit(U); mjInit(U);
 legendsInit({ modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
 on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) { viewCard(v.dataset.lcv); return; } if (page === 'cards' && !MJ.open && !roomShown() && !e.target.closest('#modal')) cardsClick(e); }); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
