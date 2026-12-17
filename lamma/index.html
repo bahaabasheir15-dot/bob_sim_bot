@@ -1529,6 +1529,67 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .av.fr-galaxy::after,.av.fr-neon::after,.av.fr-mint::after,.av.fr-gold::after,.av.fr-rainbow::after,.av.fr-fire::after,.av.fr-month::after,.av.fr-diamond::after,.av.fr-chest::after{inset:-19%!important}
 .av.fr-crownr::after{inset:-23%!important}.av.fr-wings::after{inset:-39%!important}
 .dco.dimg>.dci,#top .dco.dimg>.dci{inset:-77%!important}
+
+/* XO: cells placed on the cells of the board picture (measured: edge 9.3%, cell 24.8%, line 3.7%) */
+.xo-board{position:relative!important;display:block!important;padding:0!important;aspect-ratio:1!important;height:auto}
+.xo-board button{position:absolute!important;width:24.8%!important;height:24.8%!important;border-radius:8px!important;margin:0!important}
+.xo-board button:nth-child(1){top:9.3%;left:9.3%}.xo-board button:nth-child(2){top:9.3%;left:37.8%}.xo-board button:nth-child(3){top:9.3%;left:66.3%}.xo-board button:nth-child(4){top:37.8%;left:9.3%}.xo-board button:nth-child(5){top:37.8%;left:37.8%}.xo-board button:nth-child(6){top:37.8%;left:66.3%}.xo-board button:nth-child(7){top:66.3%;left:9.3%}.xo-board button:nth-child(8){top:66.3%;left:37.8%}.xo-board button:nth-child(9){top:66.3%;left:66.3%}
+
+/* room exit arrow always readable above the hangings */
+.rtop{position:relative;z-index:6}
+.rtop [data-rback]{width:42px;height:42px;border-radius:50%!important;background:rgba(18,8,40,.82)!important;border:1.5px solid rgba(255,214,120,.85)!important;box-shadow:0 3px 10px rgba(0,0,0,.6),0 0 10px rgba(255,200,80,.35)!important;display:grid;place-items:center;flex:none}
+.rtop [data-rback] svg,.rtop [data-rback] img{width:24px;height:24px;filter:drop-shadow(0 1px 2px #000)}
+
+.stk{margin:8px 0 2px;text-align:center}.stk>b{display:block;font-size:14px;margin-bottom:6px}.stk small{display:block;color:var(--mut);font-size:11.5px;margin-top:5px}
+.stk-r{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stk-r button{padding:7px 4px;border-radius:12px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.12);font-weight:800;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:4px}
+.stk-r button .coin{width:16px;height:16px}.stk-r button.on{border-color:var(--gold);background:rgba(255,200,61,.18);color:var(--gold)}.stk-r button:disabled{opacity:.35}
+.stkres{margin:6px auto;padding:6px 14px;border-radius:14px;background:rgba(0,0,0,.25);font-weight:800;display:inline-flex;align-items:center;gap:5px}.stkres.up{color:#7dffa8}.stkres.dn{color:#ff8a9a}
+
+/* reward chest (rewardfx.js) */
+.rwfx{position:fixed;inset:0;z-index:99990;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(60,30,120,.72),rgba(6,3,18,.88));animation:rwIn .25s ease both;cursor:pointer}
+.rwfx.out{animation:rwOut .3s ease forwards}
+.rw-in{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.rw-in h3{color:#ffe39a;font-size:20px;text-shadow:0 2px 8px #000;margin:0 0 4px}
+.rw-in small{color:rgba(255,255,255,.55);font-size:12px;margin-top:8px}
+.rw-stage{position:relative;width:220px;height:220px;display:grid;place-items:center}
+.rw-chest{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 12px 18px rgba(0,0,0,.6));animation:rwChest .65s cubic-bezier(.3,1.6,.5,1) both,rwShake .3s .35s ease-in-out 1;z-index:2}
+.rwfx.open .rw-chest{animation:rwPop .45s ease both}
+.rw-rays{position:absolute;inset:-60px;border-radius:50%;background:repeating-conic-gradient(rgba(255,215,120,.28) 0 10deg,transparent 10deg 24deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);opacity:0;animation:rwRays 6s linear infinite}
+.rwfx.open .rw-rays{opacity:1;transition:opacity .3s}
+.rw-flash{position:absolute;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,#fff,rgba(255,230,150,.8) 40%,transparent 70%);opacity:0;z-index:3}
+.rwfx.open .rw-flash{animation:rwFlash .5s ease-out both}
+.rwp{position:absolute;left:50%;top:45%;width:30px;height:30px;margin:-15px;background:center/contain no-repeat;opacity:0;z-index:4}
+.rwfx.open .rwp{animation:rwFly 1.5s cubic-bezier(.2,.7,.4,1) var(--dl) both}
+.rw-amt{display:flex;gap:16px;justify-content:center;opacity:0;transform:translateY(10px)}
+.rwfx.open .rw-amt{opacity:1;transform:none;transition:.35s .15s}
+.rwa{display:flex;align-items:center;gap:6px;padding:6px 16px;border-radius:20px;background:rgba(0,0,0,.45);border:1.5px solid rgba(255,214,120,.6)}
+.rwa img{width:30px;height:30px}.rwa b{font-size:28px;font-weight:900;color:#ffe39a;text-shadow:0 2px 6px #000;direction:ltr}
+@keyframes rwIn{from{opacity:0}to{opacity:1}}@keyframes rwOut{to{opacity:0}}
+@keyframes rwChest{from{transform:scale(.2) translateY(60px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rwShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}50%{transform:rotate(6deg)}75%{transform:rotate(-4deg)}}
+@keyframes rwPop{0%{transform:scale(1)}40%{transform:scale(1.18) translateY(-8px)}100%{transform:scale(1.05)}}
+@keyframes rwRays{to{transform:rotate(360deg)}}
+@keyframes rwFlash{0%{opacity:1;transform:scale(.5)}100%{opacity:0;transform:scale(9)}}
+@keyframes rwFly{0%{opacity:0;transform:translate(0,0) scale(.3) rotate(0)}12%{opacity:1}55%{transform:translate(var(--dx),var(--dy)) scale(var(--s)) rotate(calc(var(--r)*.6))}100%{opacity:0;transform:translate(calc(var(--dx)*1.2),calc(var(--dy) + var(--fy))) scale(var(--s)) rotate(var(--r))}}
+
+/* missions: chest pictures + coin pictures */
+.actbar .chest{width:46px!important;height:46px!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;transform:translate(-50%,-62%)!important;display:grid;place-items:center}
+[dir=rtl] .actbar .chest{transform:translate(50%,-62%)!important}
+.actbar .chest .chimg{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.6)) grayscale(.55) brightness(.8)}
+.actbar .chest.ok .chimg{filter:drop-shadow(0 0 8px rgba(255,210,90,.9));animation:chBounce 1s ease-in-out infinite}
+.actbar .chest.got .chimg{filter:grayscale(.2) brightness(.65)}
+.actbar .chest .chok{position:absolute;font-style:normal;font-weight:900;color:#7dffa8;font-size:18px;text-shadow:0 1px 3px #000}
+.actbar .chest small{position:absolute;bottom:-16px;font-size:11px;color:var(--mut)}
+@keyframes chBounce{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-4px) rotate(-6deg)}60%{transform:translateY(-2px) rotate(5deg)}}
+.misbtn{display:inline-flex!important;align-items:center;gap:4px;min-width:78px;justify-content:center}
+.misbtn img{width:26px;height:26px;object-fit:contain;margin:-6px 0}.misbtn b{font-size:15px}
+.misbtn.ready{background:url(ui/sk/btn_ok.webp) center/100% 100% no-repeat!important;border:0!important;color:#fff!important;animation:misPulse 1.2s ease-in-out infinite}
+@keyframes misPulse{50%{transform:scale(1.07)}}
+
+.misbox .actb{align-self:stretch;width:100%;box-sizing:border-box}.misbox .actbar{margin:0 22px 34px}
+.actbar .chest{width:38px!important;height:38px!important}.actbar .chest .chimg{width:38px;height:38px}
+.misbox .actbar{margin:0 18px 34px 26px}.actbar .chest{width:32px!important;height:32px!important}.actbar .chest .chimg{width:32px;height:32px}
 </style>
 </head>
 <body>

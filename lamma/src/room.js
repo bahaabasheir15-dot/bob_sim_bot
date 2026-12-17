@@ -63,9 +63,17 @@ function broadcast(force) {
   if (!same || force) send({ t: 'snap', seq: ++seq, game: RM.gameId, s: pub, st: RM.st });
   if (!same) ui('render');
 }
+// the match stake (coins): chosen in the game sheet; a friend who joins by code plays for the host's stake
+let STAKE = null;
+export function setStake(n) { STAKE = n == null ? null : Math.max(0, Math.floor(+n || 0)); }
+function matchStake() {
+  if (!STAKE) return 0; if (RM.bot) return STAKE;
+  const th = RM.them || {}, o = th.stk == null ? STAKE : th.stk, cap = th.cap == null ? STAKE : th.cap;
+  return Math.max(0, Math.min(STAKE, o, cap));
+}
 function startGame(id) {
   const G = GAMES.find((g) => g.id === id); if (!G) return;
-  RM.gameId = id; RM.st = 'game'; RM.gs = G.init(api); RM.gs.sc = RM.gs.sc || [0, 0]; RM.gs.ph = RM.gs.ph || 1; RM.gs.phT = Date.now(); RM.gs.gid = Math.random().toString(36).slice(2, 8);
+  RM.gameId = id; RM.st = 'game'; RM.gs = G.init(api); RM.gs.stake = matchStake(); RM.gs.sc = RM.gs.sc || [0, 0]; RM.gs.ph = RM.gs.ph || 1; RM.gs.phT = Date.now(); RM.gs.gid = Math.random().toString(36).slice(2, 8);
   lastSent = ''; broadcast(true); ui('render');
   clearInterval(loop);
   loop = setInterval(() => {
@@ -115,6 +123,7 @@ function startBeat() {
 }
 function gone() {
   lastIn = 0; clearInterval(loop);
+  if (RM.gs && RM.gs.stake && RM.gs.st !== 'over') ui('forfeit', RM.gs.stake); // the other one left a match for coins: the stake is yours
   const c = RM.conn; RM.conn = null; try { if (c) c.close(); } catch (e) { /* closed */ }
   RM.other = ''; RM.remoteId = ''; RM.greeted = false; stopVoice(); if (R.music && R.music.by === 1) musicOff(false);
   RM.gs = null; RM.gameId = '';
@@ -122,7 +131,7 @@ function gone() {
   else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', t('غادر صديقك أو انقطع اتصاله')); }
   ui('render');
 }
-const hello = () => ({ t: 'hi', p: Object.assign({}, RM.me, { photo: undefined }), pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
+const hello = () => ({ t: 'hi', p: Object.assign({}, RM.me, { photo: undefined, stk: STAKE, cap: RM.cap }), pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
 function wire(conn) {
   const old = RM.conn; RM.conn = conn;
   if (old && old !== conn) try { old.close(); } catch (e) { /* closed */ }
@@ -141,6 +150,7 @@ function relayIn(d, from) {
 }
 const cleanP = (p) => ({ name: String((p && p.name) || t('صديقك')).slice(0, 16), av: String((p && p.av) || '🙂').slice(0, 4), frame: String((p && p.frame) || '').slice(0, 20), lv: Math.max(1, Math.min(999, +(p && p.lv) || 1)), vip: !!(p && p.vip),
   dice: String((p && p.dice) || '').slice(0, 12), bubble: String((p && p.bubble) || '').slice(0, 12), ent: String((p && p.ent) || '').slice(0, 12), charm: Math.max(0, +(p && p.charm) || 0),
+  stk: p && p.stk != null ? Math.max(0, Math.floor(+p.stk || 0)) : null, cap: p && p.cap != null ? Math.max(0, Math.floor(+p.cap || 0)) : null,
   uid: String((p && p.uid) || '').replace(/\D/g, '').slice(0, 10), sex: p && (p.sex === 'm' || p.sex === 'f') ? p.sex : '', age: Math.max(0, Math.min(120, +(p && p.age) || 0)), deco: String((p && p.deco) || '').slice(0, 12), fx: String((p && p.fx) || '').slice(0, 12), bday: !!(p && p.bday),
   ...Object.fromEntries(['bg', 'tok', 'card', 'hang', 'ride'].map((k) => [k, String((p && p[k]) || '').replace(/[^a-z0-9]/g, '').slice(0, 12)])), vid: String((p && p.vid) || '').replace(/\D/g, '').slice(0, 10) });
 const okPhoto = (x) => typeof x === 'string' && x.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
@@ -225,6 +235,7 @@ export function hostRoom(me) {
   tOpen = setTimeout(() => { if (!RM.code) ui('status', t('الخادم بطيء.. ما زلنا نحاول (تأكد من اتصالك بالإنترنت)')); }, 10000);
 }
 export function joinRoom(me, code) {
+  setStake(null);
   leave(); RM.host = false; RM.me = me; RM.code = code; RM.remoteId = PFX + code;
   ui('status', t('جارٍ الاتصال بالخادم…'));
   const t0 = Date.now();

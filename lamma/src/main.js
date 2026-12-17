@@ -1,6 +1,7 @@
 // لَمّة — the app shell: home, shop, profile, settings, the room screen and the match result.
 import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
-  audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem } from './room.js';
+  audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem, setStake } from './room.js';
+import { rewardFx } from './rewardfx.js';
 import { ytId, ytShow, ytHide } from './yt.js';
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
@@ -233,7 +234,7 @@ on(document, 'click', (e) => {
     const [k, n] = og.dataset.own.split(':'); let v = +n;
     if (!v) { const i = $('[data-ownn]'); v = Math.floor(+((i && i.value) || 0)); if (!(v > 0 && v <= 10000000)) { toast(t('اكتب رقماً صحيحاً')); return; } }
     if (k === 'g') P.gems += v; else P.coins += v;
-    save(); sound('coin'); toast(`+${v} ${k === 'g' ? '💎' : '🪙'}`); render(); return;
+    save(); sound('coin'); rewardFx(k === 'g' ? 0 : v, k === 'g' ? v : 0); render(); return;
   }
   if (!TESTING) return;
   if (e.target.closest('[data-tgem]')) { P.gems += 1000; save(); sound('coin'); toast('+1000 💎'); render(); }
@@ -334,7 +335,7 @@ function wheelModal() {
     busy = true; sound('tap');
     rot += 360 * 5 + (360 - (r.i + 0.5) * (360 / n)) - (rot % 360);
     const svg = $('[data-wsvg]', c); svg.style.transform = `rotate(${rot}deg)`;
-    setTimeout(() => { busy = false; sound('win'); confetti(); toast(r.g ? t('+{c} جواهر', { c: r.g }) : t('+{c} عملة', { c: r.c })); topbar(); wheelModal(); $('[data-wsvg]').style.transition = 'none'; $('[data-wsvg]').style.transform = `rotate(${rot}deg)`; }, 4200);
+    setTimeout(() => { busy = false; sound('win'); rewardFx(r.c, r.g, t('عجلة الحظ')); topbar(); wheelModal(); $('[data-wsvg]').style.transition = 'none'; $('[data-wsvg]').style.transform = `rotate(${rot}deg)`; }, 4200);
   });
 }
 // daily missions
@@ -342,14 +343,14 @@ function missionsModal() {
   const m = missions();
   const ap = actPoints();
   const chests = `<div class="actb"><div class="actt"><b>${t('نقاط النشاط')}</b><em>${ap}/100</em></div><div class="actbar"><i style="width:${ap}%"></i>${ACT_CHESTS.map((x, i) => { const got = (m.ch || []).includes(i), ok = ap >= x.p;
-    return `<button class="chest${got ? ' got' : ok ? ' ok' : ''}" style="inset-inline-start:${x.p}%" data-chest="${i}"><span class="chb"></span><small>${x.p}</small></button>`; }).join('')}</div><small class="note">${t('كل مهمة تستلمها = {n} نقطة نشاط', { n: 20 })}</small></div>`;
+    return `<button class="chest${got ? ' got' : ok ? ' ok' : ''}" style="inset-inline-start:${x.p}%" data-chest="${i}"><img class="chimg" src="ui/ic/${x.g ? (x.p >= 80 ? 'pk_g3' : 'pk_g2') : x.p >= 60 ? 'pk_c3' : 'pk_c2'}.webp" alt="">${got ? '<i class="chok">✓</i>' : ''}<small>${x.p}</small></button>`; }).join('')}</div><small class="note">${t('كل مهمة تستلمها = {n} نقطة نشاط', { n: 20 })}</small></div>`;
   const c = modal(`<div class="misbox"><h2>${I.task} ${t('مهام اليوم')}</h2>${chests}${MISSIONS.map((x) => { const v = Math.min(x.n, m.c[x.id] || 0), got = m.got.includes(x.id);
-    return `<div class="mis ${got ? 'got' : ''}"><div><b>${t(x.name)}</b><i class="lv"><i style="width:${(v / x.n) * 100}%"></i></i><small>${v}/${x.n}</small></div>${got ? '<em>✓</em>' : `<button class="btn-gold sm" data-claim="${x.id}" ${v < x.n ? 'disabled' : ''}><span class="coin"></span>${x.c}</button>`}</div>`; }).join('')}
-    <div class="mis bonus"><div><b>${t('أكمل كل المهام')}</b><small>${m.got.length}/${MISSIONS.length}</small></div>${m.bonus ? '<em>✓</em>' : `<button class="btn-gold sm" data-claim="bonus" ${m.got.length < MISSIONS.length ? 'disabled' : ''}><span class="gem"></span>${MISSION_BONUS}</button>`}</div>
+    return `<div class="mis ${got ? 'got' : ''}"><div><b>${t(x.name)}</b><i class="lv"><i style="width:${(v / x.n) * 100}%"></i></i><small>${v}/${x.n}</small></div>${got ? '<em>✓</em>' : `<button class="btn-gold sm misbtn${v >= x.n ? ' ready' : ''}" data-claim="${x.id}" ${v < x.n ? 'disabled' : ''}><img src="ui/ic/pk_c1.webp" alt=""><b>${x.c}</b></button>`}</div>`; }).join('')}
+    <div class="mis bonus"><div><b>${t('أكمل كل المهام')}</b><small>${m.got.length}/${MISSIONS.length}</small></div>${m.bonus ? '<em>✓</em>' : `<button class="btn-gold sm misbtn${m.got.length >= MISSIONS.length ? ' ready' : ''}" data-claim="bonus" ${m.got.length < MISSIONS.length ? 'disabled' : ''}><img src="ui/ic/pk_g1.webp" alt=""><b>${MISSION_BONUS}</b></button>`}</div>
     <p class="note">${t('تتجدد المهام كل يوم')}</p><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
   on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
-  on(c, 'click', (e) => { const ch = e.target.closest('[data-chest]'); if (ch) { const x = openChest(+ch.dataset.chest); if (x) { sound('win'); confetti(); toast(x.g ? t('+{c} جواهر', { c: x.g }) : t('+{c} عملة', { c: x.c })); topbar(); missionsModal(); } else { const y = ACT_CHESTS[+ch.dataset.chest]; toast(t('الصندوق: {r}.. يفتح عند {p} نقطة', { r: y.g ? t('{n} جوهرة', { n: y.g }) : t('{n} عملة', { n: y.c }), p: y.p })); } return; }
-    const b = e.target.closest('[data-claim]'); if (!b) return; const v = b.dataset.claim === 'bonus' ? claimBonus() : claimMission(b.dataset.claim); if (v) { sound('coin'); toast(b.dataset.claim === 'bonus' ? t('+{c} جواهر', { c: v }) : t('+{c} عملة', { c: v })); topbar(); missionsModal(); } });
+  on(c, 'click', (e) => { const ch = e.target.closest('[data-chest]'); if (ch) { const x = openChest(+ch.dataset.chest); if (x) { sound('win'); rewardFx(x.c, x.g, t('صندوق المهام')); topbar(); missionsModal(); } else { const y = ACT_CHESTS[+ch.dataset.chest]; toast(t('الصندوق: {r}.. يفتح عند {p} نقطة', { r: y.g ? t('{n} جوهرة', { n: y.g }) : t('{n} عملة', { n: y.c }), p: y.p })); } return; }
+    const b = e.target.closest('[data-claim]'); if (!b) return; const v = b.dataset.claim === 'bonus' ? claimBonus() : claimMission(b.dataset.claim); if (v) { sound('coin'); if (b.dataset.claim === 'bonus') rewardFx(0, v, t('مكافأة المهام')); else rewardFx(v, 0, t('مكافأة المهمة')); topbar(); missionsModal(); } });
 }
 // a gift sent ×N: the side card and a big gold number count up one by one (faster for big numbers)
 function countGift(fromP, toP, gf, q) {
@@ -580,7 +581,7 @@ function banModal(m) {
 const ACT_N = { out: 'طرد', down: 'إنزال من المقعد', mute: 'إغلاق الميكروفون', unmute: 'فتح الميكروفون', del: 'حذف رسالة', unban: 'رفع الحظر' };
 const withPhotoM = (m) => (m.photo ? m : { ...m, photo: photoOf(m.uid) });
 function inviteFriend(p) {
-  closeModal(); audio(); pendingGame = ''; hostRoom(me()); render();
+  closeModal(); audio(); pendingGame = ''; setStake(null); hostRoom(me()); render();
   const go = (n) => { if (RM.code) { invite(p.uid, RM.code); toast(t('أُرسلت الدعوة إلى {n}', { n: p.name })); } else if (n < 40) setTimeout(() => go(n + 1), 500); };
   go(0);
 }
@@ -850,6 +851,9 @@ async function ocOpen(key) {
 const RES = { win: ['ف', 'w'], lose: ['خ', 'l'], draw: ['ت', 'd'] };
 const mhRow = (m) => { const g = GAMES.find((x) => x.id === m.g); return `<div class="mhr r-${RES[m.r][1]}"><i>${t(RES[m.r][0])}</i><span><b>${g ? t(g.name) : ''}</b><small>${t('ضد {n}', { n: esc(m.them || '?') })}${m.bot ? ' 🤖' : ''} · ${ago(m.t)}</small></span>${m.sc ? `<em>${m.sc[0]} - ${m.sc[1]}</em>` : ''}</div>`; };
 let gsMode = 'mm';
+const STAKES = [0, 100, 500, 1000, 5000, 10000];
+const stakeHtml = () => `<div class="stk"><b>${t('على كم عملة تلعب المباراة؟')}</b><div class="stk-r">${STAKES.map((v) => `<button data-stk="${v}" class="${(P.stake || 0) === v ? 'on' : ''}"${v > P.coins ? ' disabled' : ''}>${v ? `<span class="coin"></span>${fmt(v)}` : t('مجاناً')}</button>`).join('')}</div><small>${t('الفائز يأخذ الرهان من الخاسر.. ومن يخرج من المباراة يخسره')}</small></div>`;
+Object.defineProperty(RM, 'cap', { get: () => P.coins });
 function gameSheet(gid) {
   const g = GAMES.find((x) => x.id === gid); if (!g) return;
   const st = P.stats[gid] || { w: 0, l: 0, d: 0 }, mh = P.mh.filter((m) => m.g === gid).slice(0, 5);
@@ -858,14 +862,14 @@ function gameSheet(gid) {
     <p class="gsh-how">${t(g.desc)}</p>
     <div class="stats3"><div><b>${st.w || 0}</b><small>${t('فوز')}</small></div><div><b>${st.l || 0}</b><small>${t('خسارة')}</small></div><div><b>${st.d || 0}</b><small>${t('تعادل')}</small></div></div>
     ${mh.length ? `<div class="mh">${mh.map(mhRow).join('')}</div>` : `<p class="note">${t('لم تلعبها بعد.. ستُسجل أول مباراة هنا')}</p>`}
-    <div class="seg2 gsh-m">${modes.map(([k, ic, n]) => `<button data-gsm="${k}" class="${gsMode === k ? 'on' : ''}">${ic}${t(n)}</button>`).join('')}</div>
+    ${stakeHtml()}<div class="seg2 gsh-m">${modes.map(([k, ic, n]) => `<button data-gsm="${k}" class="${gsMode === k ? 'on' : ''}">${ic}${t(n)}</button>`).join('')}</div>
     <button class="btn-gold" data-gsgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', closeModal);
-  on(c, 'click', (e) => { const m = e.target.closest('[data-gsm]'); if (!m) return; gsMode = m.dataset.gsm; $$('[data-gsm]', c).forEach((b) => b.classList.toggle('on', b === m)); });
+  on(c, 'click', (e) => { const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); sound('tap'); return; } const m = e.target.closest('[data-gsm]'); if (!m) return; gsMode = m.dataset.gsm; $$('[data-gsm]', c).forEach((b) => b.classList.toggle('on', b === m)); });
   on($('[data-gsgo]', c), 'click', (e) => {
     const b = e.currentTarget; if (b.disabled) return; b.disabled = true; // one tap = one match
     if (roomShown() || searching()) { closeModal(); toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
-    closeModal(); audio();
+    closeModal(); audio(); setStake(Math.min(P.stake || 0, P.coins));
     if (gsMode === 'mm') { findMatch(me(), gid, mmUi); mmUi('tick'); } else if (gsMode === 'bot') { botRoom(me(), gid); render(); } else { pendingGame = gid; hostRoom(me()); render(); }
   });
 }
@@ -882,10 +886,10 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-daily]') || tg.closest('[data-ci]')) { sound('tap'); checkinModal(); return; }
   const gi = tg.closest('[data-ginfo]'); if (gi) { sound('tap'); gameSheet(gi.dataset.ginfo); return; }
   if ((tg.closest('[data-host]') || tg.closest('[data-mm]') || tg.closest('[data-bot]')) && (roomShown() || searching())) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
-  const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; hostRoom(me()); render(); return; }
-  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); findMatch(me(), mmb.dataset.mm, mmUi); mmUi('tick'); return; }
-  const bot = tg.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }
-  if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); toast(t('+{c} عملة', { c: AD_COINS })); render(); } return; }
+  const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; setStake(null); hostRoom(me()); render(); return; }
+  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); setStake(null); findMatch(me(), mmb.dataset.mm, mmUi); mmUi('tick'); return; }
+  const bot = tg.closest('[data-bot]'); if (bot) { audio(); setStake(null); botRoom(me(), bot.dataset.bot); render(); return; }
+  if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); rewardFx(AD_COINS, 0); render(); } return; }
   const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb === 'mj') { lbMode = 'mj'; lbTab = 'mj'; } else lbMode = 'game'; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
   const lpr = tg.closest('[data-lbper]'); if (lpr) { lbPer = lpr.dataset.lbper; sound('tap'); render(); return; }
   const lbt = tg.closest('[data-lbt]'); if (lbt) { lbTab = lbt.dataset.lbt; sound('tap'); render(); return; }
@@ -907,7 +911,7 @@ on(document, 'click', async (e) => {
   const fu = tg.closest('.frow[data-uid]'); if (fu && !roomShown()) { sound('tap'); openUid(fu.dataset.uid); return; }
   const mt = tg.closest('[data-metab]'); if (mt) { meTab = mt.dataset.metab; sound('tap'); render(); return; }
   const glb = tg.closest('[data-gl]'); if (glb) { glTab = glb.dataset.gl; render(); return; }
-  const ac = tg.closest('[data-ach]'); if (ac) { const g = achClaim(ac.dataset.ach); if (g) { sound('win'); confetti(); toast(t('+{c} جواهر', { c: g })); render(); } return; }
+  const ac = tg.closest('[data-ach]'); if (ac) { const g = achClaim(ac.dataset.ach); if (g) { sound('win'); rewardFx(0, g, t('إنجاز')); render(); } return; }
   if (tg.closest('[data-blk]')) frTab = 'list';
   const fv = tg.closest('[data-fav]'); if (fv) { const on1 = toggleFav(fv.dataset.fav); sound('tap'); toast(on1 ? t('أُضيفت إلى المفضلة') : t('أُزيلت من المفضلة')); render(); return; }
   const oc = tg.closest('[data-oc]'); if (oc) { sound('tap'); ocOpen(oc.dataset.oc); return; }
@@ -929,7 +933,7 @@ on(document, 'click', async (e) => {
     oneRing(kind, id); if (kind === 'av') P.av = id; else if (kind === 'frame') P.frame = id; else if (kind === 'theme') { P.theme = id; applyTheme(); } else P[kind] = id;
     save(); render(); return;
   }
-  const cp = tg.closest('[data-cpack]'); if (cp) { const p = COIN_PACKS[+cp.dataset.cpack]; if (!(await ask(t('هل تستبدل {g} جوهرة بـ {c} عملة؟', { g: p.g, c: p.c }), t('استبدل')))) return; const err = coinPack(p); if (err) toast(t(err)); else { sound('coin'); render(); } return; }
+  const cp = tg.closest('[data-cpack]'); if (cp) { const p = COIN_PACKS[+cp.dataset.cpack]; if (!(await ask(t('هل تستبدل {g} جوهرة بـ {c} عملة؟', { g: p.g, c: p.c }), t('استبدل')))) return; const err = coinPack(p); if (err) toast(t(err)); else { sound('coin'); rewardFx(p.c, 0); render(); } return; }
   if (tg.closest('[data-gpack]') || tg.closest('[data-vip]')) { toast(t('سيُفعّل الدفع بعد نزول التطبيق على جوجل بلاي')); return; }
   const vb = tg.closest('[data-vbuy]'); if (vb) { const v = VIP_TIERS.find((x) => x.id === +vb.dataset.vbuy); if (!(await ask(t('هل تشترك في VIP {n} لمدة 30 يوماً مقابل {g} جوهرة؟', { n: t(v.n), g: fmt(v.g) }), t('اشترك')))) return; const er = buyVip(v.id); if (er) { sound('error'); toast(t(er)); return; } sound('win'); confetti(); toast(t('مبارك! أنت الآن VIP {n}', { n: t(v.n) })); topbar(); render(); return; }
   if (tg.closest('[data-vtrial]')) { if (vipTrial()) { sound('win'); confetti(); toast(t('مبارك! أنت VIP لمدة يوم')); render(); } return; }
@@ -1051,11 +1055,12 @@ function net() {
 async function result(gid) {
   const s = RM.gs; if (!s || s.gid !== gid || s.st !== 'over' || !s.over) { resultFor = ''; return; }
   const mi = meIdx(), w = s.over.w, res = w === -1 ? 'draw' : w === mi ? 'win' : 'lose', gm = G();
-  const rw = reward(gm.id, res, { sc: [s.sc[mi], s.sc[1 - mi]], them: RM.them.name, bot: RM.bot, prac: RM.bot && !RM.mm }); publishMe();
-  if (res === 'win') { sound('win'); confetti(); } else sound('lose');
+  const rw = reward(gm.id, res, { sc: [s.sc[mi], s.sc[1 - mi]], them: RM.them.name, bot: RM.bot, prac: RM.bot && !RM.mm });
+  const stk = Math.max(0, +s.stake || 0), sd = !stk ? 0 : res === 'win' ? stk : res === 'lose' ? -Math.min(stk, P.coins) : 0; if (sd) { P.coins += sd; save(); } publishMe();
+  if (res === 'win') { sound('win'); confetti(); setTimeout(() => rewardFx(rw.c + Math.max(0, sd), 0, t('فزت!')), 300); } else sound('lose');
   const head = res === 'win' ? '🏆 ' + t('فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t('خسرت');
   const c = modal(`<div class="res ${res}"><h2>${head}</h2><div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(RM.them, 52)}<b>${s.sc[1 - mi]}</b></span></div>
-    <div class="earn"><span><span class="coin"></span>+${rw.c}</span><span>+${rw.x} XP</span></div>${rw.rk ? `<div class="rkres">${emblem(rw.rk.after, 40)}<span><b>${t(rw.rk.after.tier.n)}${rw.rk.after.div ? ' ' + rw.rk.after.div : ''}</b>${starsHtml(rw.rk.after)}</span><em class="${rw.rk.d >= 0 ? 'up' : 'down'}">${rw.rk.d >= 0 ? '+' : ''}${rw.rk.d} ⭐</em></div>${rw.rk.up ? `<p class="lvup">🎖 ${t('ترقية! أصبحت {r}', { r: t(rw.rk.after.tier.n) + (rw.rk.after.div ? ' ' + rw.rk.after.div : '') })}</p>` : ''}` : ''}${rw.up ? `<p class="lvup">🎉 ${t('مستوى جديد {n}! +5 جواهر', { n: level() })}</p>` : ''}
+    <div class="earn"><span><span class="coin"></span>+${rw.c}</span><span>+${rw.x} XP</span></div>${stk ? `<div class="stkres ${sd > 0 ? 'up' : sd < 0 ? 'dn' : ''}">${t('الرهان')}: <span class="coin"></span>${sd > 0 ? '+' : sd < 0 ? '−' : ''}${fmt(Math.abs(sd) || stk)}${sd ? '' : ' ' + t('(أُعيد إليك)')}</div>` : ''}${rw.rk ? `<div class="rkres">${emblem(rw.rk.after, 40)}<span><b>${t(rw.rk.after.tier.n)}${rw.rk.after.div ? ' ' + rw.rk.after.div : ''}</b>${starsHtml(rw.rk.after)}</span><em class="${rw.rk.d >= 0 ? 'up' : 'down'}">${rw.rk.d >= 0 ? '+' : ''}${rw.rk.d} ⭐</em></div>${rw.rk.up ? `<p class="lvup">🎖 ${t('ترقية! أصبحت {r}', { r: t(rw.rk.after.tier.n) + (rw.rk.after.div ? ' ' + rw.rk.after.div : '') })}</p>` : ''}` : ''}${rw.up ? `<p class="lvup">🎉 ${t('مستوى جديد {n}! +5 جواهر', { n: level() })}</p>` : ''}
     <button class="btn-ad" data-dbl>${isVip() ? I.crown + t('ضاعف المكافأة (VIP)') : I.play + t('شاهد إعلاناً وضاعف المكافأة')} <b>+${rw.c}</b></button>
     <div class="row2"><button class="btn-gold" data-again>${t('مباراة أخرى')}</button><button class="btn-ghost" data-out>${RM.bot ? t('الرئيسية') : t('اختارا لعبة')}</button></div></div>`, 'sticky');
   on($('[data-dbl]', c), 'click', async (e) => {
@@ -1066,7 +1071,9 @@ async function result(gid) {
   on($('[data-out]', c), 'click', () => { closeModal(); if (RM.bot) { leave(); statusTxt = ''; page = 'home'; render(); } else toLobby(); });
 }
 async function exitRoom() {
-  if (RM.st === 'game' && RM.gs && RM.gs.st !== 'over' && !(await ask(t('هل تخرج من المباراة؟'), t('اخرج'), t('تابع')))) return;
+  const lose = RM.st === 'game' && RM.gs && RM.gs.st !== 'over' ? Math.max(0, +RM.gs.stake || 0) : 0;
+  if (RM.st === 'game' && RM.gs && RM.gs.st !== 'over' && !(await ask(lose ? t('لو خرجت تخسر الرهان ({n} عملة).. تخرج؟', { n: fmt(lose) }) : t('هل تخرج من المباراة؟'), t('اخرج'), t('تابع')))) return;
+  if (lose) { P.coins = Math.max(0, P.coins - lose); save(); }
   musicStop(); ytHide(); clearRoomFx(); stopGiftSounds(); leave(); statusTxt = ''; pendingGame = ''; chatOpen = false; unread = 0;
   const r = $('#room'); r.innerHTML = ''; delete r.dataset.built; if (!MJ.rid) page = 'home'; render(); // a game started from inside the majlis goes back to it; a small majlis stays small
 }
@@ -1121,6 +1128,7 @@ on(document, 'change', (e) => { if (e.target.matches('[data-mjsong]')) { const e
   if (e.target.matches('[data-song]')) { song(e.target.files[0]); $('#room [data-msheet]').classList.remove('on'); } });
 
 RM.ui = {
+  forfeit: (n) => { P.coins += n; save(); sound('coin'); rewardFx(n, 0, t('انسحب منافسك.. كسبت الرهان')); },
   status: (x) => { statusTxt = x || ''; render(); },
   render: () => render(),
   toast,
@@ -1191,7 +1199,7 @@ function eventsPage() {
 }
 setInterval(() => { const tr = document.querySelector('.banners.ev .btrack'); if (!tr || document.hidden) return; evBan = (evBan + 1) % 3; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * evBan * 100}%)`; document.querySelectorAll('.banners.ev .bdots i').forEach((x, i) => x.classList.toggle('on', i === evBan)); }, 4200);
 function evClick(tg) {
-  const mg = tg.closest('[data-mgift]'); if (mg) { const g = takeMsgGift(mg.dataset.mgift); if (g) { sound('coin'); toast(g.g ? t('+{c} عملة و{g} جواهر', { c: g.c || 0, g: g.g }) : t('+{c} عملة', { c: g.c })); render(); } return true; }
+  const mg = tg.closest('[data-mgift]'); if (mg) { const g = takeMsgGift(mg.dataset.mgift); if (g) { sound('coin'); rewardFx(g.c, g.g, t('هدية')); render(); } return true; }
   return false;
 }
 // check-in calendar
@@ -1210,10 +1218,10 @@ function checkinModal() {
     ${d.claimed ? (d.canMake ? `<button class="btn-ad" data-cimk>${I.play}${t('عوّض يوماً فاتك بإعلان')}</button>` : `<p class="note">${t('سجّلت اليوم ✓ عُد غداً')}</p>`) : `<button class="btn-gold" data-cigo>${t('استلام')}</button>`}
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
-  on($('[data-cigo]', c), 'click', () => { const r = ciClaim(); if (r) { sound('coin'); confetti(); toast(r.g && !r.c ? t('+{c} جواهر', { c: r.g }) : r.g ? t('+{c} عملة و{g} جواهر', { c: r.c, g: r.g }) : t('+{c} عملة', { c: r.c })); publishMe(); checkinModal(); } });
-  on($('[data-cimk]', c), 'click', async () => { if (!(await watchAd())) return; const r = ciMakeup(); if (r) { sound('coin'); toast(t('+{c} عملة', { c: r.c })); checkinModal(); } });
+  on($('[data-cigo]', c), 'click', () => { const r = ciClaim(); if (r) { sound('coin'); rewardFx(r.c, r.g, t('مكافأة الحضور')); publishMe(); checkinModal(); } });
+  on($('[data-cimk]', c), 'click', async () => { if (!(await watchAd())) return; const r = ciMakeup(); if (r) { sound('coin'); rewardFx(r.c, 0); checkinModal(); } });
   on($('[data-cifr]', c), 'click', () => { if (ciFrame()) { sound('win'); confetti(); toast(t('أصبح إطار الشهر لك لمدة 30 يوماً')); oneRing('frame', 'month'); P.frame = 'month'; save(); checkinModal(); } });
-  on(c, 'click', (e) => { const b = e.target.closest('[data-cich]'); if (!b) return; const r = ciChest(+b.dataset.cich); if (r) { sound('win'); confetti(); toast((r.c ? t('+{c} عملة', { c: r.c }) : '') + (r.g ? ' ' + t('+{c} جواهر', { c: r.g }) : '')); checkinModal(); } else toast(b.classList.contains('got') ? t('تم الاستلام ✓') : t('أكمل أياماً أكثر')); });
+  on(c, 'click', (e) => { const b = e.target.closest('[data-cich]'); if (!b) return; const r = ciChest(+b.dataset.cich); if (r) { sound('win'); rewardFx(r.c, r.g, t('صندوق الحضور')); checkinModal(); } else toast(b.classList.contains('got') ? t('تم الاستلام ✓') : t('أكمل أياماً أكثر')); });
 }
 // pin a majlis to the top (store page)
 function pinPage() {
@@ -1427,8 +1435,8 @@ on(document, 'click', async (e) => {
   const gqv = tg.closest('[data-gqv]'); if (gqv) { GQ = +gqv.dataset.gqv || 1; gPop(''); const n = $('#mj [data-gqn]'); if (n) n.textContent = GQ; sound('tap'); return; }
   if (tg.closest('[data-mjinfo]')) { miQ = ''; mjInfo('info'); return; }
   if (tg.closest('[data-mjmb]')) { if (mjJoinRoom()) { sound('coin'); toast(t('أصبحت عضواً في المجلس 🎉')); } mjLast = ''; render(); return; }
-  const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
-  const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) askPlay(b.name, gid, () => { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); }); return; }
+  const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; setStake(null); hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
+  const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) askPlay(b.name, gid, () => { audio(); setStake(null); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); }); return; }
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } const who = (jn.closest('.mgame') || {}).querySelector ? (jn.closest('.mgame').querySelector('b') || {}).textContent || '' : ''; askPlay(who, '', () => { joinRoom(me(), jn.dataset.mjjoin); render(); }); return; }
   const un = tg.closest('[data-mju]'); if (un) { const u = un.dataset.mju, m = mjMembers().find((x) => x.uid === u); if (u === P.uid) { mjMin(); go('me'); } else if (m) mjMember(m); else openUid(u); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }

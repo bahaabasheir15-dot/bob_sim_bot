@@ -1,5 +1,6 @@
 // Lamma Legends cards: the cards page, pack opening, the card sheet (tilt + shine), show-off in the majlis,
 // the quick duel against the computer and the market (melt spares, give a spare to a friend).
+import { rewardFx } from './rewardfx.js';
 import { LEGENDS, LEG, RARITY, cardImg, ready, legCount, legOwned, legProgress, isNewCard, seenCard, PACKS, freePackReady, openPack, packBlock, adPacksLeft, COIN_SIDE, GEM_SIDE,
   MELT, melt, shownCard, setShown, giveCard, STATS, botHand, DUEL_PRIZE, duelResult } from './legends.js';
 import { t, LANG } from './i18n.js';
@@ -89,7 +90,7 @@ function openCard(id) {
     const b = e.target.closest('[data-lgx]'); if (!b) return; const k = b.dataset.lgx;
     if (k === 'mj') showOff(id);
     if (k === 'pin') { setShown(id); U.sound('coin'); U.toast(t('أصبحت بطاقتك المميزة ✓')); openCard(id); }
-    if (k === 'melt') { const got = melt(id); if (got) { U.sound('coin'); U.toast(t('+{c} عملة', { c: got })); } openCard(id); }
+    if (k === 'melt') { const got = melt(id); if (got) { U.sound('coin'); rewardFx(got, 0); } openCard(id); }
     if (k === 'gift') giftFlow(id);
   });
 }

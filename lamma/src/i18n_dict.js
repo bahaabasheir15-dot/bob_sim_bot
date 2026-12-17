@@ -1386,7 +1386,22 @@ export const EN = {
 "داعمو اليوم": "Today's supporters",
 "طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "You were removed from this majlis.. you can come back when the time ends",
 "التحدي": "Battle",
-"الموكب الملكي": "Royal Motorcade"
+"الموكب الملكي": "Royal Motorcade",
+"اضغط للمتابعة": "Tap to continue",
+"صندوق المهام": "Missions chest",
+"مكافأة المهام": "Missions bonus",
+"مكافأة المهمة": "Mission reward",
+"على كم عملة تلعب المباراة؟": "How many coins is the match for?",
+"مجاناً": "Free",
+"الفائز يأخذ الرهان من الخاسر.. ومن يخرج من المباراة يخسره": "The winner takes the stake from the loser.. whoever leaves the match loses it",
+"إنجاز": "Achievement",
+"الرهان": "Stake",
+"(أُعيد إليك)": "(returned)",
+"لو خرجت تخسر الرهان ({n} عملة).. تخرج؟": "If you leave you lose the stake ({n} coins).. leave?",
+"انسحب منافسك.. كسبت الرهان": "Your opponent left.. you won the stake",
+"هدية": "Gift",
+"مكافأة الحضور": "Check-in reward",
+"صندوق الحضور": "Check-in chest"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2775,5 +2790,20 @@ export const IT = {
 "داعمو اليوم": "Sostenitori di oggi",
 "طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "Sei stato espulso da questo majlis.. potrai tornare alla fine del periodo",
 "التحدي": "Sfida",
-"الموكب الملكي": "Corteo reale"
+"الموكب الملكي": "Corteo reale",
+"اضغط للمتابعة": "Tocca per continuare",
+"صندوق المهام": "Forziere missioni",
+"مكافأة المهام": "Bonus missioni",
+"مكافأة المهمة": "Premio missione",
+"على كم عملة تلعب المباراة؟": "Per quante monete giochi la partita?",
+"مجاناً": "Gratis",
+"الفائز يأخذ الرهان من الخاسر.. ومن يخرج من المباراة يخسره": "Il vincitore prende la posta dal perdente.. chi esce dalla partita la perde",
+"إنجاز": "Traguardo",
+"الرهان": "Posta",
+"(أُعيد إليك)": "(restituita)",
+"لو خرجت تخسر الرهان ({n} عملة).. تخرج؟": "Se esci perdi la posta ({n} monete).. esci?",
+"انسحب منافسك.. كسبت الرهان": "Il tuo avversario è uscito.. hai vinto la posta",
+"هدية": "Regalo",
+"مكافأة الحضور": "Premio presenza",
+"صندوق الحضور": "Forziere presenza"
 };
