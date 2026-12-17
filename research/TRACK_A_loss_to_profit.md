@@ -30,3 +30,6 @@ Added 2026-12-11 (queue empty):
 Added 2026-12-16 (queue empty):
 20. REJECTED (2026-12-16, vs V462: close X1 when an H4 candle closes back inside (0/0.05/0.1% beyond the level) -> total 14,439-14,825 vs 15,197, 2025 lower in all (4,163-4,190 vs 4,654), 2024 lower; X1 win 69.2 -> 57-62% - failed-looking breaks often come back and run) — X1 failed-break exit: an X1 trade not yet at break-even whose H4 candle CLOSES back inside the channel (beyond the broken level by >= X% of price, X = 0/0.05/0.1) is closed at once instead of waiting for the 0.45% stop.
 21. REJECTED (2026-12-17, vs V462: L1 stop 1.75 -> 1.0/0.75/1.25 range after +0.3/0.5/0.7 range -> total 14,991-15,149 vs 15,197, 2025 lower in all 5 (4,394-4,586 vs 4,654); L1 trades that dip back after progress still often reach the target) — L1 stop tighten after progress: once an L1 trade has been +0.5 range in profit, move the stop from 1.75 ranges to 1.0 range (not break-even, which was rejected).
+
+Added 2026-12-17 night (queue empty):
+22. IN PROGRESS (2026-12-17 23:25 UTC, baseline V462) — Recovery leg on a bounce: at >= 2 ATR against, open the leg only when the last closed M5 candle closed in the basket's direction (bullish for a buy basket), optionally with a body >= X ATR; the group stop is unchanged. (Later fixed distance and S/R-only legs were rejected; this is a candle-confirmed leg.)
