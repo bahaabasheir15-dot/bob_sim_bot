@@ -9,4 +9,4 @@ cp assets/splash.jpg dist/splash.jpg
 for w in 700 900; do for s in arabic latin; do cp node_modules/@fontsource/cairo/files/cairo-$s-$w-normal.woff2 dist/fonts/cairo-$s-$w.woff2; done; done
 mkdir -p dist/gifts && cp assets/gifts/* dist/gifts/
 mkdir -p dist/cards && cp assets/cards/* dist/cards/
-mkdir -p dist/ui && cp assets/ui/* dist/ui/
+mkdir -p dist/ui && cp -r assets/ui/* dist/ui/

@@ -480,7 +480,8 @@ const MI = {
   chat: SV('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/>'),
   addf: SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/>'),
   share: SV('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
-};
+};MI.bell = '<img class="mi-img" src="ui/ic/bell.webp" alt="">';
+
 function mjMenu() {
   const own = mjOwner(), mod = mjCanMod(), lock = roomSet().lock;
   const tile = (k, ic, n, on2) => `<button class="mm-t${on2 ? ' on' : ''}" data-mmt="${k}"><span>${ic}</span><b>${t(n)}</b>${on2 != null ? `<i class="mm-sw">${on2 ? t('تشغيل') : t('إيقاف')}</i>` : ''}</button>`;
