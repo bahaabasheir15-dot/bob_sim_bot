@@ -8,6 +8,8 @@ import { esc } from './games/util.js';
 const BAD = /(porn|p[o0]rn|xxx|nsfw|hentai|onlyfans|nude|nudity|naked|erotic|\bsex\b|sexy|18\s*\+|\+\s*18|adult only|سكس|نيك|اباحي|إباحي|اباحى|عاري|عارية|عريان|للكبار فقط|\+١٨|١٨\+|بورن|سحاق|شرموط|قحب|مثير جنسي|جنسي)/i;
 export const badTitle = (s) => BAD.test(String(s || ''));
 
+// every person sets the screen's loudness for himself only (kept on this phone)
+const vol = () => { const v = +localStorage.getItem('lamma_scrvol'); return Number.isFinite(v) && localStorage.getItem('lamma_scrvol') !== null ? Math.max(0, Math.min(100, v)) : 80; };
 let box = null, cur = null, lst = null, beat = 0, follow = 0;
 const yt = { ct: 0, ps: -1, title: '', ready: false };
 const post = (func, args = []) => { const f = box && box.querySelector('iframe'); if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args, id: 1, channel: 'widget' }), '*'); };
@@ -19,6 +21,7 @@ function onMsg(e) {
   if (!d || !cur) return;
   if (d.event === 'onError') { cur.cb.block(+d.info === 101 || +d.info === 150 ? 'embed' : 'error'); return; }
   const i = d.info; if (!i || typeof i !== 'object') return;
+  if (!yt.ready) setTimeout(() => post('setVolume', [vol()]), 300);
   yt.ready = true;
   if (i.videoData && i.videoData.title && i.videoData.title !== yt.title) { yt.title = i.videoData.title; const tt = box.querySelector('[data-scrt]'); if (tt) tt.textContent = yt.title; if (badTitle(yt.title)) { cur.cb.block('adult'); return; } if (cur.ctl && cur.cb.title) cur.cb.title(yt.title); }
   const prevPs = yt.ps, prevCt = yt.ct;
@@ -51,10 +54,11 @@ function build(s, ctl) {
   box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : `<i class="scr-lock"></i><button class="scr-tap" data-scrtap hidden>▶ ${t('اضغط للتشغيل')}</button>`}</div>
     <button class="scr-x" data-scrfull aria-label="${t('أغلق ملء الشاشة')}">✕</button>
     <div class="scr-bar"><span class="scr-live">${ctl ? t('أنت من يشغّل') : t('مباشر')}</span><b data-scrt>${esc(s.title || '…')}</b>
-      <button data-scrmute aria-label="${t('الصوت')}">🔊</button>${ctl ? '' : `<button data-scrsync aria-label="${t('عُد إلى البث')}">⟳</button>`}<button data-scrfull aria-label="${t('ملء الشاشة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('أوقف الشاشة')}">■</button>` : ''}</div>`;
+      <button data-scrmute aria-label="${t('الصوت')}">🔊</button><input type="range" class="scr-vol" min="0" max="100" step="5" value="${vol()}" data-scrvol aria-label="${t('مستوى الصوت عندي')}">${ctl ? '' : `<button data-scrsync aria-label="${t('عُد إلى البث')}">⟳</button>`}<button data-scrfull aria-label="${t('ملء الشاشة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('أوقف الشاشة')}">■</button>` : ''}</div>`;
   const f = box.querySelector('iframe');
   const hello = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) { /* not yet */ } };
   f.addEventListener('load', () => { hello(); let n = 0; const k = setInterval(() => { if (yt.ready || ++n > 20 || !box) clearInterval(k); else hello(); }, 400); });
+  box.oninput = (e) => { if (e.target.matches('[data-scrvol]')) { localStorage.setItem('lamma_scrvol', e.target.value); post('setVolume', [+e.target.value]); if (+e.target.value > 0 && cur && cur.muted) { cur.muted = false; post('unMute'); const m = box.querySelector('[data-scrmute]'); if (m) m.textContent = '🔊'; } } };
   box.onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-scrfull')) { box.classList.toggle('full'); place(); }

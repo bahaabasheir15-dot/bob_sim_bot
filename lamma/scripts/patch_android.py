@@ -10,11 +10,14 @@ ADMOB_APP_ID = os.environ.get('ADMOB_APP_ID', 'ca-app-pub-3490411768228502~56734
 
 man = os.path.join(app, 'AndroidManifest.xml')
 s = open(man, encoding='utf-8').read()
-for perm in ('android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'):
+for perm in ('android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK'):
     if perm not in s:
         s = s.replace('</manifest>', '    <uses-permission android:name="%s" />\n</manifest>' % perm, 1)
 if 'screenOrientation' not in s:
     s = s.replace('<activity', '<activity\n            android:screenOrientation="portrait"', 1)
+# keeps the voice, the shared screen and the chat alive while the app is in the background (a notification shows it)
+if 'LammaBgService' not in s:
+    s = s.replace('</application>', '        <service android:name=".LammaBgService" android:exported="false" android:foregroundServiceType="microphone|mediaPlayback"/>\n    </application>', 1)
 if 'gms.ads.APPLICATION_ID' not in s:
     s = s.replace('</application>', '        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s"/>\n    </application>' % ADMOB_APP_ID, 1)
 open(man, 'w', encoding='utf-8').write(s)
@@ -82,6 +85,8 @@ if os.path.exists(ma):
     open(ma, 'w', encoding='utf-8').write('''package com.lamma.games;
 
 import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -102,11 +107,89 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+        // bg(true): the majlis or a game is open with voice or the screen -> keep running in the background
+        @JavascriptInterface
+        public void bg(final boolean on) {
+            runOnUiThread(() -> {
+                bgOn = on;
+                try {
+                    Intent it = new Intent(MainActivity.this, LammaBgService.class);
+                    if (on) { if (Build.VERSION.SDK_INT >= 26) startForegroundService(it); else startService(it); }
+                    else stopService(it);
+                } catch (Exception e) { /* not allowed now */ }
+            });
+        }
+    }
+    private boolean bgOn = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         try { getBridge().getWebView().addJavascriptInterface(new LammaAudio(), "LammaAudio"); } catch (Exception e) { /* no bridge */ }
+        try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Exception e) { /* no bridge */ }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        // in the background the page keeps running (voice, screen, chat) while the majlis is open
+        if (bgOn) try { getBridge().getWebView().onResume(); getBridge().getWebView().resumeTimers(); } catch (Exception e) { /* no bridge */ }
+    }
+
+    @Override
+    public void onDestroy() {
+        try { stopService(new Intent(this, LammaBgService.class)); } catch (Exception e) { /* gone */ }
+        super.onDestroy();
     }
 }
 ''')
     print('voice bridge added')
+    open(os.path.join(os.path.dirname(ma), 'LammaBgService.java'), 'w', encoding='utf-8').write('''package com.lamma.games;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+
+// A foreground service: while it runs Android keeps the app (voice, shared screen, chat) alive in the background.
+public class LammaBgService extends Service {
+    private PowerManager.WakeLock lock;
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        try {
+            String ch = "lamma_live";
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel c = new NotificationChannel(ch, "Lamma Club", NotificationManager.IMPORTANCE_LOW);
+                ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(c);
+            }
+            Intent open = new Intent(this, MainActivity.class); open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent pi = PendingIntent.getActivity(this, 0, open, Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ch) : new Notification.Builder(this);
+            Notification n = b.setContentTitle("Lamma Club").setContentText("\u0627\u0644\u0645\u062c\u0644\u0633 \u064a\u0639\u0645\u0644").setSmallIcon(getApplicationInfo().icon).setContentIntent(pi).setOngoing(true).build();
+            if (Build.VERSION.SDK_INT >= 29) {
+                int type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED && Build.VERSION.SDK_INT >= 30) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+                try { startForeground(7, n, type); } catch (Exception e) { startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); }
+            } else startForeground(7, n);
+            if (lock == null) { lock = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lamma:live"); lock.acquire(4 * 60 * 60 * 1000L); }
+        } catch (Exception e) { stopSelf(); }
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onDestroy() { try { if (lock != null && lock.isHeld()) lock.release(); } catch (Exception e) { /* gone */ } super.onDestroy(); }
+
+    @Override
+    public IBinder onBind(Intent intent) { return null; }
+}
+''')
+    print('background service added')

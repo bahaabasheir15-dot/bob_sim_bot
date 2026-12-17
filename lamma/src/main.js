@@ -31,9 +31,10 @@ import { BZ, bzInit, bzStart, bzHtml, bzPaint, bzClick, bzKey } from './mjbuzz.j
 import { I, GAME_ART } from './icons.js';
 import { startIcons3D } from './icon3d.js';
 import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
+import { relayWake } from './vrelay.js';
 import { legendsInit, cardsPage, cardsClick, miniCard, viewCard } from './legendsui.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
-import { freePackReady as legFree } from './legends.js';
+import { freePackReady as legFree, legOwned, legCount } from './legends.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -262,12 +263,35 @@ function setPage() {
     <div class="about"><img class="abrand" src="icon.png" alt="Lamma Club"><b>Lamma Club</b><small>${t('ألعاب جماعية: كرة قدم، لودو، دومينو، حروف وكلمات، اسم حيوان نبات، من الأسرع، كلمة السر، إكس أو.')}</small><small>${t('تُلعب الألعاب بلغة منشئ الغرفة.')}</small>
     <small>${t('يتم اللعب مع صديقك عبر رمز الغرفة. يصل الكلام بالميكروفون لصديقك مباشرة ولا يُسجَّل.')}</small><small>${t('نموذج السيارة الرياضية ثلاثي الأبعاد')}: Harri3D · CC BY 4.0</small><small>${t('نموذج تنين الظلام ثلاثي الأبعاد')}: Pigcraft · CC BY 4.0</small><small>${t('نماذج الهدايا ثلاثية الأبعاد من Sketchfab')} (CC BY 4.0): Animal Animator · blam · Ilse Schulz · ADITYA 3D · Jeyhun1985 · Sketchfab</small><small data-ver>${t('نسخة {v}', { v: '1.9' })}${testAds() ? ' · ' + t('إعلانات تجربة') : ''}</small></div></div>`;
 }
+let pgDirty = 0;
+on(document, 'focusout', (e) => { if (pgDirty && e.target.closest && e.target.closest('#page')) setTimeout(() => { const a = document.activeElement; if (pgDirty && !(a && a.closest && a.closest('#page') && a.matches('input, textarea'))) render(); }, 80); });
+// a tap outside the field (not on its own form) is the person leaving it: let the page draw again
+document.addEventListener('pointerdown', (e) => { const a = document.activeElement; if (a && a.closest && a.closest('#page') && a.matches('input, textarea') && e.target !== a && !(e.target.closest && e.target.closest('form'))) a.blur(); }, true);
+// chat fields keep the keyboard: if a chat field loses focus without a tap by the person (a message arrived,
+// the screen was drawn again, a sound or a show started), the focus and the text go straight back
+const CHATS = '[data-mjtx],[data-dmx],[data-cin]';
+let userAt = 0; const userAct = () => { userAt = Date.now(); };
+document.addEventListener('pointerdown', () => { userAct(); relayWake(); }, true); document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') userAct(); }, true); document.addEventListener('submit', userAct, true);
+document.addEventListener('focusout', (e) => {
+  const el = e.target; if (!el.matches || !el.matches(CHATS) || Date.now() - userAt < 600) return;
+  const sel = ['data-mjtx', 'data-dmx', 'data-cin'].find((k) => el.hasAttribute(k)), v = el.value, at = el.selectionStart;
+  setTimeout(() => { if (Date.now() - userAt < 600) return; const a = document.activeElement; if (a && a !== document.body && a.matches && a.matches('input, textarea')) return;
+    const n = el.isConnected ? el : document.querySelector(`[${sel}]`); if (!n || n.offsetParent === null) return; if (!n.value && v) n.value = v; try { n.focus({ preventScroll: true }); n.setSelectionRange(at, at); } catch (er) { /* field gone */ } }, 0);
+}, true);
 function render() {
   if (roomShown()) { renderRoom(); return; }
   $('#room').classList.add('hidden'); $('#app').classList.remove('hidden');
   topbar();
   if (MJ.open) { renderMj(); miniSync(); return; }
   $('#mj').classList.add('hidden');
+  // never rebuild the page while someone types in it: the keyboard would close and the text would be lost.
+  // a chat gets its new messages in place; everything else is drawn again when the keyboard is closed.
+  const ae = document.activeElement;
+  if (ae && ae.closest && ae.closest('#page') && ae.matches('input:not([type=checkbox]):not([type=range]):not([type=file]), textarea')) {
+    pgDirty = 1; if (page === 'fr' && frTab === 'dm') { const g = $('[data-dmlog]'), h = dmLogHtml((P.dms && P.dms[dmWith]) || []); if (g && g._h !== h) { g._h = h; g.innerHTML = h; g.scrollTop = g.scrollHeight; dmRead(dmWith); } }
+    return;
+  }
+  pgDirty = 0;
   const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(page === 'lb' ? (lbMode === 'game' ? 'متصدرو الألعاب' : 'متصدرو المجالس') : TITLES[page] || '')}</h2></div>`;
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
@@ -463,8 +487,8 @@ function mjMenu() {
   const grp = (n, tiles) => `<div class="mm-g"><h4>${t(n)}</h4><div class="mm-grid">${tiles.join('')}</div></div>`;
   const html = `<div class="mm"><div class="ps-handle"></div>
     ${grp('الأدوات', [tile('eye', MI.eye, 'راحة العين', !!P.eye), tile('gfx', MI.gift, 'تأثيرات الهدايا', !P.gfxOff), tile('ns', MI.ns, 'تقليل الضوضاء', P.mjNs !== 0), tile('voice', MI.help, 'مشكلة في الصوت'), tile('bg', MI.theme, 'الثيمات'), tile('clr', MI.trash, 'مسح الرسائل')])}
-    ${mod || own ? grp('إدارة المجلس', [own ? tile('set', MI.gear, 'إعدادات المجلس') : '', own ? tile('lock', MI.lock, 'قفل المقاعد', !!lock) : '', tile('call', MI.bell, 'استدعاء الأعضاء'), tile('info', MI.users, 'الأعضاء')].filter(Boolean)) : ''}
-    ${grp('المزيد', [tile('shop', MI.shop, 'متجر المجلس'), tile('daily', MI.daily, 'المكافآت اليومية'), tile('msg', MI.chat, 'الرسائل'), tile('inv', MI.addf, 'ادعُ أصدقاءك'), tile('share', MI.share, 'شارك المجلس')])}
+    ${mod || own ? grp('إدارة المجلس', [own ? tile('set', MI.gear, 'إعدادات المجلس') : '', tile('lock', MI.lock, 'قفل المقاعد', !!lock), tile('chatl', MI.chat, 'الدردشة للمشرفين', !!roomSet().chat), tile('call', MI.bell, 'استدعاء الأعضاء'), tile('info', MI.users, 'الأعضاء')].filter(Boolean)) : ''}
+    ${grp('المزيد', [tile('cards', MI.gift, 'بطاقاتي'), tile('shop', MI.shop, 'متجر المجلس'), tile('daily', MI.daily, 'المكافآت اليومية'), tile('msg', MI.chat, 'الرسائل'), tile('inv', MI.addf, 'ادعُ أصدقاءك'), tile('share', MI.share, 'شارك المجلس')])}
   </div>`;
   const c = modal(html, 'plmodal psheet mmsheet');
   c.onclick = async (e) => {
@@ -475,6 +499,8 @@ function mjMenu() {
     if (k === 'voice') { voiceHelp(); return; }
     if (k === 'clr') { mjClearChat(); closeModal(); mjDirty = 1; renderMj(); toast(t('تم مسح الرسائل عندك')); return; }
     if (k === 'lock') { setRoom({ lock: !lock }); toast(!lock ? t('المقاعد مقفلة.. يجلس المالك والمشرفون فقط') : t('المقاعد مفتوحة للجميع')); mjMenu(); return; }
+    if (k === 'chatl') { const on2 = !roomSet().chat; setRoom({ chat: on2 }); toast(on2 ? t('الدردشة الآن للمالك والمشرفين فقط') : t('الدردشة مفتوحة للجميع')); mjMenu(); return; }
+    if (k === 'cards') { mjCards(); return; }
     if (k === 'call') { const er = mjCallMembers(); toast(er ? t(er) : t('تم استدعاء الأعضاء 📣')); if (!er) closeModal(); return; }
     closeModal();
     if (k === 'set') { mjCreate(); return; }
@@ -539,6 +565,7 @@ function inviteFriend(p) {
   go(0);
 }
 
+const dmLogHtml = (l) => { const bub = (m) => `<div class="dmb ${m.me ? 'me' : ''}">${m.k === 'cd' ? `<div class="dminv">🃏 <b>${m.me ? t('أهديته بطاقة') : t('أهداك بطاقة!')}</b>${miniCard(m.id2)}</div>` : m.k === 'mj' ? `<div class="dminv">🎙️ <b>${m.me ? t('دعوته إلى مجلس {n}', { n: esc(m.rn || '') }) : t('يدعوك إلى مجلس {n}', { n: esc(m.rn || '') })}</b>${m.me ? '' : `<button class="btn-gold sm" data-dmj="${esc(m.rid)}">${t('ادخل المجلس')}</button>`}</div>` : esc(m.x)}<small>${ago(m.t)}</small></div>`; return l.length ? l.map(bub).join('') : `<p class="note">${t('قل مرحباً 👋')}</p>`; };
 // ------------------------------------------------ friends page: my ID, search, friends, requests, leaderboard
 let frTab = 'list', lbKind = 'xp', board = null, boardAt = 0, dmWith = '';
 const friendOf = (u) => P.friends.find((f) => f.uid === u) || { uid: u, name: '…' };
@@ -569,10 +596,10 @@ function friendsPage() {
   if (frTab === 'dm') {
     const f = friendOf(dmWith), l = (P.dms && P.dms[dmWith]) || [];
     setTimeout(() => { dmRead(dmWith); const g = $('[data-dmlog]'); if (g) g.scrollTop = g.scrollHeight; }, 30);
-    const bub = (m) => `<div class="dmb ${m.me ? 'me' : ''}">${m.k === 'cd' ? `<div class="dminv">🃏 <b>${m.me ? t('أهديته بطاقة') : t('أهداك بطاقة!')}</b>${miniCard(m.id2)}</div>` : m.k === 'mj' ? `<div class="dminv">🎙️ <b>${m.me ? t('دعوته إلى مجلس {n}', { n: esc(m.rn || '') }) : t('يدعوك إلى مجلس {n}', { n: esc(m.rn || '') })}</b>${m.me ? '' : `<button class="btn-gold sm" data-dmj="${esc(m.rid)}">${t('ادخل المجلس')}</button>`}</div>` : esc(m.x)}<small>${ago(m.t)}</small></div>`;
-    body = `<div class="dmhead"><button class="lnk back" data-ftb="msg">‹</button><span data-uid="${esc(dmWith)}" class="dmwho">${avHtml(f, 38)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(dmWith) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(dmWith) ? t('آخر ظهور') + ' ' + ago(lastSeen(dmWith)) : ''}</small></span></span></div>
-      <div class="dmlog" data-dmlog>${l.length ? l.map(bub).join('') : `<p class="note">${t('قل مرحباً 👋')}</p>`}</div>
-      <form class="dmf" data-dmf><input maxlength="300" placeholder="${t('اكتب رسالة…')}" data-dmx autocomplete="off"><button class="btn-gold sm">${t('أرسل')}</button></form>`;
+    body = `<div class="dmwrap"><div class="dmhead"><button class="lnk back" data-ftb="msg" aria-label="${t('رجوع')}">‹</button><span data-uid="${esc(dmWith)}" class="dmwho">${avHtml(f, 38)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(dmWith) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(dmWith) ? t('آخر ظهور') + ' ' + ago(lastSeen(dmWith)) : ''}</small></span></span></div>
+      <div class="dmlog" data-dmlog>${dmLogHtml(l)}</div>
+      <form class="dmf" data-dmf><input maxlength="300" placeholder="${t('اكتب رسالة…')}" data-dmx autocomplete="off"><button class="btn-gold sm">${t('أرسل')}</button></form></div>`;
+    return body;
   }
   if (frTab === 'sys' || frTab === 'act') {
     const list = P.inbox.filter((m) => m.k === frTab); setTimeout(() => { if (unreadMsgs(frTab)) { readMsgs(frTab); } }, 50);
@@ -1179,9 +1206,9 @@ let mjLast = '', mjDirty = 0;
 function mjScreen() {
   if (!MJ.scr) { scrOff(); return; }
   scrSync(() => MJ.scr, P.uid, {
-    state: (pos, pz, quiet) => scrState(pos, pz, quiet), title: (x) => scrTitle(x), canStop: () => !!MJ.scr && (MJ.scr.by === P.uid || MJ.rid === P.uid),
+    state: (pos, pz, quiet) => scrState(pos, pz, quiet), title: (x) => scrTitle(x), canStop: () => !!MJ.scr && (MJ.scr.by === P.uid || mjCanMod()),
     stop: () => { scrStop(); scrOff(); },
-    block: (why) => { toast(why === 'adult' ? t('هذا المحتوى ممنوع هنا') : why === 'embed' ? t('هذا الفيديو غير متاح هنا (قد يكون +18 أو منع صاحبه عرضه)') : t('هذا الفيديو لا يعمل')); if (MJ.scr && (MJ.scr.by === P.uid || MJ.rid === P.uid)) scrStop(why === 'adult' ? 'adult' : 'embed'); else MJ.scr = null; scrOff(); render(); },
+    block: (why) => { toast(why === 'adult' ? t('هذا المحتوى ممنوع هنا') : why === 'embed' ? t('هذا الفيديو غير متاح هنا (قد يكون +18 أو منع صاحبه عرضه)') : t('هذا الفيديو لا يعمل')); if (MJ.scr && (MJ.scr.by === P.uid || mjCanMod())) scrStop(why === 'adult' ? 'adult' : 'embed'); else MJ.scr = null; scrOff(); render(); },
   });
 }
 function renderMj() {
@@ -1196,7 +1223,7 @@ function renderMj() {
   else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
   gChip(); mjScreen(); bzSlot(); mjCounts();
-  if (MJ.music && MJ.music.k === 'yt') ytShow(MJ.music.id, (Date.now() - MJ.music.at) / 1000, () => mjMusicStop()); else ytHide();
+  ytHide(); // the majlis has one YouTube player only: the shared screen
   const log = $('[data-mjlog]', el); if (log) { const h = chatHtml(); if (log._h !== h) { log._h = h; log.innerHTML = h; log.scrollTop = log.scrollHeight; } }
   const wl = $('[data-mjwal]', el); if (wl) { const h = wallet(); if (wl._h !== h) { wl._h = h; wl.innerHTML = h; } }
   lvLoop();
@@ -1344,6 +1371,12 @@ on(document, 'click', async (e) => {
     if (n === MJ.seat) { const c = modal(`<div class="mjsm"><button class="btn-gold" data-a="mic">${MJ.mic ? t('أغلق الميكروفون') : t('افتح الميكروفون')}</button><button class="btn-ghost" data-a="up">${t('انزل من المقعد')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
       on(c, 'click', async (ev) => { const a = ev.target.closest('[data-a]'); if (ev.target.closest('[data-mclose]')) closeModal(); if (!a) return; closeModal(); if (a.dataset.a === 'up') mjStand(); else await mjMicToggle(); mjLast = ''; render(); }); return; }
     if (m) { mjMember(m); return; }
+    if (n !== 1 && mjCanMod()) { const lk = roomSet().ls.includes(n);
+      const c = modal(`<div class="mjsm"><b>${t('مقعد {n}', { n })}</b><button class="btn-gold" data-a="sit">${t('اجلس هنا')}</button><button class="btn-ghost" data-a="lock">${lk ? '🔓 ' + t('افتح المقعد') : '🔒 ' + t('اقفل المقعد')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
+      on(c, 'click', (ev) => { if (ev.target.closest('[data-mclose]')) { closeModal(); return; } const a = ev.target.closest('[data-a]'); if (!a) return; closeModal();
+        if (a.dataset.a === 'lock') { const ls = roomSet().ls.filter((x) => x !== n); if (!lk) ls.push(n); setRoom({ ls }); toast(lk ? t('فُتح المقعد') : t('أُقفل المقعد')); }
+        else { const er = mjSit(n); if (er) { toast(t(er)); return; } sound('tap'); }
+        mjLast = ''; render(); }); return; }
     const err = mjSit(n); if (err) { toast(t(err)); return; } sound('tap'); mjLast = ''; render(); return;
   }
   if (tg.closest('[data-mjmic]')) { await mjMicToggle(); mjLast = ''; render(); return; }
@@ -1359,8 +1392,8 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-mjinfo]')) { miQ = ''; mjInfo('info'); return; }
   if (tg.closest('[data-mjmb]')) { if (mjJoinRoom()) { sound('coin'); toast(t('أصبحت عضواً في المجلس 🎉')); } mjLast = ''; render(); return; }
   const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
-  const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); } return; }
-  const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } joinRoom(me(), jn.dataset.mjjoin); render(); return; }
+  const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) askPlay(b.name, gid, () => { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); }); return; }
+  const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } const who = (jn.closest('.mgame') || {}).querySelector ? (jn.closest('.mgame').querySelector('b') || {}).textContent || '' : ''; askPlay(who, '', () => { joinRoom(me(), jn.dataset.mjjoin); render(); }); return; }
   const un = tg.closest('[data-mju]'); if (un) { const u = un.dataset.mju, m = mjMembers().find((x) => x.uid === u); if (u === P.uid) { mjMin(); go('me'); } else if (m) mjMember(m); else openUid(u); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
   if (tg.closest('[data-mjinv]')) { mjInvite(); return; }
@@ -1403,12 +1436,25 @@ function admRow(u, ms) {
   const who = { ...(b ? botCard(b) : fr || {}), ...(m || {}), uid: u, name, photo: (m && m.photo) || ph };
   return `<button data-miu="${esc(u)}">${avHtml(who, 34)}<b>${esc(name || 'ID ' + u)}</b><small>${m ? t('موجود') : t('غير موجود الآن')}</small></button>`;
 }
+// my cards inside the majlis: show any card to the room without leaving
+function mjCards() {
+  const own = legOwned();
+  const c = modal(`<div class="mjcards"><h3>🃏 ${t('بطاقاتي')}</h3>${own.length ? `<p class="note">${t('اضغط على بطاقة لتعرضها على الحاضرين')}</p><div class="mjcg">${own.map((x) => `<button class="mjcb" data-mjcs="${x.id}">${miniCard(x.id)}${legCount(x.id) > 1 ? `<i class="badge">×${legCount(x.id)}</i>` : ''}</button>`).join('')}</div>` : `<p class="note">${t('ليس لديك بطاقات بعد.. افتح باكجاً من صفحة البطاقات')}</p>`}<button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'plmodal psheet');
+  on(c, 'click', (e) => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } const b = e.target.closest('[data-mjcs]'); if (!b) return; e.stopPropagation(); mjShareCard(b.dataset.mjcs); closeModal(); sound('coin'); toast(t('عرضت البطاقة على المجلس 🃏')); renderMj(); }, true);
+}
+// a game is never started for you: an invitation waits until you press "play"
+function askPlay(who, gid, go2) {
+  if (roomShown() || searching()) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
+  const g = GAMES.find((x) => x.id === gid);
+  const c = modal(`<div class="mjsm"><b>🎮 ${t('دعوة للعب')}</b><p>${esc(who || '')} ${g ? t('يريد أن يلعب {g}', { g: t(g.name) }) : t('يريد أن يلعب معك')}</p><button class="btn-gold" data-a="ok">${t('العب الآن')}</button><button class="btn-ghost sm" data-mclose>${t('لاحقاً')}</button></div>`);
+  on(c, 'click', (e) => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } if (e.target.closest('[data-a="ok"]')) { closeModal(); go2(); } });
+}
 let miTab = 'info', miQ = '';
 function mjInfo(tab) {
   if (tab) miTab = tab;
   const i = MJ.info || {}, lv = roomLevel(), set = roomSet(), own = mjOwner(), mod = own || roleOf(P.uid) === 'admin', ms = mjMembers();
   const tops = topList(10), adm = i.adm || [], ow = i.owner || { uid: MJ.rid, name: '?' }, mem = isMember(), nM = memberCount();
-  const sw = (k, on, lbl, sub) => `<label class="msw"><span><b>${t(lbl)}</b><small>${t(sub)}</small></span><input type="checkbox" data-mset="${k}" ${on ? 'checked' : ''} ${own ? '' : 'disabled'}><i></i></label>`;
+  const sw = (k, on, lbl, sub) => `<label class="msw"><span><b>${t(lbl)}</b><small>${t(sub)}</small></span><input type="checkbox" data-mset="${k}" ${on ? 'checked' : ''} ${mod ? '' : 'disabled'}><i></i></label>`;
   const cat = (MCATS.find((c) => c[0] === i.cat) || ['', 'دردشة'])[1];
   const tabs = [['info', 'المعلومات'], ['mem', 'الأعضاء'], ['top', 'الداعمون']];
   const head = `<div class="mi-tabs">${tabs.map(([k, n]) => `<button data-mitab="${k}" class="${miTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
@@ -1444,7 +1490,7 @@ function mjInfo(tab) {
     const a = ev.target.closest('[data-mall]'); if (a) { const k = a.dataset.mall; if (k === 'down' && !(await ask(t('هل تُنزل كل من على المقاعد؟'), t('أنزلهم')))) return; const n = modAll(k); toast(n ? t('تم ✓') + ` (${n})` : t('لا أحد')); closeModal(); mjLast = ''; render(); return; }
     if (ev.target.closest('[data-medit]')) { closeModal(); mjCreate(); }
   };
-  on(c, 'change', (ev) => { const x = ev.target.closest('[data-mset]'); if (!x || !own) return; setRoom({ [x.dataset.mset]: x.checked }); sound('tap'); toast(t('تم الحفظ ✓')); mjLast = ''; render(); });
+  on(c, 'change', (ev) => { const x = ev.target.closest('[data-mset]'); if (!x || !mod) return; setRoom({ [x.dataset.mset]: x.checked }); sound('tap'); toast(t('تم الحفظ ✓')); mjLast = ''; render(); });
   const wf = $('[data-mwel]', c); if (wf) on(wf, 'submit', (ev) => { ev.preventDefault(); setRoom({ wel: $('[data-mweli]', c).value.trim() }); toast(t('تم الحفظ ✓')); });
   const sf = $('[data-misf]', c); if (sf) { on(sf, 'submit', (ev) => { ev.preventDefault(); miQ = $('[data-misq]', c).value; mjInfo(); }); }
 }
@@ -1546,6 +1592,10 @@ onSave(() => { backupSoon(); lvCheck(); });
 setTimeout(() => { if (!$('#modal').classList.contains('on') && !roomShown()) leagueResult(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && cloud.user) backupNow(); });
 RM.blocked = (u) => P.blocked.includes(u);
+// in the background (another app, screen off) the majlis keeps going: voice, the shared screen and the chat.
+// Android needs a foreground service for that (a small notification); it runs only while you are in a majlis or a room.
+let bgWant = false;
+setInterval(() => { const w = !!MJ.rid || roomShown(); if (w === bgWant) return; bgWant = w; try { if (window.LammaAudio && window.LammaAudio.bg) window.LammaAudio.bg(w); } catch (e) { /* browser */ } }, 2000);
 window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM, BZ, mjOpen };
 applyDir();
 applyTheme();
