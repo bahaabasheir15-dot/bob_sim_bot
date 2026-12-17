@@ -114,7 +114,7 @@ async function packFlow(kind) {
   if (PACKS[kind].ad && !(await U.watchAd())) return;
   const r = openPack(kind); if (r.err) { U.sound('error'); U.toast(t(r.err)); return; }
   const best = r.ids.reduce((a, id) => (ORDER[LEG[id].r] < ORDER[a] ? LEG[id].r : a), 'c');
-  const md = U.modal(`<div class="lg-open lg-b${best}"><div class="lg-foil big shake"><i></i><b>${t('ل')}</b></div><div class="lg-deal">${r.ids.map((id, i) => backHtml(i)).join('')}</div>
+  const md = U.modal(`<div class="lg-open lg-b${best}"><div class="lg-foil big shake pk-${kind}"><i></i><b>${t('ل')}</b></div><div class="lg-deal">${r.ids.map((id, i) => backHtml(i)).join('')}</div>
     <p class="note lg-hint">${t('اضغط على كل بطاقة لتقلبها')}</p><button class="btn-gold" data-lgdone hidden>${t('استلام')}</button></div>`, 'lgmodal sticky');
   U.sound('whoosh');
   setTimeout(() => { const f = $('.lg-foil', md); if (f) f.classList.add('burst'); U.sound('boom'); U.sound('sparkle'); }, 900);

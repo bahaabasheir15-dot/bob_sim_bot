@@ -183,7 +183,7 @@ function shopPage() {
     <p class="note">${t('يُفعّل الدفع عند نزول التطبيق على جوجل بلاي.')}</p>`;
   if (shopTab === 'vip') { const vt = vipTier();
     body = `<div class="vipt"><img class="viphero" src="ui/badge_star.png" alt="">${isVip() ? `<p class="vip-on">${t('أنت VIP {n} — متبقٍ {d} يوم', { n: t((VIP_TIERS.find((v) => v.id === vt) || VIP_TIERS[0]).n), d: vipDays() })}</p>` : ''}
-    ${VIP_TIERS.map((v) => `<div class="vtc${vt === v.id ? ' cur' : ''}" style="--vc:${v.col}"><div class="vth"><img class="vtbi" src="ui/badge_shield.png" alt=""><div><b>VIP ${t(v.n)}</b><small>${t('30 يوماً')}</small></div><em><span class="gem"></span>${fmt(v.g)}</em></div>
+    ${VIP_TIERS.map((v) => `<div class="vtc${vt === v.id ? ' cur' : ''}" style="--vc:${v.col}"><div class="vth"><img class="vtbi" src="ui/ic/vip_${v.id}.webp" alt=""><div><b>VIP ${t(v.n)}</b><small>${t('30 يوماً')}</small></div><em><span class="gem"></span>${fmt(v.g)}</em></div>
       <ul>${v.perks.map((x) => `<li>${t(x)}</li>`).join('')}</ul><button class="btn-gold" data-vbuy="${v.id}" ${vt > v.id ? 'disabled' : ''}>${vt === v.id ? t('جدّد') : vt > v.id ? t('لديك أعلى منه') : t('اشترك')}</button></div>`).join('')}
     ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوماً مجاناً')}</button>`}</div>`; }
   return `<div class="shead"><button class="ic" data-scat="">${I.back}</button><b>${tabs.find(([k]) => k === shopTab)[1]}</b></div>${body}`;
@@ -199,15 +199,15 @@ function mePage() {
     body = `<div class="stats3"><div><b>${n}</b><small>${t('مباراة')}</small></div><div><b>${tot.w}</b><small>${t('فوز')}</small></div><div><b>${n ? Math.round((tot.w / n) * 100) : 0}%</b><small>${t('نسبة الفوز')}</small></div></div>
     <div class="wlbars">${GAMES.map((g) => { const s = P.stats[g.id] || {}, w = s.w || 0, l = s.l || 0, d = s.d || 0, k = w + l + d; return `<div class="wlb"><span class="gmini" style="--gc:${g.color}">${art(g.id)}</span><small>${t(g.name)}</small><i class="bt"><i class="w" style="width:${(w / mx) * 100}%"></i><i class="d" style="width:${(d / mx) * 100}%"></i><i class="l" style="width:${(l / mx) * 100}%"></i></i><em>${k}</em></div>`; }).join('')}</div>
     <p class="wllg"><i class="w"></i>${t('فوز')} <i class="d"></i>${t('تعادل')} <i class="l"></i>${t('خسارة')}</p>
-    <div class="stats3"><div><b>💖 ${fmt(P.charm)}</b><small>${t('الجاذبية')}</small></div><div><b>🎁 ${fmt(P.given)}</b><small>${t('الكرم')}</small></div><div><b>${Object.values(P.gifts).reduce((a, b) => a + b, 0)}</b><small>${t('هدايا وصلتك')}</small></div></div>`;
+    <div class="stats3"><div><b><img class="emi" src="ui/ic/ach_gr10.webp" alt=""> ${fmt(P.charm)}</b><small>${t('الجاذبية')}</small></div><div><b><img class="emi" src="ui/ic/ev_gift.webp" alt=""> ${fmt(P.given)}</b><small>${t('الكرم')}</small></div><div><b>${Object.values(P.gifts).reduce((a, b) => a + b, 0)}</b><small>${t('هدايا وصلتك')}</small></div></div>`;
   } else if (meTab === 'gl') {
     const list = P.glog.filter((x) => x.d === glTab);
     body = `<div class="seg2"><button data-gl="in" class="${glTab === 'in' ? 'on' : ''}">${t('وصلتني')} (${P.glog.filter((x) => x.d === 'in').length})</button><button data-gl="out" class="${glTab === 'out' ? 'on' : ''}">${t('أرسلتها')} (${P.glog.filter((x) => x.d === 'out').length})</button></div>
     ${list.length ? `<div class="glog">${list.map((x) => { const g = GIFTS.find((y) => y.id === x.id); return g ? `<div>${giftImg(g, 40)}<span><b>${t(g.n)}</b><small>${glTab === 'in' ? t('من {n}', { n: esc(x.who || '?') }) : t('إلى {n}', { n: esc(x.who || '?') })} · ${ago(x.t)}</small></span><em>💖 ${g.ch}</em></div>` : ''; }).join('')}</div>`
-      : empty({ icon: '🎁', title: glTab === 'in' ? t('لم تصلك هدايا بعد') : t('لم ترسل هدايا بعد'), sub: t('تُرسل الهدايا من الغرفة أو المجلس') })}
+      : empty({ icon: '<img class="emi" src="ui/ic/ev_gift.webp" alt="">', title: glTab === 'in' ? t('لم تصلك هدايا بعد') : t('لم ترسل هدايا بعد'), sub: t('تُرسل الهدايا من الغرفة أو المجلس') })}
     ${Object.keys(P.bag).length ? `<h3 class="sec">🎒 ${t('حقيبة الهدايا')}</h3><div class="gotg">${GIFTS.filter((g) => P.bag[g.id]).map((g) => `<span>${giftImg(g, 34)}<b>×${P.bag[g.id]}</b></span>`).join('')}</div>` : ''}`;
   } else if (meTab === 'ach') {
-    body = `<div class="achs">${ACHS.map((a) => { const st = achState(a); return `<div class="ach ${st.got ? 'got' : st.done ? 'ready' : ''}"><i>${a.i}</i><b>${t(a.name)}</b><small>${t(a.d)}</small>
+    body = `<div class="achs">${ACHS.map((a) => { const st = achState(a); return `<div class="ach ${st.got ? 'got' : st.done ? 'ready' : ''}"><i><img class="emi" src="ui/ic/ach_${a.id}.webp" alt=""></i><b>${t(a.name)}</b><small>${t(a.d)}</small>
       ${st.got ? `<em class="cur">✓</em>` : st.done ? `<button class="btn-gold sm" data-ach="${a.id}">${t('استلم')} <span class="gem"></span>${a.g}</button>` : `<i class="lv"><i style="width:${Math.round((st.v / a.n) * 100)}%"></i></i><em>${st.v}/${a.n}</em>`}</div>`; }).join('')}</div>`;
   } else {
     body = P.mh.length ? `<div class="mh">${P.mh.slice(0, 20).map(mhRow).join('')}</div>` : empty({ icon: '🎮', title: t('لم تلعب مباريات بعد'), sub: t('العب أي لعبة وستجد نتيجتها هنا') });
@@ -581,7 +581,7 @@ function friendsPage() {
   if (frTab === 'list') {
     const list = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0));
     body = list.length ? `<p class="note">${t('{n} متصلون الآن', { n: nOn })}</p>` + list.map((f) => row(f, `<button class="btn-ghost sm dmo" data-dmo="${esc(f.uid)}" aria-label="${t('رسالة')}">💬${dmUnread(f.uid) ? `<i class="badge in">${dmUnread(f.uid)}</i>` : ''}</button>` + (isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('ادعه')}</button>` : ''))).join('')
-      : empty({ icon: '👋', title: t('ليس لديك أصدقاء بعد'), sub: t('أرسل الـ ID الخاص بك لصديقك، أو ابحث بالـ ID الخاص به، أو اضغط على صورة من تلعب معه في الغرفة.') });
+      : empty({ icon: '<img class="emi" src="ui/ic/ev_wave.webp" alt="">', title: t('ليس لديك أصدقاء بعد'), sub: t('أرسل الـ ID الخاص بك لصديقك، أو ابحث بالـ ID الخاص به، أو اضغط على صورة من تلعب معه في الغرفة.') });
     if (P.reqOut.length) body += `<h3 class="sec">${t('طلبات أرسلتها')}</h3>` + P.reqOut.map((f) => row(f, `<em class="wait">${t('بانتظار')}</em>`)).join('');
     if (P.blocked.length) body += `<h3 class="sec">${t('المحظورون')}</h3>` + P.blocked.map((u) => `<div class="frow"><span class="frx"><b>${esc((P.blockedInfo || {})[u] || u)}</b><small>ID ${esc(u)}</small></span><button class="btn-ghost sm" data-unblk="${esc(u)}">${t('ألغِ الحظر')}</button></div>`).join('');
   }
@@ -1144,19 +1144,19 @@ function leagueResult() {
 function eventsPage() {
   const d = ciState(), ms = missions(), misN = MISSIONS.filter((x) => (ms.c[x.id] || 0) >= x.n).length;
   const bans = [
-    `<div class="eban e1" data-go="mj"><div><b>${t('وصل المجلس!')}</b><small>${t('أنشئ مجلسك بـ 15 مقعداً وتحدث مع أصدقائك')}</small></div><span class="ebart">🎙️</span></div>`,
-    `<div class="eban e2" data-go="shop" data-tab="bg"><div><b>${t('ثيمات جديدة')}</b><small>${t('غيّر خلفية غرفتك ومجلسك')}</small></div><span class="ebart">🎨</span></div>`,
-    `<div class="eban e3" data-go="shop" data-tab="id"><div><b>${t('ID مميز')}</b><small>${t('رقم سهل يتذكرونك به')}</small></div><span class="ebart">🆔</span></div>`,
+    `<div class="eban e1" data-go="mj"><div><b>${t('وصل المجلس!')}</b><small>${t('أنشئ مجلسك بـ 15 مقعداً وتحدث مع أصدقائك')}</small></div><span class="ebart"><img class="emi" src="ui/ic/ev_mic.webp" alt=""></span></div>`,
+    `<div class="eban e2" data-go="shop" data-tab="bg"><div><b>${t('ثيمات جديدة')}</b><small>${t('غيّر خلفية غرفتك ومجلسك')}</small></div><span class="ebart"><img class="emi" src="ui/ic/ev_theme.webp" alt=""></span></div>`,
+    `<div class="eban e3" data-go="shop" data-tab="id"><div><b>${t('ID مميز')}</b><small>${t('رقم سهل يتذكرونك به')}</small></div><span class="ebart"><img class="emi" src="ui/ic/ev_id.webp" alt=""></span></div>`,
   ];
   const card = (cls, attrs, title, sub, art, badge) => `<button class="evc ${cls}" ${attrs}><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><span class="evart">${art}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
   return `<div class="banners ev" data-ban><div class="btrack">${bans.join('')}</div><div class="bdots">${bans.map((_, i) => `<i class="${i === evBan ? 'on' : ''}"></i>`).join('')}</div></div>
-    ${card('c-ci', 'data-ci', t('تسجيل الدخول الشهري'), t('اليوم {n} · الأسبوع {w}/4', { n: d.slot + 1, w: d.week + 1 }), '📅', ciReady())}
-    ${card('c-free', 'data-ad', t('مكافآت مجانية'), t('شاهد إعلاناً واحصل على {n} عملة (متبقٍ {m})', { n: AD_COINS, m: adsLeft() }), '📺')}
-    ${card('c-vip', 'data-go="shop" data-tab="vip"', t('الاشتراك في VIP'), isVip() ? t('أنت VIP — متبقٍ {n} يوم', { n: vipDays() }) : t('مكافآت مضاعفة وشكل مميز'), '👑')}
-    ${card('c-lg', 'data-league', t('الدوري الأسبوعي'), (() => { const st = lgState(), me2 = lgTable().find((x) => x.me); return t('الدوري {n}', { n: t(LEAGUES[st.t].n) }) + ' · #' + me2.rank; })(), '🏅')}
-    ${card('c-mis', 'data-mis', t('المهام اليومية'), `${misN}/${MISSIONS.length}`, '📋', missionsReady())}
-    ${card('c-chest', 'data-ci', t('صندوق كنز الوصول'), `<span class="evbar"><i style="width:${Math.min(100, (d.n / 7) * 100)}%"></i></span>${t('{n}/7 أيام', { n: Math.min(7, d.n) })}`, '🧰')}
-    ${card('c-wheel', 'data-wheel', t('عجلة الحظ'), t('لفة مجانية كل يوم'), '🎡', wheelState().free ? 1 : 0)}`;
+    ${card('c-ci', 'data-ci', t('تسجيل الدخول الشهري'), t('اليوم {n} · الأسبوع {w}/4', { n: d.slot + 1, w: d.week + 1 }), '<img class="emi" src="ui/ic/ev_cal.webp" alt="">', ciReady())}
+    ${card('c-free', 'data-ad', t('مكافآت مجانية'), t('شاهد إعلاناً واحصل على {n} عملة (متبقٍ {m})', { n: AD_COINS, m: adsLeft() }), '<img class="emi" src="ui/ic/ev_ad.webp" alt="">')}
+    ${card('c-vip', 'data-go="shop" data-tab="vip"', t('الاشتراك في VIP'), isVip() ? t('أنت VIP — متبقٍ {n} يوم', { n: vipDays() }) : t('مكافآت مضاعفة وشكل مميز'), '<img class="emi" src="ui/ic/crown.webp" alt="">')}
+    ${card('c-lg', 'data-league', t('الدوري الأسبوعي'), (() => { const st = lgState(), me2 = lgTable().find((x) => x.me); return t('الدوري {n}', { n: t(LEAGUES[st.t].n) }) + ' · #' + me2.rank; })(), '<img class="emi" src="ui/ic/ev_league.webp" alt="">')}
+    ${card('c-mis', 'data-mis', t('المهام اليومية'), `${misN}/${MISSIONS.length}`, '<img class="emi" src="ui/ic/ev_task.webp" alt="">', missionsReady())}
+    ${card('c-chest', 'data-ci', t('صندوق كنز الوصول'), `<span class="evbar"><i style="width:${Math.min(100, (d.n / 7) * 100)}%"></i></span>${t('{n}/7 أيام', { n: Math.min(7, d.n) })}`, '<img class="emi" src="ui/ic/ev_chest.webp" alt="">')}
+    ${card('c-wheel', 'data-wheel', t('عجلة الحظ'), t('لفة مجانية كل يوم'), '<img class="emi" src="ui/ic/wheel.webp" alt="">', wheelState().free ? 1 : 0)}`;
 }
 setInterval(() => { const tr = document.querySelector('.banners.ev .btrack'); if (!tr || document.hidden) return; evBan = (evBan + 1) % 3; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * evBan * 100}%)`; document.querySelectorAll('.banners.ev .bdots i').forEach((x, i) => x.classList.toggle('on', i === evBan)); }, 4200);
 function evClick(tg) {
