@@ -2,7 +2,7 @@
 // buzzer. The first press turns green and only that player may answer (7 s). Right = +1, wrong = -1 and the
 // question opens again for the others. First to 10 wins.
 // The same logic runs in a 2-player room (default export) and in the majlis for 2 or 4 players (buzzCore).
-import { pack } from './packs.js';
+import { pack, freshQuiz, markSeen } from './packs.js';
 import { t } from '../i18n.js';
 import { shuffle, ring, setRing, esc } from './util.js';
 
@@ -10,8 +10,8 @@ export const BZ_WIN = 10;
 const BUZZ_MS = 12000, ANS_MS = 7000, SHOW = 2600, REOPEN = 8000;
 
 function nextQ(s, api) {
-  if (!s._qs.length) s._qs = shuffle(pack(s.lang).quiz);
-  const q = s._qs.pop(); s.i++;
+  if (!s._qs.length) s._qs = freshQuiz(s.lang).reverse();
+  const q = s._qs.pop(); s.i++; markSeen(s.lang, q[0]);
   const opts = shuffle(q.slice(1)); s._c = opts.indexOf(q[1]);
   s.q = { t: q[0], o: opts }; s.st = 'q'; s.c = -1; s.buzz = -1; s.out = []; s.pick = -1; s.last = null;
   s.dl = api.now() + BUZZ_MS; s.dur = BUZZ_MS; s.ph++;
@@ -28,7 +28,7 @@ function answer(s, who, i, api) {
   s.st = 'q'; s.buzz = -1; s.dl = api.now() + REOPEN; s.dur = REOPEN; s.ph++;
 }
 export const buzzCore = {
-  init(api, n) { return { lang: api.lang, n, st: 'pause', dl: api.now() + 1800, dur: 0, i: 0, sc: Array(n).fill(0), ph: 1, buzz: -1, out: [], _qs: shuffle(pack(api.lang).quiz), win: BZ_WIN }; },
+  init(api, n) { return { lang: api.lang, n, st: 'pause', dl: api.now() + 1800, dur: 0, i: 0, sc: Array(n).fill(0), ph: 1, buzz: -1, out: [], _qs: freshQuiz(api.lang).reverse(), win: BZ_WIN }; },
   tick(s, api) {
     const now = api.now();
     if (s.st === 'over') return;

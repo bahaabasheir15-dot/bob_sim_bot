@@ -1,12 +1,12 @@
 // مين الأسرع: 10 questions, 4 answers, 12 seconds. A right answer scores 100 + up to 50 for speed.
-import { pack } from './packs.js';
+import { pack, freshQuiz, markSeen } from './packs.js';
 import { t } from '../i18n.js';
 import { shuffle, ring, setRing, esc } from './util.js';
 
 const Q_MS = 12000, SHOW = 3200, COUNT = 10;
 function nextQ(s, api) {
   if (s.i >= COUNT) { s.st = 'over'; s.over = { w: s.sc[0] === s.sc[1] ? -1 : s.sc[0] > s.sc[1] ? 0 : 1 }; s.dl = 0; s.ph++; return; }
-  const q = s._qs[s.i]; s.i++;
+  const q = s._qs[s.i]; s.i++; markSeen(s.lang, q[0]);
   const opts = shuffle(q.slice(1)); s._c = opts.indexOf(q[1]);
   s.q = { t: q[0], o: opts }; s.st = 'q'; s.c = -1; s.pick = [-1, -1]; s.got = [0, 0]; s.dl = api.now() + Q_MS; s.ph++;
   s._bot = { at: api.now() + 2500 + api.rnd(6500), right: Math.random() < 0.62 };
@@ -15,7 +15,7 @@ function reveal(s, api) { s.st = 'show'; s.c = s._c; s.dl = api.now() + SHOW; s.
 export default {
   id: 'quiz', name: 'من الأسرع', icon: '؟', color: '#4dd8ff', botName: 'الفهلوي',
   desc: '10 أسئلة ثقافة عامة.. الإجابة الصحيحة الأسرع تحصل على نقاط أكثر.',
-  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, i: 0, sc: [0, 0], ph: 1, _qs: shuffle(pack(api.lang).quiz).slice(0, COUNT), count: COUNT }),
+  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, i: 0, sc: [0, 0], ph: 1, _qs: freshQuiz(api.lang).slice(0, COUNT), count: COUNT }),
   tick(s, api) {
     const now = api.now();
     if ((s.st === 'pause' || s.st === 'show') && now >= s.dl) nextQ(s, api);

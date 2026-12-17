@@ -4,6 +4,11 @@ import { ANP } from './anpbank.js';
 import { QUESTIONS } from './quizbank.js';
 import { ANP_EN, QUIZ_EN, SECRET_EN, KEYS_LATIN } from './pack_en.js';
 import { ANP_IT, QUIZ_IT, SECRET_IT } from './pack_it.js';
+import { QUIZ_AR2 } from './quizmore_ar.js';
+import { QUIZ_EN2, QUIZ_IT2 } from './quizmore_lat.js';
+
+// Joins question lists and drops repeated questions (same text).
+const joinQ = (...ls) => { const seen = new Set(); return ls.flat().filter((q) => !seen.has(q[0]) && seen.add(q[0])); };
 
 export const normAr = (s) => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
 export const normLat = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -31,10 +36,25 @@ const SECRET_AR = [...new Set(RAW.split(' ').map(normAr).filter((w) => w.length 
 const rowWords = (bank) => Object.fromEntries(Object.entries(bank).map(([L, row]) => [L, row.join(' ').replace(/\s+/g, ' ').trim()]));
 export const PACKS = {
   ar: { id: 'ar', dir: 'rtl', norm: normAr, valid: (w) => /^[ء-ي ]+$/.test(w), letters: 'ا ب ت ج ح خ د ر ز س ش ص ط ع ف ق ك ل م ن ه و ي'.split(' '),
-    words: BOT_AR, anp: ANP, quiz: QUESTIONS, secret: SECRET_AR, keys: KEYS, ok: 'ادخل' },
+    words: BOT_AR, anp: ANP, quiz: joinQ(QUESTIONS, QUIZ_AR2), secret: SECRET_AR, keys: KEYS, ok: 'ادخل' },
   en: { id: 'en', dir: 'ltr', norm: normLat, valid: (w) => /^[a-z ]+$/.test(w), letters: Object.keys(ANP_EN),
-    words: rowWords(ANP_EN), anp: ANP_EN, quiz: QUIZ_EN, secret: [...new Set(SECRET_EN)], keys: KEYS_LATIN, ok: 'ENTER' },
+    words: rowWords(ANP_EN), anp: ANP_EN, quiz: joinQ(QUIZ_EN, QUIZ_EN2), secret: [...new Set(SECRET_EN)], keys: KEYS_LATIN, ok: 'ENTER' },
   it: { id: 'it', dir: 'ltr', norm: normLat, valid: (w) => /^[a-z ]+$/.test(w), letters: Object.keys(ANP_IT),
-    words: rowWords(ANP_IT), anp: ANP_IT, quiz: QUIZ_IT, secret: [...new Set(SECRET_IT)], keys: KEYS_LATIN, ok: 'INVIO' },
+    words: rowWords(ANP_IT), anp: ANP_IT, quiz: joinQ(QUIZ_IT, QUIZ_IT2), secret: [...new Set(SECRET_IT)], keys: KEYS_LATIN, ok: 'INVIO' },
 };
 export const pack = (l) => PACKS[l] || PACKS.ar;
+
+// Questions this phone asked recently are kept in localStorage so the next matches pick others first.
+const SEEN = (l) => 'lamma_qseen_' + l;
+const getSeen = (l) => { try { return JSON.parse(localStorage.getItem(SEEN(l)) || '[]'); } catch (e) { return []; } };
+const mix = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// All questions of the language: never-asked ones first (shuffled), then the asked ones, oldest first.
+export function freshQuiz(l) {
+  const all = pack(l).quiz, seen = getSeen(pack(l).id), at = new Map(seen.map((t, i) => [t, i]));
+  return [...mix(all.filter((q) => !at.has(q[0]))), ...all.filter((q) => at.has(q[0])).sort((a, b) => at.get(a[0]) - at.get(b[0]))];
+}
+export function markSeen(l, text) {
+  const id = pack(l).id, max = Math.floor(pack(l).quiz.length * 0.8);
+  const seen = getSeen(id).filter((t) => t !== text); seen.push(text);
+  try { localStorage.setItem(SEEN(id), JSON.stringify(seen.slice(-max))); } catch (e) { /* storage full */ }
+}
