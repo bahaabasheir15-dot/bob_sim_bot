@@ -1449,7 +1449,8 @@ export const EN = {
 "دور زميلك {p}…": "Your teammate {p}'s turn…",
 "فاز فريقك بالجولة!": "Your team won the round!",
 "زميلك {p}": "Your teammate {p}",
-"الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت. أول من يُدخل قطعه الأربع يفوز.": "A six lets you out; capture your rivals' pieces and send them home. First to bring all four pieces in wins."
+"الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت. أول من يُدخل قطعه الأربع يفوز.": "A six lets you out; capture your rivals' pieces and send them home. First to bring all four pieces in wins.",
+"في الغرفة أكثر من لاعبين": "There are more than 2 players in the room"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2901,5 +2902,6 @@ export const IT = {
 "دور زميلك {p}…": "Turno del tuo compagno {p}…",
 "فاز فريقك بالجولة!": "La tua squadra ha vinto il round!",
 "زميلك {p}": "Il tuo compagno {p}",
-"الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت. أول من يُدخل قطعه الأربع يفوز.": "Il sei ti fa uscire; cattura le pedine avversarie e rimandale a casa. Vince chi porta dentro per primo tutte e quattro le pedine."
+"الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت. أول من يُدخل قطعه الأربع يفوز.": "Il sei ti fa uscire; cattura le pedine avversarie e rimandale a casa. Vince chi porta dentro per primo tutte e quattro le pedine.",
+"في الغرفة أكثر من لاعبين": "Nella stanza ci sono più di 2 giocatori"
 };

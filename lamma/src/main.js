@@ -1,5 +1,5 @@
 // لَمّة — the app shell: home, shop, profile, settings, the room screen and the match result.
-import { RM, NET, meIdx, sideOf, seatOf as rSeat, setSize, setBotMaker, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
+import { RM, NET, meIdx, sideOf, seatOf as rSeat, setSize, roomSize, setBotMaker, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
   audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem, setStake } from './room.js';
 import { rewardFx } from './rewardfx.js';
 import { updateCheck } from './update.js';
@@ -857,12 +857,15 @@ const STAKES = [0, 100, 500, 1000, 5000, 10000];
 const stakeHtml = () => `<div class="stk"><b>${t('على كم عملة تلعب المباراة؟')}</b><div class="stk-r">${STAKES.map((v) => `<button data-stk="${v}" class="${(P.stake || 0) === v ? 'on' : ''}"${v > P.coins ? ' disabled' : ''}>${v ? `<span class="coin"></span>${fmt(v)}` : t('مجاناً')}</button>`).join('')}</div><small>${t('الفائز يأخذ الرهان من الخاسر.. ومن يخرج من المباراة يخسره')}</small></div>`;
 Object.defineProperty(RM, 'cap', { get: () => P.coins });
 // ask the stake before any match, whatever button started it
-function stakeThen(go) {
-  const c = modal(`<div class="stkbox">${stakeHtml()}<button class="btn-gold" data-stgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'small');
+const roomSizeSeg = () => `<div class="seg2 gsh-n rsz"><button data-rsz="2" class="${RM.n !== 4 ? 'on' : ''}">${t('لاعبان')}</button><button data-rsz="4" class="${RM.n === 4 ? 'on' : ''}">${t('4 لاعبين')}</button></div>`;
+const sizeSeg = () => `<div class="seg2 gsh-n"><button data-gsn="2" class="${gsN === 2 ? 'on' : ''}">${t('لاعبان')}</button><button data-gsn="4" class="${gsN === 4 ? 'on' : ''}">${t('4 لاعبين')}</button></div>`;
+function stakeThen(go, withN) {
+  const c = modal(`<div class="stkbox">${withN ? sizeSeg() : ''}${stakeHtml()}<button class="btn-gold" data-stgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'small');
   on(c, 'click', (e) => {
     if (e.target.closest('[data-mclose]')) { closeModal(); return; }
     const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); sound('tap'); return; }
-    if (e.target.closest('[data-stgo]')) { closeModal(); setStake(Math.min(P.stake || 0, P.coins)); go(); }
+    const gn = e.target.closest('[data-gsn]'); if (gn) { gsN = +gn.dataset.gsn; $$('[data-gsn]', c).forEach((b) => b.classList.toggle('on', b === gn)); sound('tap'); return; }
+    if (e.target.closest('[data-stgo]')) { closeModal(); setStake(Math.min(P.stake || 0, P.coins)); if (withN) { setSize(gsN); MM.n = gsN; } go(); }
   });
 }
 function gameSheet(gid) {
@@ -873,7 +876,7 @@ function gameSheet(gid) {
     <p class="gsh-how">${t(g.desc)}</p>
     <div class="stats3"><div><b>${st.w || 0}</b><small>${t('فوز')}</small></div><div><b>${st.l || 0}</b><small>${t('خسارة')}</small></div><div><b>${st.d || 0}</b><small>${t('تعادل')}</small></div></div>
     ${mh.length ? `<div class="mh">${mh.map(mhRow).join('')}</div>` : `<p class="note">${t('لم تلعبها بعد.. ستُسجل أول مباراة هنا')}</p>`}
-    <div class="seg2 gsh-n"><button data-gsn="2" class="${gsN === 2 ? 'on' : ''}">${t('لاعبان')}</button><button data-gsn="4" class="${gsN === 4 ? 'on' : ''}">${t('4 لاعبين')}</button></div>
+    ${sizeSeg()}
     ${stakeHtml()}<div class="seg2 gsh-m">${modes.map(([k, ic, n]) => `<button data-gsm="${k}" class="${gsMode === k ? 'on' : ''}">${ic}${t(n)}</button>`).join('')}</div>
     <button class="btn-gold" data-gsgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', closeModal);
@@ -899,9 +902,9 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-daily]') || tg.closest('[data-ci]')) { sound('tap'); checkinModal(); return; }
   const gi = tg.closest('[data-ginfo]'); if (gi) { sound('tap'); gameSheet(gi.dataset.ginfo); return; }
   if ((tg.closest('[data-host]') || tg.closest('[data-mm]') || tg.closest('[data-bot]')) && (roomShown() || searching())) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
-  const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); const hg = host.dataset.host || ''; const go = () => { pendingGame = hg; hostRoom(me()); render(); }; if (hg) stakeThen(go); else { setStake(null); go(); } return; }
-  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); const gid = mmb.dataset.mm; stakeThen(() => { MM.n = 2; findMatch(me(), gid, mmUi); mmUi('tick'); }); return; }
-  const bot = tg.closest('[data-bot]'); if (bot) { audio(); const gid = bot.dataset.bot; stakeThen(() => { botRoom(me(), gid); render(); }); return; }
+  const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); const hg = host.dataset.host || ''; const go = () => { pendingGame = hg; hostRoom(me()); render(); }; if (hg) stakeThen(go, true); else { setStake(null); setSize(gsN); go(); } return; }
+  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); const gid = mmb.dataset.mm; stakeThen(() => { findMatch(me(), gid, mmUi); mmUi('tick'); }, true); return; }
+  const bot = tg.closest('[data-bot]'); if (bot) { audio(); const gid = bot.dataset.bot; stakeThen(() => { botRoom(me(), gid); render(); }, true); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); rewardFx(AD_COINS, 0); render(); } return; }
   const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb === 'mj') { lbMode = 'mj'; lbTab = 'mj'; } else lbMode = 'game'; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
   const lpr = tg.closest('[data-lbper]'); if (lpr) { lbPer = lpr.dataset.lbper; sound('tap'); render(); return; }
@@ -1051,12 +1054,12 @@ function renderRoom() {
   rs.innerHTML = statusTxt && !has2 ? `<p>${esc(statusTxt)}</p>${RM.st === 'idle' ? `<button class="btn-gold" data-rback>${t('رجوع')}</button>` : '<div class="spin"></div>'}` : '';
   if (RM.st === 'wait') {
     const pg = pendingGame && GAMES.find((g) => g.id === pendingGame);
-    lob.innerHTML = `<div class="waitbox"><small>${RM.n === 4 ? t('أرسل هذا الرمز لأصحابك (حتى 3)') : t('أرسل هذا الرمز لصديقك')}</small><div class="bigcode">${RM.code}</div><button class="btn-gold" data-share>${I.share}${t('أرسل الرمز')}</button><p>${RM.n === 4 ? t('4 لاعبين: المقاعد الفارغة يلعبها الحاسوب') : t('عند دخوله ستختاران اللعبة معاً')}</p>${RM.n === 4 && pg ? `<button class="btn-ghost" data-pick="${pg.id}" data-now>${t('ابدأ الآن مع الحاسوب')}</button>` : ''}<div class="spin"></div></div>`;
+    lob.innerHTML = `<div class="waitbox"><small>${RM.n === 4 ? t('أرسل هذا الرمز لأصحابك (حتى 3)') : t('أرسل هذا الرمز لصديقك')}</small><div class="bigcode">${RM.code}</div>${roomSizeSeg()}<button class="btn-gold" data-share>${I.share}${t('أرسل الرمز')}</button><p>${RM.n === 4 ? t('4 لاعبين: المقاعد الفارغة يلعبها الحاسوب') : t('عند دخوله ستختاران اللعبة معاً')}</p>${RM.n === 4 && pg ? `<button class="btn-ghost" data-pick="${pg.id}" data-now>${t('ابدأ الآن مع الحاسوب')}</button>` : ''}<div class="spin"></div></div>`;
   } else if (RM.st === 'lobby') {
     const nh = RM.seats.filter((p) => p && !p.bot).length;
     if (pendingGame && RM.host && (RM.n !== 4 || nh >= 4)) { const g = pendingGame; pendingGame = ''; setTimeout(() => pickGame(g), 300); }
     const pg = pendingGame && RM.host && GAMES.find((g) => g.id === pendingGame);
-    lob.innerHTML = (RM.n === 4 ? `<div class="lob4"><b>${t('اللاعبون {a} من 4', { a: nh })}</b><small>${t('المقاعد الفارغة يلعبها الحاسوب')}</small>${pg ? `<button class="btn-gold" data-pick="${pg.id}" data-now>${t('ابدأ {g} الآن', { g: t(pg.name) })}</button>` : ''}${RM.host ? `<button class="btn-ghost sm" data-share>${I.share}${t('ادعُ أصحابك: {c}', { c: RM.code })}</button>` : ''}</div>` : '') + `<h3 class="sec">${RM.n === 4 ? t('اختاروا لعبة') : t('اختارا لعبة')}</h3><div class="pick">${GAMES.map((g) => `<button style="--gc:${g.color}" data-pick="${g.id}"><span class="gic">${art(g.id)}</span><b>${t(g.name)}</b></button>`).join('')}</div><p class="note">${RM.n === 4 ? t('يمكن لأي لاعب الاختيار.. وتبدأ اللعبة لدى الجميع') : t('يمكن لأي منكما الاختيار.. وتبدأ اللعبة لدى الاثنين')}</p>`;
+    lob.innerHTML = (RM.host && !RM.bot ? roomSizeSeg() : '') + (RM.n === 4 ? `<div class="lob4"><b>${t('اللاعبون {a} من 4', { a: nh })}</b><small>${t('المقاعد الفارغة يلعبها الحاسوب')}</small>${pg ? `<button class="btn-gold" data-pick="${pg.id}" data-now>${t('ابدأ {g} الآن', { g: t(pg.name) })}</button>` : ''}${RM.host ? `<button class="btn-ghost sm" data-share>${I.share}${t('ادعُ أصحابك: {c}', { c: RM.code })}</button>` : ''}</div>` : '') + `<h3 class="sec">${RM.n === 4 ? t('اختاروا لعبة') : t('اختارا لعبة')}</h3><div class="pick">${GAMES.map((g) => `<button style="--gc:${g.color}" data-pick="${g.id}"><span class="gic">${art(g.id)}</span><b>${t(g.name)}</b></button>`).join('')}</div><p class="note">${RM.n === 4 ? t('يمكن لأي لاعب الاختيار.. وتبدأ اللعبة لدى الجميع') : t('يمكن لأي منكما الاختيار.. وتبدأ اللعبة لدى الاثنين')}</p>`;
   } else lob.innerHTML = '';
   if (RM.st === 'game' && s && G()) {
     if (shownGid !== s.gid) { shownGid = s.gid; gv.innerHTML = '<div></div>'; gv.firstChild.className = 'g-host'; resultFor = ''; closeModal(); howStrip(G()); }
@@ -1130,6 +1133,7 @@ on(document, 'click', async (e) => {
     try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast(t('تم نسخ الرسالة.. أرسلها لصديقك')); } } catch (er) { /* cancelled */ }
     return;
   }
+  const rz = tg.closest('[data-rsz]'); if (rz) { sound('tap'); if (!roomSize(+rz.dataset.rsz)) toast(t('في الغرفة أكثر من لاعبين')); else gsN = +rz.dataset.rsz; return; }
   const pk = tg.closest('[data-pick]'); if (pk) { sound('tap'); const gid = pk.dataset.pick; if (RM.host || RM.bot) stakeThen(() => pickGame(gid)); else pickGame(gid); return; }
   if (tg.closest('[data-mic]')) { await mic(!AUDIO.mic); return; }
   if (tg.closest('[data-spk]')) { speaker(!AUDIO.spk); return; }

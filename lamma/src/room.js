@@ -43,6 +43,13 @@ export const roomOn = () => RM.bot || linked();
 // the size of the next room / match (the game sheet sets it)
 let NEXT_N = 2;
 export function setSize(n) { NEXT_N = n === 4 ? 4 : 2; }
+// host, before the game: change the room between 2 and 4 players (not below the people already in it)
+export function roomSize(n) {
+  n = n === 4 ? 4 : 2;
+  if (!RM.host || RM.bot || RM.st === 'game') return false;
+  if (RM.seats.filter((p) => p && !p.bot).length > n) return false;
+  RM.n = n; pushSeats(); return true;
+}
 // who sits in an empty seat: a computer player (the screen gives a name and look)
 let BOT_MAKER = null;
 export function setBotMaker(f) { BOT_MAKER = f; }
