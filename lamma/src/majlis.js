@@ -3,7 +3,7 @@
 // stickers and entrances are plain messages on the room's topic. Voice goes phone to phone (WebRTC): everyone
 // on a seat with the mic on calls every member. Fine for a group of friends; a big public launch needs a server.
 import { Peer } from 'peerjs';
-import { sub, pub, photoOf } from './social.js';
+import { sub, pub, photoOf, isFriend } from './social.js';
 import { OPTS, audio } from './room.js';
 import { P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track } from './econ.js';
 import { scene, hang } from './art.js';
@@ -23,7 +23,7 @@ export const PIN_SLOTS = 3, PIN_H = 2, PIN_BASE = 200, PIN_STEP = 100;
 export const FLAGS = ['🇪🇬', '🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦', '🇯🇴', '🇲🇦', '🇩🇿', '🇹🇳', '🇮🇶', '🇱🇧', '🇸🇾', '🇵🇸', '🇱🇾', '🇸🇩', '🇮🇹'];
 export const MCATS = [['chat', 'دردشة'], ['watch', 'مشاهدة جماعية'], ['fun', 'منطقة المرح'], ['games', 'ألعاب'], ['music', 'موسيقى']];
 export const MJH = {}; // extra message handlers by kind (the majlis buzzer game)
-export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false, g: 0, top: {}, list: null, pins: {}, tab: 'disc', cat: 'rec', spoke: {} };
+export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false, g: 0, top: {}, list: null, pins: {}, tab: 'disc', cat: 'rec', spoke: {}, q: '', flag: '' };
 let U = null, offs = [], beat = 0, peer = null, micStream = null, calls = new Map(), voices = new Map(), seen = new Set(), joinedAt = 0;
 export function mjInit(u) { U = u; }
 const okId = (u) => /^\d{5,10}$/.test(String(u || ''));
@@ -466,9 +466,14 @@ export const talkingPids = () => [...voices.keys()];
 // ------------------------------------------------ views
 const bars = '<i class="bars"><b></b><b></b><b></b></i>';
 export function roomCard(r) {
-  return `<button class="mjc" data-mjgo="${r.rid}"><span class="mjc-bg">${scene(r.bg)}</span>${r.pin ? '<i class="pinb">📌</i>' : ''}<em class="mjn">${bars}${r.n}</em>
-    ${r.bp ? `<i class="mjc-bt">${U.tierBadge ? U.tierBadge(r.bp, 1, true) : ''}</i>` : ''}<span class="mjc-tx"><b>${r.flag} ${esc(r.name)}</b><small>${esc(r.ann || t('أهلاً بكم'))}</small></span></button>`;
+  const ow = withPhoto({ ...(r.owner || {}), uid: r.rid }), fr = isFriend(r.rid);
+  return `<button class="mjc${fr ? ' fr' : ''}" data-mjgo="${r.rid}" data-mjk="${esc((r.name + ' ' + r.rid + ' ' + (ow.name || '')).toLowerCase())}"><span class="mjc-bg">${scene(r.bg)}</span>${r.pin ? '<i class="pinb">📌</i>' : ''}<em class="mjn">${bars}${r.n}</em>
+    ${r.bp ? `<i class="mjc-bt">${U.tierBadge ? U.tierBadge(r.bp, 1, true) : ''}</i>` : ''}${fr ? `<i class="mjc-fr">${t('صديقك')}</i>` : ''}<span class="mjc-tx"><span class="mjc-ow">${U.avHtml(ow, 26)}<em>${esc(ow.name || '')}</em></span><b>${r.flag} ${esc(r.name)}</b><small>${esc(r.ann || t('أهلاً بكم'))}</small></span></button>`;
 }
+// the search box filters the cards already on screen (no re-render, so the keyboard stays open)
+export function mjFilter(q) { MJ.q = String(q || '').trim().toLowerCase().slice(0, 30); let n = 0;
+  document.querySelectorAll('#page .mjgrid .mjc').forEach((c) => { const ok = !MJ.q || (c.dataset.mjk || '').includes(MJ.q); c.style.display = ok ? '' : 'none'; if (ok) n++; });
+  const e = document.querySelector('#page [data-mjnone]'); if (e) e.hidden = n > 0; }
 export function listPage() {
   const tabs = [['disc', 'اكتشاف'], ['pop', 'شائعة'], ['mine', 'غرفتي']];
   const cats = [['rec', 'الموصى بها'], ['fun', 'منطقة المرح'], ['top', 'أفضل الأندية'], ['new', 'الصاعدة']];
@@ -482,14 +487,20 @@ export function listPage() {
       if (MJ.cat === 'fun') l = l.filter((r) => r.cat === 'fun' || r.cat === 'games');
       if (MJ.cat === 'top') l.sort((a, b) => b.g - a.g); else if (MJ.cat === 'new') l.sort((a, b) => b.made - a.made); else l.sort((a, b) => b.n - a.n || b.t - a.t);
     }
+    if (MJ.flag) l = l.filter((r) => r.flag === MJ.flag);
+    l.sort((a, b) => (isFriend(b.rid) ? 1 : 0) - (isFriend(a.rid) ? 1 : 0)); // friends' rooms first
     if (MJ.tab !== 'mine') l.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
-    body = l.length ? `<div class="mjgrid">${l.map(roomCard).join('')}</div>` : MJ.tab === 'mine'
+    const fl = [...new Set(MJ.list.map((r) => r.flag))].filter(Boolean).slice(0, 10);
+    const flags = fl.length > 1 ? `<div class="chips mjfl"><button data-mjflag="" class="${MJ.flag ? '' : 'on'}">🌍 ${t('الكل')}</button>${fl.map((f) => `<button data-mjflag="${f}" class="${MJ.flag === f ? 'on' : ''}">${f}</button>`).join('')}</div>` : '';
+    const q = MJ.q ? (x) => (x.name + ' ' + x.rid + ' ' + ((x.owner || {}).name || '')).toLowerCase().includes(MJ.q) : () => true;
+    body = flags + (l.length ? `<div class="mjgrid">${l.map(roomCard).join('')}</div><p class="note" data-mjnone ${l.some(q) ? 'hidden' : ''}>${t('لا يوجد مجلس بهذا الاسم')}</p>` : MJ.tab === 'mine'
       ? empty({ icon: '🛋️', title: t('لا توجد مجالس هنا بعد'), sub: t('أنشئ مجلسك أو تابع مجالس أصدقائك بالقلب ❤') })
-      : empty({ icon: '🎙️', title: t('لا توجد مجالس نشطة الآن'), sub: t('افتح مجلسك وادعُ أصدقاءك'), btn: t('تحديث'), attrs: 'data-mjre' });
+      : empty({ icon: '🎙️', title: t('لا توجد مجالس نشطة الآن'), sub: t('افتح مجلسك وادعُ أصدقاءك'), btn: t('تحديث'), attrs: 'data-mjre' }));
   }
   const mine = P.mjName ? `<button class="btn-gold" data-mjgo="${P.uid}">${t('ادخل مجلسي')}</button>` : `<button class="btn-gold" data-mjnew>${t('أنشئ مجلسك')}</button>`;
   return `<div class="mjtop">${tabs.map(([k, n]) => `<button data-mjt="${k}" class="${MJ.tab === k ? 'on' : ''}">${t(n)}</button>`).join('')}<button class="ic" data-golb="mj" aria-label="${t('المتصدرين')}">🏆</button><button class="ic" data-mjfind>🔍</button></div>
     <div class="mjq"><button class="mjq1" data-mjnewbies><span>🛋️</span><b>${t('جديد هنا')}</b></button><button class="mjq2" data-go="fr"><span>✈️</span><b>${t('ابحث عن أصدقاء')}</b></button></div>
+    <div class="mjsq"><input type="search" maxlength="30" placeholder="${t('ابحث باسم المجلس أو صاحبه أو الـ ID')}" value="${esc(MJ.q)}" data-mjsq></div>
     ${MJ.tab === 'disc' ? `<div class="chips">${cats.map(([k, n]) => `<button data-mjc="${k}" class="${MJ.cat === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>` : ''}
     ${body}<div class="row2">${mine}<button class="btn-ghost" data-mjre>↻ ${t('تحديث')}</button></div>`;
 }

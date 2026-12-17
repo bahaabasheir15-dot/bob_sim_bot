@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, mjFilter, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -912,6 +912,7 @@ on(document, 'submit', (e) => {
   if (f.matches('[data-join]')) { e.preventDefault(); const c = $('[data-code]', f).value.replace(/\D/g, ''); if (c.length !== 4) { toast(t('الرمز 4 أرقام')); return; } audio(); joinRoom(me(), c); render(); }
   if (f.matches('[data-name]')) { e.preventDefault(); const n = $('[data-nm]', f).value.trim(); if (!n) return; P.name = n.slice(0, 16); save(); toast(t('تم الحفظ')); render(); }
 });
+on(document, 'input', (e) => { if (e.target.matches && e.target.matches('[data-mjsq]')) mjFilter(e.target.value); });
 on(document, 'change', (e) => {
   if (storeChange(e.target)) return;
   if (e.target.matches('[data-priv]')) { P.priv[e.target.dataset.priv] = e.target.checked ? 1 : 0; save(); publishMe(); return; }
@@ -1350,6 +1351,7 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-mjnew]') || tg.closest('[data-mjedit]')) { mjCreate(); return; }
   const mt = tg.closest('[data-mjt]'); if (mt) { MJ.tab = mt.dataset.mjt; render(); return; }
   const mc = tg.closest('[data-mjc]'); if (mc) { MJ.cat = mc.dataset.mjc; render(); return; }
+  const mfl = tg.closest('[data-mjflag]'); if (mfl) { MJ.flag = mfl.dataset.mjflag; render(); return; }
   if (tg.closest('[data-mjre]')) { MJ.list = null; render(); return; }
   if (tg.closest('[data-mjnewbies]')) { MJ.tab = 'disc'; MJ.cat = 'new'; render(); return; }
   if (tg.closest('[data-mjfind]')) {
@@ -1542,7 +1544,7 @@ function splash() {
 // ------------------------------------------------ first run
 function welcome() {
   const c = modal(`<div class="welcome"><img class="wicon" src="icon.png" alt=""><div class="logo lc">Lamma Club</div><div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>
-    <p>${t('ألعاب ممتعة تلعبها مع أصدقائك')}</p><button class="gbtn" data-cin="w">${GICON}${t('لديك حساب محفوظ؟ ادخل بحساب جوجل')}</button>${regForm()}
+    <p>${t('ألعاب ممتعة تلعبها مع أصدقائك')}</p><button class="gbtn" data-glogin="w">${GICON}${t('لديك حساب محفوظ؟ ادخل بحساب جوجل')}</button>${regForm()}
     <button class="btn-gold" data-wgo>${t('هيا نبدأ')}</button><small>${t('هدية البداية: 300 عملة و20 جوهرة')}</small></div>`, 'sticky');
   on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const keep = regRead(c); setLang(b.dataset.wl); render(); welcome(); regFill($('#modal .card'), keep); });
   regWire(c);
@@ -1554,7 +1556,7 @@ function acctHtml() {
   const u = cloud.user, tm = cloud.last ? new Date(cloud.last).toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : LANG, { hour: '2-digit', minute: '2-digit' }) : '';
   return `<div class="sgroup acct"><h4>${t('حسابك')}</h4>${u ? `<div class="acrow">${GICON}<span><b dir="ltr">${esc(u.email || u.name)}</b><small>${cloud.busy ? t('جارٍ الحفظ…') : tm ? t('آخر حفظ {t}', { t: tm }) : t('حسابك محفوظ على جوجل')}</small></span><i class="acok">✓</i></div>
     <div class="row2"><button class="btn-ghost sm" data-cbk>${t('احفظ الآن')}</button><button class="btn-ghost sm" data-cout>${t('اخرج من الحساب')}</button></div>`
-    : `<p class="note">${t('اربط حسابك بجوجل حتى لا يضيع ملفك وعملاتك وأغراضك إذا غيّرت الهاتف أو حذفت اللعبة.')}</p><button class="gbtn" data-cin>${GICON}${t('الدخول بحساب جوجل')}</button>`}</div>`;
+    : `<p class="note">${t('اربط حسابك بجوجل حتى لا يضيع ملفك وعملاتك وأغراضك إذا غيّرت الهاتف أو حذفت اللعبة.')}</p><button class="gbtn" data-glogin>${GICON}${t('الدخول بحساب جوجل')}</button>`}</div>`;
 }
 async function cloudLogin(fromWelcome) {
   if (cloud.busy) return; cloud.busy = true; toast(t('جارٍ الدخول…'));
@@ -1574,8 +1576,8 @@ async function cloudLogin(fromWelcome) {
   } catch (e) { cloud.busy = false; const m = cloudErr(e); if (m !== 'أُلغي') toast(t(m)); }
 }
 on(document, 'click', async (e) => {
-  const tg = e.target.closest('[data-cin],[data-cbk],[data-cout]'); if (!tg) return;
-  if (tg.hasAttribute('data-cin')) { const w = tg.dataset.cin === 'w'; if (w) closeModal(); await cloudLogin(w); if (w && !P.name) welcome(); return; }
+  const tg = e.target.closest('[data-glogin],[data-cbk],[data-cout]'); if (!tg) return;
+  if (tg.hasAttribute('data-glogin')) { const w = tg.dataset.glogin === 'w'; if (w) closeModal(); await cloudLogin(w); if (w && !P.name) welcome(); return; }
   if (tg.hasAttribute('data-cbk')) { const ok = await backupNow(); toast(ok ? t('تم الحفظ ✓') : t(cloud.err || 'حدثت مشكلة، حاول مرة أخرى')); render(); return; }
   if (tg.hasAttribute('data-cout') && await ask(t('هل تخرج من حسابك؟ سيبقى اللعب على الهاتف لكن لن يُحفظ على جوجل.'), t('اخرج'), t('لا'))) { await signOutCloud(); toast(t('خرجت من الحساب')); render(); }
 });
