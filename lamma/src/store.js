@@ -48,7 +48,7 @@ export function look(kind, it, big) {
   if (kind === 'ride') return `<span class="pv-ride">${it.fx ? `<img src="${arriveThumb(it.fx)}" alt="">` : `<small>${t('بدون')}</small>`}</span>`;
   if (kind === 'ent') return `<span class="pv-ent"><span class="entry mini en-${id0 || 'x'}">${U.avHtml({ ...me(), deco: '', vip: false }, 22)}<b>${esc(P.name || t('لاعب'))}</b></span></span>`;
   if (kind === 'frame') return U.avHtml({ ...me(), deco: '', vip: false, frame: id0 }, big ? 80 : 54);
-  if (kind === 'dice') return `<span class="dice mini sk-${id0}">${U.pips(5)}</span>`;
+  if (kind === 'dice') return `<span class="dice mini sk-${id0}" data-v="5">${U.pips(5)}</span>`;
   if (kind === 'bubble') return `<span class="bubp bb-${id0}">${t('أهلا!')}</span>`;
   return '';
 }
