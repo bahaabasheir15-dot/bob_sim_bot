@@ -3,7 +3,8 @@
 import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CARDS, HANGS, STICKERS, RIDES, FRAMES, DICE, BUBBLES, ENTRIES,
   ID_TIERS, idTier, idPrice, idList, buyId, myId, GIFTS, buyGift, bagCount, purchase, newReq } from './econ.js';
 import { GIFT_CATALOG, GIFT_PHASES, playGift3D } from './gift3d.js';
-import { scene, cover, hang, TOK_MARK } from './art.js';
+import { scene, cover, hang } from './art.js';
+import { tokImg } from './games/ludo.js';
 import { arriveFx, arriveThumb, giftImg, giftFx as gift2d } from './fx.js';
 import { gemPacksStore, packClick } from './legendsui.js';
 import { still } from './shaders.js';
@@ -42,7 +43,7 @@ export function look(kind, it, big) {
   if (kind === 'bg') return `<span class="pv-bg">${scene(id0)}${it.r ? '<i class="crownb">👑</i>' : ''}</span>`;
   if (kind === 'card') return `<span class="pv-card">${cover(id0) || '<span class="cv-plain"></span>'}<span class="pv-av">${U.avHtml({ ...me(), deco: '', vip: false }, big ? 46 : 30)}</span></span>`;
   if (kind === 'hang') return `<span class="pv-hang">${hang(id0) || `<small>${t('بدون')}</small>`}</span>`;
-  if (kind === 'tok') return `<svg class="pv-tok" viewBox="-1.5 -.6 3 1.2">${['#ff5a6e', '#4ee07a', '#ffc83d'].map((c, i) => `<g transform="translate(${i - 1} 0)"><circle r=".42" cy=".08" fill="rgba(0,0,0,.3)"/><circle r=".4" fill="${c}" stroke="#fff" stroke-width=".08"/>${TOK_MARK[id0] || '<circle r=".18" fill="rgba(255,255,255,.55)"/>'}</g>`).join('')}</svg>`;
+  if (kind === 'tok') return `<svg class="pv-tok" viewBox="-1.5 -.85 3 1.25">${[0, 1, 2].map((c, i) => `<g transform="translate(${i - 1} 0)">${tokImg(id0, c)}</g>`).join('')}</svg>`;
   if (kind === 'stk') return `<span class="pv-stk">${it.e.slice(0, 4).map((e, i) => `<i style="animation-delay:${i * 0.2}s">${e}</i>`).join('')}</span>`;
   if (kind === 'ride') return `<span class="pv-ride">${it.fx ? `<img src="${arriveThumb(it.fx)}" alt="">` : `<small>${t('بدون')}</small>`}</span>`;
   if (kind === 'ent') return `<span class="pv-ent"><span class="entry mini en-${id0 || 'x'}">${U.avHtml({ ...me(), deco: '', vip: false }, 22)}<b>${esc(P.name || t('لاعب'))}</b></span></span>`;
