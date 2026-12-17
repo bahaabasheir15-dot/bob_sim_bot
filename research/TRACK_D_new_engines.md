@@ -106,3 +106,6 @@ Added 2026-12-16 (queue empty; A2 quiet-window fade worked):
 
 Added 2026-12-17 (queue empty):
 42. REJECTED FOR NOW / PARKED (2026-12-17, near miss: fixed vs V462 696/1,623/4,850/8,662 = 15,831 every year better, engine PF 1.71 446 trades all years positive, 5/5 neighbours; $2k alone 1,382,838 every year better DD 14.0%; but $5k alone 2023 1,498 vs 1,512 (-0.9%) DD 13.4 vs 13.2%; on top of A2 (v46.5): $2k +0.5% only with 2023/2024 slightly lower and worst month -4.4 -> -4.7%, $5k +2.8% every year better. Same family as A2 and mostly redundant at $2k -> no EA now; retest as an add-on after v46.5's MT5 result. Sim `use_a4=True`) — Late-morning quiet-range fade (A4): A2 rules on the 09:00-12:00 range, fade 12:00-15:00 (range <= 0.3 D1 ATR, SL 1 range, TP 0.5 range, risk 0.15%, min-lot cap 0.2%). If it passes alone, test it together with A2 (v46.5).
+
+Added 2026-12-17 midday (queue empty):
+43. IN PROGRESS (2026-12-17 12:25 UTC, baseline V462) — Pre-London quiet-range fade (A5): A2/A4 rules on the 05:00-08:00 range, fade 08:00-11:00 (overlaps AF and L1 hours - check it adds, not collides).
