@@ -57,7 +57,7 @@ DEFAULTS = dict(
     sw_min_width_pct=0.0, sw_max_width_pct=99.0,
     sw_rearm_k=0, sw_rearm_mult=0.5,
     ec_fast=0, ec_slow=50, ec_low=0.5,
-    use_gap=False, gap_min_pct=0.3, gap_sl_mult=1.0, gap_tp_frac=1.0, gap_max_h=12.0, gap_risk_pct=0.25,
+    use_gap=False, gap_min_pct=0.3, gap_sl_mult=1.0, gap_tp_frac=1.0, gap_max_h=12.0, gap_risk_pct=0.25, gap_break_h=36.0, gap_daily=False,
     s6_body=0.0, sc_dir_after_sl=False, sc_fri_close_h=0, sw_max_run_d1=0.0, night_entry_neg_min=0,
     ldn_min_close_pos=0.0, ldn_weak_skip_day=False,
     ldn_half_h=0.0, ldn_half_frac=0.5,
@@ -2719,8 +2719,11 @@ class Sim:
                 self.close_pos(x, bid if x.buy else ask, t, 'gap_time')
         lt = getattr(self, 'gap_last', None)
         self.gap_last = (t, bid)
-        if lt is None or t - lt[0] < 36 * 3600 or (t // 86400 + 3) % 7 != 0 or self.locked:
+        wd = (t // 86400 + 3) % 7
+        if lt is None or t - lt[0] < P['gap_break_h'] * 3600 or self.locked:
             return
+        if (P['gap_daily'] and not (1 <= wd <= 4)) or (not P['gap_daily'] and wd != 0):
+            return                                  # track D 44: daily gaps Tue-Fri only
         prev = lt[1]
         gap = bid - prev
         if abs(gap) / prev * 100.0 < P['gap_min_pct'] or any(x.tag == 'G1' for x in self.pos):
