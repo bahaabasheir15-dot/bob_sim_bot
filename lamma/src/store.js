@@ -46,7 +46,7 @@ export function look(kind, it, big) {
   if (kind === 'hang') return `<span class="pv-hang">${hang(id0) || `<small>${t('بدون')}</small>`}</span>`;
   if (kind === 'tok') return `<svg class="pv-tok" viewBox="-1.5 -.85 3 1.25">${[0, 1, 2].map((c, i) => `<g transform="translate(${i - 1} 0)">${tokImg(id0, c)}</g>`).join('')}</svg>`;
   if (kind === 'stk') return `<span class="pv-stk">${it.e.slice(0, 4).map((e, i) => `<i style="animation-delay:${i * 0.2}s">${e}</i>`).join('')}</span>`;
-  if (kind === 'ride') return `<span class="pv-ride">${it.fx ? `<img src="${arriveThumb(it.fx)}" alt="">` : `<small>${t('بدون')}</small>`}</span>`;
+  if (kind === 'ride') return `<span class="pv-ride">${it.fx ? `<img src="${arriveThumb(it.fx)}" alt="">` : `<small>${t('بدون')}</small>`}${it.img ? `<img class="rdimg" src="${it.img}" alt="">` : ''}</span>`;
   if (kind === 'ent') return `<span class="pv-ent"><span class="entry mini en-${id0 || 'x'}">${U.avHtml({ ...me(), deco: '', vip: false }, 22)}<b>${esc(P.name || t('لاعب'))}</b></span></span>`;
   if (kind === 'frame') return U.avHtml({ ...me(), deco: '', vip: false, frame: id0 }, big ? 80 : 54);
   if (kind === 'dice') return `<span class="dice mini sk-${id0}" data-v="5">${U.pips(5)}</span>`;
@@ -181,7 +181,7 @@ async function itemOpen(kind, id0) {
   const pv = kind === 'bg' ? `<div class="bigpv bg">${scene(id0, true)}${hang(P.hang)}<div class="bgseats">${[...Array(10)].map(() => '<i></i>').join('')}</div></div>`
     : kind === 'card' ? `<div class="bigpv">${U.profileCard({ ...me(), card: id0 }, false)}</div>`
       : kind === 'hang' ? `<div class="bigpv bg">${scene(P.bg, true)}${hang(id0)}</div>`
-        : kind === 'ride' ? `<div class="bigpv ridepv">${it.fx ? `<img class="ridepic" src="${arriveThumb(it.fx, 320, 200)}" alt="">` : scene(P.bg)}${it.fx ? '' : `<div class="ridein"><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div>`}</div>`
+        : kind === 'ride' ? `<div class="bigpv ridepv">${it.fx ? `<img class="ridepic" src="${arriveThumb(it.fx, 320, 200)}" alt="">${it.img ? `<img class="rdimg big" src="${it.img}" alt="">` : ''}` : scene(P.bg)}${it.fx ? '' : `<div class="ridein"><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div>`}</div>`
           : kind === 'stk' ? `<div class="bigpv stkpv">${it.e.map((e, i) => `<i style="animation-delay:${i * 0.15}s">${e}</i>`).join('')}</div>`
             : `<div class="bigpv sm">${look(kind, it, true)}</div>`;
   const cost = it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${it.g}` : it.c ? `<span class="coin"></span>${U.fmt(it.c)}` : '';
@@ -189,7 +189,7 @@ async function itemOpen(kind, id0) {
     ${has ? (P[kind] === id0 ? `<button class="btn-ghost" data-iun>${t('أزله')}</button>` : `<button class="btn-gold" data-iuse>${t('استخدم')}</button>`) : it.ev ? `<p class="note">${t('يُحصل عليه من الأحداث وتسجيل الدخول')}</p>` : `<button class="btn-gold" data-ibuy>${t('اشترِ')} · ${cost}</button>`}
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   const q = (s) => c.querySelector(s);
-  if (kind === 'ride' && it.fx) setTimeout(() => arriveFx(it.fx, `${P.name || ''} ${t('وصل')}`), 250);
+  if (kind === 'ride' && it.fx) setTimeout(() => arriveFx(it.fx, `${P.name || ''} ${t('وصل')}`, it.img), 250);
   q('[data-mclose]').onclick = U.closeModal;
   const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('تم الارتداء ✓')); };
   if (q('[data-iuse]')) q('[data-iuse]').onclick = use;

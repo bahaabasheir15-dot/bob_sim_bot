@@ -206,8 +206,9 @@ function galaxy(text) {
     cx.restore(); flare(W / 2, H * 0.42, k, '220,200,255'); banner(text, k, H * 0.74); });
 }
 // ---------------------------------------------------------------- arrivals (vehicles) and small celebrations
-export function arriveFx(kind, text) {
-  ensure(); const y = H * 0.34, alt = /2$/.test(kind); kind = kind.replace(/2$/, '');
+export function arriveFx(kind, text, img) {
+  ensure();
+  if (img) { const v = document.createElement('img'); v.className = 'ridego'; v.src = img; v.alt = ''; v.style.top = (H * 0.34 - 70) + 'px'; document.body.appendChild(v); setTimeout(() => v.remove(), 3500); } const y = H * 0.34, alt = /2$/.test(kind); kind = kind.replace(/2$/, '');
   const BEAM = alt ? '200,170,255' : '160,255,220', DUST = alt ? ['rgba(255,150,80,1)', 'rgba(255,200,140,1)', 'rgba(255,110,60,1)'] : GOLD;
   job(3.4, (j) => { const t = j.t, k = Math.min(1, t * 3) * Math.min(1, (3.4 - t) * 2.5);
     if (kind === 'streak' || kind === 'neon') { const col = kind === 'neon' ? 'rgba(80,200,255,1)' : 'rgba(255,60,60,1)'; for (let i = 0; i < 3; i++) emit(2, { x: W + 20, y: y + rnd(-30, 30), ang: Math.PI, spread: 0.02, v0: 900, v1: 1400, l0: 0.5, l1: 0.9, s0: 2, s1: 4, cols: [col, 'rgba(255,255,255,1)'], streak: true, drag: 1 });

@@ -304,9 +304,10 @@ export const STICKERS = [
 ];
 // royal vehicles: you arrive in it when you enter a room
 export const RIDES = [
-  { id: '', name: 'بدون', p: 0 }, { id: 'sport', name: 'وميض أحمر', g: 80, fx: 'streak', pop: 1, lux: 1 }, { id: 'moto', name: 'نيون سريع', c: 3500, fx: 'neon' },
-  { id: 'heli', name: 'شعاع من السماء', g: 110, fx: 'beam', lux: 1 }, { id: 'ufo', name: 'بوابة ضوء', g: 130, fx: 'beam2', n: 1, lux: 1 }, { id: 'rocket', name: 'دفع ناري', g: 150, fx: 'thrust', lux: 1 },
-  { id: 'horse', name: 'غبار ذهبي', g: 90, fx: 'dust', pop: 1, lux: 1 }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 },
+  { id: '', name: 'بدون', p: 0 }, { id: 'sport', name: 'وميض أحمر', g: 80, fx: 'streak', pop: 1, lux: 1 , img: 'ui/rd/sport.webp' }, { id: 'moto', name: 'نيون سريع', c: 3500, fx: 'neon' , img: 'ui/rd/moto.webp' },
+  { id: 'heli', name: 'شعاع من السماء', g: 110, fx: 'beam', lux: 1 , img: 'ui/rd/heli.webp' }, { id: 'ufo', name: 'بوابة ضوء', g: 130, fx: 'beam2', n: 1, lux: 1 , img: 'ui/rd/ufo.webp' }, { id: 'rocket', name: 'دفع ناري', g: 150, fx: 'thrust', lux: 1 , img: 'ui/rd/rocket.webp' },
+  { id: 'horse', name: 'غبار ذهبي', g: 90, fx: 'dust', pop: 1, lux: 1 , img: 'ui/rd/horse.webp' }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 , img: 'ui/rd/camel.webp' }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 , img: 'ui/rd/yacht.webp' },
+  { id: 'regal', name: 'الموكب الملكي', g: 140, fx: 'streak2', n: 1, lux: 1, img: 'ui/rd/regal.webp' },
 ];
 export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
 // stickers I can send = every pack I own

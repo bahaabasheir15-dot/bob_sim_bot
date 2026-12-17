@@ -1385,7 +1385,8 @@ export const EN = {
 "رفع الحظر": "Ban lifted",
 "داعمو اليوم": "Today's supporters",
 "طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "You were removed from this majlis.. you can come back when the time ends",
-"التحدي": "Battle"
+"التحدي": "Battle",
+"الموكب الملكي": "Royal Motorcade"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2773,5 +2774,6 @@ export const IT = {
 "رفع الحظر": "Ban revocato",
 "داعمو اليوم": "Sostenitori di oggi",
 "طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "Sei stato espulso da questo majlis.. potrai tornare alla fine del periodo",
-"التحدي": "Sfida"
+"التحدي": "Sfida",
+"الموكب الملكي": "Corteo reale"
 };

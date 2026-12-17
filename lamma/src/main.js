@@ -1370,7 +1370,7 @@ function mjGift(gf, to, from, q = 1) { if (!MJ.open || roomShown()) return; // s
 // vehicle + entrance banner (rooms and majlis)
 function rideFx(box, p) {
   const rd = RIDES.find((x) => x.id === p.ride && x.id);
-  if (rd) arriveFx(rd.fx, `${p.name || ''} ${t('وصل')}`);
+  if (rd) arriveFx(rd.fx, `${p.name || ''} ${t('وصل')}`, rd.img);
   entryBanner(p.uid && !p.photo ? { ...p, photo: photoOf(p.uid) } : p); // glass banner with the photo (roomfx.js)
 }
 on(document, 'click', async (e) => {
