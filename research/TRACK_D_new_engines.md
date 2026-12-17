@@ -103,3 +103,6 @@ Added 2026-12-14 evening (queue empty):
 
 Added 2026-12-16 (queue empty; A2 quiet-window fade worked):
 41. REJECTED (2026-12-16, vs V462: A2 rules on the 18-21 range, fade until the day end -> engine PF 0.71-0.95 in all 5 settings (range 0.2/0.3/0.4, close 23, target 0.3), 2026 negative in all; total 14,741-15,165 vs 15,197 - the evening is not a quiet window like midday) — Evening quiet-range fade (A3): AF/A2 rules on the 18:00-21:00 range, fade 21:00-23:45, range <= 0.3 D1 ATR, SL 1 range, TP 0.5 range, risk 0.15%, min-lot cap 0.2%.
+
+Added 2026-12-17 (queue empty):
+42. IN PROGRESS (2026-12-17 08:30 UTC, baseline V462) — Late-morning quiet-range fade (A4): A2 rules on the 09:00-12:00 range, fade 12:00-15:00 (range <= 0.3 D1 ATR, SL 1 range, TP 0.5 range, risk 0.15%, min-lot cap 0.2%). If it passes alone, test it together with A2 (v46.5).
