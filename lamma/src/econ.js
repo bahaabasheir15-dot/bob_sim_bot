@@ -43,9 +43,16 @@ export const GIFTS = [
   // only real 3D models now (the made-in-code gifts were removed at the owner's request)
   { id: 'stingray', fx: 'galaxy', n: 'السيارة الرياضية', g: 120, ch: 1800 },
   // picture gifts (the owner's own art, shown as a glowing card)
-  { id: 'irose', fx: 'gem', n: 'وردة الكريستال', c: 200, ch: 20, img: 'ui/gift_rose.png' },
-  { id: 'icrown', fx: 'gem', n: 'تاج الجواهر', g: 25, ch: 320, img: 'ui/gift_crown.png' },
-  { id: 'iorb', fx: 'galaxy', n: 'كرة المجرّة', g: 40, ch: 550, img: 'ui/gift_orb.png' },
+  { id: 'irose', fx: 'gem', n: 'وردة الكريستال', c: 200, ch: 20, img: 'ui/gift_rose.webp' },
+  { id: 'iperfume', fx: 'gem', n: 'عطر فاخر', c: 400, ch: 40, img: 'ui/gift_perfume.webp' },
+  { id: 'ibouquet', fx: 'gem', n: 'بوكيه ورد', c: 600, ch: 60, img: 'ui/gift_bouquet.webp' },
+  { id: 'iheart', fx: 'gem', n: 'قلب الكريستال', g: 10, ch: 130, img: 'ui/gift_heart.webp' },
+  { id: 'iring', fx: 'gem', n: 'خاتم الألماس', g: 20, ch: 260, img: 'ui/gift_ring.webp' },
+  { id: 'icrown', fx: 'gem', n: 'تاج الجواهر', g: 25, ch: 320, img: 'ui/gift_crown.webp' },
+  { id: 'icup', fx: 'gem', n: 'كأس البطولة', g: 35, ch: 470, img: 'ui/gift_cup.webp' },
+  { id: 'iorb', fx: 'galaxy', n: 'كرة المجرّة', g: 40, ch: 550, img: 'ui/gift_orb.webp' },
+  { id: 'ichest', fx: 'gem', n: 'صندوق الكنز', g: 60, ch: 820, img: 'ui/gift_chest.webp' },
+  { id: 'ipalace', fx: 'galaxy', n: 'القصر الذهبي', g: 110, ch: 1600, img: 'ui/gift_palace.webp' },
   // gifts made from the template (giftspecs.js)
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];

@@ -709,7 +709,7 @@ function loop(now) {
 }
 // public: play a gift on the stage. Returns false when this phone has no WebGL (the caller then uses the 2D effect).
 // picture gifts: the owner's own art shown as a glowing card that pops in, floats and flies to the receiver (no WebGL needed)
-const IMG_GIFTS = { irose: 'ui/gift_rose.png', icrown: 'ui/gift_crown.png', iorb: 'ui/gift_orb.png' };
+const IMG_GIFTS = Object.fromEntries(['rose', 'perfume', 'bouquet', 'heart', 'ring', 'crown', 'cup', 'orb', 'chest', 'palace'].map((k) => ['i' + k, `ui/gift_${k}.webp`]));
 const imgQ = []; let imgBusy = false;
 function imgNext() {
   const j = imgQ.shift(); if (!j) { imgBusy = false; return; } imgBusy = true;

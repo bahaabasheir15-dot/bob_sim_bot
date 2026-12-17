@@ -60,7 +60,7 @@ export default {
     const cells = el.querySelectorAll('[data-i]');
     cells.forEach((c, i) => {
       const v = s.b[i], t = v === null ? '' : mark(v);
-      if (c.textContent !== t) { c.textContent = t; if (t) { c.className = 'on ' + (v === me ? 'm' : 't'); ctx.pop(c); ctx.sound('tap'); } else c.className = ''; }
+      if (c.textContent !== t) { c.textContent = t; if (t) { c.className = 'on ' + (v === me ? 'm' : 't') + (t === '✕' ? ' mx' : ' mo'); ctx.pop(c); ctx.sound('tap'); } else c.className = ''; }
       c.classList.toggle('win', !!(s.line && s.line.includes(i)));
       c.disabled = s.st !== 'play' || s.turn !== me || v !== null;
     });

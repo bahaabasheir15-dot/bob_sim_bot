@@ -1318,7 +1318,14 @@ export const EN = {
 "هالة التاج": "Crown Halo",
 "أجنحة الكريستال": "Crystal Wings",
 "مجلس الرخام": "Marble Hall",
-"الإطار الملكي": "Royal Frame"
+"الإطار الملكي": "Royal Frame",
+"عطر فاخر": "Luxury Perfume",
+"بوكيه ورد": "Rose Bouquet",
+"قلب الكريستال": "Crystal Heart",
+"خاتم الألماس": "Diamond Ring",
+"كأس البطولة": "Champions Cup",
+"صندوق الكنز": "Treasure Chest",
+"القصر الذهبي": "Golden Palace"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2639,5 +2646,12 @@ export const IT = {
 "هالة التاج": "Aureola della corona",
 "أجنحة الكريستال": "Ali di cristallo",
 "مجلس الرخام": "Salone di marmo",
-"الإطار الملكي": "Cornice reale"
+"الإطار الملكي": "Cornice reale",
+"عطر فاخر": "Profumo di lusso",
+"بوكيه ورد": "Bouquet di rose",
+"قلب الكريستال": "Cuore di cristallo",
+"خاتم الألماس": "Anello di diamanti",
+"كأس البطولة": "Coppa dei campioni",
+"صندوق الكنز": "Forziere del tesoro",
+"القصر الذهبي": "Palazzo d'oro"
 };
