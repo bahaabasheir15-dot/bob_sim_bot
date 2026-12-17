@@ -81,9 +81,9 @@ function openCard(id) {
   if (!ready(c)) { U.toast(t('هذه البطاقة قادمة قريباً')); return; }
   const md = U.modal(`<div class="lg-sheet">${cardHtml(c, { big: 1, open: 1, noCount: 1 })}
     <div class="lg-info"><b>${esc(nm(c))}</b><small>${rarN(c.r)} · ${n ? t('لديك {n}', { n }) : t('لا تملكها بعد')}</small>${bars(c)}</div>
-    ${n ? `<div class="lg-btns"><button class="btn-gold" data-lgx="mj">🏅 ${t('اعرضها في المجلس')}</button>
+    ${n ? `<div class="lg-btns"><button class="btn-gold" data-lgx="mj"><img class="ici" src="ui/ic/showcard.webp" alt=""> ${t('اعرضها في المجلس')}</button>
       <button class="btn-ghost" data-lgx="pin">${shownCard() === id ? '✓ ' + t('بطاقتي المميزة') : t('اجعلها بطاقتي المميزة')}</button>
-      ${n > 1 ? `<button class="btn-ghost" data-lgx="gift">🎁 ${t('أهدِ نسخة لصديق')}</button><button class="btn-ghost" data-lgx="melt">🪙 ${t('حوّل نسخة إلى {c} عملة', { c: MELT[c.r] })}</button>` : ''}</div>` : ''}</div>`, 'lgmodal');
+      ${n > 1 ? `<button class="btn-ghost" data-lgx="gift"><img class="ici" src="ui/ic/gift.webp" alt=""> ${t('أهدِ نسخة لصديق')}</button><button class="btn-ghost" data-lgx="melt"><img class="ici" src="ui/ic/convert.webp" alt=""> ${t('حوّل نسخة إلى {c} عملة', { c: MELT[c.r] })}</button>` : ''}</div>` : ''}</div>`, 'lgmodal');
   tilt($('.lc.big', md));
   md.onclick = ((e) => {
     const b = e.target.closest('[data-lgx]'); if (!b) return; const k = b.dataset.lgx;

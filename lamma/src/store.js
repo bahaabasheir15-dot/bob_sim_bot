@@ -29,7 +29,7 @@ const SHELF = [
 const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
   id: ['i', 'key'], pin: ['i', 'crown'], ride: ['i', 'wheel'], ent: ['i', 'door'], frame: ['i', 'cam'], deco: ['i', 'users'], hist: ['i', 'task'] };
 const HUB_SH = ['royal', 'nebula', 'aurora', 'silk', 'ocean', 'gold', 'bokeh', 'crystal', 'sunset', 'royal', 'nebula', 'silk', 'aurora', 'gold', 'ocean'];
-const HUB_IMG = new Set(['dice', 'gift', 'cards', 'tok', 'bubble', 'stk', 'hang', 'bg', 'card', 'id', 'pin', 'frame', 'ent', 'ride']);
+const HUB_IMG = new Set(['deco', 'hist', 'dice', 'gift', 'cards', 'tok', 'bubble', 'stk', 'hang', 'bg', 'card', 'id', 'pin', 'frame', 'ent', 'ride']);
 function hubIcon(k, e) { if (HUB_IMG.has(k)) return `<img class="hubimg" src="ui/hub/${k}.webp" alt="">`; const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'c') return `<img class="hubcard" src="cards/${x[1]}.webp" alt="">`; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
 const FILTERS = [['all', 'الكل'], ['gems', 'الماس'], ['ev', 'الأحداث'], ['lux', 'الفاخر'], ['rec', 'الموصى به']];
 const priceTag = (it, kind) => {
@@ -84,7 +84,7 @@ function catalog() {
   const by = { new: (a, b) => (b[1].n || 0) - (a[1].n || 0), pop: (a, b) => (b[1].pop || 0) - (a[1].pop || 0), up: (a, b) => worth(a[1]) - worth(b[1]), down: (a, b) => worth(b[1]) - worth(a[1]) }[SH.sort];
   return all.map((x, i) => [x, i]).sort((a, b) => by(a[0], b[0]) || a[1] - b[1]).map(([x]) => x);
 }
-const giftTag = (g) => (bagCount(g.id) ? `<i class="exp">🎒 ×${bagCount(g.id)}</i>` : '') + `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${U.fmt(g.c)}`}</em>`;
+const giftTag = (g) => (bagCount(g.id) ? `<i class="exp"><img class="ici" src="ui/ic/bag.webp" alt="">×${bagCount(g.id)}</i>` : '') + `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${U.fmt(g.c)}`}</em>`;
 function card(kind, it) {
   if (kind === 'gift') return `<button class="sitem gitem ${it.n ? 'isnew' : ''}" data-sgift="${it.id}"><b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${giftImg(it, 64)}</span>${giftTag(it)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`;
   const pv = kind === 'deco' ? U.avHtml({ ...me(), vip: false, deco: it.id }, 54) : kind === 'fx' ? `<span class="pv-fx">${U.fxHtml(it.id)}</span>` : kind === 'theme' || kind === 'av' ? `<small>${esc(it.name || it.id)}</small>` : look(kind, it);
@@ -110,7 +110,7 @@ async function giftOpen(id) {
   let n = 1;
   const cost = (k) => (g.g ? `<span class="gem"></span>${g.g * k}` : `<span class="coin"></span>${U.fmt(g.c * k)}`);
   const c = U.modal(`<div class="ocv gpv"><h2>${t(g.n)}</h2><div class="gpv-img">${giftImg(g, 150)}<i class="gtier t-${cf.tier || 'common'}">${t(TIER[cf.tier] || TIER.common)}</i></div>
-    <div class="gpv-info"><span>💖 +${g.ch} ${t('جاذبية')}</span><span>⏱ ${secs} ${t('ثانية')}</span>${bagCount(id) ? `<span>🎒 ${t('في حقيبتك')} ×${bagCount(id)}</span>` : ''}</div>
+    <div class="gpv-info"><span>💖 +${g.ch} ${t('جاذبية')}</span><span>⏱ ${secs} ${t('ثانية')}</span>${bagCount(id) ? `<span><img class="ici" src="ui/ic/bag.webp" alt=""> ${t('في حقيبتك')} ×${bagCount(id)}</span>` : ''}</div>
     <div class="gph">${GIFT_PHASES.map(([k, end], i) => `<i data-gph="${k}"><small>${((cf.duration || 4000) * end / 1000).toFixed(1)}s</small><b>${t({ enter: 'دخول', appear: 'ظهور', ability: 'قدرة', peak: 'ذروة', exit: 'خروج' }[k])}</b></i>`).join('')}</div>
     <button class="btn-ghost" data-gplay>▶ ${t('شاهد الهدية بالصوت')}</button>
     <div class="qty">${[1, 5, 10].map((k) => `<button data-gq="${k}" class="${k === 1 ? 'on' : ''}">×${k}</button>`).join('')}</div>
@@ -145,7 +145,7 @@ function idsBody() {
   return `<div class="idme ${P.vid ? 'vid' : ''}" style="${plate(P.vid ? 'gold' : 'crystal', 360, 150)}"><i class="cv-sweep"></i><span class="idav">${U.avHtml(me(), 52)}</span><b>ID: <span class="${P.vid ? 'idgold' : ''}">${esc(myId())}</span></b>${P.vid ? `<small>${t('الـ ID الأصلي')}: ${P.uid}</small>` : ''}</div>
     <form class="srch" data-idq><input inputmode="numeric" maxlength="10" placeholder="${t('ابحث عن الـ ID الذي تريده')}" data-idv value="${esc(SH.idQ)}"><button class="btn-gold sm">${t('ابحث')}</button></form>
     <div class="chips">${tabs.map(([k, n]) => `<button data-idt="${k}" class="${SH.idTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>
-    <div class="ids">${list.map((v) => { const tr = idTier(v); return `<button class="idc id-${tr}" style="${plate(ID_SH[tr] || 'ocean', 200, 110)}" data-idb="${v}"><i class="cv-sweep"></i><b><i>ID</i><span class="idnum">${v}</span></b><em><span class="gem"></span>${U.fmt(idPrice(v))}</em></button>`; }).join('')}</div>
+    <div class="ids">${list.map((v) => { const tr = idTier(v); return `<button class="idc id-${tr}" style="${plate(ID_SH[tr] || 'ocean', 200, 110)}" data-idb="${v}"><i class="cv-sweep"></i><img class="idbadge" src="ui/ic/idb_${tr}.webp" alt=""><b><i>ID</i><span class="idnum">${v}</span></b><em><span class="gem"></span>${U.fmt(idPrice(v))}</em></button>`; }).join('')}</div>
     <button class="btn-ghost sm" data-idre>↻ ${t('أرقام أخرى')}</button>
     <p class="note">${t('يظهر الـ ID المميز بدلاً من رقمك ويستطيع أصدقاؤك البحث عنك به. الأسعار: شائع {a} · نادر {b} · ملحمي {c} · الأفضل {d} جوهرة', { a: ID_TIERS.common.g, b: ID_TIERS.rare.g, c: ID_TIERS.epic.g, d: ID_TIERS.top.g })}</p>`;
 }

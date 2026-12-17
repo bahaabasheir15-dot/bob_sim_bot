@@ -176,10 +176,10 @@ function shopPage() {
   if (shopTab === 'bubble') body = shopItems('bubble', BUBBLES) + `<p class="note">${t('لون رسائلك في الدردشة وفوق رأسك')}</p>`;
   if (shopTab === 'ent') body = shopItems('ent', ENTRIES) + `<p class="note">${t('عند دخولك غرفة يرى صديقك دخلتك')}</p>`;
   if (shopTab === 'coins') body = `<button class="free-coins" data-ad>${I.play}<span>${t('إعلان = {n} عملة مجاناً', { n: `<b>${AD_COINS}</b>` })} <small>(${adsLeft()})</small></span></button>
-    <div class="packs">${COIN_PACKS.map((p, i) => `<button class="pack" data-cpack="${i}"><span class="coin big"></span><b>${fmt(p.c)}</b><em><span class="gem"></span>${p.g}</em></button>`).join('')}</div>
+    <div class="packs">${COIN_PACKS.map((p, i) => `<button class="pack" data-cpack="${i}"><img class="pkimg" src="ui/ic/pk_c${i + 1}.webp" alt=""><b>${fmt(p.c)}</b><em><span class="gem"></span>${p.g}</em></button>`).join('')}</div>
     <p class="note">${t('تكسب العملات من اللعب (الفوز = 60) والهدية اليومية والإعلانات.')}</p>`;
   if (shopTab === 'gems' && !PAY) body = `<p class="note">${t('تكسب الجواهر من العجلة والمهام والهدية اليومية وتقويم الحضور.. ونصف ثمن الهدايا التي تصلك.')}</p>`;
-  else if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<span class="gem big"></span><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
+  else if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<img class="pkimg" src="ui/ic/pk_g${i + 1}.webp" alt=""><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
     <p class="note">${t('يُفعّل الدفع عند نزول التطبيق على جوجل بلاي.')}</p>`;
   if (shopTab === 'vip') { const vt = vipTier();
     body = `<div class="vipt"><img class="viphero" src="ui/badge_star.png" alt="">${isVip() ? `<p class="vip-on">${t('أنت VIP {n} — متبقٍ {d} يوم', { n: t((VIP_TIERS.find((v) => v.id === vt) || VIP_TIERS[0]).n), d: vipDays() })}</p>` : ''}
@@ -205,7 +205,7 @@ function mePage() {
     body = `<div class="seg2"><button data-gl="in" class="${glTab === 'in' ? 'on' : ''}">${t('وصلتني')} (${P.glog.filter((x) => x.d === 'in').length})</button><button data-gl="out" class="${glTab === 'out' ? 'on' : ''}">${t('أرسلتها')} (${P.glog.filter((x) => x.d === 'out').length})</button></div>
     ${list.length ? `<div class="glog">${list.map((x) => { const g = GIFTS.find((y) => y.id === x.id); return g ? `<div>${giftImg(g, 40)}<span><b>${t(g.n)}</b><small>${glTab === 'in' ? t('من {n}', { n: esc(x.who || '?') }) : t('إلى {n}', { n: esc(x.who || '?') })} · ${ago(x.t)}</small></span><em>💖 ${g.ch}</em></div>` : ''; }).join('')}</div>`
       : empty({ icon: '<img class="emi" src="ui/ic/ev_gift.webp" alt="">', title: glTab === 'in' ? t('لم تصلك هدايا بعد') : t('لم ترسل هدايا بعد'), sub: t('تُرسل الهدايا من الغرفة أو المجلس') })}
-    ${Object.keys(P.bag).length ? `<h3 class="sec">🎒 ${t('حقيبة الهدايا')}</h3><div class="gotg">${GIFTS.filter((g) => P.bag[g.id]).map((g) => `<span>${giftImg(g, 34)}<b>×${P.bag[g.id]}</b></span>`).join('')}</div>` : ''}`;
+    ${Object.keys(P.bag).length ? `<h3 class="sec"><img class="ici" src="ui/ic/bag.webp" alt=""> ${t('حقيبة الهدايا')}</h3><div class="gotg">${GIFTS.filter((g) => P.bag[g.id]).map((g) => `<span>${giftImg(g, 34)}<b>×${P.bag[g.id]}</b></span>`).join('')}</div>` : ''}`;
   } else if (meTab === 'ach') {
     body = `<div class="achs">${ACHS.map((a) => { const st = achState(a); return `<div class="ach ${st.got ? 'got' : st.done ? 'ready' : ''}"><i><img class="emi" src="ui/ic/ach_${a.id}.webp" alt=""></i><b>${t(a.name)}</b><small>${t(a.d)}</small>
       ${st.got ? `<em class="cur">✓</em>` : st.done ? `<button class="btn-gold sm" data-ach="${a.id}">${t('استلم')} <span class="gem"></span>${a.g}</button>` : `<i class="lv"><i style="width:${Math.round((st.v / a.n) * 100)}%"></i></i><em>${st.v}/${a.n}</em>`}</div>`; }).join('')}</div>`;
@@ -245,10 +245,10 @@ function setPage() {
     <label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl ${P.sound ? '' : 'is-dis'}"><span>${t('صوت المؤثرات والهدايا')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.sfxVolume}" data-svol></label>
     <label class="sl"><span>${t('صوت الغرفة (الكلام والموسيقى)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
-    <label class="sw"><span>${t('الاهتزاز عند الضغط على القلوب')}</span><input type="checkbox" data-pref="vib" ${P.noVib ? '' : 'checked'}></label>
+    <label class="sw"><span><img class="ici" src="ui/ic/vib.webp" alt="">${t('الاهتزاز عند الضغط على القلوب')}</span><input type="checkbox" data-pref="vib" ${P.noVib ? '' : 'checked'}></label>
     <label class="sw"><span>${t('اسألني قبل إرسال هدية غالية')}</span><input type="checkbox" data-pref="gask" ${P.giftNoAsk ? '' : 'checked'}></label></div>
     ${acctHtml()}
-    ${ownerOk() ? `<div class="sgroup owner"><h4>👑 ${t('لوحة المالك')}</h4><p class="note">${t('تظهر لحسابك فقط')}</p>
+    ${ownerOk() ? `<div class="sgroup owner"><h4><img class="ici" src="ui/ic/crown_s.webp" alt=""> ${t('لوحة المالك')}</h4><p class="note">${t('تظهر لحسابك فقط')}</p>
       <div class="row2"><button class="btn-gold sm" data-own="g:100">+100 💎</button><button class="btn-gold sm" data-own="g:1000">+1000 💎</button><button class="btn-gold sm" data-own="g:10000">+10000 💎</button></div>
       <div class="row2"><button class="btn-gold sm" data-own="c:1000">+1000 🪙</button><button class="btn-gold sm" data-own="c:10000">+10000 🪙</button><button class="btn-gold sm" data-own="c:100000">+100000 🪙</button></div>
       <div class="row2"><input type="number" inputmode="numeric" min="1" data-ownn placeholder="${t('عدد آخر')}"><button class="btn-gold sm" data-own="g:0">💎</button><button class="btn-gold sm" data-own="c:0">🪙</button></div></div>` : ''}
@@ -386,7 +386,7 @@ function entryFx(p) {
 
 // ------------------------------------------------ profile: card, registration, edit, birthday
 // gift buttons for the room and majlis sheets: a gift waiting in the bag shows ×n instead of the price
-const gPrice = (g) => bagCount(g.id) ? `<em class="inbag">🎒 ×${bagCount(g.id)}</em>` : `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em>`;
+const gPrice = (g) => bagCount(g.id) ? `<em class="inbag"><img class="ici" src="ui/ic/bag.webp" alt="">×${bagCount(g.id)}</em>` : `<em>${g.g ? `<span class="gem"></span>${g.g}` : `<span class="coin"></span>${g.c}`}</em>`;
 const wallet = () => `<em class="wal"><span class="gem"></span>${fmt(P.gems)}</em><em class="wal"><span class="coin"></span>${fmt(P.coins)}</em>`;
 // gift tabs: classic (coins), luxury (gems), legendary (100+ gems), my bag (bought in the store); the list keeps every gift and CSS shows one tab
 let gTab = 'c';
@@ -537,9 +537,9 @@ function mjPeople() {
 // one person in the majlis: profile, gift, and for the owner / admins: seat, mic, put out, make admin
 function mjMember(m) {
   const mod = canModOn(m.uid), role = roleOf(m.uid), owner = mjOwner(), fr = isFriend(m.uid), sent = P.reqOut.some((x) => x.uid === m.uid);
-  const tag = role === 'owner' ? `<em class="rtag own">👑 ${t('صاحب المجلس')}</em>` : role === 'admin' ? `<em class="rtag adm">🛡 ${t('مشرف')}</em>` : '';
+  const tag = role === 'owner' ? `<em class="rtag own"><img class="ici" src="ui/ic/crown_s.webp" alt=""> ${t('صاحب المجلس')}</em>` : role === 'admin' ? `<em class="rtag adm">🛡 ${t('مشرف')}</em>` : '';
   const big = (k, ic, tx, cl = '') => `<button class="ms-b ${cl}" data-a="${k}"><i>${ic}</i><span>${tx}</span></button>`;
-  const main = [fr ? big('msg', '<img class="ici" src="ui/ic/ms_msg.webp" alt="">', t('راسله')) : sent ? big('', '⏳', t('تم إرسال الطلب'), 'dim') : big('friend', '<img class="ici" src="ui/ic/ms_addf.webp" alt="">', t('أضفه صديقاً'), 'gold'),
+  const main = [fr ? big('msg', '<img class="ici" src="ui/ic/ms_msg.webp" alt="">', t('راسله')) : sent ? big('', '<img class="ici" src="ui/ic/wait.webp" alt="">', t('تم إرسال الطلب'), 'dim') : big('friend', '<img class="ici" src="ui/ic/ms_addf.webp" alt="">', t('أضفه صديقاً'), 'gold'),
     big('gift', '<img class="ici" src="ui/ic/gift.webp" alt="">', t('أرسل هدية'), 'gold'), big('at', '<img class="ici" src="ui/ic/ms_at.webp" alt="">', t('اذكره')), big('more', '<img class="ici" src="ui/ic/ms_more.webp" alt="">', t('المزيد'))].join('');
   const mods = [mod && m.seat ? big('down', '<img class="ici" src="ui/ic/ms_down.webp" alt="">', t('أنزله من الميكروفون')) : '',
     mod ? (m.mu ? big('unmute', '<img class="ici" src="ui/ic/ms_unmute.webp" alt="">', t('افتح له الميكروفون')) : big('mute', '<img class="ici" src="ui/ic/micOff.webp" alt="">', t('أغلق ميكروفونه'))) : '',
@@ -650,7 +650,7 @@ const PER_KEY = { charm: { day: 'dc', week: 'wc', all: 'charm' }, sup: { day: 'd
 const perRow = () => `<div class="lbk lbper">${[['day', 'اليوم', 'lb_day'], ['week', 'الأسبوع', 'lb_week'], ['all', 'الكل', 'lb_all']].map(([k, n, ic]) => `<button data-lbper="${k}" class="${lbPer === k ? 'on' : ''}"><img class="ici" src="ui/ic/${ic}.webp" alt="">${t(n)}</button>`).join('')}</div>`;
 // my own line, always shown under the board (even outside the first 100)
 const meRow = (rk, val) => `<div class="frow lbr me lbme"><b class="rk">${rk ? rk : '—'}</b>${avHtml({ ...me(), uid: P.uid, photo: P.photo }, 42)}<span class="frx"><b>${esc(P.name)} · ${t('أنت')}</b><small>${val}</small></span></div>`;
-const lvTag = (g) => { const l = roomLevel(g).lv; return `<i class="mjlvt" style="background-image:url(ui/ic/lv_${l <= 2 ? 1 : l <= 4 ? 2 : l <= 6 ? 3 : 4}.webp)">${l}</i>`; };
+const lvTag = (g) => { const l = roomLevel(g).lv; return `<i class="mjlvt" style="background-image:url(ui/ic/lv_${l <= 2 ? 1 : l <= 4 ? 2 : l <= 6 ? 3 : l <= 8 ? 4 : 5}.webp)">${l}</i>`; };
 function myRoomRow(list, key) {
   if (!P.mjName) return `<div class="frow lbr me lbme"><span class="frx"><b>${t('ليس لديك مجلس بعد')}</b><small>${t('أنشئ مجلسك من صفحة المجالس')}</small></span></div>`;
   const i = list.findIndex((x) => x.rid === P.uid), x = list[i] || { g: MJ.g || 0 }, lv = roomLevel(Math.max((P.mjSt && P.mjSt.g) || 0, x.g || 0));
@@ -672,7 +672,7 @@ function myRankCard() {
   return `<div class="rkcard t-${r.tier.id}" style="--rc:${r.tier.c};--rc2:${r.tier.c2}"><div class="rkc-emb">${emblem(r, 92)}</div>
     <div class="rkc-tx"><small>${t('رتبتك')}</small><b>${t(r.tier.n)}${r.div ? ' ' + r.div : ''}</b>${starsHtml(r)}
     <i class="rkbar"><i style="width:${Math.round(r.pct * 100)}%"></i></i><small>${r.next > 0 ? t('{n} نقطة للرتبة التالية', { n: r.next }) : t('أعلى رتبة')}</small>
-    <div class="rkc-meta"><span>🎖 ${t(r.tier.title)}</span><span>🏆 ${fmt(tt.w)}</span><span>⭐ ${fmt(r.rp)}</span></div></div></div>
+    <div class="rkc-meta"><span><img class="ici" src="ui/ic/rankup.webp" alt=""> ${t(r.tier.title)}</span><span>🏆 ${fmt(tt.w)}</span><span>⭐ ${fmt(r.rp)}</span></div></div></div>
     <div class="rktiers">${RANK_TIERS.map((tr) => `<span class="rkt ${tr === r.tier ? 'on' : ''}">${emblem({ tier: tr, div: '' }, 34)}<small>${t(tr.n)}</small></span>`).join('')}</div>
     <p class="note rkhow">${t('الفوز +25 نقطة، والخسارة تُنقص قليلاً. التدريب ضد الحاسوب يعطي نقاطاً ولا يُنقص. من يصل إلى الذهبي لا ينزل تحته.')}</p>`;
 }
@@ -1218,7 +1218,7 @@ function checkinModal() {
 // pin a majlis to the top (store page)
 function pinPage() {
   if (!MJ.pins || !MJ.pinsAt || Date.now() - MJ.pinsAt > 30000) { MJ.pinsAt = Date.now(); loadList(2000).then(() => { if (page === 'shop' && SH.cat === 'pin') render(); }); }
-  return `<div class="pinh"><b>📌 ${t('تثبيت في الأعلى')}</b><small>${t('يظهر مجلسك أولاً في القائمة لمدة {h} ساعة', { h: PIN_H })}</small></div>`
+  return `<div class="pinh"><b><img class="ici" src="ui/ic/pinb.webp" alt=""> ${t('تثبيت في الأعلى')}</b><small>${t('يظهر مجلسك أولاً في القائمة لمدة {h} ساعة', { h: PIN_H })}</small></div>`
     + [...Array(PIN_SLOTS)].map((_, k) => { const i = k + 1, p = MJ.pins[i], taken = p && p.until > Date.now(), price = taken ? p.bid + PIN_STEP : PIN_BASE;
       return `<div class="pinc"><i class="pinno">${t('رقم {n}', { n: i })}</i><b>${t('ثبّت مجلسك في الأعلى لمدة {h} ساعة', { h: PIN_H })}</b>
         <div class="pinr"><span><small>${t('سعر المزايدة الحالي')}</small><b><span class="gem"></span>${U.fmt(price)}</b></span><span><small>${t('الحالة')}</small><b class="${taken ? 'tk' : 'fr'}">${taken ? `${esc(p.name)} · ${Math.ceil((p.until - Date.now()) / 60000)}m` : t('فارغ')}</b></span></div>
@@ -1494,7 +1494,7 @@ function mjCards() {
 function askPlay(who, gid, go2) {
   if (roomShown() || searching()) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
   const g = GAMES.find((x) => x.id === gid);
-  const c = modal(`<div class="mjsm"><b>🎮 ${t('دعوة للعب')}</b><p>${esc(who || '')} ${g ? t('يريد أن يلعب {g}', { g: t(g.name) }) : t('يريد أن يلعب معك')}</p><button class="btn-gold" data-a="ok">${t('العب الآن')}</button><button class="btn-ghost sm" data-mclose>${t('لاحقاً')}</button></div>`);
+  const c = modal(`<div class="mjsm"><b><img class="ici" src="ui/ic/game.webp" alt=""> ${t('دعوة للعب')}</b><p>${esc(who || '')} ${g ? t('يريد أن يلعب {g}', { g: t(g.name) }) : t('يريد أن يلعب معك')}</p><button class="btn-gold" data-a="ok">${t('العب الآن')}</button><button class="btn-ghost sm" data-mclose>${t('لاحقاً')}</button></div>`);
   on(c, 'click', (e) => { if (e.target.closest('[data-mclose]')) { closeModal(); return; } if (e.target.closest('[data-a="ok"]')) { closeModal(); go2(); } });
 }
 let miTab = 'info', miQ = '', miTop = 'day';
