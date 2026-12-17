@@ -23,23 +23,47 @@ Luxury mobile game UI button, front view, flat facing camera, rounded rectangle,
 
 
 ##########################################################
-مجموعة 2 — الصور الشخصية (12 صورة، خلفية ملونة مش شفافة)
+مجموعة 2 — الصور الشخصية (12 صورة، خلفية ملونة مش شفافة) — نسخة معدّلة
 ##########################################################
-النص الجاهز (نفس ستايل الأسد والنمر والثعلب والباندا اللي وصلوا):
-Luxury 3D cartoon avatar portrait, cute character centered, head and shoulders, big expressive eyes, small gold accessory, soft studio light, solid rich colored background with a subtle gold pattern, no text, no letters, square 512x512
+Gemini رفض النسخة الأولى. دي نسخة جديدة: كل صورة ليها سطر كامل لوحده.
+انسخ السطر الإنجليزي كله زي ما هو، صورة صورة (مش كلهم مرة واحدة).
+لو رفض صورة معينة، فوّتها وكمّل اللي بعدها وقولّي رقمها.
 
-78. ضفدع.
-79. يونيكورن.
-80. تنين.
-81. روبوت.
-82. فضائي.
-83. نينجا.
-84. جني.
-85. قطة.
-86. وش مبتسم لابس نضارة شمس.
-87. وش مبتسم.
-88. تاج (كأنه شخصية: تاج بعيون مبتسمة).
-89. ماسة VIP (ماسة بعيون مبتسمة، خلفية ذهب).
+78. ضفدع
+   a friendly green frog with big round eyes and a tiny gold crown, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+79. يونيكورن
+   a white horse with a spiral gold horn and a pastel pink and blue mane, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+80. تنين
+   a small chubby purple dragon with little gold horns and round eyes, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+81. روبوت
+   a round silver robot head with glowing blue eyes and gold antenna, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+82. فضائي
+   a smiling green space visitor with three small antennas and a gold collar, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+83. نينجا
+   a child in a dark blue hooded outfit with a red headband, only the eyes showing, friendly eyes, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+84. جني
+   a friendly blue magical spirit with a gold earring and a small turban, floating wisps of smoke below, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+85. قطة
+   an orange kitten with big green eyes and a gold bell collar, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+86. وش بنضارة شمس
+   a round yellow ball character with a confident smile, wearing black sunglasses, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+87. وش مبتسم
+   a round yellow ball character with a big happy smile and rosy cheeks, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+88. تاج
+   a gold crown character with two happy eyes and a smile, red gems, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
+
+89. ماسة VIP
+   a blue diamond character with two happy eyes and a smile, sparkles, background gold instead of purple, original character design, 3D render, soft clay-like material, head and shoulders, centered, warm studio light, solid deep purple background with a subtle gold geometric pattern, square 512x512, no text, no letters, no logo
 
 
 ##########################################################
@@ -94,7 +118,7 @@ Luxury 3D cartoon avatar portrait, cute character centered, head and shoulders, 
 مجموعة 4 — الملصقات (42 صورة شفافة) — مؤجلة، اعملها لما تحب
 ##########################################################
 النص الجاهز:
-Cute 3D chat sticker, single centered character or object, glossy Pixar-like style, bold colors, fully transparent PNG background, no background color, no outline box, no text, no letters, 512x512
+Original cute 3D chat sticker, single centered character or object, glossy soft toy style, bold colors, fully transparent PNG background, no background color, no outline box, no text, no letters, 512x512
 
 الأساسية:
 90. وش بيضحك لحد ما عيط.  91. إيد لايك.  92. قلب أحمر.  93. نار.  94. وش بنضارة شمس.  95. إيدين بيدعوا.
