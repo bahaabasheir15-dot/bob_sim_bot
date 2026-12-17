@@ -52,7 +52,9 @@ const HANG = {
   // crystal chandelier: cut drops that catch the light
   crystal: (f) => { let o = `<defs><linearGradient id="${f}c" x1="0" x2="1"><stop offset="0" stop-color="#e9fbff"/><stop offset=".5" stop-color="#7fc8ff"/><stop offset="1" stop-color="#1a4f8e"/></linearGradient></defs>`; for (let i = 0; i < 13; i++) { const x = 12 + i * 28, l = 10 + ((i * 7) % 5) * 7; o += `<path d="M${x} 0 v${l}" stroke="rgba(220,240,255,.5)" stroke-width=".6"/><path d="M${x} ${l} l5 6 l-5 13 l-5 -13z" fill="url(#${f}c)" opacity=".92"/>${pt(f, x - 1.5, l + 6, 0.9, '#cfeeff', (i % 4) * 0.5, 'lt fast')}`; } return o; },
 };
+const IMG_HANG = Object.fromEntries(['lanterns', 'moon', 'balloons', 'lights', 'flowers', 'crystal', 'flags'].map((x) => [x, `ui/hg/${x}.webp`]));
 export function hang(k) {
+  if (IMG_HANG[k]) return `<span class="hang himg hg-${k}"><i style="background-image:url(${IMG_HANG[k]})"></i></span>`;
   const F = HANG[k]; if (!F) return '';
   const f = 'hg' + (++hid);
   return `<svg class="hang" viewBox="0 0 360 64" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${glowDefs(f, 2.2)}${F(f)}</svg>`;
