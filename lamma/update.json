@@ -1,26 +1,26 @@
 {
- "latest": 89,
+ "latest": 91,
  "min": 0,
  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
  "size": 60,
  "notes": {
   "ar": [
-   "اختيار لاعبين أو 4 لاعبين في كل الألعاب (وفي أزرار البدء السريع وفي الغرفة)",
-   "غرفة الأصدقاء تتسع لـ 4، والمقاعد الفارغة يلعبها الحاسوب",
-   "إكس أو والكرة 2 ضد 2 بفريقين، واللودو بأربعة ألوان",
-   "إذا خرج لاعب أثناء المباراة يكمل الحاسوب مكانه"
+   "زر \"دعوة صديق\" في الغرفة يرسل دعوة الجولة لأصدقائك",
+   "المتجر يعرض كل زينة وخلفية على حقيقتها",
+   "الإطار يلف بسلاسة في المجلس ويستقر على الصورة في الألعاب",
+   "مقاعد المجلس دائرية شفافة بأيقونات جديدة للقفل والفتح"
   ],
   "en": [
-   "Choose 2 or 4 players in every game (also on the quick buttons and in the room)",
-   "Friend rooms hold 4; the computer plays the empty seats",
-   "XO and football as 2 vs 2 teams, ludo with four colours",
-   "If a player leaves mid-match the computer takes their place"
+   "\"Invite a friend\" in the room sends a match invite to your friends",
+   "The store shows each decoration and background as it is",
+   "Frames spin smoothly in the majlis and sit on the photo in games",
+   "Majlis seats are round and see-through, with new lock and unlock icons"
   ],
   "it": [
-   "Scegli 2 o 4 giocatori in ogni gioco (anche nei pulsanti rapidi e nella stanza)",
-   "Le stanze tra amici ospitano 4 persone; il computer gioca i posti vuoti",
-   "XO e calcio 2 contro 2 a squadre, ludo con quattro colori",
-   "Se un giocatore esce durante la partita, il computer prende il suo posto"
+   "\"Invita un amico\" nella stanza invia un invito alla partita ai tuoi amici",
+   "Il negozio mostra ogni decorazione e sfondo così com'è",
+   "Le cornici girano fluide nel majlis e stanno sulla foto nei giochi",
+   "I posti del majlis sono rotondi e trasparenti, con nuove icone di blocco e sblocco"
   ]
  }
 }
