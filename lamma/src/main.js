@@ -854,6 +854,15 @@ let gsMode = 'mm';
 const STAKES = [0, 100, 500, 1000, 5000, 10000];
 const stakeHtml = () => `<div class="stk"><b>${t('على كم عملة تلعب المباراة؟')}</b><div class="stk-r">${STAKES.map((v) => `<button data-stk="${v}" class="${(P.stake || 0) === v ? 'on' : ''}"${v > P.coins ? ' disabled' : ''}>${v ? `<span class="coin"></span>${fmt(v)}` : t('مجاناً')}</button>`).join('')}</div><small>${t('الفائز يأخذ الرهان من الخاسر.. ومن يخرج من المباراة يخسره')}</small></div>`;
 Object.defineProperty(RM, 'cap', { get: () => P.coins });
+// ask the stake before any match, whatever button started it
+function stakeThen(go) {
+  const c = modal(`<div class="stkbox">${stakeHtml()}<button class="btn-gold" data-stgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'small');
+  on(c, 'click', (e) => {
+    if (e.target.closest('[data-mclose]')) { closeModal(); return; }
+    const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); sound('tap'); return; }
+    if (e.target.closest('[data-stgo]')) { closeModal(); setStake(Math.min(P.stake || 0, P.coins)); go(); }
+  });
+}
 function gameSheet(gid) {
   const g = GAMES.find((x) => x.id === gid); if (!g) return;
   const st = P.stats[gid] || { w: 0, l: 0, d: 0 }, mh = P.mh.filter((m) => m.g === gid).slice(0, 5);
@@ -886,9 +895,9 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-daily]') || tg.closest('[data-ci]')) { sound('tap'); checkinModal(); return; }
   const gi = tg.closest('[data-ginfo]'); if (gi) { sound('tap'); gameSheet(gi.dataset.ginfo); return; }
   if ((tg.closest('[data-host]') || tg.closest('[data-mm]') || tg.closest('[data-bot]')) && (roomShown() || searching())) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
-  const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; setStake(null); hostRoom(me()); render(); return; }
-  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); setStake(null); findMatch(me(), mmb.dataset.mm, mmUi); mmUi('tick'); return; }
-  const bot = tg.closest('[data-bot]'); if (bot) { audio(); setStake(null); botRoom(me(), bot.dataset.bot); render(); return; }
+  const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); const hg = host.dataset.host || ''; const go = () => { pendingGame = hg; hostRoom(me()); render(); }; if (hg) stakeThen(go); else { setStake(null); go(); } return; }
+  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); const gid = mmb.dataset.mm; stakeThen(() => { findMatch(me(), gid, mmUi); mmUi('tick'); }); return; }
+  const bot = tg.closest('[data-bot]'); if (bot) { audio(); const gid = bot.dataset.bot; stakeThen(() => { botRoom(me(), gid); render(); }); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); rewardFx(AD_COINS, 0); render(); } return; }
   const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb === 'mj') { lbMode = 'mj'; lbTab = 'mj'; } else lbMode = 'game'; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
   const lpr = tg.closest('[data-lbper]'); if (lpr) { lbPer = lpr.dataset.lbper; sound('tap'); render(); return; }
@@ -1099,7 +1108,7 @@ on(document, 'click', async (e) => {
     try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast(t('تم نسخ الرسالة.. أرسلها لصديقك')); } } catch (er) { /* cancelled */ }
     return;
   }
-  const pk = tg.closest('[data-pick]'); if (pk) { sound('tap'); pickGame(pk.dataset.pick); return; }
+  const pk = tg.closest('[data-pick]'); if (pk) { sound('tap'); const gid = pk.dataset.pick; if (RM.host || RM.bot) stakeThen(() => pickGame(gid)); else pickGame(gid); return; }
   if (tg.closest('[data-mic]')) { await mic(!AUDIO.mic); return; }
   if (tg.closest('[data-spk]')) { speaker(!AUDIO.spk); return; }
   if (tg.closest('[data-chat]')) { chatOpen = !chatOpen; $('[data-drawer]', r).classList.toggle('on', chatOpen); unread = 0; $('[data-unread]', r).textContent = ''; $('[data-emos]', r).classList.remove('on'); return; }
@@ -1435,8 +1444,8 @@ on(document, 'click', async (e) => {
   const gqv = tg.closest('[data-gqv]'); if (gqv) { GQ = +gqv.dataset.gqv || 1; gPop(''); const n = $('#mj [data-gqn]'); if (n) n.textContent = GQ; sound('tap'); return; }
   if (tg.closest('[data-mjinfo]')) { miQ = ''; mjInfo('info'); return; }
   if (tg.closest('[data-mjmb]')) { if (mjJoinRoom()) { sound('coin'); toast(t('أصبحت عضواً في المجلس 🎉')); } mjLast = ''; render(); return; }
-  const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; setStake(null); hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
-  const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) askPlay(b.name, gid, () => { audio(); setStake(null); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); }); return; }
+  const pl = tg.closest('[data-mjplay]'); if (pl) { $('[data-mjgm]', r).classList.remove('on'); pendingGame = pl.dataset.mjplay; setStake(Math.min(P.stake || 0, P.coins)); hostRoom(me()); render(); const w = (n) => { if (RM.code) mjShareGame(RM.code, pl.dataset.mjplay); else if (n < 40) setTimeout(() => w(n + 1), 500); }; w(0); return; }
+  const bg = tg.closest('[data-mjbotg]'); if (bg) { const [u, gid] = bg.dataset.mjbotg.split('|'); const b = botByUid(u); if (b && GAMES.some((g) => g.id === gid)) askPlay(b.name, gid, () => stakeThen(() => { audio(); botRoom(me(), gid, { ...botCard(b), flag: b.flag }); render(); })); return; }
   const jn = tg.closest('[data-mjjoin]'); if (jn) { if (RM.code === jn.dataset.mjjoin) { render(); return; } const who = (jn.closest('.mgame') || {}).querySelector ? (jn.closest('.mgame').querySelector('b') || {}).textContent || '' : ''; askPlay(who, '', () => { joinRoom(me(), jn.dataset.mjjoin); render(); }); return; }
   const un = tg.closest('[data-mju]'); if (un) { const u = un.dataset.mju, m = mjMembers().find((x) => x.uid === u); if (u === P.uid) { mjMin(); go('me'); } else if (m) mjMember(m); else openUid(u); return; }
   if (tg.closest('[data-mjlist]')) { mjPeople(); return; }
