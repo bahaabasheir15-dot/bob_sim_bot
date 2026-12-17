@@ -11,6 +11,7 @@ export const AVATARS = [
 export const FRAMES = [
   { id: '', name: 'بدون', p: 0 }, { id: 'gold', name: 'ذهبي', c: 500 }, { id: 'mint', name: 'نعناعي', c: 400 }, { id: 'neon', name: 'نيون', c: 900 },
   { id: 'fire', name: 'نار', c: 1500 }, { id: 'rainbow', name: 'قوس قزح', g: 60 }, { id: 'galaxy', name: 'مجرّة', g: 90 }, { id: 'diamond', name: 'ماسي', vip: true },
+  { id: 'crownr', name: 'هالة التاج', g: 120, lux: 1 }, { id: 'wings', name: 'أجنحة الكريستال', g: 150, lux: 1, n: 1 },
   { id: 'month', name: 'إطار الشهر (30 يوم)', ev: 1 }, { id: 'chest', name: 'إطار الصندوق', ev: 1 },
 ];
 export const THEMES = [
@@ -41,6 +42,10 @@ export const ENTRIES = [
 export const GIFTS = [
   // only real 3D models now (the made-in-code gifts were removed at the owner's request)
   { id: 'stingray', fx: 'galaxy', n: 'السيارة الرياضية', g: 120, ch: 1800 },
+  // picture gifts (the owner's own art, shown as a glowing card)
+  { id: 'irose', fx: 'gem', n: 'وردة الكريستال', c: 200, ch: 20, img: 'ui/gift_rose.png' },
+  { id: 'icrown', fx: 'gem', n: 'تاج الجواهر', g: 25, ch: 320, img: 'ui/gift_crown.png' },
+  { id: 'iorb', fx: 'galaxy', n: 'كرة المجرّة', g: 40, ch: 550, img: 'ui/gift_orb.png' },
   // gifts made from the template (giftspecs.js)
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];
@@ -247,7 +252,7 @@ export function vipTrial() { if (P.vipTrial) return false; P.vipTrial = true; P.
 // ------------------------------------------------ more cosmetics (v1.6)
 // room themes: the background of your room and of your majlis (basic + royal)
 export const BGS = [
-  { id: '', name: 'الأساسي', p: 0 },
+  { id: '', name: 'الأساسي', p: 0 }, { id: 'marble', name: 'مجلس الرخام', g: 70, lux: 1, n: 1 }, { id: 'starry', name: 'الإطار الملكي', c: 2600 },
   { id: 'sunset', name: 'غروب سينمائي', c: 2500, pop: 1 }, { id: 'peaks', name: 'شفق الشمال', c: 2500 }, { id: 'camp', name: 'جمر الليل', c: 3000, n: 1 },
   { id: 'falls', name: 'أعماق المحيط', c: 3000, pop: 1 }, { id: 'galaxy', name: 'سديم المجرة', g: 60, n: 1 }, { id: 'sakura', name: 'أضواء المدينة', g: 50, pop: 1 },
   { id: 'mooncat', name: 'مطر الليل', g: 45, n: 1 }, { id: 'lagoon', name: 'كريستال أزرق', c: 2800 },

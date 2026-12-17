@@ -1366,6 +1366,40 @@ p.mcard{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .mseat.locked .mic0{opacity:.85;color:#ffcf5a}
 .mjcards h3{margin:0 0 6px}.mjcg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:56vh;overflow-y:auto;padding:4px 0 10px}.mjcb{position:relative;background:none;border:0;padding:0}.mjcb .badge{position:absolute;top:2px;inset-inline-start:2px}
 .scr-vol{width:70px;accent-color:#ffcf5a}
+
+/* ===== the owner's AI art (assets/ui) ===== */
+body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
+#room{background:#120b30 url(ui/bg_orbit.webp) center/cover}
+.scene.simg{background-size:cover;background-position:center}
+.btn-gold,.btn-ghost{border:1px solid transparent;border-image:url(ui/btn_purple.png) 56 64 fill/22px 26px/0 stretch;background:none!important;box-shadow:none!important;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.btn-gold{border-image-source:url(ui/btn_gold.png);color:#fff3c8}
+.btn-gold:active,.btn-ghost:active{transform:translateY(2px);filter:brightness(.9);box-shadow:none}
+.btn-ghost.danger{border-image-source:url(ui/btn_red.png);color:#fff}
+.btn-gold.sm,.btn-ghost.sm{border-image-width:16px 19px}
+.setp .btn-ghost,.sets .btn-ghost{border-image-source:url(ui/btn_gear.png)}
+.mm-t span{width:50px;height:50px;background:url(ui/tile.png) center/100% 100% no-repeat!important;border-radius:0}
+.mic0{background:url(ui/mic_seat.png) center/108% 108% no-repeat!important;border:0!important;box-shadow:0 4px 10px rgba(0,0,0,.35)!important;backdrop-filter:none}
+.mic0>svg,.mic0>i{opacity:0}
+.mseat.locked .mic0>svg,.mseat.locked .mic0>i{opacity:1}
+.mseat.locked .mic0{filter:brightness(.6)}
+.av.fr-crownr::before,.av.fr-wings::before{border:0;box-shadow:none;background:none}
+.av.fr-crownr::after,.av.fr-wings::after{content:'';position:absolute;pointer-events:none;background:center/contain no-repeat;z-index:2}
+.av.fr-crownr::after{inset:-26%;background-image:url(ui/fr_crown.png)}
+.av.fr-wings::after{inset:-42%;background-image:url(ui/fr_wings.png)}
+.ga3d[data-ga="domino"],.ga3d[data-ga="football"],.ga3d[data-ga="quiz"]{background-size:contain!important;filter:none}
+.ga3d[data-ga="domino"]{background-image:url(ui/ga_domino.png)!important}
+.ga3d[data-ga="football"]{background-image:url(ui/ga_football.png)!important}
+.ga3d[data-ga="quiz"]{background-image:url(ui/ga_quiz.png)!important}
+.ga3d[data-ga="domino"]>svg,.ga3d[data-ga="football"]>svg,.ga3d[data-ga="quiz"]>svg{opacity:0}
+.viphero{display:block;width:130px;height:130px;object-fit:contain;margin:0 auto 6px;filter:drop-shadow(0 6px 18px rgba(170,90,255,.45))}
+.vtbi{width:46px;height:46px;object-fit:contain;flex:none}
+.igshow{position:fixed;left:50%;top:50%;z-index:9000;display:flex;flex-direction:column;align-items:center;gap:4px;transform:translate(-50%,-50%);pointer-events:none;animation:igin .6s cubic-bezier(.2,1.5,.4,1) both;--tx:0px;--ty:200px}
+.igshow img{width:min(62vw,300px);height:auto;filter:drop-shadow(0 0 26px rgba(255,200,90,.55));animation:igfl 2s ease-in-out infinite alternate}
+.igshow b{font-size:20px;color:#ffe39a;text-shadow:0 2px 8px #000}.igshow small{font-size:13px;color:#fff;text-shadow:0 1px 4px #000}
+.igshow .ig-ray{position:absolute;inset:-30%;z-index:-1;background:conic-gradient(from 0deg,transparent 0 10deg,rgba(255,215,120,.18) 10deg 20deg,transparent 20deg 40deg,rgba(190,120,255,.16) 40deg 50deg,transparent 50deg 70deg) ;border-radius:50%;-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);animation:igsp 6s linear infinite}
+.igshow.go{transition:transform .65s ease-in,opacity .65s ease-in;transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(.15);opacity:0}
+@keyframes igin{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+@keyframes igfl{to{transform:translateY(-10px) rotate(2deg)}}@keyframes igsp{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>

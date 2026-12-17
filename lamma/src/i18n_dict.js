@@ -1311,7 +1311,14 @@ export const EN = {
 "الأغنية من هاتفك تصل للجميع عبر ميكروفونك": "A song from your phone reaches everyone through your mic",
 "هذا المقعد مقفل": "This seat is locked",
 "الشاشة للمالك والمشرفين فقط": "The screen is for the owner and admins only",
-"الدردشة للمشرفين": "Admins-only chat"
+"الدردشة للمشرفين": "Admins-only chat",
+"وردة الكريستال": "Crystal Rose",
+"تاج الجواهر": "Jewel Crown",
+"كرة المجرّة": "Galaxy Orb",
+"هالة التاج": "Crown Halo",
+"أجنحة الكريستال": "Crystal Wings",
+"مجلس الرخام": "Marble Hall",
+"الإطار الملكي": "Royal Frame"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2625,5 +2632,12 @@ export const IT = {
 "الأغنية من هاتفك تصل للجميع عبر ميكروفونك": "Una canzone dal telefono arriva a tutti dal tuo microfono",
 "هذا المقعد مقفل": "Questo posto è bloccato",
 "الشاشة للمالك والمشرفين فقط": "Lo schermo è solo per proprietario e admin",
-"الدردشة للمشرفين": "Chat solo admin"
+"الدردشة للمشرفين": "Chat solo admin",
+"وردة الكريستال": "Rosa di cristallo",
+"تاج الجواهر": "Corona di gioielli",
+"كرة المجرّة": "Sfera galattica",
+"هالة التاج": "Aureola della corona",
+"أجنحة الكريستال": "Ali di cristallo",
+"مجلس الرخام": "Salone di marmo",
+"الإطار الملكي": "Cornice reale"
 };

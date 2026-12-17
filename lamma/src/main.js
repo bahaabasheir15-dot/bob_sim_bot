@@ -182,8 +182,8 @@ function shopPage() {
   else if (shopTab === 'gems') body = `<div class="packs">${GEM_PACKS.map((p, i) => `<button class="pack gems" data-gpack="${i}">${p.tag ? `<i class="tag">${p.tag}</i>` : ''}<span class="gem big"></span><b>${p.g}</b><em>${p.price}</em></button>`).join('')}</div>
     <p class="note">${t('يُفعّل الدفع عند نزول التطبيق على جوجل بلاي.')}</p>`;
   if (shopTab === 'vip') { const vt = vipTier();
-    body = `<div class="vipt">${isVip() ? `<p class="vip-on">${t('أنت VIP {n} — متبقٍ {d} يوم', { n: t((VIP_TIERS.find((v) => v.id === vt) || VIP_TIERS[0]).n), d: vipDays() })}</p>` : ''}
-    ${VIP_TIERS.map((v) => `<div class="vtc${vt === v.id ? ' cur' : ''}" style="--vc:${v.col}"><div class="vth"><span class="vtb">${I.crown}</span><div><b>VIP ${t(v.n)}</b><small>${t('30 يوماً')}</small></div><em><span class="gem"></span>${fmt(v.g)}</em></div>
+    body = `<div class="vipt"><img class="viphero" src="ui/badge_star.png" alt="">${isVip() ? `<p class="vip-on">${t('أنت VIP {n} — متبقٍ {d} يوم', { n: t((VIP_TIERS.find((v) => v.id === vt) || VIP_TIERS[0]).n), d: vipDays() })}</p>` : ''}
+    ${VIP_TIERS.map((v) => `<div class="vtc${vt === v.id ? ' cur' : ''}" style="--vc:${v.col}"><div class="vth"><img class="vtbi" src="ui/badge_shield.png" alt=""><div><b>VIP ${t(v.n)}</b><small>${t('30 يوماً')}</small></div><em><span class="gem"></span>${fmt(v.g)}</em></div>
       <ul>${v.perks.map((x) => `<li>${t(x)}</li>`).join('')}</ul><button class="btn-gold" data-vbuy="${v.id}" ${vt > v.id ? 'disabled' : ''}>${vt === v.id ? t('جدّد') : vt > v.id ? t('لديك أعلى منه') : t('اشترك')}</button></div>`).join('')}
     ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوماً مجاناً')}</button>`}</div>`; }
   return `<div class="shead"><button class="ic" data-scat="">${I.back}</button><b>${tabs.find(([k]) => k === shopTab)[1]}</b></div>${body}`;

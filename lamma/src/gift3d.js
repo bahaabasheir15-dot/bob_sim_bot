@@ -708,7 +708,21 @@ function loop(now) {
   else { raf = 0; R.canvas.classList.remove('on'); }
 }
 // public: play a gift on the stage. Returns false when this phone has no WebGL (the caller then uses the 2D effect).
+// picture gifts: the owner's own art shown as a glowing card that pops in, floats and flies to the receiver (no WebGL needed)
+const IMG_GIFTS = { irose: 'ui/gift_rose.png', icrown: 'ui/gift_crown.png', iorb: 'ui/gift_orb.png' };
+const imgQ = []; let imgBusy = false;
+function imgNext() {
+  const j = imgQ.shift(); if (!j) { imgBusy = false; return; } imgBusy = true;
+  const el = document.createElement('div'); el.className = 'igshow';
+  const esc = (x) => String(x || '').replace(/[<>&"]/g, '');
+  el.innerHTML = `<i class="ig-ray"></i><img src="${IMG_GIFTS[j.id]}" alt=""><b>${esc(j.ex.gift)}</b><small>${esc(j.from)}${j.ex.to ? ' ← ' + esc(j.ex.to) : ''}</small>`;
+  document.body.appendChild(el);
+  const p = j.ex.toXY;
+  setTimeout(() => { if (p) { el.style.setProperty('--tx', (p.x - innerWidth / 2) + 'px'); el.style.setProperty('--ty', (p.y - innerHeight / 2) + 'px'); } el.classList.add('go'); }, 2600);
+  setTimeout(() => { el.remove(); window.dispatchEvent(new CustomEvent('gift-show-end')); imgNext(); }, 3300);
+}
 export function playGift3D(id, senderName, extra) {
+  if (IMG_GIFTS[id]) { imgQ.push({ id, from: senderName, ex: extra || {} }); if (!imgBusy) imgNext(); return true; }
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
   // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)
   const sp = GIFT_SPECS[id] || GIFT_CATALOG[id]; if (sp && sp.sound) AudioManager.preload(sp.sound);

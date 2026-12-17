@@ -236,4 +236,4 @@ export function arriveThumb(kind, w = 160, h = 100) {
   return (thumbs[key] = c.toDataURL());
 }
 // a gift's picture (rendered material or a still of its light effect)
-export const giftImg = (gf, size = 48) => { if (!gf) return ''; const th = giftThumbs3D(Object.keys(GIFT_CATALOG))[gf.id]; return `<img class="gimg" src="${th || objThumb(gf.fx || 'gem', size * 2)}" alt="" width="${size}" height="${size}">`; };
+export const giftImg = (gf, size = 48) => { if (!gf) return ''; if (gf.img) return `<img class="gimg" src="${gf.img}" alt="" width="${size}" height="${size}">`; const th = giftThumbs3D(Object.keys(GIFT_CATALOG))[gf.id]; return `<img class="gimg" src="${th || objThumb(gf.fx || 'gem', size * 2)}" alt="" width="${size}" height="${size}">`; };

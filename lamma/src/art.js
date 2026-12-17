@@ -10,7 +10,10 @@ const FALLBACK = { '': '#120b30', sunset: '#3b1c2a', aurora: '#031a1a', ember: '
 const bgStyle = (sh, w, h) => { const s = still(sh, w, h); return s ? `background-image:url(${s})` : `background:${FALLBACK[sh] || '#120b30'}`; };
 
 // a room theme: still frame (cards) or a live GPU background (live = true)
+// picture backgrounds (the owner's own art); the basic room uses the starry dome
+const IMG_SCENE = { '': 'ui/bg_dome.webp', marble: 'ui/bg_marble.webp', starry: 'ui/bg_frame.webp' };
 export function scene(k, isLive) {
+  if (IMG_SCENE[k || '']) return `<span class="scene simg" style="background-image:url(${IMG_SCENE[k || '']})"></span>`;
   const sh = SCENE_SH[k] !== undefined ? SCENE_SH[k] : '';
   return `<span class="scene" data-sh="${sh}"${isLive ? ' data-live' : ''} style="${bgStyle(sh, 180, 300)}"></span>`;
 }
