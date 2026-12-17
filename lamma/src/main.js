@@ -464,6 +464,8 @@ async function openUid(uid) {
 // majlis: invite friends; the invite lands in your private chat with each of them, one tap takes them in
 // the room menu: a grid of tiles in a sheet from the bottom (eye comfort, gift effects, voice, themes, owner tools...)
 const SV = (d) => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+// the owner's pictures for the room menu tiles
+const MT_IMG = ['eye', 'gfx', 'ns', 'voice', 'bg', 'clr', 'set', 'lock', 'chatl', 'call', 'info', 'cards', 'shop', 'daily', 'msg', 'inv', 'share'];
 const MI = {
   eye: SV('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   ns: SV('<path d="M3 12h2l2-5 3 10 3-14 3 12 2-3h3"/>'),
@@ -480,11 +482,10 @@ const MI = {
   chat: SV('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.4A8 8 0 1 1 21 12z"/>'),
   addf: SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/>'),
   share: SV('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
-};MI.bell = '<img class="mi-img" src="ui/ic/bell.webp" alt="">';
-
+};
 function mjMenu() {
   const own = mjOwner(), mod = mjCanMod(), lock = roomSet().lock;
-  const tile = (k, ic, n, on2) => `<button class="mm-t${on2 ? ' on' : ''}" data-mmt="${k}"><span>${ic}</span><b>${t(n)}</b>${on2 != null ? `<i class="mm-sw">${on2 ? t('تشغيل') : t('إيقاف')}</i>` : ''}</button>`;
+  const tile = (k, ic, n, on2) => `<button class="mm-t${on2 ? ' on' : ''}" data-mmt="${k}"><span>${MT_IMG.includes(k) ? `<img class="mi-img" src="ui/ic/mt_${k}.webp" alt="">` : ic}</span><b>${t(n)}</b>${on2 != null ? `<i class="mm-sw">${on2 ? t('تشغيل') : t('إيقاف')}</i>` : ''}</button>`;
   const grp = (n, tiles) => `<div class="mm-g"><h4>${t(n)}</h4><div class="mm-grid">${tiles.join('')}</div></div>`;
   const html = `<div class="mm"><div class="ps-handle"></div>
     ${grp('الأدوات', [tile('eye', MI.eye, 'راحة العين', !!P.eye), tile('gfx', MI.gift, 'تأثيرات الهدايا', !P.gfxOff), tile('ns', MI.ns, 'تقليل الضوضاء', P.mjNs !== 0), tile('voice', MI.help, 'مشكلة في الصوت'), tile('bg', MI.theme, 'الثيمات'), tile('clr', MI.trash, 'مسح الرسائل')])}
