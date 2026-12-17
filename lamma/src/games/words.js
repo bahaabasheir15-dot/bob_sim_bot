@@ -2,7 +2,7 @@
 // Fair over slow networks: each answer carries the player's own reaction time; the host waits about one
 // round trip after the first answer and gives the round to the fastest reaction.
 import { h, esc, ring, setRing } from './util.js';
-import { pack } from './packs.js';
+import { pack, pickLetter } from './packs.js';
 import { known, loadDict } from './referee.js';
 import { t } from '../i18n.js';
 
@@ -17,7 +17,7 @@ export function check(word, letter, used, lang) {
   return '';
 }
 function newRound(s, api) {
-  const P = pack(s.lang); let L; do L = api.pick(P.letters); while (L === s.letter);
+  s._lets = s._lets || []; const L = pickLetter(s.lang, s._lets); s._lets.push(L);
   s.n++; s.letter = L; s.st = 'round'; s.dl = api.now() + ROUND; s.ph++; s._pend = []; s._judge = 0; s._botAt = api.now() + 5000 + api.rnd(10000); s._botGo = Math.random() < 0.85;
 }
 function award(s, who, w, api) {

@@ -58,3 +58,16 @@ export function markSeen(l, text) {
   const seen = getSeen(id).filter((t) => t !== text); seen.push(text);
   try { localStorage.setItem(SEEN(id), JSON.stringify(seen.slice(-max))); } catch (e) { /* storage full */ }
 }
+
+// Letters: never the same letter twice in a match, and letters used in the last matches on this phone come last.
+export function pickLetter(l, used = []) {
+  const P = pack(l), key = 'lamma_lseen_' + P.id;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { /* ignore */ }
+  let pool = P.letters.filter((x) => !used.includes(x) && !seen.includes(x));
+  if (!pool.length) pool = P.letters.filter((x) => !used.includes(x));
+  if (!pool.length) pool = P.letters.slice();
+  const L = pool[Math.floor(Math.random() * pool.length)];
+  seen = seen.filter((x) => x !== L); seen.push(L);
+  try { localStorage.setItem(key, JSON.stringify(seen.slice(-Math.floor(P.letters.length * 0.6)))); } catch (e) { /* ignore */ }
+  return L;
+}

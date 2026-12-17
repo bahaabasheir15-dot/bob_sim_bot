@@ -236,7 +236,18 @@ function view(el, s, ctx) {
       <div class="fb-setup" data-setup></div></div>`;
     el._s = { anim: null };
     wireAim(el, ctx);
+    // Size the pitch to the real free space: from its top down to the room's bottom bar (phones differ a lot).
+    const fit = () => {
+      const pt = el.querySelector('[data-pitch]'); if (!pt || !pt.isConnected) { window.removeEventListener('resize', fit); return; }
+      const bar = document.querySelector('.rbar'), bottom = bar && bar.getBoundingClientRect().top > 0 ? bar.getBoundingClientRect().top : window.innerHeight;
+      const top = pt.getBoundingClientRect().top, wrapW = pt.parentElement.getBoundingClientRect().width || window.innerWidth;
+      const w = Math.max(150, Math.min(wrapW - 8, 430, ((bottom - top - 10) * 100) / 178));
+      pt.style.width = Math.floor(w) + 'px';
+    };
+    el._fit = fit; requestAnimationFrame(fit); setTimeout(fit, 300); setTimeout(fit, 1200);
+    window.addEventListener('resize', fit);
   }
+  if (el._fit && el._fst !== s.st) { el._fst = s.st; requestAnimationFrame(el._fit); }
   el._flip = flip; el._ctx = ctx;
   const pitch = el.querySelector('[data-pitch]'); pitch.className = 'fb-pitch fld-' + s.field + (flip ? ' flip' : '');
   const setup = el.querySelector('[data-setup]');

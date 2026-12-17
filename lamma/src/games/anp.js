@@ -1,14 +1,14 @@
 // اسم حيوان نبات جماد بلد: one letter, five boxes, 60 seconds. "انتهيت!" gives the other 5 seconds.
 // Then both see each other's answers and can strike out a wrong one. Unique answer 10, same answer 5.
 import { ring, setRing, esc } from './util.js';
-import { pack } from './packs.js';
+import { pack, pickLetter } from './packs.js';
 import { anpVerdict, loadDict } from './referee.js';
 import { t } from '../i18n.js';
 
 const CATS = ['اسم', 'حيوان', 'نبات', 'جماد', 'بلد'];
 const FILL = 60000, STOP = 5000, REVIEW = 12000, SCORE = 4500, ROUNDS = 5;
 function newRound(s, api) {
-  const P = pack(s.lang); let L; do L = api.pick(P.letters); while (s.letters.includes(L));
+  const L = pickLetter(s.lang, s.letters);
   s.r++; s.letter = L; s.letters.push(L); s.st = 'fill'; s.dl = api.now() + FILL; s.ph++; s.done = [false, false];
   s._a = [['', '', '', '', ''], ['', '', '', '', '']]; s.rev = null; s.pts = null;
   s._bot = { at: api.now() + 25000 + api.rnd(25000) };
