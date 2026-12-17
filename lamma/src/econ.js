@@ -312,7 +312,9 @@ export const RIDES = [
 export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
 // stickers I can send = every pack I own
 export const myStickers = () => STICKERS.filter((x) => owned('stk', x.id)).flatMap((x) => x.e);
-export function wear(kind, id) { if (kind === 'av') P.av = id; else P[kind] = id; save(); }
+// a frame and a decoration are both rings around the photo: wearing one takes the other off
+export function oneRing(kind, id) { if (id && kind === 'frame') P.deco = ''; if (id && kind === 'deco') P.frame = ''; }
+export function wear(kind, id) { if (kind === 'av') P.av = id; else { oneRing(kind, id); P[kind] = id; } save(); }
 // expired limited items are taken off
 for (const k of Object.keys(P.exp || {})) if (P.exp[k] < Date.now()) { const [kind, id] = k.split('|'); if (P[kind] === id) P[kind] = ''; }
 function giveLimited(kind, id, days) {

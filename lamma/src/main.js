@@ -7,7 +7,7 @@ import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, cl
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial, VIP_TIERS, vipTier, buyVip,
   DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, ACT_CHESTS, actPoints, openChest, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
-  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals } from './econ.js';
+  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals, oneRing } from './econ.js';
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
@@ -839,7 +839,7 @@ async function ocOpen(key) {
     ${has ? `<button class="btn-gold" data-ouse>${t('استخدم')}</button>` : `<button class="btn-gold" data-obuy>${t('اشترِ')} · ${cost}</button>`}
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', closeModal);
-  const use = () => { if (kind === 'b') { P.deco = it.deco; P.fx = it.fx; } else P[kind] = id; save(); closeModal(); render(); toast(t('تم الارتداء ✓')); };
+  const use = () => { if (kind === 'b') { oneRing('deco', it.deco); P.deco = it.deco; P.fx = it.fx; } else { oneRing(kind, id); P[kind] = id; } save(); closeModal(); render(); toast(t('تم الارتداء ✓')); };
   on($('[data-ouse]', c), 'click', use);
   on($('[data-obuy]', c), 'click', (e) => {
     if (kind !== 'b' && it.vip && !isVip()) { closeModal(); shopTab = 'vip'; render(); toast(t('هذا لأعضاء VIP')); return; }
@@ -926,7 +926,7 @@ on(document, 'click', async (e) => {
       if (cost) { if (!(await buyFlow(it, t(item.name || id), cost, () => buy(kind, item)))) return; }
       else { const err = buy(kind, item); if (err) { toast(t(err)); return; } }
     }
-    if (kind === 'av') P.av = id; else if (kind === 'frame') P.frame = id; else if (kind === 'theme') { P.theme = id; applyTheme(); } else P[kind] = id;
+    oneRing(kind, id); if (kind === 'av') P.av = id; else if (kind === 'frame') P.frame = id; else if (kind === 'theme') { P.theme = id; applyTheme(); } else P[kind] = id;
     save(); render(); return;
   }
   const cp = tg.closest('[data-cpack]'); if (cp) { const p = COIN_PACKS[+cp.dataset.cpack]; if (!(await ask(t('هل تستبدل {g} جوهرة بـ {c} عملة؟', { g: p.g, c: p.c }), t('استبدل')))) return; const err = coinPack(p); if (err) toast(t(err)); else { sound('coin'); render(); } return; }
@@ -1212,7 +1212,7 @@ function checkinModal() {
   on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
   on($('[data-cigo]', c), 'click', () => { const r = ciClaim(); if (r) { sound('coin'); confetti(); toast(r.g && !r.c ? t('+{c} جواهر', { c: r.g }) : r.g ? t('+{c} عملة و{g} جواهر', { c: r.c, g: r.g }) : t('+{c} عملة', { c: r.c })); publishMe(); checkinModal(); } });
   on($('[data-cimk]', c), 'click', async () => { if (!(await watchAd())) return; const r = ciMakeup(); if (r) { sound('coin'); toast(t('+{c} عملة', { c: r.c })); checkinModal(); } });
-  on($('[data-cifr]', c), 'click', () => { if (ciFrame()) { sound('win'); confetti(); toast(t('أصبح إطار الشهر لك لمدة 30 يوماً')); P.frame = 'month'; save(); checkinModal(); } });
+  on($('[data-cifr]', c), 'click', () => { if (ciFrame()) { sound('win'); confetti(); toast(t('أصبح إطار الشهر لك لمدة 30 يوماً')); oneRing('frame', 'month'); P.frame = 'month'; save(); checkinModal(); } });
   on(c, 'click', (e) => { const b = e.target.closest('[data-cich]'); if (!b) return; const r = ciChest(+b.dataset.cich); if (r) { sound('win'); confetti(); toast((r.c ? t('+{c} عملة', { c: r.c }) : '') + (r.g ? ' ' + t('+{c} جواهر', { c: r.g }) : '')); checkinModal(); } else toast(b.classList.contains('got') ? t('تم الاستلام ✓') : t('أكمل أياماً أكثر')); });
 }
 // pin a majlis to the top (store page)
