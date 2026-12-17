@@ -1591,6 +1591,33 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .actbar .chest{width:38px!important;height:38px!important}.actbar .chest .chimg{width:38px;height:38px}
 .misbox .actbar{margin:0 18px 34px 26px}.actbar .chest{width:32px!important;height:32px!important}.actbar .chest .chimg{width:32px;height:32px}
 .stkbox{display:flex;flex-direction:column;gap:8px}.stkbox .btn-gold{width:100%}.stkbox .btn-ghost.sm{align-self:center}
+/* brand: start screen + update page (Gemini art in ui/br) */
+.splash.brand{background:linear-gradient(rgba(12,6,24,0) 46%,rgba(12,6,24,.82) 66%,rgba(12,6,24,.92)),#120a22 url(splash.jpg) center top/cover no-repeat!important;justify-content:flex-start!important;padding-top:56vh!important;gap:14px!important}
+.sptag{font-weight:900;font-size:clamp(17px,4.8vw,22px);color:#f6dc9a;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 18px rgba(0,0,0,.6);animation:pop .7s}
+.spbar,.updbar{position:relative;width:min(78vw,360px);aspect-ratio:1292/118;background:url(ui/br/bar.webp) center/100% 100% no-repeat;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.spbar>i,.updbar>i{position:absolute;left:3.2%;top:28%;bottom:28%;width:0;border-radius:99px;background:linear-gradient(#fff3c4,#f0c25a 45%,#b8841f);box-shadow:0 0 10px rgba(255,205,90,.7)}
+.spbar>i{animation:spfill 1.6s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes spfill{to{width:93.6%}}
+.splash.brand .spload{color:#e9dcff;font-size:14px;text-shadow:0 1px 6px #000}
+.upd{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;background:#1a0f30 url(ui/br/upd_bg.webp) center/cover no-repeat;opacity:0;transition:opacity .35s;overflow-y:auto}
+.upd.on{opacity:1}
+.updin{width:min(92vw,420px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:calc(20px + var(--safe-t,0px)) 8px calc(24px + var(--safe-b,0px))}
+.updlogo{width:min(52vw,220px);filter:drop-shadow(0 4px 12px rgba(0,0,0,.5))}
+.updbox{width:min(46vw,190px);animation:updfloat 2.6s ease-in-out infinite;filter:drop-shadow(0 10px 24px rgba(160,90,255,.45))}
+@keyframes updfloat{50%{transform:translateY(-8px) scale(1.03)}}
+.upd h2{margin:2px 0 0;font-size:24px;font-weight:900;background:linear-gradient(#fff4cf,#e9c36a 55%,#b9862e);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.upd p{margin:0;color:#e6dcff;font-size:14.5px;line-height:1.7}
+.updver{color:#b9a8e6;font-size:12.5px}
+.updnew{align-self:stretch;background:rgba(20,10,40,.55);border:1px solid rgba(233,195,106,.35);border-radius:16px;padding:10px 14px;text-align:start}
+.updnew b{color:#f3d38a;font-size:14px}.updnew ul{margin:6px 0 0;padding:0 18px;color:#efe8ff;font-size:13.5px;line-height:1.9}
+.updnew li::marker{color:#e9c36a}
+.updmust{color:#ffb4b4;font-weight:800;font-size:13.5px;background:rgba(120,20,40,.35);border:1px solid rgba(255,120,120,.4);border-radius:12px;padding:6px 12px}
+.upd .btn-gold,.upd .btn-ghost{align-self:stretch;margin:0}
+.updbar,.updst{display:none}
+.upd.dl .updbar{display:block}.upd.dl .updst{display:block;color:#f6dc9a;font-weight:800;font-size:14px}
+.updst small{display:block;color:#b9a8e6;font-weight:600;font-size:12px;margin-top:4px}
+.upd.dl .updbar>i{width:30%;animation:updrun 1.4s ease-in-out infinite}
+@keyframes updrun{0%{left:3.2%;width:12%}50%{width:34%}100%{left:84%;width:12%}}
 </style>
 </head>
 <body>

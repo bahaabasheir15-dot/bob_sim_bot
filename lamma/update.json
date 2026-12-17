@@ -1,0 +1,11 @@
+{
+  "latest": 78,
+  "min": 0,
+  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
+  "size": 60,
+  "notes": {
+    "ar": ["شعار جديد وشاشة دخول جديدة", "الرهان على المباريات بالعملات", "صندوق المكافآت عند كل ربح", "إطارات ومركبات جديدة"],
+    "en": ["New logo and start screen", "Play matches for coins (stakes)", "Reward chest for every win", "New frames and rides"],
+    "it": ["Nuovo logo e schermata iniziale", "Partite con posta in monete", "Forziere premio a ogni vincita", "Nuove cornici e veicoli"]
+  }
+}

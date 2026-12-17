@@ -2,6 +2,7 @@
 import { RM, NET, meIdx, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
   audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem, setStake } from './room.js';
 import { rewardFx } from './rewardfx.js';
+import { updateCheck } from './update.js';
 import { ytId, ytShow, ytHide } from './yt.js';
 import { GAMES } from './games/index.js';
 import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
@@ -1608,8 +1609,8 @@ on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) 
 function splash() {
   const tips = ['نصيحة: إذا انقطع الاتصال، عُد إلى الغرفة بنفس الرمز وأكمل', 'نصيحة: سجّل الدخول كل يوم لتحصل على صندوق الكنز', 'نصيحة: أنشئ مجلسك وادعُ أصدقاءك بالـ ID', 'نصيحة: الهدايا تزيد جاذبية صديقك'];
   const el = document.createElement('div'); el.className = 'splash brand';
-  el.innerHTML = `<div class="spname">Lamma Club</div><div class="spload"><i class="spin"></i>${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
-  document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1300); setTimeout(() => el.remove(), 1800);
+  el.innerHTML = `<div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spbar"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
+  document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1700); setTimeout(() => el.remove(), 2200);
 }
 
 // ------------------------------------------------ first run
@@ -1686,6 +1687,7 @@ if (/[?&]dev\b/.test(location.search) || localStorage.getItem('lamma_dev') === '
 render();
 socialStart();
 if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
+setTimeout(() => updateCheck(P, save), 2300);
 // the gift card (roomfx.js) now names the sender and receiver; no title banner over the 3D show
 
 // ------------------------------------------------ online search screen

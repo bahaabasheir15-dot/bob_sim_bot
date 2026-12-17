@@ -1401,7 +1401,21 @@ export const EN = {
 "انسحب منافسك.. كسبت الرهان": "Your opponent left.. you won the stake",
 "هدية": "Gift",
 "مكافأة الحضور": "Check-in reward",
-"صندوق الحضور": "Check-in chest"
+"صندوق الحضور": "Check-in chest",
+"العب.. تحدّث.. احتفل مع أصحابك": "Play.. talk.. celebrate with your friends",
+"تحديث جديد متاح!": "A new update is available!",
+"نسخة جديدة من لمّة فيها ألعاب ومزايا جديدة.. حدّث الآن لتستمتع بكل الجديد.": "A new version of Lamma with new games and features.. update now to enjoy everything new.",
+"الإصدار الجديد: {v}": "New version: {v}",
+"الحجم تقريباً: {n} ميجا": "Size about {n} MB",
+"ما الجديد": "What's new",
+"هذا التحديث ضروري لمتابعة اللعب": "This update is required to keep playing",
+"حدّث الآن": "Update now",
+"جاري تنزيل التحديث…": "Downloading the update…",
+"بعد انتهاء التنزيل افتح الملف من الإشعارات وثبّته": "When the download ends, open the file from the notifications and install it",
+"تم التحديث ✓": "Updated ✓",
+"أهلاً بك من جديد": "Welcome back",
+"الإصدار {v}": "Version {v}",
+"هيا نلعب": "Let's play"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2805,5 +2819,19 @@ export const IT = {
 "انسحب منافسك.. كسبت الرهان": "Il tuo avversario è uscito.. hai vinto la posta",
 "هدية": "Regalo",
 "مكافأة الحضور": "Premio presenza",
-"صندوق الحضور": "Forziere presenza"
+"صندوق الحضور": "Forziere presenza",
+"العب.. تحدّث.. احتفل مع أصحابك": "Gioca.. parla.. festeggia con i tuoi amici",
+"تحديث جديد متاح!": "È disponibile un nuovo aggiornamento!",
+"نسخة جديدة من لمّة فيها ألعاب ومزايا جديدة.. حدّث الآن لتستمتع بكل الجديد.": "Una nuova versione di Lamma con nuovi giochi e funzioni.. aggiorna ora per goderti tutte le novità.",
+"الإصدار الجديد: {v}": "Nuova versione: {v}",
+"الحجم تقريباً: {n} ميجا": "Dimensione circa {n} MB",
+"ما الجديد": "Novità",
+"هذا التحديث ضروري لمتابعة اللعب": "Questo aggiornamento è necessario per continuare a giocare",
+"حدّث الآن": "Aggiorna ora",
+"جاري تنزيل التحديث…": "Download dell'aggiornamento…",
+"بعد انتهاء التنزيل افتح الملف من الإشعارات وثبّته": "Al termine del download apri il file dalle notifiche e installalo",
+"تم التحديث ✓": "Aggiornato ✓",
+"أهلاً بك من جديد": "Bentornato",
+"الإصدار {v}": "Versione {v}",
+"هيا نلعب": "Giochiamo"
 };
