@@ -12,6 +12,8 @@ const bgStyle = (sh, w, h) => { const s = still(sh, w, h); return s ? `backgroun
 // a room theme: still frame (cards) or a live GPU background (live = true)
 // picture backgrounds (the owner's own art); the basic room uses the starry dome
 const IMG_SCENE = { '': 'ui/bg_dome.webp', marble: 'ui/bg_marble.webp', starry: 'ui/bg_frame.webp' };
+for (const k of ['sunset', 'peaks', 'camp', 'falls', 'galaxy', 'sakura', 'mooncat', 'lagoon', 'neon', 'palace', 'desert', 'royal']) IMG_SCENE[k] = `ui/bgr/${k}.webp`;
+const IMG_COVER = Object.fromEntries(['classic', 'blue', 'match', 'lemon', 'luck', 'waves', 'dragonx', 'dragon', 'vip'].map((k) => [k, `ui/cv/${k}.webp`]));
 export function scene(k, isLive) {
   if (IMG_SCENE[k || '']) return `<span class="scene simg" style="background-image:url(${IMG_SCENE[k || '']})"></span>`;
   const sh = SCENE_SH[k] !== undefined ? SCENE_SH[k] : '';
@@ -19,6 +21,7 @@ export function scene(k, isLive) {
 }
 // profile card cover: a wide cinematic strip with a light sweep
 export function cover(k) {
+  if (IMG_COVER[k]) return `<span class="cover cvimg cv-${k}" style="background-image:url(${IMG_COVER[k]})">${k === 'vip' || k === 'dragonx' ? '<i class="cv-rim"></i>' : ''}<i class="cv-sweep"></i></span>`;
   const sh = COVER_SH[k]; if (sh === undefined) return '';
   return `<span class="cover cv-${k}" style="${bgStyle(sh, 360, 120)}">${k === 'vip' || k === 'dragonx' ? '<i class="cv-rim"></i>' : ''}<i class="cv-sweep"></i></span>`;
 }

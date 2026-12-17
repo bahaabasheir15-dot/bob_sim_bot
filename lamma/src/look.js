@@ -34,12 +34,15 @@ const DIMG = new Set(['stars', 'hearts', 'crown', 'cat', 'halo', 'sakura', 'flam
 export const decoHtml = (id) => (DIMG.has(id) ? `<i class="dco d-${id} dimg"><b class="dci" style="background-image:url(ui/dc/${id}.webp)"></b>${DPX[id] || ''}</i>` : DECO[id] ? `<i class="dco d-${id}">${DECO[id]}</i>` : '');
 
 // the picture with frame and decoration; size in px
+// the picked avatar as a picture (the ones we have art for); a photo always wins
+const AV_IMG = { '🦁': 'ui/av/lion.webp', '🐯': 'ui/av/tiger.webp', '🦊': 'ui/av/fox.webp', '🐼': 'ui/av/panda.webp' };
 export function avatar(p, size = 48) {
   p = p || {};
   const human = !(p.av === '🤖' || p.av === '⏳') || p.photo;
   const bot = !okImg(p.photo) && hasBotPhoto(p.uid), bp = bot ? botPhoto(String(p.uid)) : '';
   const sil = human ? SIL[p.sex] || SIL[''] : `<span>${esc(p.av)}</span>`;
-  const inner = okImg(p.photo) ? `<img src="${p.photo}" alt="">` : bp ? `<img src="${bp}" alt="">` : bot ? `<span class="bphw" data-bph="${esc(p.uid)}">${sil}</span>` : sil;
+  const ai = AV_IMG[p.av];
+  const inner = okImg(p.photo) ? `<img src="${p.photo}" alt="">` : bp ? `<img src="${bp}" alt="">` : ai ? `<img src="${ai}" alt="">` : bot ? `<span class="bphw" data-bph="${esc(p.uid)}">${sil}</span>` : sil;
   return `<span class="av fr-${esc(p.frame || 'none')} sx-${p.sex || 'n'}" style="--as:${size}px">${inner}${decoHtml(p.deco)}${p.vip ? '<em class="vipb">VIP</em>' : ''}</span>`;
 }
 

@@ -396,7 +396,7 @@ const giftBtns = (attr) => GIFTS.map((g) => `<button class="gt-${gTier(g)}${P.ba
 const sexIc = (x) => (x === 'f' ? '<i class="sxi f">♀</i>' : x === 'm' ? '<i class="sxi m">♂</i>' : '');
 function profileCard(p, mine) {
   const age = mine ? ageOf(P.birth) : p.age, z = mine ? zodiac(P.birth) : null;
-  return `<div class="pcard ${p.card ? 'hascv' : ''}">${fxHtml(p.fx)}${p.card ? `<div class="pc-cv">${cover(p.card)}</div>` : ''}<div class="pc-in">
+  return `<div class="pcard hascv">${fxHtml(p.fx)}<div class="pc-cv">${cover(p.card || 'classic')}</div><div class="pc-in">
     <div class="pc-av">${avHtml(p, 96)}${mine ? `<button class="pc-cam" data-photo>${I.cam}</button>` : ''}</div>
     <b class="pc-nm">${esc(p.name)} ${sexIc(p.sex)}${p.bday ? ' 🎂' : ''}</b>${p.uid ? `<button class="pc-id ${p.vid ? 'gold' : ''}" data-cpid="${esc(p.vid || p.uid)}">ID: ${esc(p.vid || p.uid)} ${I.copy}</button>` : ''}
     <div class="pc-tags">${age ? `<span>${t('{n} سنة', { n: age })}</span>` : ''}${z ? `<span>${z[1]} ${t(z[0])}</span>` : ''}<span>${t('مستوى {n}', { n: p.lv || 1 })}</span>${SHOW_BOT_TAG && !mine && isBot(p.uid) ? `<span>🤖 ${t('لاعب حاسوب')}</span>` : ''}${p.charm && !(!mine && p.pg) ? `<span>💖 ${fmt(p.charm)}</span>` : ''}${!mine && p.n && !p.ps ? `<span>🏆 ${t('{w} فوز من {n}', { w: p.w || 0, n: p.n })}</span>` : ''}</div>
