@@ -105,7 +105,6 @@ public class MainActivity extends BridgeActivity {
                 } catch (Exception e) { /* no audio service */ }
             });
         }
-    }
 
         // bg(true): the majlis or a game is open with voice or the screen -> keep running in the background
         @JavascriptInterface
