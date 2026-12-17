@@ -28,7 +28,10 @@ const DECO = {
   horns: '<b class="lx rays crimson"></b><b class="lx aura crimson"></b>',
   royal: `<b class="lx rays gold"></b><b class="lx lcrown"><i></i><i></i><i></i></b><b class="lx orbit gold">${sp(4)}</b><b class="lx ring gold"></b>`,
 };
-export const decoHtml = (id) => (DECO[id] ? `<i class="dco d-${id}">${DECO[id]}</i>` : '');
+// image decorations (ui/dc): the picture around the photo + a few moving particles on top
+const DPX = { sakura: `<b class="lx drift pink">${sp(6)}</b>`, snow: `<b class="lx drift ice">${sp(5)}</b>`, stars: `<b class="lx orbit white">${sp(4)}</b>`, royal: `<b class="lx orbit gold">${sp(4)}</b>`, cat: `<b class="lx orbit pink">${sp(3)}</b>` };
+const DIMG = new Set(['stars', 'hearts', 'crown', 'cat', 'halo', 'sakura', 'flame', 'snow', 'butterfly', 'headset', 'moon', 'bolt', 'horns', 'royal']);
+export const decoHtml = (id) => (DIMG.has(id) ? `<i class="dco d-${id} dimg"><b class="dci" style="background-image:url(ui/dc/${id}.webp)"></b>${DPX[id] || ''}</i>` : DECO[id] ? `<i class="dco d-${id}">${DECO[id]}</i>` : '');
 
 // the picture with frame and decoration; size in px
 export function avatar(p, size = 48) {

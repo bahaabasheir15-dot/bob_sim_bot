@@ -29,7 +29,8 @@ const SHELF = [
 const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
   id: ['i', 'key'], pin: ['i', 'crown'], ride: ['i', 'wheel'], ent: ['i', 'door'], frame: ['i', 'cam'], deco: ['i', 'users'], hist: ['i', 'task'] };
 const HUB_SH = ['royal', 'nebula', 'aurora', 'silk', 'ocean', 'gold', 'bokeh', 'crystal', 'sunset', 'royal', 'nebula', 'silk', 'aurora', 'gold', 'ocean'];
-function hubIcon(k, e) { const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'c') return `<img class="hubcard" src="cards/${x[1]}.webp" alt="">`; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
+const HUB_IMG = new Set(['dice', 'gift', 'cards', 'tok', 'bubble', 'stk', 'hang', 'bg', 'card', 'id', 'pin', 'frame', 'ent', 'ride']);
+function hubIcon(k, e) { if (HUB_IMG.has(k)) return `<img class="hubimg" src="ui/hub/${k}.webp" alt="">`; const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'c') return `<img class="hubcard" src="cards/${x[1]}.webp" alt="">`; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
 const FILTERS = [['all', 'الكل'], ['gems', 'الماس'], ['ev', 'الأحداث'], ['lux', 'الفاخر'], ['rec', 'الموصى به']];
 const priceTag = (it, kind) => {
   if (owned(kind, it.id)) { const e = expiresIn(kind, it.id); return (P[kind] === it.id ? `<em class="cur">${t('مستخدم')}</em>` : `<em>${t('استخدم')}</em>`) + (e ? `<i class="exp">${t('{n} يوم', { n: e })}</i>` : ''); }
