@@ -10,7 +10,7 @@ ADMOB_APP_ID = os.environ.get('ADMOB_APP_ID', 'ca-app-pub-3490411768228502~56734
 
 man = os.path.join(app, 'AndroidManifest.xml')
 s = open(man, encoding='utf-8').read()
-for perm in ('android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK'):
+for perm in ('android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MICROPHONE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.VIBRATE'):
     if perm not in s:
         s = s.replace('</manifest>', '    <uses-permission android:name="%s" />\n</manifest>' % perm, 1)
 if 'screenOrientation' not in s:

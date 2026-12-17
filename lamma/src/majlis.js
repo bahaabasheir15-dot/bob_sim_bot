@@ -42,13 +42,16 @@ const cleanBan = (b) => { const o = {}, now = Date.now(); if (b && typeof b === 
 // the owner's room settings: seats locked (only owner/admins sit), chat for admins only, taps on/off, gifts on/off, a welcome line
 const cleanSet = (x) => ({ lock: !!(x && x.lock), chat: !!(x && x.chat), tap: !(x && (x.tap === 0 || x.tap === false)), gift: !(x && (x.gift === 0 || x.gift === false)), wel: String((x && x.wel) || '').slice(0, 100), req: !!(x && x.req), slow: x && [5, 10, 30].includes(+x.slow) ? +x.slow : 0, thx: String((x && x.thx) || '').slice(0, 100), ls: (x && Array.isArray(x.ls) ? x.ls : []).map((n) => +n).filter((n) => n >= 2 && n <= SEATS).slice(0, SEATS) });
 export const roomSet = () => (MJ.info && MJ.info.set) || cleanSet(null);
+const cleanTp = (a) => (Array.isArray(a) ? a.filter((y) => y && okId(y.uid)).slice(0, 10).map((y) => ({ uid: String(y.uid), name: String(y.name || '?').slice(0, 16), sex: y.sex === 'f' || y.sex === 'm' ? y.sex : '', v: Math.max(0, +y.v || 0) })) : []);
+export const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // a room's saved totals: support (gift value), taps, and the battle (this one bk/bp, the last one pk/pp)
-const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0),
+const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0), dk: /^\d{4}-\d{2}-\d{2}$/.test(x.dk) ? x.dk : '', dt: cleanTp(x.dt),
   tp: Array.isArray(x.tp) ? x.tp.filter((y) => y && okId(y.uid)).slice(0, 10).map((y) => ({ uid: String(y.uid), name: String(y.name || '?').slice(0, 16), sex: y.sex === 'f' || y.sex === 'm' ? y.sex : '', v: Math.max(0, +y.v || 0) })) : [] } : null);
 function mergeSt(x) {
   if (!x) return; MJ.g = Math.max(MJ.g || 0, x.g || 0); MJ.tap = Math.max(MJ.tap || 0, x.tap || 0);
   if (x.bk) { if (!MJ.bk || x.bk > MJ.bk) { MJ.bk = x.bk; MJ.bp = x.bp || 0; } else if (x.bk === MJ.bk) MJ.bp = Math.max(MJ.bp || 0, x.bp || 0); }
   if (x.pk) { if (!MJ.pk || x.pk > MJ.pk) { MJ.pk = x.pk; MJ.pp = x.pp || 0; } else if (x.pk === MJ.pk) MJ.pp = Math.max(MJ.pp || 0, x.pp || 0); }
+  if (x.dk === dayKey()) { if (MJ.dk !== x.dk) { MJ.dk = x.dk; MJ.topD = {}; } for (const y of x.dt || []) { const o = MJ.topD[y.uid]; if (!o || o.v < y.v) MJ.topD[y.uid] = { name: y.name, sex: y.sex, v: y.v }; } }
   for (const y of x.tp || []) { const o = MJ.top[y.uid]; if (!o || o.v < y.v) MJ.top[y.uid] = { name: y.name, sex: y.sex, v: y.v }; }
   rollBattle();
 }
@@ -58,7 +61,12 @@ function rollBattle() { // a battle that ended becomes 'the last battle'; a new 
   if (b.on && !MJ.bk) { MJ.bk = b.key; MJ.bp = 0; }
 }
 export const topList = (n = 10) => Object.entries(MJ.top).filter(([, x]) => x.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, n).map(([uid, x]) => ({ uid, name: x.name, sex: x.sex, v: x.v }));
-export const roomSt = () => ({ g: MJ.g || 0, tap: MJ.tap || 0, bk: MJ.bk || '', bp: MJ.bp || 0, pk: MJ.pk || '', pp: MJ.pp || 0, tp: topList(10) });
+export const topDay = (n = 10) => (MJ.dk === dayKey() ? Object.entries(MJ.topD || {}).filter(([, x]) => x.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, n).map(([uid, x]) => ({ uid, name: x.name, sex: x.sex, v: x.v })) : []);
+function addTop(uid, name, sex, v) {
+  const x = MJ.top[uid] || { name, sex, v: 0 }; x.v += v; MJ.top[uid] = x;
+  if (MJ.dk !== dayKey()) { MJ.dk = dayKey(); MJ.topD = {}; } const y = MJ.topD[uid] || { name, sex, v: 0 }; y.v += v; MJ.topD[uid] = y;
+}
+export const roomSt = () => ({ dk: MJ.dk || '', dt: topDay(10), g: MJ.g || 0, tap: MJ.tap || 0, bk: MJ.bk || '', bp: MJ.bp || 0, pk: MJ.pk || '', pp: MJ.pp || 0, tp: topList(10) });
 // the room's level grows with all the support it ever got
 export const ROOM_LV = [0, 2000, 6000, 15000, 40000, 100000, 250000, 600000, 1500000, 4000000, 10000000];
 export function roomLevel(g = MJ.g || 0) { let l = 1; while (l < ROOM_LV.length && g >= ROOM_LV[l]) l++; const a = ROOM_LV[l - 1], b = ROOM_LV[l]; return { lv: l, at: g, from: a, to: b || 0, p: b ? (g - a) / (b - a) : 1 }; }
@@ -373,7 +381,7 @@ export function follow() { const i = P.follow.indexOf(MJ.rid); if (i < 0) P.foll
 function giftIn(f, d) {
   const gf = GIFTS.find((x) => x.id === d.gid); if (!gf || !okId(d.to)) return;
   const q = Math.max(1, Math.min(520, +d.q || 1)), v = giftValue(gf) * q; addSupport(v);
-  const x = MJ.top[f.uid] || { name: f.name, sex: f.sex, v: 0 }; x.v += v; MJ.top[f.uid] = x;
+  addTop(f.uid, f.name, f.sex, v);
   const to = d.to === P.uid ? P.name : (MJ.mem[d.to] || {}).name || '?';
   const gq = t(gf.n) + (q > 1 ? ' ×' + q : '');
   line(null, t('أرسل {a} {g} إلى {b}', { a: f.name, g: gq, b: to }));
@@ -381,11 +389,13 @@ function giftIn(f, d) {
   U.mjGift(gf, d.to, f, q);
   const th = roomSet().thx; if (isOwner() && th && !isBot(f.uid) && Date.now() - thxAt > 8000) { thxAt = Date.now(); const x = th.replace(/\{name\}/g, f.name).slice(0, 140); setTimeout(() => { if (MJ.rid) { line({ ...card() }, x); send('chat', { x }); } }, 900); }
 }
+export const GIFT_MIN = 30; let giftTs = [];
 export function giveGift(gid, to, q = 1) {
   const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية غير موجودة';
   if (!roomSet().gift) return 'الهدايا مغلقة في هذا المجلس';
+  giftTs = giftTs.filter((x) => Date.now() - x < 60e3); if (giftTs.length >= GIFT_MIN) return 'تمهّل قليلاً.. الحد {n} هدية في الدقيقة'; giftTs.push(Date.now());
   const err = payGift(gf, (MJ.mem[to] || {}).name, q); if (err) return err;
-  const v = giftValue(gf) * q; addSupport(v); const x = MJ.top[P.uid] || { name: P.name, sex: P.sex, v: 0 }; x.v += v; MJ.top[P.uid] = x;
+  const v = giftValue(gf) * q; addSupport(v); addTop(P.uid, P.name, P.sex, v);
   send('gift', { gid, to, q }); line(null, t('أرسل {a} {g} إلى {b}', { a: P.name, g: t(gf.n) + (q > 1 ? ' ×' + q : ''), b: (MJ.mem[to] || {}).name || '?' })); U.mjGift(gf, to, { ...card(), photo: P.photo }, q); return '';
 }
 
