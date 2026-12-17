@@ -357,7 +357,7 @@ function reqAns(f, d) {
   if (!free) { U.toast(t('لا يوجد مقعد فارغ الآن')); return; }
   reqOk = free; const er = sit(free); if (!er) U.toast(t('وافق {a}.. أنت الآن على المقعد', { a: f.name }));
 }
-export const reqHtml = () => (canMod() ? (MJ.reqs || []).filter((r) => Date.now() - r.t < 5 * 60e3 && !members().some((m) => m.uid === r.uid && m.seat)).map((r) => `<p class="mreq">🙋 <b>${esc(r.name)}</b> ${t('يطلب مقعداً')} <button class="btn-gold sm" data-sreq="${esc(r.uid)}|1">${t('قبول')}</button><button class="btn-ghost sm" data-sreq="${esc(r.uid)}|0">${t('رفض')}</button></p>`).join('') : '');
+export const reqHtml = () => (canMod() ? (MJ.reqs || []).filter((r) => Date.now() - r.t < 5 * 60e3 && !members().some((m) => m.uid === r.uid && m.seat)).map((r) => `<p class="mreq"><img class="ici" src="ui/ic/mod_req.webp" alt=""> <b>${esc(r.name)}</b> ${t('يطلب مقعداً')} <button class="btn-gold sm" data-sreq="${esc(r.uid)}|1">${t('قبول')}</button><button class="btn-ghost sm" data-sreq="${esc(r.uid)}|0">${t('رفض')}</button></p>`).join('') : '');
 // membership: a member belongs to the room (listed in its members, the room is in "my rooms"), not just passing by
 export const isMember = (rid = MJ.rid) => rid === P.uid || (P.mjJoined || []).includes(rid);
 export function joinRoom() {
@@ -617,7 +617,7 @@ export function listHtml() {
 }
 export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.cd && c.f ? `<p class="mcard"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b> ${t('يستعرض بطاقته')} ${miniCard(c.cd)}</p>` : c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
-    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}">${canDel(c) ? `<i class="mdel" data-mdel="${esc(c.mid)}">🗑</i>` : ''}<b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
+    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}">${canDel(c) ? `<i class="mdel" data-mdel="${esc(c.mid)}"><img class="ici" src="ui/ic/mod_del.webp" alt=""></i>` : ''}<b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
 }
 // who the gift goes to: one person in the room, or everyone on the seats
 export function giftTargets() {

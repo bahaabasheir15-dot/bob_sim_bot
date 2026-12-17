@@ -1384,7 +1384,8 @@ export const EN = {
 "حذف رسالة": "Message deleted",
 "رفع الحظر": "Ban lifted",
 "داعمو اليوم": "Today's supporters",
-"طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "You were removed from this majlis.. you can come back when the time ends"
+"طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "You were removed from this majlis.. you can come back when the time ends",
+"التحدي": "Battle"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2771,5 +2772,6 @@ export const IT = {
 "حذف رسالة": "Messaggio eliminato",
 "رفع الحظر": "Ban revocato",
 "داعمو اليوم": "Sostenitori di oggi",
-"طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "Sei stato espulso da questo majlis.. potrai tornare alla fine del periodo"
+"طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة": "Sei stato espulso da questo majlis.. potrai tornare alla fine del periodo",
+"التحدي": "Sfida"
 };

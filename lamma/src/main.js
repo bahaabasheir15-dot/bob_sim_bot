@@ -257,7 +257,7 @@ function setPage() {
     <label class="sw"><span>${t('يرى الآخرون عدد مبارياتي وانتصاراتي')}</span><input type="checkbox" data-priv="stats" ${P.priv.stats ? 'checked' : ''}></label>
     <label class="sw"><span>${t('يرى الآخرون جاذبيتي')}</span><input type="checkbox" data-priv="gifts" ${P.priv.gifts ? 'checked' : ''}></label>
     <label class="sw"><span>${t('يرى أصدقائي أنني متصل')}</span><input type="checkbox" data-priv="online" ${P.priv.online ? 'checked' : ''}></label>
-    <button class="btn-ghost sm" data-go="fr" data-blk>⛔ ${t('المحظورون')} (${P.blocked.length})</button></div>
+    <button class="btn-ghost sm" data-go="fr" data-blk><img class="ici" src="ui/ic/mod_banned.webp" alt=""> ${t('المحظورون')} (${P.blocked.length})</button></div>
     <div class="sgroup"><h4>${t('التنبيهات')}</h4>
     <label class="sw"><span>${t('الرسائل')}</span><input type="checkbox" data-ntf="msg" ${P.notif.msg ? 'checked' : ''}></label>
     <label class="sw"><span>${t('طلبات الصداقة والدعوات')}</span><input type="checkbox" data-ntf="fr" ${P.notif.fr ? 'checked' : ''}></label>
@@ -414,8 +414,8 @@ function otherProfile(p, inRoom) {
     <div class="opf-sheet" data-osheet>
       ${fr ? `<button data-oact="unfriend">${I.user}${t('أزله من أصدقائي')}</button>` : sent ? `<button disabled>${I.user}${t('تم إرسال الطلب')}</button>` : `<button data-oact="friend">${I.user}${t('أضفه صديقاً')}</button>`}
       <button data-oact="mute">${muted ? I.spk : I.spkOff}${muted ? t('ألغِ الكتم') : t('كتم (لن تسمعه ولن ترى رسائله)')}</button>
-      <button data-oact="block" class="danger">⛔ ${blk ? t('ألغِ الحظر') : t('حظر')}</button>
-      <button data-oact="report" class="danger">🚩 ${t('إبلاغ')}</button>
+      <button data-oact="block" class="danger"><img class="ici" src="ui/ic/mod_banned.webp" alt=""> ${blk ? t('ألغِ الحظر') : t('حظر')}</button>
+      <button data-oact="report" class="danger"><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ')}</button>
       <button data-oact="copy">${I.copy}${t('انسخ الـ ID')}</button></div>`}
     <div class="opf-btns">${mine ? '' : fr ? `<span class="opf-st">${isOnline(p.uid) ? `<i class="on"></i>${t('متصل الآن')}` : t('صديقك')}</span>` : sent ? `<span class="opf-st">${t('تم إرسال الطلب')}</span>` : `<button class="btn-gold" data-oact="friend">${I.user}${t('أضفه صديقاً')}</button>`}
     ${inRoom ? `<button class="btn-gold" data-pgift>${I.gift}${t('أرسل هدية')}</button>` : fr && isOnline(p.uid) ? `<button class="btn-gold" data-oact="invite">${I.door}${t('ادعه إلى غرفة')}</button>` : ''}</div>
@@ -440,7 +440,7 @@ function otherProfile(p, inRoom) {
 }
 const WHY = ['كلام بذيء أو شتائم', 'مضايقة أو تحرّش', 'اسم أو صورة غير لائقة', 'غش في اللعب', 'رسائل مزعجة أو احتيال', 'سبب آخر'];
 function reportModal(p) {
-  const c = modal(`<div class="rep"><h2>🚩 ${t('إبلاغ عن {n}', { n: esc(p.name) })}</h2><p class="note">${t('اختر السبب.. تتم مراجعة البلاغ ولا يصل إلى هذا الشخص')}</p>
+  const c = modal(`<div class="rep"><h2><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ عن {n}', { n: esc(p.name) })}</h2><p class="note">${t('اختر السبب.. تتم مراجعة البلاغ ولا يصل إلى هذا الشخص')}</p>
     <div class="repw">${WHY.map((w, i) => `<button data-why="${i}">${t(w)}</button>`).join('')}</div>
     <label class="sw"><span>${t('احظره أيضاً')}</span><input type="checkbox" data-rblk checked></label>
     <button class="btn-gold" data-rsend disabled>${t('أرسل البلاغ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
@@ -539,15 +539,15 @@ function mjMember(m) {
   const mod = canModOn(m.uid), role = roleOf(m.uid), owner = mjOwner(), fr = isFriend(m.uid), sent = P.reqOut.some((x) => x.uid === m.uid);
   const tag = role === 'owner' ? `<em class="rtag own">👑 ${t('صاحب المجلس')}</em>` : role === 'admin' ? `<em class="rtag adm">🛡 ${t('مشرف')}</em>` : '';
   const big = (k, ic, tx, cl = '') => `<button class="ms-b ${cl}" data-a="${k}"><i>${ic}</i><span>${tx}</span></button>`;
-  const main = [fr ? big('msg', '💬', t('راسله')) : sent ? big('', '⏳', t('تم إرسال الطلب'), 'dim') : big('friend', '➕', t('أضفه صديقاً'), 'gold'),
-    big('gift', '🎁', t('أرسل هدية'), 'gold'), big('at', '@', t('اذكره')), big('more', '⋯', t('المزيد'))].join('');
-  const mods = [mod && m.seat ? big('down', '⬇', t('أنزله من الميكروفون')) : '',
-    mod ? (m.mu ? big('unmute', '🎙', t('افتح له الميكروفون')) : big('mute', '🔇', t('أغلق ميكروفونه'))) : '',
-    mod ? big('out', '🚪', t('اطرده'), 'danger') : '',
-    owner ? (role === 'admin' ? big('unadm', '🛡', t('ألغِ الإشراف')) : big('adm', '🛡', t('اجعله مشرفاً'))) : ''].join('');
+  const main = [fr ? big('msg', '<img class="ici" src="ui/ic/ms_msg.webp" alt="">', t('راسله')) : sent ? big('', '⏳', t('تم إرسال الطلب'), 'dim') : big('friend', '<img class="ici" src="ui/ic/ms_addf.webp" alt="">', t('أضفه صديقاً'), 'gold'),
+    big('gift', '<img class="ici" src="ui/ic/gift.webp" alt="">', t('أرسل هدية'), 'gold'), big('at', '<img class="ici" src="ui/ic/ms_at.webp" alt="">', t('اذكره')), big('more', '<img class="ici" src="ui/ic/ms_more.webp" alt="">', t('المزيد'))].join('');
+  const mods = [mod && m.seat ? big('down', '<img class="ici" src="ui/ic/ms_down.webp" alt="">', t('أنزله من الميكروفون')) : '',
+    mod ? (m.mu ? big('unmute', '<img class="ici" src="ui/ic/ms_unmute.webp" alt="">', t('افتح له الميكروفون')) : big('mute', '<img class="ici" src="ui/ic/micOff.webp" alt="">', t('أغلق ميكروفونه'))) : '',
+    mod ? big('out', '<img class="ici" src="ui/ic/ms_out.webp" alt="">', t('اطرده'), 'danger') : '',
+    owner ? (role === 'admin' ? big('unadm', '<img class="ici" src="ui/ic/ms_unadm.webp" alt="">', t('ألغِ الإشراف')) : big('adm', '<img class="ici" src="ui/ic/ms_adm.webp" alt="">', t('اجعله مشرفاً'))) : ''].join('');
   const p = withPhotoM(m);
   const c = modal(`<div class="mjsm2">${profileCard(p, false)}${tag ? `<div class="ms-tag">${tag}</div>` : ''}
-    <div class="ms-row">${main}</div>${mods ? `<div class="ms-mod"><small>${t('إدارة المجلس')}</small><div class="ms-row">${mods}</div></div>` : ''}${m.uid !== P.uid ? `<button class="ms-rep" data-a="report">🚩 ${t('إبلاغ عن هذا الشخص')}</button>` : ''}</div>`, 'psheet');
+    <div class="ms-row">${main}</div>${mods ? `<div class="ms-mod"><small>${t('إدارة المجلس')}</small><div class="ms-row">${mods}</div></div>` : ''}${m.uid !== P.uid ? `<button class="ms-rep" data-a="report"><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ عن هذا الشخص')}</button>` : ''}</div>`, 'psheet');
   fetchCard(m.uid).then((x) => { if (x && $('#modal').classList.contains('psheet') && $('#modal .card') === c) { const pc = $('.pcard', c); if (pc) pc.outerHTML = profileCard({ ...p, ...x, photo: x.photo || p.photo }, false); } }).catch(() => {});
   c.onclick = async (ev) => {
     const a = ev.target.closest('[data-a]'); if (!a || !a.dataset.a) return; const k = a.dataset.a;
@@ -566,7 +566,7 @@ function mjMember(m) {
 // ban: how long and why (the room card keeps the list, so it holds after the app is reinstalled)
 function banModal(m) {
   let dur = 30, why = '';
-  const c = modal(`<div class="rep"><h2>🚪 ${t('طرد {n}', { n: esc(m.name) })}</h2><p class="note">${t('المدة')}</p>
+  const c = modal(`<div class="rep"><h2><img class="ici" src="ui/ic/mod_ban.webp" alt=""> ${t('طرد {n}', { n: esc(m.name) })}</h2><p class="note">${t('المدة')}</p>
     <div class="repw bdur">${BAN_DUR.map(([v, n], i) => `<button data-bd="${v}" class="${i ? '' : 'on'}">${t(n)}</button>`).join('')}</div>
     <p class="note">${t('السبب')}</p><div class="repw">${BAN_WHY.map((w) => `<button data-bw="${esc(w)}">${t(w)}</button>`).join('')}</div>
     <button class="btn-gold" data-bgo>${t('اطرده')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
@@ -647,10 +647,10 @@ let boardBusy = false;
 // majlis (opened from the majlis page): rooms, the monthly battle, and the people of the majlis (charm, supporters)
 let lbMode = 'game', lbTab = 'mj', lbGK = 'rp', lbPK = 'charm', lbMK = 'g', lbBK = 'mj', lbPer = 'all';
 const PER_KEY = { charm: { day: 'dc', week: 'wc', all: 'charm' }, sup: { day: 'ds', week: 'ws', all: 'sup' }, g: { day: 'dg', week: 'wg', all: 'g' } };
-const perRow = () => chipRow([['day', 'اليوم'], ['week', 'الأسبوع'], ['all', 'الكل']], lbPer, 'data-lbper');
+const perRow = () => `<div class="lbk lbper">${[['day', 'اليوم', 'lb_day'], ['week', 'الأسبوع', 'lb_week'], ['all', 'الكل', 'lb_all']].map(([k, n, ic]) => `<button data-lbper="${k}" class="${lbPer === k ? 'on' : ''}"><img class="ici" src="ui/ic/${ic}.webp" alt="">${t(n)}</button>`).join('')}</div>`;
 // my own line, always shown under the board (even outside the first 100)
 const meRow = (rk, val) => `<div class="frow lbr me lbme"><b class="rk">${rk ? rk : '—'}</b>${avHtml({ ...me(), uid: P.uid, photo: P.photo }, 42)}<span class="frx"><b>${esc(P.name)} · ${t('أنت')}</b><small>${val}</small></span></div>`;
-const lvTag = (g) => `<i class="mjlvt">Lv.${roomLevel(g).lv}</i>`;
+const lvTag = (g) => { const l = roomLevel(g).lv; return `<i class="mjlvt" style="background-image:url(ui/ic/lv_${l <= 2 ? 1 : l <= 4 ? 2 : l <= 6 ? 3 : 4}.webp)">${l}</i>`; };
 function myRoomRow(list, key) {
   if (!P.mjName) return `<div class="frow lbr me lbme"><span class="frx"><b>${t('ليس لديك مجلس بعد')}</b><small>${t('أنشئ مجلسك من صفحة المجالس')}</small></span></div>`;
   const i = list.findIndex((x) => x.rid === P.uid), x = list[i] || { g: MJ.g || 0 }, lv = roomLevel(Math.max((P.mjSt && P.mjSt.g) || 0, x.g || 0));
@@ -687,7 +687,7 @@ function lbPage() {
     return h + podium(list, val, 'ppl') + `<p class="note">${mi >= 0 ? t('ترتيبك: {n} من {m}', { n: mi + 1, m: list.length }) : t('لست ضمن أول 100 بعد')} · <button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
   }
   const bs = battleState();
-  let h = `<div class="lbtabs">${[['mj', 'المجالس'], ['bt', 'التحدي ⚔️'], ['ppl', 'الأشخاص']].map(([k, n]) => `<button data-lbt="${k}" class="${lbTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+  let h = `<div class="lbtabs">${[['mj', 'المجالس'], ['bt', 'التحدي ⚔️'], ['ppl', 'الأشخاص']].map(([k, n]) => `<button data-lbt="${k}" class="${lbTab === k ? 'on' : ''}">${k === 'bt' ? '<img class="ici" src="ui/ic/lb_battle.webp" alt="">' + t('التحدي') : t(n)}</button>`).join('')}</div>`;
   if (lbTab === 'ppl') {
     h += chipRow([['charm', 'الجاذبية'], ['sup', 'الداعمون']], lbPK, 'data-lbp') + perRow();
     const b = people(); if (!b) return h + skel('row', 6);
@@ -1509,15 +1509,15 @@ function mjInfo(tab) {
   let body = '';
   if (miTab === 'info') body = `
     <div class="mi-head">${avHtml({ ...ow, photo: photoOf(ow.uid) }, 58)}<div><b>${esc(i.flag || '')} ${esc(i.name || '')}</b><small>ID ${esc(ow.vid || MJ.rid)} · ${t(cat)}</small><small>👑 ${esc(ow.name || '')}</small></div></div>
-    ${i.ann ? `<p class="mi-ann">📢 ${esc(i.ann)}</p>` : ''}
+    ${i.ann ? `<p class="mi-ann"><img class="ici" src="ui/ic/h_ann.webp" alt=""> ${esc(i.ann)}</p>` : ''}
     <div class="mi-lv"><div class="mi-badge"><small>${t('مستوى المجلس')}</small><b>${lv.lv}</b></div><div class="mi-lvr"><div class="mi-bar"><i style="width:${Math.round(lv.p * 100)}%"></i></div><small>${lv.to ? t('{a} من {b} دعم للمستوى {n}', { a: fmt(lv.at), b: fmt(lv.to), n: lv.lv + 1 }) : t('أعلى مستوى 🏆')}</small></div></div>
     <div class="mi-stats"><span><b>${fmt(nM)}</b><small>${t('الأعضاء')}</small></span><span><b>${ms.length + 1}</b><small>${t('حاضرون')}</small></span><span><b>${fmt(MJ.g || 0)}</b><small>${t('الدعم')}</small></span><span><b>${fmt(MJ.tap || 0)}</b><small>${t('القلوب')}</small></span></div>
     ${own ? '' : mem ? `<button class="btn-ghost sm" data-miquit>${t('اترك عضوية المجلس')}</button>` : `<button class="btn-gold" data-mijoin>＋ ${t('انضم إلى المجلس')}</button>`}
     <h4>⚙️ ${t('إعدادات المجلس')}${own ? '' : ` <small>(${t('صاحب المجلس فقط يمكنه تغييرها')})</small>`}</h4>
     <div class="mi-set">${sw('lock', set.lock, 'قفل المقاعد', 'يجلس صاحب المجلس والمشرفون فقط')}${sw('chat', set.chat, 'الدردشة للمشرفين فقط', 'الباقون يستمعون فقط')}${sw('tap', set.tap, 'القلوب', 'يرسل الحاضرون قلوباً بالضغط على الشاشة')}${sw('gift', set.gift, 'الهدايا', 'إرسال الهدايا في المجلس')}${sw('req', set.req, 'الجلوس بطلب', 'يوافق صاحب المجلس أو مشرف قبل الجلوس')}
-      <div class="mi-slow"><b>🐢 ${t('الوضع البطيء')}</b><span>${[0, 5, 10, 30].map((s) => `<button class="chip ${set.slow === s ? 'on' : ''}" data-mslow="${s}" ${mod ? '' : 'disabled'}>${s ? t('{n} ث', { n: s }) : t('إيقاف')}</button>`).join('')}</span></div>
-      ${own ? `<form class="mi-wel" data-mwel><input maxlength="100" placeholder="${t('رسالة ترحيب لمن يدخل')}" value="${esc(set.wel)}" data-mweli><button class="btn-gold sm">${t('حفظ')}</button></form><form class="mi-wel" data-mthx><input maxlength="100" placeholder="${t('رسالة شكر تلقائية عند كل هدية ({name} = اسم المرسل)')}" value="${esc(set.thx)}" data-mthxi><button class="btn-gold sm">${t('حفظ')}</button></form>` : set.wel ? `<p class="mi-ann">📌 ${esc(set.wel)}</p>` : ''}</div>
-    ${mod ? `<h4>🎛 ${t('تحكم')}</h4><div class="mi-ctl"><button class="btn-ghost" data-mall="mute">🔇 ${t('أغلق ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="unmute">🎙 ${t('افتح ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="down">⬇ ${t('أنزل الجميع من المقاعد')}</button>${own ? `<button class="btn-ghost" data-medit>✏️ ${t('تعديل الاسم والخلفية')}</button>` : ''}</div>` : ''}`;
+      <div class="mi-slow"><b><img class="ici" src="ui/ic/mod_slow.webp" alt=""> ${t('الوضع البطيء')}</b><span>${[0, 5, 10, 30].map((s) => `<button class="chip ${set.slow === s ? 'on' : ''}" data-mslow="${s}" ${mod ? '' : 'disabled'}>${s ? t('{n} ث', { n: s }) : t('إيقاف')}</button>`).join('')}</span></div>
+      ${own ? `<form class="mi-wel" data-mwel><input maxlength="100" placeholder="${t('رسالة ترحيب لمن يدخل')}" value="${esc(set.wel)}" data-mweli><button class="btn-gold sm">${t('حفظ')}</button></form><form class="mi-wel" data-mthx><input maxlength="100" placeholder="${t('رسالة شكر تلقائية عند كل هدية ({name} = اسم المرسل)')}" value="${esc(set.thx)}" data-mthxi><button class="btn-gold sm">${t('حفظ')}</button></form>` : set.wel ? `<p class="mi-ann"><img class="ici" src="ui/ic/mod_wel.webp" alt=""> ${esc(set.wel)}</p>` : ''}</div>
+    ${mod ? `<h4><img class="ici" src="ui/ic/h_ctl.webp" alt=""> ${t('تحكم')}</h4><div class="mi-ctl"><button class="btn-ghost" data-mall="mute"><img class="ici" src="ui/ic/mod_muteall.webp" alt=""> ${t('أغلق ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="unmute"><img class="ici" src="ui/ic/ms_unmute.webp" alt=""> ${t('افتح ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="down"><img class="ici" src="ui/ic/mod_downall.webp" alt=""> ${t('أنزل الجميع من المقاعد')}</button>${own ? `<button class="btn-ghost" data-medit><img class="ici" src="ui/ic/h_edit.webp" alt=""> ${t('تعديل الاسم والخلفية')}</button>` : ''}</div>` : ''}`;
   if (miTab === 'mem') {
     const q = miQ.trim(), list = memberList().filter((m) => !q || String(m.vid || m.uid).includes(q) || String(m.name || '').includes(q));
     const row = (m) => { const r = roleOf(m.uid), days = m.j ? Math.max(1, Math.ceil((Date.now() - m.j) / 864e5)) : 0;
@@ -1526,13 +1526,13 @@ function mjInfo(tab) {
       <form class="mi-search" data-misf><input dir="auto" placeholder="${t('ابحث عن معرف أو اسم')}" value="${esc(miQ)}" data-misq><button class="ic">🔍</button></form>
       <div class="mi-mlist">${list.map(row).join('') || `<p class="mi-none">${t('لا أحد')}</p>`}</div>`;
   }
-  if (miTab === 'top') { const tps = miTop === 'day' ? topDay(10) : tops; body = `<div class="mi-sub"><button data-mitop="day" class="${miTop === 'day' ? 'on' : ''}">${t('اليوم')}</button><button data-mitop="all" class="${miTop !== 'day' ? 'on' : ''}">${t('كل الأوقات')}</button></div><h4>🏆 ${t(miTop === 'day' ? 'داعمو اليوم' : 'أكبر الداعمين')}</h4>${tps.length ? `<div class="mi-top">${tps.map((x, k) => `<button data-miu="${esc(x.uid)}" class="${k < 3 ? 'm' + (k + 1) : ''}"><em>${k + 1}</em>${avHtml({ uid: x.uid, name: x.name, sex: x.sex, photo: photoOf(x.uid) }, 34)}<b>${esc(x.name)}</b><i>${fmt(x.v)}</i></button>`).join('')}</div>` : `<p class="mi-none">${t('لم يدعم أحد المجلس بعد.. أرسل أول هدية 🎁')}</p>`}
-    <h4>🛡 ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => admRow(u, ms)).join('')}</div>` : `<p class="mi-none">${t('لا يوجد مشرفون.. يمكن لصاحب المجلس الاختيار من قائمة الأعضاء')}</p>`}
-    <h4>👥 ${t('الأعضاء الحاضرون')} <small>(${ms.length + 1})</small></h4><div class="mi-mem">${mjListHtml()}</div>`; }
+  if (miTab === 'top') { const tps = miTop === 'day' ? topDay(10) : tops; body = `<div class="mi-sub"><button data-mitop="day" class="${miTop === 'day' ? 'on' : ''}">${t('اليوم')}</button><button data-mitop="all" class="${miTop !== 'day' ? 'on' : ''}">${t('كل الأوقات')}</button></div><h4><img class="ici" src="ui/ic/h_top.webp" alt=""> ${t(miTop === 'day' ? 'داعمو اليوم' : 'أكبر الداعمين')}</h4>${tps.length ? `<div class="mi-top">${tps.map((x, k) => `<button data-miu="${esc(x.uid)}" class="${k < 3 ? 'm' + (k + 1) : ''}"><em>${k + 1}</em>${avHtml({ uid: x.uid, name: x.name, sex: x.sex, photo: photoOf(x.uid) }, 34)}<b>${esc(x.name)}</b><i>${fmt(x.v)}</i></button>`).join('')}</div>` : `<p class="mi-none">${t('لم يدعم أحد المجلس بعد.. أرسل أول هدية 🎁')}</p>`}
+    <h4><img class="ici" src="ui/ic/h_adm.webp" alt=""> ${t('المشرفين')}</h4>${adm.length ? `<div class="mi-adm">${adm.map((u) => admRow(u, ms)).join('')}</div>` : `<p class="mi-none">${t('لا يوجد مشرفون.. يمكن لصاحب المجلس الاختيار من قائمة الأعضاء')}</p>`}
+    <h4><img class="ici" src="ui/ic/h_mem.webp" alt=""> ${t('الأعضاء الحاضرون')} <small>(${ms.length + 1})</small></h4><div class="mi-mem">${mjListHtml()}</div>`; }
   if (miTab === 'log') { const al = auditList(), bl = banList();
-    body = `<h4>⛔ ${t('المحظورون')} <small>(${bl.length})</small></h4>${bl.length ? `<div class="mi-ban">${bl.map((x) => `<div class="mi-brow"><span><b>${esc(x.name || x.uid)}</b><small>${x.until - Date.now() > 400 * 864e5 ? t('دائم') : t('حتى {d}', { d: new Date(x.until).toLocaleString() })}</small></span>${own ? `<button class="btn-ghost sm" data-unban="${esc(x.uid)}">${t('ارفع الحظر')}</button>` : ''}</div>`).join('')}</div>` : `<p class="mi-none">${t('لا يوجد محظورون')}</p>`}
-    <h4>📋 ${t('سجل الإشراف')}</h4>${al.length ? `<div class="mi-log">${al.map((e) => `<p><b>${esc(e.who)}</b> · ${t(ACT_N[e.act] || e.act)} ${e.b ? `<em>${esc(e.b)}</em>` : ''}${e.why ? ` <small>(${esc(t(e.why))})</small>` : ''}<i>${ago(e.t)}</i></p>`).join('')}</div>` : `<p class="mi-none">${t('لا توجد إجراءات بعد')}</p>`}`; }
-  if (miTab === 'info' && !own) body += `<button class="ms-rep" data-mirep>🚩 ${t('إبلاغ عن هذا المجلس')}</button>`;
+    body = `<h4><img class="ici" src="ui/ic/mod_banned.webp" alt=""> ${t('المحظورون')} <small>(${bl.length})</small></h4>${bl.length ? `<div class="mi-ban">${bl.map((x) => `<div class="mi-brow"><span><b>${esc(x.name || x.uid)}</b><small>${x.until - Date.now() > 400 * 864e5 ? t('دائم') : t('حتى {d}', { d: new Date(x.until).toLocaleString() })}</small></span>${own ? `<button class="btn-ghost sm" data-unban="${esc(x.uid)}">${t('ارفع الحظر')}</button>` : ''}</div>`).join('')}</div>` : `<p class="mi-none">${t('لا يوجد محظورون')}</p>`}
+    <h4><img class="ici" src="ui/ic/mod_log.webp" alt=""> ${t('سجل الإشراف')}</h4>${al.length ? `<div class="mi-log">${al.map((e) => `<p><b>${esc(e.who)}</b> · ${t(ACT_N[e.act] || e.act)} ${e.b ? `<em>${esc(e.b)}</em>` : ''}${e.why ? ` <small>(${esc(t(e.why))})</small>` : ''}<i>${ago(e.t)}</i></p>`).join('')}</div>` : `<p class="mi-none">${t('لا توجد إجراءات بعد')}</p>`}`; }
+  if (miTab === 'info' && !own) body += `<button class="ms-rep" data-mirep><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ عن هذا المجلس')}</button>`;
   const c = modal(`<div class="mjinfo">${head}${body}</div>`, 'plmodal mjim psheet');
   c.onclick = async (ev) => {
     const tb = ev.target.closest('[data-mitab]'); if (tb) { sound('tap'); mjInfo(tb.dataset.mitab); return; }
