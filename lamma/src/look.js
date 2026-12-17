@@ -41,11 +41,22 @@ export function avatar(p, size = 48) {
 }
 
 // profile effect = an animated background (put inside a position:relative box)
-const PART = { petals: '🌸', love: '💕', frost: '❄', bubbles: '', gold: '', ember: '', night: '' };
+// each effect = a few particle images (ui/px) multiplied and moved in CSS: fall, rise, twinkle or drift
+const PX = {
+  aurora: ['drift', 'aurora_g', 'aurora_p', 'star_s'], night: ['tw', 'star_s', 'spark_w', 'star4', 'star_s'], petals: ['fall', 'petal_p', 'petal_w', 'leaf', 'petal_p'],
+  bubbles: ['rise', 'bubble_r', 'bubble_s', 'spark_w2'], gold: ['fall', 'coin', 'drop_gold', 'spark_gold'], love: ['rise', 'heart_r', 'heart_p', 'heart_c'],
+  waves: ['rise', 'bubble_w', 'spark_b', 'wave'], neon: ['tw', 'neon_p', 'neon_b', 'neon_dot'], ember: ['rise', 'ember', 'spark_y', 'smoke'],
+  frost: ['fall', 'snow', 'snow_s', 'snow_dot'], vip: ['fall', 'crown', 'star_gold', 'diamond', 'spark_gold'],
+};
 export function fxHtml(id) {
   if (!id) return '';
-  const n = id in PART ? 10 : 0, e = PART[id] || '';
-  let parts = '';
-  for (let i = 0; i < n; i++) parts += `<i style="--x:${(i * 37) % 100}%;--d:${(i * 0.73) % 5}s;--s:${0.7 + ((i * 13) % 7) / 10}">${e}</i>`;
+  const x = PX[id]; let parts = '';
+  if (x) {
+    const [m, ...ims] = x, n = m === 'drift' ? 6 : 14;
+    for (let i = 0; i < n; i++) {
+      const k = ims[i % ims.length], big = /aurora|wave|smoke/.test(k);
+      parts += `<b class="pxp m-${m}${big ? ' big' : ''}" style="--x:${(i * 37) % 100}%;--y:${(i * 53) % 90}%;--d:${((i * 0.73) % 5).toFixed(2)}s;--t:${(4 + ((i * 7) % 5)).toFixed(1)}s;--s:${(0.6 + ((i * 13) % 7) / 10).toFixed(2)};background-image:url(ui/px/${k}.webp)"></b>`;
+    }
+  }
   return `<div class="fx fx-${esc(id)}">${parts}</div>`;
 }
