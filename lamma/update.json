@@ -1,23 +1,23 @@
 {
- "latest": 87,
+ "latest": 89,
  "min": 0,
  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
  "size": 60,
  "notes": {
   "ar": [
-   "كل الألعاب: اختر لاعبين أو 4 لاعبين",
+   "اختيار لاعبين أو 4 لاعبين في كل الألعاب (وفي أزرار البدء السريع وفي الغرفة)",
    "غرفة الأصدقاء تتسع لـ 4، والمقاعد الفارغة يلعبها الحاسوب",
    "إكس أو والكرة 2 ضد 2 بفريقين، واللودو بأربعة ألوان",
    "إذا خرج لاعب أثناء المباراة يكمل الحاسوب مكانه"
   ],
   "en": [
-   "Every game: choose 2 players or 4 players",
+   "Choose 2 or 4 players in every game (also on the quick buttons and in the room)",
    "Friend rooms hold 4; the computer plays the empty seats",
    "XO and football as 2 vs 2 teams, ludo with four colours",
    "If a player leaves mid-match the computer takes their place"
   ],
   "it": [
-   "Ogni gioco: scegli 2 o 4 giocatori",
+   "Scegli 2 o 4 giocatori in ogni gioco (anche nei pulsanti rapidi e nella stanza)",
    "Le stanze tra amici ospitano 4 persone; il computer gioca i posti vuoti",
    "XO e calcio 2 contro 2 a squadre, ludo con quattro colori",
    "Se un giocatore esce durante la partita, il computer prende il suo posto"
