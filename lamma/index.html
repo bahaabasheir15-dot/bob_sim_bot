@@ -1510,6 +1510,17 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 @keyframes rideGo{0%{transform:translateX(-110%)}35%{transform:translateX(calc(50vw - 50%))}68%{transform:translateX(calc(50vw - 50%)) translateY(-4px)}100%{transform:translateX(110vw)}}
 .pv-ride{position:relative}.pv-ride .rdimg{position:absolute;inset:8% 6%;width:88%;height:84%;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(0,0,0,.5))}
 .ridepv{position:relative}.ridepv .rdimg.big{position:absolute;left:8%;right:8%;top:10%;bottom:10%;width:84%;height:80%;object-fit:contain;filter:drop-shadow(0 10px 12px rgba(0,0,0,.5))}
+
+/* skins from the owner's art (ui/sk) */
+.sw input[type=checkbox]{-webkit-appearance:none;appearance:none;width:58px;height:29px;flex:none;margin:0;background:url(ui/sk/sw_off.webp) center/100% 100% no-repeat;cursor:pointer}
+.sw input[type=checkbox]:checked{background-image:url(ui/sk/sw_on.webp)}
+[dir=rtl] .sw input[type=checkbox]{transform:scaleX(-1)}
+.chips button{background:url(ui/sk/chip_off.webp) center/100% 100% no-repeat!important;border:0!important;border-radius:0!important;padding:7px 16px!important;color:#e9defc}
+.chips button.on{background-image:url(ui/sk/chip_on.webp)!important;color:#3a2400!important;font-weight:800}
+.srch input{background:url(ui/sk/srch.webp) center/100% 100% no-repeat!important;border:0!important;border-radius:0!important;padding:10px 14px 10px 36px!important}
+[dir=ltr] .srch input{padding:10px 36px 10px 14px!important}
+.mi-tabs{background:url(ui/sk/tabs.webp) center/100% 100% no-repeat,rgba(20,10,50,.85)!important;border-radius:12px!important}
+.modal .card::before{content:"";display:block;height:22px;margin:-10px 10% 6px;background:url(ui/sk/head.webp) center/contain no-repeat;pointer-events:none}
 </style>
 </head>
 <body>
