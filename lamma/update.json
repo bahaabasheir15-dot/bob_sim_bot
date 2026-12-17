@@ -1,26 +1,26 @@
 {
-  "latest": 81,
-  "min": 0,
-  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
-  "size": 60,
-  "notes": {
-    "ar": [
-      "قطع الدومينو في المتجر (8 أشكال)",
-      "شعار جديد وشاشة دخول جديدة",
-      "الرهان على المباريات بالعملات",
-      "صندوق المكافآت عند كل ربح"
-    ],
-    "en": [
-      "Domino tiles in the store (8 looks)",
-      "New logo and start screen",
-      "Play matches for coins (stakes)",
-      "Reward chest for every win"
-    ],
-    "it": [
-      "Tessere del domino nel negozio (8 stili)",
-      "Nuovo logo e schermata iniziale",
-      "Partite con posta in monete",
-      "Forziere premio a ogni vincita"
-    ]
-  }
+ "latest": 85,
+ "min": 0,
+ "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
+ "size": 60,
+ "notes": {
+  "ar": [
+   "حَكَم للكلمات: الكلمات غير الموجودة في القاموس لا تُحسب",
+   "طاولة دومينو حقيقية بدون سحب الشاشة",
+   "أكثر من 450 سؤالاً جديداً بلا تكرار",
+   "الحروف لا تتكرر، وملعب الكرة يظهر كاملاً على كل الهواتف"
+  ],
+  "en": [
+   "Word referee: words not in the dictionary don't count",
+   "Real domino table, no scrolling",
+   "Hundreds of new quiz questions, no repeats",
+   "Letters don't repeat; the football pitch fits every phone"
+  ],
+  "it": [
+   "Arbitro delle parole: le parole non nel dizionario non contano",
+   "Vero tavolo del domino, senza scorrere",
+   "Centinaia di nuove domande, senza ripetizioni",
+   "Le lettere non si ripetono; il campo di calcio entra in ogni telefono"
+  ]
+ }
 }
