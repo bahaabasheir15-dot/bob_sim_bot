@@ -109,3 +109,6 @@ Added 2026-12-17 (queue empty):
 
 Added 2026-12-17 midday (queue empty):
 43. REJECTED (2026-12-17, vs V462: engine PF 0.97-1.00 in all 6 settings (460-893 trades), total 15,116-15,196 vs 15,197, DD 378 -> 408-448; the 05-08 range is broken by the London open, not faded) — Pre-London quiet-range fade (A5): A2/A4 rules on the 05:00-08:00 range, fade 08:00-11:00 (overlaps AF and L1 hours - check it adds, not collides).
+
+Added 2026-12-17 evening (queue empty):
+44. IN PROGRESS (2026-12-17 19:30 UTC, baseline V462) — Daily reopening gap fade (DG): gold pauses ~1 h every night; if the 01:00 reopen is >= 0.15% away from the last price before the break, trade back toward it (target = that price, stop = gap size), close after 5 h; Tue-Fri only (the Monday weekend gap was rejected). Reuses the G1 engine with a 0.5 h break threshold.
