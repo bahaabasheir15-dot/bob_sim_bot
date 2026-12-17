@@ -29,4 +29,4 @@ Added 2026-12-11 (queue empty):
 
 Added 2026-12-16 (queue empty):
 20. REJECTED (2026-12-16, vs V462: close X1 when an H4 candle closes back inside (0/0.05/0.1% beyond the level) -> total 14,439-14,825 vs 15,197, 2025 lower in all (4,163-4,190 vs 4,654), 2024 lower; X1 win 69.2 -> 57-62% - failed-looking breaks often come back and run) — X1 failed-break exit: an X1 trade not yet at break-even whose H4 candle CLOSES back inside the channel (beyond the broken level by >= X% of price, X = 0/0.05/0.1) is closed at once instead of waiting for the 0.45% stop.
-21. TODO — L1 stop tighten after progress: once an L1 trade has been +0.5 range in profit, move the stop from 1.75 ranges to 1.0 range (not break-even, which was rejected).
+21. IN PROGRESS (2026-12-17 00:45 UTC, baseline V462) — L1 stop tighten after progress: once an L1 trade has been +0.5 range in profit, move the stop from 1.75 ranges to 1.0 range (not break-even, which was rejected).
