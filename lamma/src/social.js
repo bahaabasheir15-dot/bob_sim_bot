@@ -5,7 +5,7 @@
 import mqtt from 'mqtt/dist/mqtt.esm';
 import { battleState } from './battle.js';
 import { isBot, botByUid, botCard, botOnline, boardBots } from './bots.js';
-import { P, save, me, level, totals } from './econ.js';
+import { P, save, me, level, totals, dayK, weekK, perNow } from './econ.js';
 import { LEG, addCard } from './legends.js';
 
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
@@ -59,7 +59,7 @@ export function publishMe(onlyOnline) {
   if (!P.priv || P.priv.online) pub(T.on(P.uid), { ...sm, t });
   if (onlyOnline) return;
   pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', t });
-  pub(T.lb(P.uid), { ...sm, sup: P.supV || 0, bk: P.bsk || '', bs: P.bsv || 0, t });
+  pub(T.lb(P.uid), { ...sm, sup: P.supV || 0, bk: P.bsk || '', bs: P.bsv || 0, ...perNow(), t });
   if (P.vid) pub(ROOT + 'id/' + P.vid, { uid: P.uid, t });
 }
 // is a pretty ID still free? (somebody active in the last 60 days owns it -> taken)
@@ -196,10 +196,11 @@ export function photoOf(uid, onNew) {
 // the name on someone's public card (filled by photoOf / fetchCard)
 const NAMES = {};
 export const nameOf = (uid) => NAMES[uid] || '';
+const perOf = (d) => { const a = d.dk === dayK(), b = d.wk === weekK(), n = (x) => Math.max(0, +x || 0); return { dc: a ? n(d.dc) : 0, ds: a ? n(d.ds) : 0, wc: b ? n(d.wc) : 0, ws: b ? n(d.ws) : 0 }; };
 export function fetchBoard(ms = 3500) {
   return new Promise((res) => {
     const all = new Map(), month = Date.now() - 30 * 864e5;
-    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, rp: Math.max(0, Math.min(99999, +d.rp || 0)), w: +d.w || 0, charm: +d.charm || 0, sup: Math.max(0, +d.sup || 0), bs: d.bk && d.bk === battleState().key ? Math.max(0, +d.bs || 0) : 0 }); });
-    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, rp: P.rp || 0, w: totals().w, charm: P.charm, sup: P.supV || 0, bs: P.bsk === battleState().key ? P.bsv || 0 : 0 }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
+    const off = sub(ROOT + 'lb/+', (d, topic) => { const u = topic.split('/').pop(); if (!d || !okUid(u) || (+d.t || 0) < month || P.blocked.includes(u)) return; all.set(u, { ...clean({ ...d, uid: u }), xp: +d.xp || 0, rp: Math.max(0, Math.min(99999, +d.rp || 0)), w: +d.w || 0, charm: +d.charm || 0, sup: Math.max(0, +d.sup || 0), bs: d.bk && d.bk === battleState().key ? Math.max(0, +d.bs || 0) : 0, ...perOf(d) }); });
+    setTimeout(() => { off(); const me1 = { ...clean(summary()), xp: P.xp, rp: P.rp || 0, w: totals().w, charm: P.charm, sup: P.supV || 0, bs: P.bsk === battleState().key ? P.bsv || 0 : 0, ...perNow() }; all.set(P.uid, me1); res([...all.values(), ...boardBots().filter((b) => !P.blocked.includes(b.uid))]); }, ms);
   });
 }

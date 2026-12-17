@@ -60,6 +60,15 @@ export const GIFTS = [
 function glog(d, gf, who, q) { P.glog.unshift({ d, id: gf.id, who: String(who || '').slice(0, 24), q: q > 1 ? q : undefined, t: Date.now() }); P.glog = P.glog.slice(0, 80); }
 // sending a gift: one from the bag (bought before in the store) is used first, then coins or gems
 export const GIFT_QTY = [1, 5, 10, 66, 99, 520];
+// day and week totals for the leaderboards (charm received c, support given s)
+export const dayK = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const weekK = () => { const d = new Date(); return 'w' + Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7); };
+export function perAdd(k, v) {
+  const p = P.per && typeof P.per === 'object' ? P.per : {}, dk = dayK(), wk = weekK();
+  if (p.dk !== dk) Object.assign(p, { dk, dc: 0, ds: 0 }); if (p.wk !== wk) Object.assign(p, { wk, wc: 0, ws: 0 });
+  p['d' + k] = (p['d' + k] || 0) + v; p['w' + k] = (p['w' + k] || 0) + v; P.per = p;
+}
+export const perNow = () => { const p = P.per || {}, d = p.dk === dayK(), w = p.wk === weekK(); return { dk: dayK(), wk: weekK(), dc: d ? p.dc || 0 : 0, ds: d ? p.ds || 0 : 0, wc: w ? p.wc || 0 : 0, ws: w ? p.ws || 0 : 0 }; };
 export function payGift(gf, to, q = 1) {
   q = GIFT_QTY.includes(q | 0) ? q | 0 : 1;
   const fromBag = Math.min(q, P.bag[gf.id] || 0), rest = q - fromBag;
@@ -68,13 +77,13 @@ export function payGift(gf, to, q = 1) {
   if (fromBag) { P.bag[gf.id] -= fromBag; if (P.bag[gf.id] <= 0) delete P.bag[gf.id]; }
   P.coins -= (gf.c || 0) * rest; P.gems -= (gf.g || 0) * rest;
   P.given += gf.ch * q; P.sentN = (P.sentN || 0) + q;
-  const v = giftValue(gf) * q, b = battleState(); P.supV = (P.supV || 0) + v; // support given, for the leaderboard and the battle
+  const v = giftValue(gf) * q, b = battleState(); P.supV = (P.supV || 0) + v; perAdd('s', v); // support given, for the leaderboard and the battle
   if (b.on) { if (P.bsk !== b.key) { P.bsk = b.key; P.bsv = 0; } P.bsv += v; }
   glog('out', gf, to, q); track('gift'); save(); return '';
 }
 // the one who gets a gift also gets half of its price (gems for a gem gift, coins for a coin gift)
 export const giftShare = (gf) => ({ g: Math.floor((gf.g || 0) / 2), c: Math.floor((gf.c || 0) / 2) });
-export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: s1.g * q, c: s1.c * q }; P.charm += gf.ch * q; P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q); save(); return sh; }
+export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: s1.g * q, c: s1.c * q }; P.charm += gf.ch * q; perAdd('c', gf.ch * q); P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q); save(); return sh; }
 // buying gifts into the bag from the store (n of one gift)
 export function buyGift(gf, n = 1) {
   const c = (gf.c || 0) * n, g = (gf.g || 0) * n;

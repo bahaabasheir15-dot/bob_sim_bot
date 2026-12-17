@@ -645,7 +645,17 @@ let boardBusy = false;
 // ------------------------------------------------ leaderboards. Two separate boards:
 // games (opened from the games page): ranked play with tiers, divisions, stars, titles and cups;
 // majlis (opened from the majlis page): rooms, the monthly battle, and the people of the majlis (charm, supporters)
-let lbMode = 'game', lbTab = 'mj', lbGK = 'rp', lbPK = 'charm', lbMK = 'g', lbBK = 'mj';
+let lbMode = 'game', lbTab = 'mj', lbGK = 'rp', lbPK = 'charm', lbMK = 'g', lbBK = 'mj', lbPer = 'all';
+const PER_KEY = { charm: { day: 'dc', week: 'wc', all: 'charm' }, sup: { day: 'ds', week: 'ws', all: 'sup' }, g: { day: 'dg', week: 'wg', all: 'g' } };
+const perRow = () => chipRow([['day', 'اليوم'], ['week', 'الأسبوع'], ['all', 'الكل']], lbPer, 'data-lbper');
+// my own line, always shown under the board (even outside the first 100)
+const meRow = (rk, val) => `<div class="frow lbr me lbme"><b class="rk">${rk ? rk : '—'}</b>${avHtml({ ...me(), uid: P.uid, photo: P.photo }, 42)}<span class="frx"><b>${esc(P.name)} · ${t('أنت')}</b><small>${val}</small></span></div>`;
+const lvTag = (g) => `<i class="mjlvt">Lv.${roomLevel(g).lv}</i>`;
+function myRoomRow(list, key) {
+  if (!P.mjName) return `<div class="frow lbr me lbme"><span class="frx"><b>${t('ليس لديك مجلس بعد')}</b><small>${t('أنشئ مجلسك من صفحة المجالس')}</small></span></div>`;
+  const i = list.findIndex((x) => x.rid === P.uid), x = list[i] || { g: MJ.g || 0 }, lv = roomLevel(Math.max((P.mjSt && P.mjSt.g) || 0, x.g || 0));
+  return `<div class="frow lbr me lbme" data-mjgo="${esc(P.uid)}"><b class="rk">${i >= 0 ? i + 1 : '—'}</b><span class="lbmj"><span class="mjav">${esc(P.mjName.slice(0, 1))}</span></span><span class="frx"><b>${esc(P.mjName)} · ${t('مجلسك')} ${lvTag(lv.at)}</b><small>${fmt(x[key] || 0)}</small><i class="mjlvbar"><i style="width:${Math.round(lv.p * 100)}%"></i></i><small>${lv.to ? t('{a} من {b} دعم للمستوى {n}', { a: fmt(lv.at), b: fmt(lv.to), n: lv.lv + 1 }) : t('أعلى مستوى 🏆')}</small></span></div>`;
+}
 const chipRow = (kinds, cur, attr) => `<div class="lbk">${kinds.map(([k, n]) => `<button ${attr}="${k}" class="${cur === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
 function podium(list, val, kind) { // the first three on a podium, the rest in rows
   const one = (x, i) => kind === 'mj' ? `<button class="pod p${i + 1}" data-mjgo="${esc(x.rid)}"><i class="cup">${CUPS[i]}</i><span class="pod-mj">${art3(x)}</span><b>${esc(x.flag || '')} ${esc(x.name)}</b><small>${val(x)}</small></button>`
@@ -679,17 +689,17 @@ function lbPage() {
   const bs = battleState();
   let h = `<div class="lbtabs">${[['mj', 'المجالس'], ['bt', 'التحدي ⚔️'], ['ppl', 'الأشخاص']].map(([k, n]) => `<button data-lbt="${k}" class="${lbTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
   if (lbTab === 'ppl') {
-    h += chipRow([['charm', 'الجاذبية'], ['sup', 'الداعمون']], lbPK, 'data-lbp');
+    h += chipRow([['charm', 'الجاذبية'], ['sup', 'الداعمون']], lbPK, 'data-lbp') + perRow();
     const b = people(); if (!b) return h + skel('row', 6);
-    const list = [...b].sort((a, c) => (c[lbPK] || 0) - (a[lbPK] || 0)).slice(0, 100), mi = list.findIndex((x) => x.uid === P.uid);
-    const val = (x) => (lbPK === 'charm' ? '💖 ' + fmt(x.charm || 0) : '🎁 ' + fmt(x.sup || 0));
-    h += podium(list, val, 'ppl') + `<p class="note">${mi >= 0 ? t('ترتيبك: {n} من {m}', { n: mi + 1, m: list.length }) : t('لست ضمن أول 100 بعد')} · <button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
+    const k = PER_KEY[lbPK][lbPer], all = [...b].filter((x) => (x[k] || 0) > 0 || x.uid === P.uid).sort((a, c) => (c[k] || 0) - (a[k] || 0)), list = all.filter((x) => (x[k] || 0) > 0).slice(0, 100), mi = all.findIndex((x) => x.uid === P.uid);
+    const val = (x) => (lbPK === 'charm' ? '💖 ' : '🎁 ') + fmt(x[k] || 0);
+    h += meRow(mi >= 0 && (all[mi][k] || 0) > 0 ? mi + 1 : 0, val(all[mi] || {})) + (list.length ? podium(list, val, 'ppl') : `<p class="mi-none">${t('لا أحد بعد في هذه الفترة')}</p>`) + `<p class="note"><button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
   }
   if (lbTab === 'mj') {
-    h += chipRow([['g', 'الدعم'], ['tap', 'القلوب']], lbMK, 'data-lbm');
+    h += chipRow([['g', 'الدعم'], ['tap', 'القلوب']], lbMK, 'data-lbm') + (lbMK === 'g' ? perRow() : '');
     const l = rooms(); if (!l) return h + skel('row', 6);
-    const list = [...l].sort((a, c) => (c[lbMK] || 0) - (a[lbMK] || 0)).slice(0, 100);
-    h += podium(list, (x) => (lbMK === 'g' ? '🏆 ' + fmt(x.g || 0) : '❤ ' + fmt(x.tap || 0)), 'mj') + `<p class="note"><button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
+    const k = lbMK === 'g' ? PER_KEY.g[lbPer] : 'tap', all = [...l].sort((a, c) => (c[k] || 0) - (a[k] || 0)), list = all.filter((x) => (x[k] || 0) > 0).slice(0, 100);
+    h += myRoomRow(all, k) + (list.length ? podium(list, (x) => (lbMK === 'g' ? '🏆 ' : '❤ ') + fmt(x[k] || 0) + ' ' + lvTag(x.g || 0), 'mj') : `<p class="mi-none">${t('لا أحد بعد في هذه الفترة')}</p>`) + `<p class="note"><button class="lnk" data-lbre2>${t('تحديث')}</button></p>`;
   }
   if (lbTab === 'bt') {
     const mine = P.mjSt && P.mjSt.bk === bs.key ? P.mjSt.bp || 0 : 0, sup = P.bsk === bs.key ? P.bsv || 0 : 0, nx = nextTier(sup, PLAYER_DIV);
@@ -877,6 +887,7 @@ on(document, 'click', async (e) => {
   const bot = tg.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); toast(t('+{c} عملة', { c: AD_COINS })); render(); } return; }
   const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb === 'mj') { lbMode = 'mj'; lbTab = 'mj'; } else lbMode = 'game'; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
+  const lpr = tg.closest('[data-lbper]'); if (lpr) { lbPer = lpr.dataset.lbper; sound('tap'); render(); return; }
   const lbt = tg.closest('[data-lbt]'); if (lbt) { lbTab = lbt.dataset.lbt; sound('tap'); render(); return; }
   const lbg = tg.closest('[data-lbg]'); if (lbg) { lbGK = lbg.dataset.lbg; sound('tap'); render(); return; }
   const lbp = tg.closest('[data-lbp]'); if (lbp) { lbPK = lbp.dataset.lbp; sound('tap'); render(); return; }

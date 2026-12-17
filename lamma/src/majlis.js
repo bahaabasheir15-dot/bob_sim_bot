@@ -5,7 +5,7 @@
 import { Peer } from 'peerjs';
 import { sub, pub, photoOf, isFriend } from './social.js';
 import { OPTS, audio } from './room.js';
-import { P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track } from './econ.js';
+import { dayK, weekK, P, save, me, level, GIFTS, payGift, gotGift, addMsg, myStickers, track } from './econ.js';
 import { scene, hang } from './art.js';
 import { giftImg } from './fx.js';
 import { t } from './i18n.js';
@@ -45,12 +45,14 @@ export const roomSet = () => (MJ.info && MJ.info.set) || cleanSet(null);
 const cleanTp = (a) => (Array.isArray(a) ? a.filter((y) => y && okId(y.uid)).slice(0, 10).map((y) => ({ uid: String(y.uid), name: String(y.name || '?').slice(0, 16), sex: y.sex === 'f' || y.sex === 'm' ? y.sex : '', v: Math.max(0, +y.v || 0) })) : []);
 export const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 // a room's saved totals: support (gift value), taps, and the battle (this one bk/bp, the last one pk/pp)
-const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0), dk: /^\d{4}-\d{2}-\d{2}$/.test(x.dk) ? x.dk : '', dt: cleanTp(x.dt),
+const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0), dk: /^\d{4}-\d{2}-\d{2}$/.test(x.dk) ? x.dk : '', dt: cleanTp(x.dt), gdk: String(x.gdk || '').slice(0, 10), dg: Math.max(0, +x.dg || 0), gwk: String(x.gwk || '').slice(0, 8), wg: Math.max(0, +x.wg || 0),
   tp: Array.isArray(x.tp) ? x.tp.filter((y) => y && okId(y.uid)).slice(0, 10).map((y) => ({ uid: String(y.uid), name: String(y.name || '?').slice(0, 16), sex: y.sex === 'f' || y.sex === 'm' ? y.sex : '', v: Math.max(0, +y.v || 0) })) : [] } : null);
 function mergeSt(x) {
   if (!x) return; MJ.g = Math.max(MJ.g || 0, x.g || 0); MJ.tap = Math.max(MJ.tap || 0, x.tap || 0);
   if (x.bk) { if (!MJ.bk || x.bk > MJ.bk) { MJ.bk = x.bk; MJ.bp = x.bp || 0; } else if (x.bk === MJ.bk) MJ.bp = Math.max(MJ.bp || 0, x.bp || 0); }
   if (x.pk) { if (!MJ.pk || x.pk > MJ.pk) { MJ.pk = x.pk; MJ.pp = x.pp || 0; } else if (x.pk === MJ.pk) MJ.pp = Math.max(MJ.pp || 0, x.pp || 0); }
+  if (x.gdk === dayK()) { if (MJ.gdk !== x.gdk) { MJ.gdk = x.gdk; MJ.dg = 0; } MJ.dg = Math.max(MJ.dg || 0, x.dg || 0); }
+  if (x.gwk === weekK()) { if (MJ.gwk !== x.gwk) { MJ.gwk = x.gwk; MJ.wg = 0; } MJ.wg = Math.max(MJ.wg || 0, x.wg || 0); }
   if (x.dk === dayKey()) { if (MJ.dk !== x.dk) { MJ.dk = x.dk; MJ.topD = {}; } for (const y of x.dt || []) { const o = MJ.topD[y.uid]; if (!o || o.v < y.v) MJ.topD[y.uid] = { name: y.name, sex: y.sex, v: y.v }; } }
   for (const y of x.tp || []) { const o = MJ.top[y.uid]; if (!o || o.v < y.v) MJ.top[y.uid] = { name: y.name, sex: y.sex, v: y.v }; }
   rollBattle();
@@ -66,11 +68,11 @@ function addTop(uid, name, sex, v) {
   const x = MJ.top[uid] || { name, sex, v: 0 }; x.v += v; MJ.top[uid] = x;
   if (MJ.dk !== dayKey()) { MJ.dk = dayKey(); MJ.topD = {}; } const y = MJ.topD[uid] || { name, sex, v: 0 }; y.v += v; MJ.topD[uid] = y;
 }
-export const roomSt = () => ({ dk: MJ.dk || '', dt: topDay(10), g: MJ.g || 0, tap: MJ.tap || 0, bk: MJ.bk || '', bp: MJ.bp || 0, pk: MJ.pk || '', pp: MJ.pp || 0, tp: topList(10) });
+export const roomSt = () => ({ dk: MJ.dk || '', dt: topDay(10), gdk: MJ.gdk || '', dg: MJ.dg || 0, gwk: MJ.gwk || '', wg: MJ.wg || 0, g: MJ.g || 0, tap: MJ.tap || 0, bk: MJ.bk || '', bp: MJ.bp || 0, pk: MJ.pk || '', pp: MJ.pp || 0, tp: topList(10) });
 // the room's level grows with all the support it ever got
 export const ROOM_LV = [0, 2000, 6000, 15000, 40000, 100000, 250000, 600000, 1500000, 4000000, 10000000];
 export function roomLevel(g = MJ.g || 0) { let l = 1; while (l < ROOM_LV.length && g >= ROOM_LV[l]) l++; const a = ROOM_LV[l - 1], b = ROOM_LV[l]; return { lv: l, at: g, from: a, to: b || 0, p: b ? (g - a) / (b - a) : 1 }; }
-function addSupport(v) { MJ.g = (MJ.g || 0) + v; rollBattle(); if (MJ.bk) MJ.bp = (MJ.bp || 0) + v; }
+function addSupport(v) { MJ.g = (MJ.g || 0) + v; const dk = dayK(), wk = weekK(); if (MJ.gdk !== dk) { MJ.gdk = dk; MJ.dg = 0; } if (MJ.gwk !== wk) { MJ.gwk = wk; MJ.wg = 0; } MJ.dg += v; MJ.wg += v; rollBattle(); if (MJ.bk) MJ.bp = (MJ.bp || 0) + v; }
 // roles: the owner, admins the owner picks (help run the room), everyone else
 export const roleOf = (u) => (u === MJ.rid ? 'owner' : MJ.info && (MJ.info.adm || []).includes(u) ? 'admin' : '');
 export const canMod = () => isOwner() || roleOf(P.uid) === 'admin';
@@ -103,7 +105,8 @@ export function loadList(ms = 2600, onMore) {
 }
 // the totals a room card shows: the best of the live count and the owner's saved copy (a battle that ended counts as the last one)
 function listSt(c, st) {
-  const a = c || {}, b = st || {}, bs = battleState(), o = { g: Math.max(a.g || 0, b.g || 0), tap: Math.max(a.tap || 0, b.tap || 0), bp: 0, pp: 0 };
+  const a = c || {}, b = st || {}, bs = battleState(), o = { g: Math.max(a.g || 0, b.g || 0), tap: Math.max(a.tap || 0, b.tap || 0), bp: 0, pp: 0, dg: 0, wg: 0 };
+  for (const x of [a, b]) { if (x.gdk === dayK()) o.dg = Math.max(o.dg, x.dg || 0); if (x.gwk === weekK()) o.wg = Math.max(o.wg, x.wg || 0); }
   for (const x of [a, b]) {
     if (x.bk && x.bk === bs.key) o.bp = Math.max(o.bp, x.bp || 0);
     if (x.bk && x.bk === bs.last) o.pp = Math.max(o.pp, x.bp || 0);
@@ -115,7 +118,8 @@ function listSt(c, st) {
 const hash = (s, k) => { let h = 2166136261 ^ k; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 10000) / 10000; };
 function botSt(x) {
   const bs = battleState(), g = x.g || 0, day = bs.on ? Math.min(7, new Date().getDate()) : 0;
-  return { g, tap: Math.round(g * (0.2 + hash(x.rid, 1))), bk: bs.key, bp: Math.round(g * (0.3 + 2.2 * hash(x.rid, 2) ** 2) * day / 7), pk: bs.last, pp: Math.round(g * (0.4 + 2.6 * hash(x.rid, 3) ** 2)) };
+  const dn = Math.floor(Date.now() / 864e5), dg = Math.round(g * 0.02 * hash(x.rid + dn, 4) ** 2), wg = Math.round(dg * 2 + g * 0.08 * hash(x.rid + Math.floor((dn + 3) / 7), 5) ** 2);
+  return { gdk: dayK(), dg, gwk: weekK(), wg, g, tap: Math.round(g * (0.2 + hash(x.rid, 1))), bk: bs.key, bp: Math.round(g * (0.3 + 2.2 * hash(x.rid, 2) ** 2) * day / 7), pk: bs.last, pp: Math.round(g * (0.4 + 2.6 * hash(x.rid, 3) ** 2)) };
 }
 export function myRoomInfo() { return P.mjName ? { name: P.mjName, ann: P.mjAnn, bg: P.bg, hang: P.hang, flag: P.mjFlag, cat: P.mjCat || 'chat', owner: card(), t: Date.now(), made: P.mjMade || Date.now(), adm: P.mjAdm || [], st: P.mjSt || null, set: P.mjSet || null, ban: cleanBan(P.mjBans) } : null; }
 export function saveMyRoom(name, ann, flag, cat) {

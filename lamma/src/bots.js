@@ -112,5 +112,7 @@ export function replyTo(text, name) {
 export const cheapGifts = () => GIFTS.filter((g) => !g.g && (g.c || 0) <= 300);
 // the leaderboard rows for bots (mixed in with the real players)
 import { botRp } from './rank.js';
-export const boardBots = () => { const bs = battleState(), day = bs.on ? Math.min(7, new Date().getDate()) : 0; return bots().map((b, i) => ({ ...botCard(b), xp: b.xp, rp: botRp(b, i), w: b.w, charm: b.charm, sup: b.charm * 22, bs: day ? Math.round(b.charm * 3 * (((i * 7919) % 100) / 100) * day / 7) : 0 })); };
+export const boardBots = () => { const bs = battleState(), day = bs.on ? Math.min(7, new Date().getDate()) : 0; return bots().map((b, i) => ({ ...botCard(b), xp: b.xp, rp: botRp(b, i), w: b.w, charm: b.charm, sup: b.charm * 22, bs: day ? Math.round(b.charm * 3 * (((i * 7919) % 100) / 100) * day / 7) : 0, ...botPer(b, i) })); };
+// a computer player's day / week numbers: a share of its charm that changes every day
+function botPer(b, i) { const dn = Math.floor(Date.now() / 864e5), r = (s) => ((Math.sin((i + 1) * 12.9898 + s * 78.233) * 43758.5453) % 1 + 1) % 1; const dc = Math.round(b.charm * 0.03 * r(dn) ** 2), wc = Math.round(dc * 2 + b.charm * 0.12 * r(Math.floor((dn + 3) / 7) + 0.5) ** 2); return { dc, ds: dc * 22, wc, ws: wc * 22 }; }
 export const SHOW_BOT_TAG = false; // the bot's profile says it is a computer player
