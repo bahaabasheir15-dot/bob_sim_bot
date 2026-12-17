@@ -1670,7 +1670,7 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .seat.hidden{display:none}
 .seats.n4{gap:2px;padding:2px 6px}
 .seats.n4 .vs{display:none}
-.seats.n4 .seat .av{width:44px!important;height:44px!important}
+.seats.n4 .seat .av{--as:44px!important}
 .seats.n4 .seat b{font-size:12px}
 .seats.n4 .seat small{font-size:9px}
 .seats.n4 .seat .score{font-size:16px;top:-2px;inset-inline-start:auto!important;inset-inline-end:6px!important;background:rgba(0,0,0,.55);border-radius:10px;padding:0 6px;line-height:20px}
@@ -1686,6 +1686,12 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .rsc4 i{font-style:normal;font-weight:900;color:var(--gold);width:16px}
 .rsc4 em{flex:1;font-style:normal;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rsc4 b{font-size:20px}
+.mic0,.mseat.locked .mic0{width:52px!important;height:52px!important;aspect-ratio:1;border-radius:50%!important;background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.16),rgba(255,255,255,.04) 58%,rgba(255,255,255,.02))!important;border:1.5px solid rgba(255,221,150,.62)!important;box-shadow:0 0 0 3px rgba(255,221,150,.10),inset 0 0 12px rgba(255,221,150,.16),0 4px 10px rgba(0,0,0,.28)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);filter:none!important;color:rgba(255,236,200,.95)!important;display:grid;place-items:center}
+.mic0>svg,.mic0>i{opacity:1!important}.mic0 .sic{width:23px;height:23px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.mseat.locked .mic0{border-color:rgba(255,255,255,.32)!important;background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.10),rgba(0,0,0,.10) 70%)!important;color:#ffd36b!important}
+.mseat.locked .mic0 .sic{width:21px;height:21px}
+.mic0.own0{border-color:rgba(255,201,74,.85)!important;box-shadow:0 0 0 3px rgba(255,201,74,.16),inset 0 0 14px rgba(255,201,74,.22),0 0 14px rgba(255,201,74,.25)!important;color:#ffd36b!important}
+.lkic{display:inline-grid;vertical-align:-5px;margin-inline-end:6px}.lkic .sic{width:20px;height:20px}
 </style>
 </head>
 <body>

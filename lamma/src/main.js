@@ -18,7 +18,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, mjFilter, topDay, seatReply as mjSeatReply, BAN_DUR, BAN_WHY, auditList, banList, unban as mjUnban, delMsg as mjDelMsg, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { SEAT_IC, MJ, mjInit, mjFilter, topDay, seatReply as mjSeatReply, BAN_DUR, BAN_WHY, auditList, banList, unban as mjUnban, delMsg as mjDelMsg, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -532,6 +532,21 @@ function mjInvite() {
   const send1 = (b) => { if (!b || b.disabled) return; dmSend(b.dataset.mji, { k: 'mj', rid: MJ.rid, rn: name }); b.disabled = true; b.textContent = t('أُرسلت ✓'); b.className = 'btn-ghost sm'; };
   on(c, 'click', (e) => { const b = e.target.closest('[data-mji]'); if (b) { send1(b); sound('tap'); } if (e.target.closest('[data-mjiall]')) { c.querySelectorAll('[data-mji]').forEach(send1); toast(t('أُرسلت الدعوات')); } if (e.target.closest('[data-mclose]')) closeModal(); });
 }
+// game room: invite friends to this match (they get an invite they can accept with one tap)
+function roomInvite() {
+  if (!RM.code) return;
+  const inRoom = new Set(RM.seats.map((x) => x && x.uid).filter(Boolean));
+  const fr = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0));
+  const rows = fr.map((f) => `<div class="frow">${avHtml(f, 42)}<span class="frx"><b>${esc(f.name)}</b><small>${isOnline(f.uid) ? `<i class="dot on"></i>${t('متصل')}` : t('مستوى {n}', { n: f.lv || 1 })}</small></span>${inRoom.has(f.uid) ? `<em class="cur">${t('موجود')}</em>` : `<button class="btn-gold sm" data-rfi="${esc(f.uid)}">${t('ادعُ')}</button>`}</div>`).join('');
+  const c = modal(`<div class="plist"><h3>${t('ادعُ أصدقاءك إلى الجولة')}</h3><div class="pl-rows">${rows || `<p class="note">${t('ليس لديك أصدقاء بعد.. أضف أصدقاء من صفحة أصدقائي')}</p>`}</div></div>${fr.length > 1 ? `<button class="btn-gold" data-rfiall>${t('ادعُ الجميع')}</button>` : ''}<button class="btn-ghost" data-rshare>${t('أرسل الرمز {c} خارج اللعبة', { c: RM.code })}</button><button class="btn-ghost sm" data-mclose>${t('إغلاق')}</button>`, 'small');
+  const send1 = (b) => { if (!b || b.disabled) return; invite(b.dataset.rfi, RM.code); b.disabled = true; b.textContent = t('أُرسلت ✓'); b.className = 'btn-ghost sm'; };
+  on(c, 'click', async (e) => {
+    const b = e.target.closest('[data-rfi]'); if (b) { send1(b); sound('tap'); return; }
+    if (e.target.closest('[data-rfiall]')) { c.querySelectorAll('[data-rfi]').forEach(send1); toast(t('أُرسلت الدعوات')); return; }
+    if (e.target.closest('[data-rshare]')) { const msg = t('تعال نلعب في لَمّة! رمز الغرفة: {c}', { c: RM.code }); try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast(t('تم نسخ الرسالة.. أرسلها لصديقك')); } } catch (er) { /* cancelled */ } return; }
+    if (e.target.closest('[data-mclose]')) closeModal();
+  });
+}
 // majlis: everyone in the room with level, seat and mic; tap one for the person's menu
 function mjPeople() {
   const c = modal(mjListHtml(), 'plmodal');
@@ -813,11 +828,11 @@ function ocard(kind, it) {
   let pv, price, has, off = '';
   if (kind === 'b') {
     has = owned('deco', it.deco) && owned('fx', it.fx);
-    pv = `${fxHtml(it.fx)}${avHtml({ ...me(), vip: false, deco: it.deco }, 64)}`;
+    pv = `${fxHtml(it.fx)}${avHtml({ ...me(), vip: false, frame: "", deco: it.deco }, 64)}`;
     price = has ? `<em class="cur">${t('عندك')}</em>` : `<em><span class="gem"></span>${it.g} <s>${bundleFull(it)}</s> <i class="off">-${it.off}%</i></em>`;
   } else {
     has = owned(kind, it.id); const cur = P[kind] === it.id;
-    pv = kind === 'fx' ? `${fxHtml(it.id)}${avHtml({ ...me(), vip: false, deco: P.deco }, 56)}` : `<div class="fx fx-plain"></div>${avHtml({ ...me(), vip: false, deco: it.id }, 64)}`;
+    pv = kind === 'fx' ? `${fxHtml(it.id)}${avHtml({ ...me(), vip: false, frame: "", deco: P.deco }, 56)}` : `<div class="fx fx-plain"></div>${avHtml({ ...me(), vip: false, frame: "", deco: it.id }, 64)}`;
     price = has ? (cur ? `<em class="cur">${t('مُستخدَم')}</em>` : `<em>${t('استخدم')}</em>`) : it.vip ? '<em class="vipp">VIP</em>' : it.g ? `<em><span class="gem"></span>${it.g}</em>` : `<em><span class="coin"></span>${fmt(it.c)}</em>`;
   }
   return `<div class="oc ${kind === 'b' ? 'bund' : ''}" data-oc="${key}"><div class="oc-pv">${pv}<button class="oc-fav ${fav ? 'on' : ''}" data-fav="${key}">${fav ? '♥' : '♡'}</button>${kind === 'b' ? `<i class="oc-tag">${t('حزمة')}</i>` : kind === 'fx' ? `<i class="oc-tag">${t('خلفية')}</i>` : ''}</div>
@@ -1054,12 +1069,12 @@ function renderRoom() {
   rs.innerHTML = statusTxt && !has2 ? `<p>${esc(statusTxt)}</p>${RM.st === 'idle' ? `<button class="btn-gold" data-rback>${t('رجوع')}</button>` : '<div class="spin"></div>'}` : '';
   if (RM.st === 'wait') {
     const pg = pendingGame && GAMES.find((g) => g.id === pendingGame);
-    lob.innerHTML = `<div class="waitbox"><small>${RM.n === 4 ? t('أرسل هذا الرمز لأصحابك (حتى 3)') : t('أرسل هذا الرمز لصديقك')}</small><div class="bigcode">${RM.code}</div>${roomSizeSeg()}<button class="btn-gold" data-share>${I.share}${t('أرسل الرمز')}</button><p>${RM.n === 4 ? t('4 لاعبين: المقاعد الفارغة يلعبها الحاسوب') : t('عند دخوله ستختاران اللعبة معاً')}</p>${RM.n === 4 && pg ? `<button class="btn-ghost" data-pick="${pg.id}" data-now>${t('ابدأ الآن مع الحاسوب')}</button>` : ''}<div class="spin"></div></div>`;
+    lob.innerHTML = `<div class="waitbox"><small>${RM.n === 4 ? t('أرسل هذا الرمز لأصحابك (حتى 3)') : t('أرسل هذا الرمز لصديقك')}</small><div class="bigcode">${RM.code}</div>${roomSizeSeg()}<button class="btn-gold" data-rinv>${I.share}${t('دعوة صديق')}</button><p>${RM.n === 4 ? t('4 لاعبين: المقاعد الفارغة يلعبها الحاسوب') : t('عند دخوله ستختاران اللعبة معاً')}</p>${RM.n === 4 && pg ? `<button class="btn-ghost" data-pick="${pg.id}" data-now>${t('ابدأ الآن مع الحاسوب')}</button>` : ''}<div class="spin"></div></div>`;
   } else if (RM.st === 'lobby') {
     const nh = RM.seats.filter((p) => p && !p.bot).length;
     if (pendingGame && RM.host && (RM.n !== 4 || nh >= 4)) { const g = pendingGame; pendingGame = ''; setTimeout(() => pickGame(g), 300); }
     const pg = pendingGame && RM.host && GAMES.find((g) => g.id === pendingGame);
-    lob.innerHTML = (RM.host && !RM.bot ? roomSizeSeg() : '') + (RM.n === 4 ? `<div class="lob4"><b>${t('اللاعبون {a} من 4', { a: nh })}</b><small>${t('المقاعد الفارغة يلعبها الحاسوب')}</small>${pg ? `<button class="btn-gold" data-pick="${pg.id}" data-now>${t('ابدأ {g} الآن', { g: t(pg.name) })}</button>` : ''}${RM.host ? `<button class="btn-ghost sm" data-share>${I.share}${t('ادعُ أصحابك: {c}', { c: RM.code })}</button>` : ''}</div>` : '') + `<h3 class="sec">${RM.n === 4 ? t('اختاروا لعبة') : t('اختارا لعبة')}</h3><div class="pick">${GAMES.map((g) => `<button style="--gc:${g.color}" data-pick="${g.id}"><span class="gic">${art(g.id)}</span><b>${t(g.name)}</b></button>`).join('')}</div><p class="note">${RM.n === 4 ? t('يمكن لأي لاعب الاختيار.. وتبدأ اللعبة لدى الجميع') : t('يمكن لأي منكما الاختيار.. وتبدأ اللعبة لدى الاثنين')}</p>`;
+    lob.innerHTML = (RM.host && !RM.bot ? roomSizeSeg() : '') + (RM.n === 4 ? `<div class="lob4"><b>${t('اللاعبون {a} من 4', { a: nh })}</b><small>${t('المقاعد الفارغة يلعبها الحاسوب')}</small>${pg ? `<button class="btn-gold" data-pick="${pg.id}" data-now>${t('ابدأ {g} الآن', { g: t(pg.name) })}</button>` : ''}${RM.host ? `<button class="btn-gold sm" data-rinv>${I.share}${t('دعوة صديق')}</button>` : ''}</div>` : '') + `<h3 class="sec">${RM.n === 4 ? t('اختاروا لعبة') : t('اختارا لعبة')}</h3><div class="pick">${GAMES.map((g) => `<button style="--gc:${g.color}" data-pick="${g.id}"><span class="gic">${art(g.id)}</span><b>${t(g.name)}</b></button>`).join('')}</div><p class="note">${RM.n === 4 ? t('يمكن لأي لاعب الاختيار.. وتبدأ اللعبة لدى الجميع') : t('يمكن لأي منكما الاختيار.. وتبدأ اللعبة لدى الاثنين')}</p>`;
   } else lob.innerHTML = '';
   if (RM.st === 'game' && s && G()) {
     if (shownGid !== s.gid) { shownGid = s.gid; gv.innerHTML = '<div></div>'; gv.firstChild.className = 'g-host'; resultFor = ''; closeModal(); howStrip(G()); }
@@ -1128,6 +1143,7 @@ on(document, 'click', async (e) => {
   const tg = e.target, r = $('#room'); if (!r.contains(tg)) return;
   if (tg.closest('[data-rback]')) { exitRoom(); return; }
   if (tg.closest('[data-copy]') && RM.code) { try { await navigator.clipboard.writeText(RM.code); toast(t('تم نسخ الرمز')); } catch (er) { toast(t('الرمز: {c}', { c: RM.code })); } return; }
+  if (tg.closest('[data-rinv]')) { sound('tap'); roomInvite(); return; }
   if (tg.closest('[data-share]')) {
     const msg = t('تعال نلعب في لَمّة! رمز الغرفة: {c}', { c: RM.code });
     try { if (navigator.share) await navigator.share({ text: msg }); else { await navigator.clipboard.writeText(msg); toast(t('تم نسخ الرسالة.. أرسلها لصديقك')); } } catch (er) { /* cancelled */ }
@@ -1289,6 +1305,17 @@ function mjScreen() {
     block: (why) => { toast(why === 'adult' ? t('هذا المحتوى ممنوع هنا') : why === 'embed' ? t('هذا الفيديو غير متاح هنا (قد يكون +18 أو منع صاحبه عرضه)') : t('هذا الفيديو لا يعمل')); if (MJ.scr && (MJ.scr.by === P.uid || mjCanMod())) scrStop(why === 'adult' ? 'adult' : 'embed'); else MJ.scr = null; scrOff(); render(); },
   });
 }
+// update only the children that changed (a full rebuild restarts every frame animation)
+function patchKids(box, html) {
+  if (!box) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = html; const nk = [...tmp.children];
+  if (box.children.length !== nk.length) { box.innerHTML = html; for (const c of box.children) c._i = c.innerHTML; return; }
+  nk.forEach((n, i) => {
+    const o = box.children[i], ih = n.innerHTML;
+    if (o._i === ih) { for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); return; }
+    n._i = ih; o.replaceWith(n);
+  });
+}
 function renderMj() {
   $('#app').classList.add('hidden'); $('#room').classList.add('hidden');
   const el = $('#mj'); el.classList.remove('hidden');
@@ -1298,7 +1325,7 @@ function renderMj() {
   if (typing && el.firstChild && mjLast !== key) mjDirty = 1; // never rebuild the room while someone is typing: the keyboard would close
   if (!typing && (mjLast !== key || mjDirty || !el.firstChild)) { mjDirty = 0; mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
     el.innerHTML = roomView(); markGift(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
-  else { $('.mseats', el).innerHTML = seatsHtml(); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } }
+  else { patchKids($('.mseats', el), seatsHtml()); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
   gChip(); mjScreen(); bzSlot(); mjCounts();
   ytHide(); // the majlis has one YouTube player only: the shared screen
@@ -1451,7 +1478,7 @@ on(document, 'click', async (e) => {
       on(c, 'click', async (ev) => { const a = ev.target.closest('[data-a]'); if (ev.target.closest('[data-mclose]')) closeModal(); if (!a) return; closeModal(); if (a.dataset.a === 'up') mjStand(); else await mjMicToggle(); mjLast = ''; render(); }); return; }
     if (m) { mjMember(m); return; }
     if (n !== 1 && mjCanMod()) { const lk = roomSet().ls.includes(n);
-      const c = modal(`<div class="mjsm"><b>${t('مقعد {n}', { n })}</b><button class="btn-gold" data-a="sit">${t('اجلس هنا')}</button><button class="btn-ghost" data-a="lock">${lk ? '🔓 ' + t('افتح المقعد') : '🔒 ' + t('اقفل المقعد')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
+      const c = modal(`<div class="mjsm"><b>${t('مقعد {n}', { n })}</b><button class="btn-gold" data-a="sit">${t('اجلس هنا')}</button><button class="btn-ghost" data-a="lock">${lk ? `<span class="lkic">${SEAT_IC.unlock}</span>` + t('افتح المقعد') : `<span class="lkic">${SEAT_IC.lock}</span>` + t('اقفل المقعد')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
       on(c, 'click', (ev) => { if (ev.target.closest('[data-mclose]')) { closeModal(); return; } const a = ev.target.closest('[data-a]'); if (!a) return; closeModal();
         if (a.dataset.a === 'lock') { const ls = roomSet().ls.filter((x) => x !== n); if (!lk) ls.push(n); setRoom({ ls }); toast(lk ? t('فُتح المقعد') : t('أُقفل المقعد')); }
         else { const er = mjSit(n); if (er) { toast(t(er)); return; } sound('tap'); }

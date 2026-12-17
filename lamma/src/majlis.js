@@ -584,12 +584,19 @@ export function seatStates() {
   }
   return out;
 }
+// the empty-seat icons: thin line drawings, so the round glass seat stays light
+const sic = (body) => `<svg class="sic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+export const SEAT_IC = {
+  mic: sic('<rect x="9" y="2.8" width="6" height="11.4" rx="3"/><path d="M5.8 11.2a6.2 6.2 0 0 0 12.4 0M12 17.4v3.2M9 20.6h6"/>'),
+  lock: sic('<path d="M7.6 10.6V8.2a4.4 4.4 0 0 1 8.8 0v2.4"/><rect x="5.2" y="10.6" width="13.6" height="10" rx="3"/><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"/><path d="M12 16.2v1.9"/>'),
+  unlock: sic('<path d="M7.6 10.6V8.2a4.4 4.4 0 0 1 8.5-1.6"/><rect x="5.2" y="10.6" width="13.6" height="10" rx="3"/><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"/><path d="M12 16.2v1.9"/>'),
+};
 export function seatsHtml() {
   let h = '';
   for (let n = 1; n <= SEATS; n++) {
     const s0 = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n), m = s0 && withPhoto(s0);
     const talk = m && m.uid !== P.uid && m.mic && ((m.pid && voices.has(m.pid)) || relayTalking(m.uid));
-    h += `<button class="mseat ${m ? 'full' : 'free'} ${!m && seatLocked(n) ? 'locked' : ''} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('مقعد فارغ {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0">${n === 1 ? U.I.crown : seatLocked(n) ? (U.I.lock || '🔒') : U.I.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 ? `<i class="own">${U.I.crown}</i>` : ''}${m && roleOf(m.uid) === 'admin' ? '<i class="adm">🛡</i>' : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
+    h += `<button class="mseat ${m ? 'full' : 'free'} ${!m && seatLocked(n) ? 'locked' : ''} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('مقعد فارغ {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0 ${n === 1 ? 'own0' : ''}">${n === 1 ? U.I.crown : seatLocked(n) ? SEAT_IC.lock : SEAT_IC.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 ? `<i class="own">${U.I.crown}</i>` : ''}${m && roleOf(m.uid) === 'admin' ? '<i class="adm">🛡</i>' : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
   }
   return h;
 }
