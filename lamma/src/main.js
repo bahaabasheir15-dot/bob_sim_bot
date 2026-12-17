@@ -16,7 +16,7 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { MJ, mjInit, mjFilter, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { MJ, mjInit, mjFilter, seatReply as mjSeatReply, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
@@ -1391,6 +1391,7 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-gsend]')) { mjSendGift(); return; }
   if (tg.closest('[data-gtopick]')) { gPop('to'); return; }
   if (tg.closest('[data-gqpick]')) { gPop('q'); return; }
+  const sq = tg.closest('[data-sreq]'); if (sq) { const [u, ok] = sq.dataset.sreq.split('|'); mjSeatReply(u, ok === '1'); sound('tap'); mjLast = ''; render(); return; }
   const gto = tg.closest('[data-gto]'); if (gto) { MJ.giftTo = gto.dataset.gto; gPop(''); gChip(); sound('tap'); return; }
   const gqv = tg.closest('[data-gqv]'); if (gqv) { GQ = +gqv.dataset.gqv || 1; gPop(''); const n = $('#mj [data-gqn]'); if (n) n.textContent = GQ; sound('tap'); return; }
   if (tg.closest('[data-mjinfo]')) { miQ = ''; mjInfo('info'); return; }
@@ -1470,8 +1471,9 @@ function mjInfo(tab) {
     <div class="mi-stats"><span><b>${fmt(nM)}</b><small>${t('الأعضاء')}</small></span><span><b>${ms.length + 1}</b><small>${t('حاضرون')}</small></span><span><b>${fmt(MJ.g || 0)}</b><small>${t('الدعم')}</small></span><span><b>${fmt(MJ.tap || 0)}</b><small>${t('القلوب')}</small></span></div>
     ${own ? '' : mem ? `<button class="btn-ghost sm" data-miquit>${t('اترك عضوية المجلس')}</button>` : `<button class="btn-gold" data-mijoin>＋ ${t('انضم إلى المجلس')}</button>`}
     <h4>⚙️ ${t('إعدادات المجلس')}${own ? '' : ` <small>(${t('صاحب المجلس فقط يمكنه تغييرها')})</small>`}</h4>
-    <div class="mi-set">${sw('lock', set.lock, 'قفل المقاعد', 'يجلس صاحب المجلس والمشرفون فقط')}${sw('chat', set.chat, 'الدردشة للمشرفين فقط', 'الباقون يستمعون فقط')}${sw('tap', set.tap, 'القلوب', 'يرسل الحاضرون قلوباً بالضغط على الشاشة')}${sw('gift', set.gift, 'الهدايا', 'إرسال الهدايا في المجلس')}
-      ${own ? `<form class="mi-wel" data-mwel><input maxlength="100" placeholder="${t('رسالة ترحيب لمن يدخل')}" value="${esc(set.wel)}" data-mweli><button class="btn-gold sm">${t('حفظ')}</button></form>` : set.wel ? `<p class="mi-ann">📌 ${esc(set.wel)}</p>` : ''}</div>
+    <div class="mi-set">${sw('lock', set.lock, 'قفل المقاعد', 'يجلس صاحب المجلس والمشرفون فقط')}${sw('chat', set.chat, 'الدردشة للمشرفين فقط', 'الباقون يستمعون فقط')}${sw('tap', set.tap, 'القلوب', 'يرسل الحاضرون قلوباً بالضغط على الشاشة')}${sw('gift', set.gift, 'الهدايا', 'إرسال الهدايا في المجلس')}${sw('req', set.req, 'الجلوس بطلب', 'يوافق صاحب المجلس أو مشرف قبل الجلوس')}
+      <div class="mi-slow"><b>🐢 ${t('الوضع البطيء')}</b><span>${[0, 5, 10, 30].map((s) => `<button class="chip ${set.slow === s ? 'on' : ''}" data-mslow="${s}" ${mod ? '' : 'disabled'}>${s ? t('{n} ث', { n: s }) : t('إيقاف')}</button>`).join('')}</span></div>
+      ${own ? `<form class="mi-wel" data-mwel><input maxlength="100" placeholder="${t('رسالة ترحيب لمن يدخل')}" value="${esc(set.wel)}" data-mweli><button class="btn-gold sm">${t('حفظ')}</button></form><form class="mi-wel" data-mthx><input maxlength="100" placeholder="${t('رسالة شكر تلقائية عند كل هدية ({name} = اسم المرسل)')}" value="${esc(set.thx)}" data-mthxi><button class="btn-gold sm">${t('حفظ')}</button></form>` : set.wel ? `<p class="mi-ann">📌 ${esc(set.wel)}</p>` : ''}</div>
     ${mod ? `<h4>🎛 ${t('تحكم')}</h4><div class="mi-ctl"><button class="btn-ghost" data-mall="mute">🔇 ${t('أغلق ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="unmute">🎙 ${t('افتح ميكروفون الجميع')}</button><button class="btn-ghost" data-mall="down">⬇ ${t('أنزل الجميع من المقاعد')}</button>${own ? `<button class="btn-ghost" data-medit>✏️ ${t('تعديل الاسم والخلفية')}</button>` : ''}</div>` : ''}`;
   if (miTab === 'mem') {
     const q = miQ.trim(), list = memberList().filter((m) => !q || String(m.vid || m.uid).includes(q) || String(m.name || '').includes(q));
@@ -1496,6 +1498,8 @@ function mjInfo(tab) {
   };
   on(c, 'change', (ev) => { const x = ev.target.closest('[data-mset]'); if (!x || !mod) return; setRoom({ [x.dataset.mset]: x.checked }); sound('tap'); toast(t('تم الحفظ ✓')); mjLast = ''; render(); });
   const wf = $('[data-mwel]', c); if (wf) on(wf, 'submit', (ev) => { ev.preventDefault(); setRoom({ wel: $('[data-mweli]', c).value.trim() }); toast(t('تم الحفظ ✓')); });
+  const tf = $('[data-mthx]', c); if (tf) on(tf, 'submit', (ev) => { ev.preventDefault(); setRoom({ thx: $('[data-mthxi]', c).value.trim() }); toast(t('تم الحفظ ✓')); });
+  on(c, 'click', (ev) => { const b = ev.target.closest('[data-mslow]'); if (!b || !mod) return; setRoom({ slow: +b.dataset.mslow }); $$('[data-mslow]', c).forEach((x) => x.classList.toggle('on', x === b)); sound('tap'); toast(t('تم الحفظ ✓')); });
   const sf = $('[data-misf]', c); if (sf) { on(sf, 'submit', (ev) => { ev.preventDefault(); miQ = $('[data-misq]', c).value; mjInfo(); }); }
 }
 
@@ -1600,7 +1604,7 @@ RM.blocked = (u) => P.blocked.includes(u);
 // Android needs a foreground service for that (a small notification); it runs only while you are in a majlis or a room.
 let bgWant = false;
 setInterval(() => { const w = !!MJ.rid || roomShown(); if (w === bgWant) return; bgWant = w; try { if (window.LammaAudio && window.LammaAudio.bg) window.LammaAudio.bg(w); } catch (e) { /* browser */ } }, 2000);
-window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM, BZ, mjOpen };
+window.__lamma = { RM, P, GAMES, render, SOC, MJ, MM, BZ, mjOpen, mjSet: setRoom };
 applyDir();
 applyTheme();
 splash();

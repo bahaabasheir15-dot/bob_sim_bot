@@ -39,7 +39,7 @@ const cleanM = (d, u) => ({ uid: u, vid: String(d.vid || '').replace(/\D/g, '').
 const cleanInfo = (d, r) => d && d.name ? { rid: r, name: String(d.name).slice(0, 24), ann: String(d.ann || '').slice(0, 80), bg: String(d.bg || '').slice(0, 12), hang: String(d.hang || '').slice(0, 12), flag: FLAGS.includes(d.flag) ? d.flag : '🌍', cat: String(d.cat || 'chat').slice(0, 8),
   owner: cleanM(d.owner || {}, r), t: +d.t || 0, made: +d.made || 0, adm: Array.isArray(d.adm) ? d.adm.map(String).filter(okId).slice(0, 10) : [], st: cleanSt(d.st), set: cleanSet(d.set) } : null;
 // the owner's room settings: seats locked (only owner/admins sit), chat for admins only, taps on/off, gifts on/off, a welcome line
-const cleanSet = (x) => ({ lock: !!(x && x.lock), chat: !!(x && x.chat), tap: !(x && (x.tap === 0 || x.tap === false)), gift: !(x && (x.gift === 0 || x.gift === false)), wel: String((x && x.wel) || '').slice(0, 100), ls: (x && Array.isArray(x.ls) ? x.ls : []).map((n) => +n).filter((n) => n >= 2 && n <= SEATS).slice(0, SEATS) });
+const cleanSet = (x) => ({ lock: !!(x && x.lock), chat: !!(x && x.chat), tap: !(x && (x.tap === 0 || x.tap === false)), gift: !(x && (x.gift === 0 || x.gift === false)), wel: String((x && x.wel) || '').slice(0, 100), req: !!(x && x.req), slow: x && [5, 10, 30].includes(+x.slow) ? +x.slow : 0, thx: String((x && x.thx) || '').slice(0, 100), ls: (x && Array.isArray(x.ls) ? x.ls : []).map((n) => +n).filter((n) => n >= 2 && n <= SEATS).slice(0, SEATS) });
 export const roomSet = () => (MJ.info && MJ.info.set) || cleanSet(null);
 // a room's saved totals: support (gift value), taps, and the battle (this one bk/bp, the last one pk/pp)
 const cleanSt = (x) => (x && typeof x === 'object' ? { g: Math.max(0, +x.g || 0), tap: Math.max(0, +x.tap || 0), bk: /^\d{4}-\d{2}$/.test(x.bk) ? x.bk : '', bp: Math.max(0, +x.bp || 0), pk: /^\d{4}-\d{2}$/.test(x.pk) ? x.pk : '', pp: Math.max(0, +x.pp || 0),
@@ -180,6 +180,8 @@ export function enter(rid) {
     if (d.k === 'join') line(null, t('انضم {p} إلى أعضاء المجلس 🎉', { p: f.name }));
     if (d.k === 'mbout' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { P.mjJoined = (P.mjJoined || []).filter((x) => x !== MJ.rid); save(); U.toast(t('أزالك {a} من أعضاء المجلس', { a: f.name })); }
     if (d.k === 'mod') modIn(f, d);
+    if (d.k === 'sreq') reqIn(f, d);
+    if (d.k === 'sok' || d.k === 'sno') reqAns(f, d);
     if (d.k === 'role') roleIn(f, d);
     if (d.k === 'tap') { const n = Math.max(1, Math.min(40, +d.n || 1)); MJ.tap = (MJ.tap || 0) + n; if (U.mjTap) U.mjTap(n); }
     if (d.k === 'kick' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك صاحب المجلس من الميكروفون')); }
@@ -207,7 +209,10 @@ export function leaveRoom() {
 function line(f, x, stk, game, cd) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(); // the seat of whoever writes pulses briefly
   const l = MJ.chat[MJ.chat.length - 1]; if (!f && !game && l && !l.f && l.x === x && Date.now() - l.t < 6000) { l.t = Date.now(); return; } MJ.chat.push({ f, x, stk, game, cd, t: Date.now() }); if (MJ.chat.length > 80) MJ.chat.shift(); }
 export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return '';
-  if (roomSet().chat && !canMod()) return 'الدردشة للمشرفين فقط الآن'; line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
+  if (roomSet().chat && !canMod()) return 'الدردشة للمشرفين فقط الآن';
+  const sl = roomSet().slow; if (sl && !canMod() && Date.now() - lastSay < sl * 1000) return 'الوضع البطيء مفعّل.. انتظر قليلاً قبل رسالتك التالية';
+  lastSay = Date.now(); line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
+let lastSay = 0, reqOk = 0, thxAt = 0;
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
 export function shareCard(id) { if (!LEG[id] || !legCount(id)) return; send('card', { id }); line({ ...card() }, '', '', null, id); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
@@ -289,9 +294,30 @@ export function sit(n) {
   if (n === 1 && !isOwner()) return 'هذا المقعد لصاحب المجلس';
   if (seatLocked(n) && !canMod() && MJ.seat !== n) return roomSet().lock ? 'المقاعد مقفلة.. صاحب المجلس فقط يمكنه فتحها' : 'هذا المقعد مقفل';
   const s = seatOf(n); if (s && s.uid !== P.uid) return 'هذا المقعد مشغول';
-  MJ.seat = n; MJ.st = Date.now(); presence(); return '';
+  if (roomSet().req && !canMod() && !MJ.seat && reqOk !== n) { send('sreq', { n }); return 'أُرسل طلبك لصاحب المجلس.. انتظر الموافقة'; }
+  reqOk = 0; MJ.seat = n; MJ.st = Date.now(); presence(); return '';
 }
 export function stand() { MJ.seat = 0; MJ.mic = false; micOff(); presence(); }
+// seat by request: a listener asks, the owner or an admin answers (the first answer wins)
+function reqIn(f, d) {
+  const n = Math.max(2, Math.min(SEATS, +d.n || 2)); MJ.reqs = (MJ.reqs || []).filter((r) => r.uid !== f.uid);
+  if (canMod()) { MJ.reqs.push({ uid: f.uid, name: f.name, n, t: Date.now() }); MJ.reqs = MJ.reqs.slice(-6); U.sound('join'); }
+}
+export function seatReply(uid, ok) {
+  const r = (MJ.reqs || []).find((x) => x.uid === uid); MJ.reqs = (MJ.reqs || []).filter((x) => x.uid !== uid);
+  if (!r || !canMod()) return; send(ok ? 'sok' : 'sno', { to: uid, n: r.n });
+  line(null, t(ok ? 'وافق {a} على جلوس {b}' : 'رفض {a} طلب {b}', { a: P.name, b: r.name }));
+}
+function reqAns(f, d) {
+  if (!(f.uid === MJ.rid || roleOf(f.uid) === 'admin')) return; MJ.reqs = (MJ.reqs || []).filter((x) => x.uid !== d.to);
+  if (d.to !== P.uid) return;
+  if (d.k === 'sno') { U.toast(t('رفض {a} طلب المقعد', { a: f.name })); return; }
+  const n = Math.max(2, Math.min(SEATS, +d.n || 2)); let free = seatOf(n) ? 0 : n;
+  for (let i = 2; !free && i <= SEATS; i++) if (!seatOf(i) && !seatLocked(i)) free = i;
+  if (!free) { U.toast(t('لا يوجد مقعد فارغ الآن')); return; }
+  reqOk = free; const er = sit(free); if (!er) U.toast(t('وافق {a}.. أنت الآن على المقعد', { a: f.name }));
+}
+export const reqHtml = () => (canMod() ? (MJ.reqs || []).filter((r) => Date.now() - r.t < 5 * 60e3 && !members().some((m) => m.uid === r.uid && m.seat)).map((r) => `<p class="mreq">🙋 <b>${esc(r.name)}</b> ${t('يطلب مقعداً')} <button class="btn-gold sm" data-sreq="${esc(r.uid)}|1">${t('قبول')}</button><button class="btn-ghost sm" data-sreq="${esc(r.uid)}|0">${t('رفض')}</button></p>`).join('') : '');
 // membership: a member belongs to the room (listed in its members, the room is in "my rooms"), not just passing by
 export const isMember = (rid = MJ.rid) => rid === P.uid || (P.mjJoined || []).includes(rid);
 export function joinRoom() {
@@ -325,6 +351,7 @@ function giftIn(f, d) {
   line(null, t('أرسل {a} {g} إلى {b}', { a: f.name, g: gq, b: to }));
   if (d.to === P.uid) { const sh = gotGift(gf, f.name, q); const won = sh.g ? t('+{n} جوهرة', { n: sh.g }) : t('+{n} عملة', { n: sh.c }); addMsg('act', t('هدية من {n}', { n: f.name }), t('أرسل لك {n} {g} في المجلس (+{c} جاذبية)', { n: f.name, g: gq, c: gf.ch * q }) + ' · ' + won); U.toast(t('أرسل لك {n} {g}', { n: f.name, g: gq }) + ' · ' + won); }
   U.mjGift(gf, d.to, f, q);
+  const th = roomSet().thx; if (isOwner() && th && !isBot(f.uid) && Date.now() - thxAt > 8000) { thxAt = Date.now(); const x = th.replace(/\{name\}/g, f.name).slice(0, 140); setTimeout(() => { if (MJ.rid) { line({ ...card() }, x); send('chat', { x }); } }, 900); }
 }
 export function giveGift(gid, to, q = 1) {
   const gf = GIFTS.find((x) => x.id === gid); if (!gf) return 'الهدية غير موجودة';
@@ -548,7 +575,7 @@ export function listHtml() {
 }
 export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.cd && c.f ? `<p class="mcard"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b> ${t('يستعرض بطاقته')} ${miniCard(c.cd)}</p>` : c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
-    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('');
+    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
 }
 // who the gift goes to: one person in the room, or everyone on the seats
 export function giftTargets() {
