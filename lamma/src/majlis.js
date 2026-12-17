@@ -37,7 +37,8 @@ const card = () => { const m = me(); return { uid: P.uid, vid: P.vid || '', name
 const cleanM = (d, u) => ({ uid: u, vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), name: String(d.name || '?').slice(0, 16), sex: d.sex === 'f' || d.sex === 'm' ? d.sex : '', lv: +d.lv || 1, frame: String(d.frame || '').slice(0, 20), deco: String(d.deco || '').slice(0, 12), vip: !!d.vip,
   ride: String(d.ride || '').slice(0, 12), ent: String(d.ent || '').slice(0, 12), bubble: String(d.bubble || '').slice(0, 12), age: +d.age || 0, seat: Math.max(0, Math.min(SEATS, +d.seat || 0)), st: +d.st || 0, mic: !!d.mic, mu: !!d.mu, pid: String(d.pid || '').slice(0, 64), t: +d.t || 0 });
 const cleanInfo = (d, r) => d && d.name ? { rid: r, name: String(d.name).slice(0, 24), ann: String(d.ann || '').slice(0, 80), bg: String(d.bg || '').slice(0, 12), hang: String(d.hang || '').slice(0, 12), flag: FLAGS.includes(d.flag) ? d.flag : '🌍', cat: String(d.cat || 'chat').slice(0, 8),
-  owner: cleanM(d.owner || {}, r), t: +d.t || 0, made: +d.made || 0, adm: Array.isArray(d.adm) ? d.adm.map(String).filter(okId).slice(0, 10) : [], st: cleanSt(d.st), set: cleanSet(d.set) } : null;
+  owner: cleanM(d.owner || {}, r), t: +d.t || 0, made: +d.made || 0, adm: Array.isArray(d.adm) ? d.adm.map(String).filter(okId).slice(0, 10) : [], st: cleanSt(d.st), set: cleanSet(d.set), ban: cleanBan(d.ban) } : null;
+const cleanBan = (b) => { const o = {}, now = Date.now(); if (b && typeof b === 'object') for (const [u, v] of Object.entries(b).slice(0, 200)) if (okId(u) && +v > now) o[u] = +v; return o; };
 // the owner's room settings: seats locked (only owner/admins sit), chat for admins only, taps on/off, gifts on/off, a welcome line
 const cleanSet = (x) => ({ lock: !!(x && x.lock), chat: !!(x && x.chat), tap: !(x && (x.tap === 0 || x.tap === false)), gift: !(x && (x.gift === 0 || x.gift === false)), wel: String((x && x.wel) || '').slice(0, 100), req: !!(x && x.req), slow: x && [5, 10, 30].includes(+x.slow) ? +x.slow : 0, thx: String((x && x.thx) || '').slice(0, 100), ls: (x && Array.isArray(x.ls) ? x.ls : []).map((n) => +n).filter((n) => n >= 2 && n <= SEATS).slice(0, SEATS) });
 export const roomSet = () => (MJ.info && MJ.info.set) || cleanSet(null);
@@ -108,7 +109,7 @@ function botSt(x) {
   const bs = battleState(), g = x.g || 0, day = bs.on ? Math.min(7, new Date().getDate()) : 0;
   return { g, tap: Math.round(g * (0.2 + hash(x.rid, 1))), bk: bs.key, bp: Math.round(g * (0.3 + 2.2 * hash(x.rid, 2) ** 2) * day / 7), pk: bs.last, pp: Math.round(g * (0.4 + 2.6 * hash(x.rid, 3) ** 2)) };
 }
-export function myRoomInfo() { return P.mjName ? { name: P.mjName, ann: P.mjAnn, bg: P.bg, hang: P.hang, flag: P.mjFlag, cat: P.mjCat || 'chat', owner: card(), t: Date.now(), made: P.mjMade || Date.now(), adm: P.mjAdm || [], st: P.mjSt || null, set: P.mjSet || null } : null; }
+export function myRoomInfo() { return P.mjName ? { name: P.mjName, ann: P.mjAnn, bg: P.bg, hang: P.hang, flag: P.mjFlag, cat: P.mjCat || 'chat', owner: card(), t: Date.now(), made: P.mjMade || Date.now(), adm: P.mjAdm || [], st: P.mjSt || null, set: P.mjSet || null, ban: cleanBan(P.mjBans) } : null; }
 export function saveMyRoom(name, ann, flag, cat) {
   P.mjName = String(name).trim().slice(0, 24); P.mjAnn = String(ann || '').trim().slice(0, 80); P.mjFlag = flag; P.mjCat = cat; if (!P.mjMade) P.mjMade = Date.now(); save();
   pub(T.info(P.uid), myRoomInfo());
@@ -127,7 +128,7 @@ export async function pinRoom(slot) {
 // ------------------------------------------------ inside a room
 function dedup(d) { const k = d && d.id; if (!k || seen.has(k)) return false; seen.add(k); if (seen.size > 400) seen = new Set([...seen].slice(-200)); return true; }
 export function mjSend(k, extra) { send(k, extra); }
-function send(k, extra) { pub(T.x(MJ.rid), { id: Math.random().toString(36).slice(2, 10), k, from: card(), t: Date.now(), ...(extra || {}) }, false); botReact(k, card(), extra || {}); }
+function send(k, extra) { const id = Math.random().toString(36).slice(2, 10); pub(T.x(MJ.rid), { id, k, from: card(), t: Date.now(), ...(extra || {}) }, false); botReact(k, card(), extra || {}); return id; }
 function presence() { if (!MJ.rid) return; const mu = MJ.music && MJ.music.by === P.uid ? { k: MJ.music.k, id: MJ.music.id || '', name: MJ.music.name, off: Date.now() - MJ.music.at } : null;
   pub(T.mem(MJ.rid, P.uid), { ...card(), seat: MJ.seat, st: MJ.st || 0, mic: MJ.mic, mu: MJ.muted ? 1 : 0, pid: peer && peer.open ? peer.id : '', mus: mu, scr: MJ.scr && MJ.scr.by === P.uid ? scrWire() : null, t: Date.now() }); }
 function leaderBeat() {
@@ -139,7 +140,7 @@ function leaderBeat() {
 }
 export function enter(rid) {
   if (MJ.rid === rid) { MJ.open = true; return ''; }
-  const ban = (P.mjBan || {})[rid]; if (ban && ban > Date.now()) return 'طُردت من هذا المجلس.. يمكنك العودة بعد قليل';
+  const ban = (P.mjBan || {})[rid]; if (ban && ban > Date.now()) return ban - Date.now() > 400 * 864e5 ? 'أنت محظور من هذا المجلس' : 'طُردت من هذا المجلس.. يمكنك العودة بعد انتهاء المدة';
   leaveRoom(); joinedAt = Date.now();
   Object.assign(MJ, { open: true, rid, info: null, mem: {}, cnt: null, chat: [], welShown: 0, seat: rid === P.uid ? 1 : 0, st: Date.now(), mic: false, muted: false, g: 0, tap: 0, bk: '', bp: 0, pk: '', pp: 0, top: {} });
   if (rid === P.uid) mergeSt(cleanSt(P.mjSt));
@@ -147,7 +148,7 @@ export function enter(rid) {
   const bi = isBot(rid) && botRoomInfo(rid); if (bi) { MJ.info = cleanInfo(bi, rid); mergeSt(botSt(bi)); }
   if (!MJ.info) { const li = rid === P.uid ? myRoomInfo() : (MJ.list || []).find((x) => x.rid === rid); if (li) MJ.info = cleanInfo(li, rid); } // show the room at once, the live card follows
   MJ.botWant = bi ? Math.min(14, Math.max(4, bi.n)) : 2 + Math.floor(Math.random() * 6); botStart = Date.now();
-  offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x) { MJ.info = x; mergeSt(x.st); enforce(); botLocks(); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
+  offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x && x.ban[P.uid] && rid !== P.uid) { P.mjBan = P.mjBan || {}; P.mjBan[rid] = x.ban[P.uid]; save(); U.toast(t('أنت محظور من هذا المجلس')); setTimeout(() => U.mjKicked(), 50); return; } if (x) { MJ.info = x; mergeSt(x.st); enforce(); botLocks(); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
   MJ.mbs = {};
   offs.push(sub(ROOT + 'mb/' + rid + '/+', (d, tp) => { const u = tp.split('/').pop(); if (!okId(u)) return; if (!d) delete MJ.mbs[u]; else MJ.mbs[u] = { ...cleanM(d, u), j: +d.j || 0 }; }));
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; mergeSt(cleanSt(d)); if (!MJ.cnt) { for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
@@ -167,7 +168,8 @@ export function enter(rid) {
     if (!isBot(f.uid)) botReact(d.k, f, d);
     const muted = P.muted.includes(f.uid);
     if (d.k === 'set') setIn(f, d);
-    if (d.k === 'chat' && !muted && chatOk(f)) { line(f, String(d.x || '').slice(0, 140)); U.sound('msg'); }
+    if (d.k === 'chat' && !muted && chatOk(f)) { line(f, String(d.x || '').slice(0, 140)); MJ.chat[MJ.chat.length - 1].mid = d.id; U.sound('msg'); }
+    if (d.k === 'del') delIn(f, d);
     if (d.k === 'stk' && !muted && chatOk(f)) { line(f, '', String(d.e || '').slice(0, 8)); U.mjSticker(String(d.e || '').slice(0, 8)); }
     if (d.k === 'enter' && Date.now() - joinedAt > 1500) { line(null, t('{p} دخل المجلس', { p: f.name })); U.mjEntry(f); }
     if (d.k === 'gift') giftIn(f, d);
@@ -211,17 +213,41 @@ function line(f, x, stk, game, cd) { if (f && f.uid) MJ.spoke[f.uid] = Date.now(
 export function say(x) { x = String(x || '').trim().slice(0, 140); if (!x) return '';
   if (roomSet().chat && !canMod()) return 'الدردشة للمشرفين فقط الآن';
   const sl = roomSet().slow; if (sl && !canMod() && Date.now() - lastSay < sl * 1000) return 'الوضع البطيء مفعّل.. انتظر قليلاً قبل رسالتك التالية';
-  lastSay = Date.now(); line({ ...card() }, x); send('chat', { x }); track('chat'); return ''; }
+  lastSay = Date.now(); line({ ...card() }, x); MJ.chat[MJ.chat.length - 1].mid = send('chat', { x }); track('chat'); return ''; }
 let lastSay = 0, reqOk = 0, thxAt = 0;
+// the owner or an admin deletes a chat message (for everyone)
+export const canDel = (c) => !!(c && c.f && c.mid && (c.f.uid === P.uid ? false : canModOn(c.f.uid)));
+export function delMsg(mid) {
+  const c = MJ.chat.find((x) => x.mid === mid); if (!canDel(c)) return false;
+  send('del', { mid, to: c.f.uid }); audit(P.name, 'del', c.f.name, ''); c.f = null; c.x = t('🗑 حذف {a} رسالة', { a: P.name }); c.mid = ''; return true;
+}
+function delIn(f, d) {
+  if (!(f.uid === MJ.rid || roleOf(f.uid) === 'admin')) return; const c = MJ.chat.find((x) => x.mid === d.mid); if (!c || !c.f) return;
+  audit(f.name, 'del', c.f.name, ''); c.f = null; c.x = t('🗑 حذف {a} رسالة', { a: f.name }); c.mid = '';
+}
 export function sticker(e) { if (!myStickers().includes(e)) return; line({ ...card() }, '', e); send('stk', { e }); U.mjSticker(e); }
 export function shareCard(id) { if (!LEG[id] || !legCount(id)) return; send('card', { id }); line({ ...card() }, '', '', null, id); }
 export function shareGame(code, gid) { send('game', { code, gid }); line({ ...card() }, '', '', { code, gid, mine: 1 }); }
 export function kick(uid) { modAct('down', uid); }
 // moderation by the owner or an admin: take down from the seat, mute, unmute, put out of the room (30 minutes)
 const MODS = { down: 'أنزل {b} من الميكروفون', mute: 'أغلق ميكروفون {b}', unmute: 'فتح ميكروفون {b}', out: 'طرد {b} من المجلس' };
-export function modAct(k, uid) {
+export const BAN_DUR = [[30, '30 دقيقة'], [1440, 'يوم'], [10080, 'أسبوع'], [0, 'دائم']];
+export const BAN_WHY = ['شتائم أو كلام بذيء', 'مضايقة الأعضاء', 'إزعاج وتكرار', 'محتوى غير لائق', 'سبب آخر'];
+const banMs = (min) => (+min > 0 ? Math.min(+min, 10080) * 60e3 : 3650 * 864e5);
+// the moderation log: every action of the owner and the admins (the owner's phone keeps the last 60)
+export function audit(who, act, target, why) {
+  const e = { t: Date.now(), who: String(who || '?').slice(0, 20), act, b: String(target || '').slice(0, 20), why: String(why || '').slice(0, 40) };
+  MJ.audit = [e, ...(MJ.audit || [])].slice(0, 60);
+  if (isOwner()) { P.mjAudit = [e, ...(P.mjAudit || [])].slice(0, 60); save(); }
+}
+export const auditList = () => (isOwner() ? P.mjAudit || [] : MJ.audit || []);
+function addBan(uid, until, name) { if (!isOwner() || !okId(uid)) return; P.mjBanN = { ...(P.mjBanN || {}), [uid]: String(name || '').slice(0, 20) }; P.mjBans = { ...cleanBan(P.mjBans), [uid]: until }; save(); pub(T.info(P.uid), myRoomInfo()); }
+export function unban(uid) { if (!isOwner()) return false; const b = cleanBan(P.mjBans); delete b[uid]; P.mjBans = b; save(); pub(T.info(P.uid), myRoomInfo()); audit(P.name, 'unban', uid, ''); return true; }
+export const banList = () => Object.entries(cleanBan(isOwner() ? P.mjBans : MJ.info && MJ.info.ban)).map(([uid, until]) => ({ uid, until, name: (P.mjBanN || {})[uid] || '' }));
+export function modAct(k, uid, dur = 30, why = '') {
   if (!MODS[k] || !canModOn(uid)) return false;
-  const b = (MJ.mem[uid] || {}).name || '?'; send('mod', { m: k, to: uid }); line(null, P.name + ' ' + t(MODS[k], { b }));
+  const b = (MJ.mem[uid] || {}).name || '?'; send('mod', { m: k, to: uid, dur, why: String(why).slice(0, 40), b }); line(null, P.name + ' ' + t(MODS[k], { b }) + (why ? ' · ' + t(why) : ''));
+  audit(P.name, k, b, why); if (k === 'out') addBan(uid, Date.now() + banMs(dur), b);
   const m = MJ.mem[uid]; if (m) { if (k === 'down') m.seat = 0; if (k === 'mute') m.mu = true; if (k === 'unmute') m.mu = false; if (k === 'out') m.t = 0; } // show it at once
   botMod(k, uid); return true;
 }
@@ -230,7 +256,8 @@ const botMu = {}, botBan = {};
 function botMod(k, uid) {
   if (!isBot(uid) || !iLead()) return; const b = botByUid(uid), m = MJ.mem[uid]; if (!b) return;
   if (k === 'mute') botMu[uid] = 1; if (k === 'unmute') delete botMu[uid];
-  if (k === 'out') { botBan[uid] = Date.now() + 30 * 60e3; delete MJ.mem[uid]; pub(T.mem(MJ.rid, uid), null, false); return; }
+  if (k === 'out') { botBan[uid] = Date.now() + 30 * 60e3; // computer members come back after half an hour
+ delete MJ.mem[uid]; pub(T.mem(MJ.rid, uid), null, false); return; }
   botPres(b, k === 'down' ? 0 : (m && m.seat) || 0, m && m.st);
 }
 function modIn(f, d) {
@@ -238,12 +265,13 @@ function modIn(f, d) {
   if (!MODS[k] || !(f.uid === MJ.rid || roleOf(f.uid) === 'admin')) return;
   if (roleOf(f.uid) === 'admin' && roleOf(d.to) === 'admin') return; // an admin cannot act on another admin
   if (d.to === MJ.rid) return;
-  botMod(k, d.to);
-  if (d.to !== P.uid) { line(null, f.name + ' ' + t(MODS[k], { b: (MJ.mem[d.to] || {}).name || '?' })); return; }
+  botMod(k, d.to); const why = String(d.why || '').slice(0, 40), bn = (MJ.mem[d.to] || {}).name || String(d.b || '?').slice(0, 20);
+  audit(f.name, k, d.to === P.uid ? P.name : bn, why); if (k === 'out') addBan(d.to, Date.now() + banMs(d.dur), bn);
+  if (d.to !== P.uid) { line(null, f.name + ' ' + t(MODS[k], { b: bn }) + (why ? ' · ' + t(why) : '')); return; }
   if (k === 'down') { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك {a} من الميكروفون', { a: f.name })); }
   if (k === 'mute') { MJ.muted = true; if (MJ.mic) micOff(); MJ.mic = false; presence(); U.toast(t('أغلق {a} ميكروفونك', { a: f.name })); }
   if (k === 'unmute') { MJ.muted = false; presence(); U.toast(t('فتح لك {a} الميكروفون.. يمكنك التحدث', { a: f.name })); }
-  if (k === 'out') { P.mjBan = P.mjBan || {}; P.mjBan[MJ.rid] = Date.now() + 30 * 60e3; save(); U.toast(t('طردك {a} من المجلس', { a: f.name })); setTimeout(() => U.mjKicked(), 50); }
+  if (k === 'out') { P.mjBan = P.mjBan || {}; P.mjBan[MJ.rid] = Date.now() + banMs(d.dur); save(); U.toast(t('طردك {a} من المجلس', { a: f.name }) + (why ? ' · ' + t(why) : '')); setTimeout(() => U.mjKicked(), 50); }
 }
 // the owner makes someone an admin (or takes it back); the list lives in the room card
 export function setAdmin(uid, on) {
@@ -575,7 +603,7 @@ export function listHtml() {
 }
 export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.cd && c.f ? `<p class="mcard"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b> ${t('يستعرض بطاقته')} ${miniCard(c.cd)}</p>` : c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
-    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
+    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}">${canDel(c) ? `<i class="mdel" data-mdel="${esc(c.mid)}">🗑</i>` : ''}<b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
 }
 // who the gift goes to: one person in the room, or everyone on the seats
 export function giftTargets() {
