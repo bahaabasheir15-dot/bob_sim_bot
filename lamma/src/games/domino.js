@@ -14,7 +14,7 @@ const playable = (s, p) => hand(s, p).map((d, i) => (fits(s, d).length ? i : -1)
 function deal(s, api) {
   const all = shuffle(ALL.map((d) => d.slice()));
   s._h0 = all.slice(0, 7); s.h1 = all.slice(7, 14); s._bone = all.slice(14);
-  s.chain = []; s.L = -1; s.R = -1; s.passes = 0; s.r++; s.st = 'play'; s.ph++; s.dl = api.now() + TURN; s.res = null;
+  s.chain = []; s.c0 = 0; s.ls = ''; s.L = -1; s.R = -1; s.passes = 0; s.r++; s.st = 'play'; s.ph++; s.dl = api.now() + TURN; s.res = null;
   if (s.r === 1) s.turn = api.rnd(2); // later rounds: the last winner starts (already in s.turn)
   counts(s); s._botAt = api.now() + 1500 + api.rnd(1500);
 }
@@ -32,8 +32,9 @@ function play(s, api, p, i, side) {
   const ok = fits(s, d); if (!ok.length) return false; if (!ok.includes(side)) side = ok[0];
   h.splice(i, 1);
   if (!s.chain.length) { s.chain.push(d); s.L = d[0]; s.R = d[1]; }
-  else if (side === 'L') { const t2 = d[1] === s.L ? d : [d[1], d[0]]; s.chain.unshift(t2); s.L = t2[0]; }
+  else if (side === 'L') { const t2 = d[1] === s.L ? d : [d[1], d[0]]; s.chain.unshift(t2); s.L = t2[0]; s.c0 = (s.c0 || 0) + 1; }
   else { const t2 = d[0] === s.R ? d : [d[1], d[0]]; s.chain.push(t2); s.R = t2[1]; }
+  s.ls = s.chain.length === 1 ? 'C' : side;
   s.passes = 0; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'play', p };
   if (!h.length) { counts(s); endRound(s, api, p); return true; }
   next(s, api); return true;
@@ -49,6 +50,46 @@ function autoMove(s, api, p) {
   if (!m.length) { stuck(s, api, p); return; }
   const h = hand(s, p); m.sort((a, b) => h[b][0] + h[b][1] - h[a][0] - h[a][1]);
   play(s, api, p, m[0], fits(s, h[m[0]])[0]);
+}
+// the table: the line starts in the middle and grows both ways like on a real table; at the table's edge it
+// turns (right arm downwards, left arm upwards) and comes back, so everything fits without scrolling.
+// Units: half a tile = 1. Doubles stand across the line.
+function layout(chain, c0, HW) {
+  const out = [], put = (d, x, y, w, h, v, flip, k) => out.push({ d, x, y, w, h, v, flip, k });
+  if (!chain.length) return out;
+  const c = chain[c0] || chain[0], cd = c[0] === c[1];
+  put(c, 0, 0, cd ? 1 : 2, cd ? 2 : 1, cd, false, c0);
+  for (const arm of [1, -1]) {
+    let x = arm * (cd ? 0.5 : 1), y = 0, dx = arm, dy = 0, seg = 0, rowDir = arm; const vy = arm; // right arm turns down, left arm turns up
+    for (let k = c0 + arm; k >= 0 && k < chain.length; k += arm) {
+      const t = chain[k], dbl = t[0] === t[1];
+      const first = arm === 1 ? t[0] : t[1], second = arm === 1 ? t[1] : t[0]; // the half that touches the line comes first
+      if (dy === 0 && (x + dx * 2) * dx > HW) { x -= dx * 0.5; y += vy * 0.5; dx = 0; dy = vy; seg = 0; } // reach the edge: turn
+      else if (dy !== 0 && seg >= 1) { rowDir = -rowDir; y -= dy * 0.5; x += rowDir * 0.5; dx = rowDir; dy = 0; seg = 0; }
+      if (dy === 0) {
+        if (dbl) { put(t, x + dx * 0.5, y, 1, 2, true, false, k); x += dx; }
+        else { put([first, second], x + dx, y, 2, 1, false, dx < 0, k); x += dx * 2; }
+      } else { put([first, second], x, y + dy, 1, 2, true, dy < 0, k); y += dy * 2; }
+      seg++;
+    }
+  }
+  return out;
+}
+function drawTable(box, s) {
+  const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+  if (!s.chain.length) { box.innerHTML = `<p class="dempty">${t('توضع أول قطعة هنا')}</p>`; return; }
+  // try a few table widths and keep the one with the biggest tiles
+  const pad = 14, c0 = Math.min(s.c0 || 0, s.chain.length - 1); let best = null;
+  for (let HW = 4; HW <= 12; HW++) {
+    const L = layout(s.chain, c0, HW); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const r of L) { x0 = Math.min(x0, r.x - r.w / 2); x1 = Math.max(x1, r.x + r.w / 2); y0 = Math.min(y0, r.y - r.h / 2); y1 = Math.max(y1, r.y + r.h / 2); }
+    const u = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0), 26);
+    if (!best || u >= best.u - 0.5) best = { L, u, x0, x1, y0, y1 }; // same size: the wider (straighter) line wins
+  }
+  const { L, u, x0, x1, y0, y1 } = best, ox = W / 2 - ((x0 + x1) / 2) * u, oy = H / 2 - ((y0 + y1) / 2) * u;
+  const last = s.ls === 'L' ? 0 : s.ls === 'R' ? s.chain.length - 1 : s.ls === 'C' ? 0 : -1;
+  box.innerHTML = L.map((r) => { const a = r.flip ? r.d[1] : r.d[0], b = r.flip ? r.d[0] : r.d[1];
+    return `<div class="dom dt ${r.v ? 'dbl' : ''}${r.k === last ? ' last' : ''}" style="left:${(ox + (r.x - r.w / 2) * u).toFixed(1)}px;top:${(oy + (r.y - r.h / 2) * u).toFixed(1)}px;width:${(r.w * u - 1).toFixed(1)}px;height:${(r.h * u - 1).toFixed(1)}px"><span>${a ? pips(a) : ''}</span><span>${b ? pips(b) : ''}</span></div>`; }).join('');
 }
 const tile = (d, cls = '', attr = '') => `<button class="dom ${d[0] === d[1] ? 'dbl ' : ''}${cls}" ${attr}><span>${d[0] ? pips(d[0]) : ''}</span><span>${d[1] ? pips(d[1]) : ''}</span></button>`;
 export default {
@@ -95,12 +136,12 @@ export default {
     const key = JSON.stringify([s.chain, my, s.n, s.nb, s.turn, s.st, s.r]);
     if (el._k !== key) {
       el._k = key; el.querySelector('[data-side]').classList.add('hidden');
-      el.querySelector('[data-ch]').innerHTML = s.chain.map((d) => tile(d, 'on')).join('') || `<p class="dempty">${t('توضع أول قطعة هنا')}</p>`;
+      drawTable(el.querySelector('[data-ch]'), s);
+      if (!el._ro && window.ResizeObserver) { el._ro = new ResizeObserver(() => { const st = ctx.state(); if (st && st.chain) drawTable(el.querySelector('[data-ch]'), st); }); el._ro.observe(el.querySelector('[data-tab]')); }
       const can = mine ? playable(s, me) : [];
       el.querySelector('[data-hand]').innerHTML = (my || []).map((d, i) => tile(d, can.includes(i) ? 'can' : mine ? 'no' : '', `data-i="${i}"`)).join('');
       el.querySelector('[data-opp]').innerHTML = `<small>${ctx.them()}</small>` + Array.from({ length: s.n[o] }, () => '<i></i>').join('');
       el.querySelector('[data-pile]').innerHTML = `<i></i><b>${s.nb}</b><small>${t('السحب')}</small>`;
-      const tb = el.querySelector('[data-tab]'); tb.scrollLeft = tb.scrollWidth;
     }
     el.querySelector('[data-tn]').textContent = s.r ? s.r : '';
     setRing(el, s, s.st === 'play' ? TURN : 0);
