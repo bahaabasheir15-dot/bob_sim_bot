@@ -16,50 +16,51 @@ export function marks(g, w) {
 }
 function newRound(s, api) {
   const W = pack(s.lang).secret; let w; do w = api.pick(W); while (s._used.includes(w)); s._used.push(w); s._w = w;
-  s.r++; s.st = 'play'; s.dl = api.now() + PLAY; s.ph++; s.g = [[], []]; s.m = [[], []]; s.solved = [0, 0]; s.t = [0, 0]; s.word = '';
-  s._bot = { at: api.now() + 6000 + api.rnd(5000) };
+  s.r++; s.st = 'play'; s.dl = api.now() + PLAY; s.ph++; const e = () => Array.from({ length: s.n }, () => []); s.g = e(); s.m = e(); s.solved = Array(s.n).fill(0); s.t = Array(s.n).fill(0); s.word = '';
+  s._bot = Array.from({ length: s.n }, () => ({ at: api.now() + 6000 + api.rnd(6000) }));
 }
 function endRound(s, api) {
-  const k = (p) => (s.solved[p] ? s.solved[p] * 1e7 + s.t[p] : 1e12);
-  const w = k(0) === k(1) ? -1 : k(0) < k(1) ? 0 : 1;
+  const k = (p) => (s.solved[p] ? s.solved[p] * 1e7 + s.t[p] : 1e12), ks = s.solved.map((_, p) => k(p)), lo = Math.min(...ks);
+  const w = lo >= 1e12 || ks.filter((x) => x === lo).length > 1 ? -1 : ks.indexOf(lo);
   if (w >= 0) s.sc[w]++;
   s.word = s._w; s.rw = w; s.st = 'show'; s.dl = api.now() + SHOW; s.ph++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'round', w };
 }
 export default {
   id: 'secret', name: 'كلمة السر', icon: '🔑', color: '#c08bff', botName: 'المخمّن',
   desc: 'خمّن الكلمة السرية (4 حروف) في 6 محاولات.. صاحب أقل محاولات يفوز بالجولة.',
-  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, r: 0, sc: [0, 0], ph: 1, rounds: ROUNDS, _used: [], g: [[], []], m: [[], []], solved: [0, 0] }),
+  init: (api) => { const n = api.n || 2, e = () => Array.from({ length: n }, () => []); return { lang: api.lang, n, st: 'pause', dl: api.now() + 1500, r: 0, sc: Array(n).fill(0), ph: 1, rounds: ROUNDS, _used: [], g: e(), m: e(), solved: Array(n).fill(0) }; },
   tick(s, api) {
     const now = api.now();
     if (s.st === 'pause' && now >= s.dl) newRound(s, api);
     else if (s.st === 'play') {
       const fin = (p) => s.solved[p] || s.m[p].length >= TRIES;
-      if ((fin(0) && fin(1)) || now >= s.dl + api.grace()) endRound(s, api);
+      if (s.solved.every((_, p) => fin(p)) || now >= s.dl + api.grace()) endRound(s, api);
     } else if (s.st === 'show' && now >= s.dl) {
-      if (s.r >= ROUNDS) { s.st = 'over'; s.over = { w: s.sc[0] === s.sc[1] ? -1 : s.sc[0] > s.sc[1] ? 0 : 1 }; s.dl = 0; s.ph++; }
+      if (s.r >= ROUNDS) { const best = Math.max(...s.sc); s.st = 'over'; s.over = { w: s.sc.filter((x) => x === best).length > 1 ? -1 : s.sc.indexOf(best) }; s.dl = 0; s.ph++; }
       else newRound(s, api);
     }
   },
   act(s, who, a, api) {
-    if (a.k !== 'g' || s.st !== 'play' || s.solved[who] || s.m[who].length >= TRIES) return;
+    if (a.k !== 'g' || s.st !== 'play' || !(who >= 0 && who < s.n) || s.solved[who] || s.m[who].length >= TRIES) return;
     const P = pack(s.lang), g = P.norm(a.w); if (g.length !== LEN || !P.valid(g) || g.includes(' ') || (known(g, s.lang) === false && !P.secret.includes(g))) return;
     const m = marks(g, s._w);
     s.g[who].push(g); s.m[who].push(m);
     if (m.every((x) => x === 2)) { s.solved[who] = s.m[who].length; s.t[who] = a.rt; }
   },
-  bot(s, api) {
-    if (s.st !== 'play' || s.solved[1] || s.m[1].length >= TRIES || api.now() < s._bot.at) return null;
-    s._bot.at = api.now() + 7000 + api.rnd(9000);
-    const fits = pack(s.lang).secret.filter((w) => s.g[1].every((g, i) => marks(g, w).join() === s.m[1][i].join()) && !s.g[1].includes(w));
+  bot(s, api, who = 1) {
+    const b = s._bot[who];
+    if (s.st !== 'play' || !b || s.solved[who] || s.m[who].length >= TRIES || api.now() < b.at) return null;
+    b.at = api.now() + 7000 + api.rnd(9000);
+    const fits = pack(s.lang).secret.filter((w) => s.g[who].every((g, i) => marks(g, w).join() === s.m[who][i].join()) && !s.g[who].includes(w));
     return fits.length ? { k: 'g', w: api.pick(fits) } : null;
   },
   view(el, s, ctx) {
     if (!el.firstChild) loadDict(s.lang);
-    const me = ctx.me, o = 1 - me, P = pack(s.lang);
+    const me = ctx.me, n = s.n || 2, others = [...Array(n).keys()].filter((i) => i !== me), nm = (i) => (ctx.name ? ctx.name(i) : ctx.them()), P = pack(s.lang);
     const canType = () => { const st = ctx.state(); return st && st.st === 'play' && !st.solved[me] && st.m[me].length < TRIES; };
     const edit = (f) => { if (!canType()) return; f(); ctx.err(el, ''); drawBoard(); };
     if (!el.firstChild) {
-      el.innerHTML = `<div class="g-secret" dir="${P.dir}"><div class="sc-top">${ring(52, '<b data-r></b>')}<div class="g-sub" data-sub></div><div class="sc-mini" data-mini></div></div>
+      el.innerHTML = `<div class="g-secret" dir="${P.dir}"><div class="sc-top">${ring(52, '<b data-r></b>')}<div class="g-sub" data-sub></div><div class="sc-minis" data-mini></div></div>
         <div class="sc-board" data-b></div><div class="g-err" data-err></div>
         <div class="kb" data-kb>${P.keys.map((r, i) => `<div>${i === 2 ? `<button data-k="ok" class="wide ok">${P.ok}</button>` : ''}${r.map((k) => `<button data-k="${k}">${k}</button>`).join('')}${i === 2 ? '<button data-k="del" class="wide del" aria-label="delete">⌫</button>' : ''}</div>`).join('')}</div></div>`;
       el._cur = '';
@@ -102,9 +103,9 @@ export default {
     drawBoard();
     setRing(el, s, s.st === 'play' ? PLAY : 0);
     el.querySelector('[data-r]').textContent = s.r ? s.r + '/' + s.rounds : '';
-    el.querySelector('[data-mini]').innerHTML = '<span>' + esc(ctx.them()) + '</span>' + Array.from({ length: TRIES }, (_, r) => { const m = s.m && s.m[o][r]; return '<p>' + (m ? m.map((x) => `<i class="${['n', 'y', 'g'][x]}"></i>`).join('') : '<i></i><i></i><i></i><i></i>') + '</p>'; }).join('');
-    const sub = el.querySelector('[data-sub]'), pp = { p: esc(ctx.them()), n: s.solved[me] };
-    sub.innerHTML = s.st === 'play' ? (s.solved[me] ? t('حللتها في {n}! بالانتظار…', pp) : s.m[me].length >= TRIES ? t('انتهت محاولاتك') : t('خمّن الكلمة (4 حروف)')) : s.st === 'show' ? t('الكلمة كانت:') + ' <b class="word">' + esc(s.word) + '</b> · ' + (s.rw === me ? t('فزت بالجولة') : s.rw === o ? t('فاز {p} بالجولة', pp) : t('تعادل')) : t('استعد…');
+    el.querySelector('[data-mini]').innerHTML = others.map((o) => '<div class="sc-mini"><span>' + esc(nm(o)) + '</span>' + Array.from({ length: TRIES }, (_, r) => { const m = s.m && s.m[o] && s.m[o][r]; return '<p>' + (m ? m.map((x) => `<i class="${['n', 'y', 'g'][x]}"></i>`).join('') : '<i></i><i></i><i></i><i></i>') + '</p>'; }).join('') + '</div>').join('');
+    const sub = el.querySelector('[data-sub]'), pp = { p: esc(s.rw >= 0 ? nm(s.rw) : ''), n: s.solved[me] };
+    sub.innerHTML = s.st === 'play' ? (s.solved[me] ? t('حللتها في {n}! بالانتظار…', pp) : s.m[me].length >= TRIES ? t('انتهت محاولاتك') : t('خمّن الكلمة (4 حروف)')) : s.st === 'show' ? t('الكلمة كانت:') + ' <b class="word">' + esc(s.word) + '</b> · ' + (s.rw === me ? t('فزت بالجولة') : s.rw >= 0 ? t('فاز {p} بالجولة', pp) : t('تعادل')) : t('استعد…');
     if (ctx.newEv(s) && s.ev.k === 'round') ctx.sound(s.ev.w === me ? 'good' : 'bad');
   },
 };

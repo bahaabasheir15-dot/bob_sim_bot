@@ -1,6 +1,6 @@
 // لودو: classic race board. 4 tokens a colour, a 6 brings a token out, capture sends it home, a 6 / capture /
 // reaching home gives another roll, three sixes lose the turn. 12 seconds a step, then the game plays for you.
-// Two versions: 1 vs 1 (opposite corners), or the two players + two computer colours.
+// 2 players (opposite corners) or 4 players (one colour each; empty seats are played by the computer).
 import { t } from '../i18n.js';
 // the owner's pawn pictures: assets/ui/pc/tok_<skin>_<colour>.webp (base of the pawn on the square's centre)
 const TK_COL = ['red', 'green', 'yellow', 'blue'];
@@ -57,10 +57,10 @@ function move(s, api, i) {
   if (cap) extra = true;
   if (p === END) extra = true;
   s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: cap ? 'cap' : p === END ? 'home' : 'move', c };
-  for (const who of [0, 1]) s.sc[who] = s.cols.filter((x) => s.own[x] === who).reduce((a, x) => a + s.tok[x].filter((q) => q === END).length, 0);
+  for (let who = 0; who < s.sc.length; who++) s.sc[who] = s.cols.filter((x) => s.own[x] === who).reduce((a, x) => a + s.tok[x].filter((q) => q === END).length, 0);
   if (s.tok[c].every((q) => q === END)) {
     const w = s.own[c];
-    if (w === 0 || w === 1) s.over = { w };
+    if (typeof w === 'number') s.over = { w };
     else { const pr = [0, 1].map((h) => s.cols.filter((x) => s.own[x] === h).reduce((a, x) => a + s.tok[x].reduce((b, q) => b + Math.max(0, q + 1), 0), 0)); s.over = { w: pr[0] === pr[1] ? -1 : pr[0] > pr[1] ? 0 : 1 }; }
     s.st = 'over'; s.dl = 0; s.ph++; s.winC = c; return;
   }
@@ -83,11 +83,11 @@ function think(s, c) {
 function make(id, four) {
   return {
     id, name: four ? 'لودو 4 لاعبين' : 'لودو', icon: '🎲', color: four ? '#ff8a3d' : '#ff5a6e', botName: 'النرد', board: true,
-    desc: four ? 'أنت وصديقك + 2 حاسوب على نفس اللوحة. أول من يُدخل قطعه الأربع يفوز.' : 'لودو 1 ضد 1. الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت.',
+    desc: 'الستة تُخرجك، وتأكل قطع خصمك وتعيدها إلى البيت. أول من يُدخل قطعه الأربع يفوز.',
     init(api) {
-      const cols = four ? [0, 1, 2, 3] : [0, 2], own = four ? { 0: 0, 1: 'b', 2: 1, 3: 'b' } : { 0: 0, 2: 1 };
+      const n = four ? 4 : api.n || 2, cols = n > 2 ? [0, 1, 2, 3] : [0, 2], own = n > 2 ? { 0: 0, 1: 1, 2: 2, 3: 3 } : { 0: 0, 2: 1 };
       const tok = {}; cols.forEach((c) => { tok[c] = [-1, -1, -1, -1]; });
-      return { lang: api.lang, cols, own, tok, turn: 0, d: 0, six: 0, st: 'roll', dl: api.now() + STEP + 1500, sc: [0, 0], ph: 1, _botAt: api.now() + 1500 };
+      return { lang: api.lang, n, cols, own, tok, turn: 0, d: 0, six: 0, st: 'roll', dl: api.now() + STEP + 1500, sc: Array(n).fill(0), ph: 1, _botAt: api.now() + 1500 };
     },
     tick(s, api) {
       if (s.st === 'over') return;
@@ -103,8 +103,8 @@ function make(id, four) {
       if (a.k === 'roll' && s.st === 'roll') roll(s, api);
       if (a.k === 'mv' && s.st === 'move') { const i = a.i | 0; if (movable(s, s.turn).includes(i)) move(s, api, i); }
     },
-    bot(s, api) {
-      if (s.own[s.turn] !== 1 || api.now() < s._botAt) return null;
+    bot(s, api, who = 1) {
+      if (s.own[s.turn] !== who || api.now() < s._botAt) return null;
       if (s.st === 'roll') return { k: 'roll' };
       if (s.st === 'move' && !s._auto) return { k: 'mv', i: think(s, s.turn) };
       return null;
@@ -134,7 +134,7 @@ function make(id, four) {
       dw.style.left = ((bb[0] + 1.5) / 15) * 100 + '%'; dw.style.top = ((bb[1] + 1.5) / 15) * 100 + '%'; dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
       dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } dice.dataset.v = s.d || 6; dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
       if (dv.dataset.d !== String(s.d) + s.rolls) { dv.dataset.d = String(s.d) + s.rolls; dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); }
-      const who = s.own[s.turn], name = who === me ? t('أنت') : who === 'b' ? t('الحاسوب') : ctx.them();
+      const who = s.own[s.turn], name = who === me ? t('أنت') : who === 'b' ? t('الحاسوب') : ctx.name ? ctx.name(who) : ctx.them();
       el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : `<i class="ldot" style="background:${COLORS[s.turn]}"></i>` + (s.st === 'roll' ? (mine ? (s.tries ? t('حاول مرة أخرى ({n}/3)', { n: s.tries + 1 }) : t('دورك! ارمِ النرد')) : t('دور {p}…', { p: name })) : s.st === 'move' ? (mine ? t('اختر قطعة لتحرّكها') : t('{p} يحرّك…', { p: name })) : t('لا توجد حركة'));
       if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'roll') ctx.sound('tap'); if (ev.k === 'cap') ctx.sound(s.own[ev.c] === me ? 'good' : 'bad'); if (ev.k === 'home') ctx.sound('good'); }
       setRing(el, s, s.st === 'roll' || s.st === 'move' ? STEP : 0);

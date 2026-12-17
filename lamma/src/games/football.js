@@ -2,6 +2,8 @@
 // (like a slingshot). The discs hit the ball; first to 3 goals wins. Before kick-off each player picks a team,
 // a formation and (the host) the pitch. The host runs the physics; both phones replay the same shot from the
 // same start, with only + - * / and sqrt, so the animation is the same on both.
+// With 4 players it is 2 against 2: seats 0+2 play the bottom team, 1+3 the top team; team-mates take turns
+// shooting (s.ts = the seat that shoots now). Team leaders (seats 0 and 1) pick the team and formation.
 import { ring, setRing, esc } from './util.js';
 import { t } from '../i18n.js';
 
@@ -153,7 +155,7 @@ function think(s, team) {
   }
   return best;
 }
-function nextTurn(s, api, team, keep) { if (!keep) { s.pass = 0; s.hold = null; } s.turn = team; s.st = 'aim'; s.dl = api.now() + TURN; if (!keep) s.nt++; }
+function nextTurn(s, api, team, keep) { if (!keep) { s.pass = 0; s.hold = null; const q = s.sq[team]; s.si[team] = (s.si[team] + 1) % q.length; } s.ts = s.sq[team][s.si[team]]; s.turn = team; s.st = 'aim'; s.dl = api.now() + TURN; if (!keep) s.nt++; }
 function start(s, api) {
   for (const w of [0, 1]) { const pk = s.pick[w]; if (!pk.team) pk.team = TEAMS[(w * 7 + 3) % TEAMS.length][0]; if (!pk.form) pk.form = 'a132'; }
   if (s.pick[0].team === s.pick[1].team) s.pick[1].team = TEAMS.find((x) => x[0] !== s.pick[0].team)[0];
@@ -164,7 +166,7 @@ const ownOf = (i) => (i < 6 ? 0 : i < 12 ? 1 : -1);
 export default {
   id: 'football', name: 'كرة قدم', icon: '⚽', color: '#2fb35a', botName: 'الكابتن',
   desc: 'اسحب لاعبك للخلف واتركه يسدد الكرة، وإذا وصلت الكرة لزميلك تسدد مرة أخرى. اختر فريقك وتشكيلتك والملعب.. أول من يسجل 3 أهداف يفوز.',
-  init: (api) => ({ st: 'setup', dl: api.now() + SETUP, sc: [0, 0], pick: [{ team: '', form: '', ready: false }, { team: '', form: '', ready: false }], field: 'grass', p: [], turn: 0, nt: 0, pass: 0, hold: null, shot: null, ev: null, target: TARGET }),
+  init: (api) => ({ n: api.n || 2, sq: (api.n || 2) > 2 ? [[0, 2], [1, 3]] : [[0], [1]], si: [-1, -1], ts: 0, st: 'setup', dl: api.now() + SETUP, sc: Array(api.n || 2).fill(0), pick: [{ team: '', form: '', ready: false }, { team: '', form: '', ready: false }], field: 'grass', p: [], turn: 0, nt: 0, pass: 0, hold: null, shot: null, ev: null, target: TARGET }),
   tick(s, api) {
     const now = api.now();
     if (s.st === 'setup' && (now >= s.dl + api.grace() || (s.pick[0].ready && s.pick[1].ready))) start(s, api);
@@ -172,13 +174,13 @@ export default {
     else if (s.st === 'move' && now >= s.dl) {
       const r = s._res; s.p = r.end;
       if (r.goal >= 0) {
-        s.sc[r.goal]++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'goal', team: r.goal };
-        if (s.sc[r.goal] >= TARGET) { s.st = 'over'; s.over = { w: r.goal }; s.dl = 0; return; }
+        for (const k of s.sq[r.goal]) s.sc[k]++; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'goal', team: r.goal, by: s.ts };
+        if (s.sc[r.goal] >= TARGET) { s.st = 'over'; s.over = { w: r.goal, team: s.sq[r.goal].slice() }; s.dl = 0; return; }
         s.st = 'goal'; s.dl = now + GOALP; s._kick = 1 - r.goal;
       } else {
         // a pass: a team-mate trapped the ball -> he turns around it toward the other goal and I shoot again
         if (r.caught >= 0) {
-          s.pass++; const [ux, uy] = goalDir(s.p[12], s.turn); s.p[r.caught] = behind(s.p[12], ux, uy); s.hold = { i: r.caught }; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'pass', team: s.turn, n: s.pass }; nextTurn(s, api, s.turn, true); }
+          s.pass++; const [ux, uy] = goalDir(s.p[12], s.turn); s.p[r.caught] = behind(s.p[12], ux, uy); s.hold = { i: r.caught }; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'pass', team: s.turn, n: s.pass, by: s.ts }; nextTurn(s, api, s.turn, true); }
         else nextTurn(s, api, 1 - s.turn);
         if (s.nt > MAXTURNS) end(s);
       }
@@ -186,6 +188,7 @@ export default {
   },
   act(s, who, a, api) {
     if (s.st === 'setup') {
+      if (!(who === 0 || who === 1)) return; // team-mates: the leader of the team chooses
       const pk = s.pick[who];
       if (a.k === 'team' && TEAMS.some((x) => x[0] === a.id) && s.pick[1 - who].team !== a.id) pk.team = a.id;
       if (a.k === 'form' && FORMS[a.id]) pk.form = a.id;
@@ -193,20 +196,21 @@ export default {
       if (a.k === 'ready') pk.ready = true;
       return;
     }
-    if (a.k !== 'shot' || s.st !== 'aim' || s.turn !== who) return;
-    const i = a.i | 0; if (ownOf(i) !== who || (s.hold && i !== s.hold.i)) return;
+    if (a.k !== 'shot' || s.st !== 'aim' || s.ts !== who) return;
+    const i = a.i | 0; if (ownOf(i) !== s.turn || (s.hold && i !== s.hold.i)) return;
     let vx = +a.vx || 0, vy = +a.vy || 0; const v = Math.sqrt(vx * vx + vy * vy); if (!v) return;
     if (v > VMAX) { vx = (vx / v) * VMAX; vy = (vy / v) * VMAX; }
     if (s.hold) s.p[i] = behind(s.p[12], vx / Math.sqrt(vx * vx + vy * vy), vy / Math.sqrt(vx * vx + vy * vy));
     const cc = s.pass < MAXPASS, from = s.p.map((q) => q.slice()), r = simulate(from, i, vx, vy, null, cc);
     s._res = r; s.shot = { n: s.nt, i, vx, vy, from, steps: r.steps, cc }; s.hold = null; s.st = 'move'; s.dl = api.now() + (r.steps * 1000) / 60 + 250;
   },
-  bot(s, api) {
+  bot(s, api, who = 1) {
+    if (s.st === 'setup' && who !== 1) return null;
     if (s.st === 'setup' && !s.pick[1].ready) { const tm = TEAMS.filter((x) => x[0] !== s.pick[0].team); return s.pick[1].team ? (s.pick[1].form ? { k: 'ready' } : { k: 'form', id: api.pick(Object.keys(FORMS)) }) : { k: 'team', id: api.pick(tm)[0] }; }
-    if (s.st !== 'aim' || s.turn !== 1) return null;
+    if (s.st !== 'aim' || s.ts !== who) return null;
     if (!s._bt || s._bt.n !== s.nt) s._bt = { n: s.nt, at: api.now() + 900 + api.rnd(1200) };
     if (api.now() < s._bt.at) return null;
-    const b = think(s, 1); if (!b) return null;
+    const b = think(s, s.turn); if (!b) return null;
     const e = (Math.random() - 0.5) * 0.12, c = Math.cos(e), sn = Math.sin(e), m = 0.9 + Math.random() * 0.2; // the computer is not perfect
     return { k: 'shot', i: b.i, vx: (b.vx * c - b.vy * sn) * m, vy: (b.vx * sn + b.vy * c) * m };
   },
@@ -228,7 +232,7 @@ function mini(f, on) {
   return `<span class="fb-mini">${FORMS[f].map(([x, y]) => `<i style="left:${x}%;top:${((y - 80) / 80) * 100}%"></i>`).join('')}</span>`;
 }
 function view(el, s, ctx) {
-  const me = ctx.me, flip = me === 1;
+  const me = ctx.me % 2, seat = ctx.me, flip = me === 1, nm = (i) => (ctx.name ? ctx.name(i) : ctx.them()), myGo = s.st === 'aim' && s.turn === me && (s.ts == null || s.ts === seat);
   if (!el.firstChild) {
     el.innerHTML = `<div class="g-fb"><div class="fb-top"><div class="g-sub" data-sub></div>${ring(52, '<b data-t></b>')}</div>
       <div class="fb-wrap"><div class="fb-pitch" data-pitch>${pitchSvg}<svg class="fb-aim" viewBox="0 ${-GD} ${W} ${H + 2 * GD}" preserveAspectRatio="none"><defs><linearGradient id="fbag" gradientUnits="userSpaceOnUse" data-ag><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" data-ac2 stop-color="#4ee07a"/></linearGradient></defs>
@@ -259,7 +263,7 @@ function view(el, s, ctx) {
   for (let i = 0; i < 12; i++) {
     const d = bd.children[i], tm = teamOf(s.pick[ownOf(i)].team);
     if (d.dataset.tm !== tm[0]) { d.dataset.tm = tm[0]; d.firstChild.textContent = tm[1]; d.style.setProperty('--tc', tm[2]); }
-    d.classList.toggle('mine', s.st === 'aim' && s.turn === me && ownOf(i) === me && (!s.hold || s.hold.i === i));
+    d.classList.toggle('mine', myGo && ownOf(i) === me && (!s.hold || s.hold.i === i));
     d.classList.toggle('holder', !!(s.hold && s.hold.i === i && s.st === 'aim'));
     d.classList.toggle('gk', i === 0 || i === 6);
   }
@@ -267,14 +271,14 @@ function view(el, s, ctx) {
   const sh = s.shot;
   if (s.st === 'move' && sh && el._s.shotN !== sh.n + ':' + s.nt + ':' + sh.i) { el._s.shotN = sh.n + ':' + s.nt + ':' + sh.i; animate(el, sh); }
   else if (s.st !== 'move' && !el._s.anim) settle(el, s);
-  const mine = s.st === 'aim' && s.turn === me, other = ctx.them();
+  const mine = myGo, other = s.ts != null ? (s.turn === me ? t('زميلك {p}', { p: nm(s.ts) }) : nm(s.ts)) : ctx.them();
   el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : s.st === 'goal' ? t('هدف!') : s.st === 'move' ? '…' : mine ? `<b class="fb-you">${s.hold ? t('الكرة معك! اسحب لتدور حولها ثم سدّد') : t('دورك! اسحب لاعباً للخلف ثم اتركه')}</b>` : t('دور {p}…', { p: esc(other) });
   setRing(el, s, s.st === 'aim' ? TURN : 0);
   if (ctx.newEv(s)) {
     const ev = s.ev;
     if (ev.k === 'goal') { ctx.sound(ev.team === me ? 'win' : 'bad'); const g = el.querySelector('[data-goal]'); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
     if (ev.k === 'late' && ev.team === me) ctx.toast(t('انتهى الوقت.. ذهب الدور'));
-    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! انطلق زميلك بالكرة.. عدّل الزاوية وسدّد') : t('مرّر {p} الكرة', { p: esc(other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
+    if (ev.k === 'pass') { ctx.sound('good'); flash(el, (ev.team === me ? t('تمريرة! انطلق زميلك بالكرة.. عدّل الزاوية وسدّد') : t('مرّر {p} الكرة', { p: esc(ev.by != null ? nm(ev.by) : other) })) + (ev.n > 1 ? ' ×' + ev.n : '')); }
   }
 }
 // after a shot: if a team-mate trapped the ball, he swings around it to face the other goal (an arc, not a jump)
@@ -349,10 +353,10 @@ function wireAim(el, ctx) {
     set(pw, { x: cx, y: cy - rr - 2.2 }); pw.textContent = Math.round(sh.k * 100) + '%'; pw.style.fill = col;
   };
   pitch.addEventListener('pointerdown', (e) => {
-    const s = el._state; if (!s || s.st !== 'aim' || s.turn !== ctx.me) return;
+    const s = el._state; if (!s || s.st !== 'aim' || s.turn !== ctx.me % 2 || (s.ts != null && s.ts !== ctx.me)) return;
     const p = toPitch(e); let bi = -1, bd = 1e9;
     if (s.hold) { drag = { i: s.hold.i }; pitch.setPointerCapture(e.pointerId); e.preventDefault(); return; }
-    for (let i = 0; i < 12; i++) { if (ownOf(i) !== ctx.me) continue; const q = s.p[i], d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < bd) { bd = d; bi = i; } }
+    for (let i = 0; i < 12; i++) { if (ownOf(i) !== ctx.me % 2) continue; const q = s.p[i], d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < bd) { bd = d; bi = i; } }
     if (bi < 0 || bd > (R * 2.2) ** 2) return;
     drag = { i: bi }; pitch.setPointerCapture(e.pointerId); e.preventDefault();
   });
@@ -361,7 +365,7 @@ function wireAim(el, ctx) {
   pitch.addEventListener('pointerup', up); pitch.addEventListener('pointercancel', up);
 }
 function drawSetup(box, s, ctx) {
-  const me = ctx.me, pk = s.pick[me], op = s.pick[1 - me], tab = box._tab || 'team';
+  const me = ctx.me % 2, pk = s.pick[me], op = s.pick[1 - me], tab = box._tab || 'team';
   const key = JSON.stringify([s.pick, s.field, tab]); if (box._k === key) return; box._k = key;
   let body = '';
   if (tab === 'team') body = `<div class="fb-flags">${TEAMS.map(([id, f]) => `<button data-ft="${id}" class="${pk.team === id ? 'on' : ''} ${op.team === id ? 'op' : ''}"><span>${f}</span>${op.team === id ? `<em>${t('الخصم')}</em>` : ''}</button>`).join('')}</div>`;
@@ -378,7 +382,7 @@ function drawSetup(box, s, ctx) {
       if (b.dataset.ft) ctx.act({ k: 'team', id: b.dataset.ft });
       if (b.dataset.ff) ctx.act({ k: 'form', id: b.dataset.ff });
       if (b.dataset.fl) ctx.act({ k: 'field', id: b.dataset.fl });
-      if (b.dataset.fready !== undefined) { const st = ctx.state(); if (!st.pick[ctx.me].team) { box._tab = 'team'; box._k = ''; drawSetup(box, st, ctx); ctx.toast(t('اختر فريقك أولاً')); return; } ctx.act({ k: 'ready' }); }
+      if (b.dataset.fready !== undefined) { const st = ctx.state(); if (!st.pick[ctx.me % 2].team) { box._tab = 'team'; box._k = ''; drawSetup(box, st, ctx); ctx.toast(t('اختر فريقك أولاً')); return; } ctx.act({ k: 'ready' }); }
       ctx.sound('tap');
     });
   }

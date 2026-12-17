@@ -98,13 +98,13 @@ export const buzzCore = {
     }
   },
 };
-// the 2-player room version (practice bot plays seat 1)
+// the room version: 2 or 4 players
 export default {
   id: 'buzz', name: 'الباز', icon: '🔔', color: '#3ddc84', botName: 'السريع',
   desc: 'من يعرف الإجابة يضغط الزر أولاً ثم يجيب.. الصحيح +1 والخطأ -1، وأول من يصل إلى 10 يفوز.',
-  init: (api) => buzzCore.init(api, 2),
+  init: (api) => buzzCore.init(api, api.n || 2),
   tick: (s, api) => buzzCore.tick(s, api),
   act: (s, who, a, api) => buzzCore.act(s, who, a, api),
-  bot: (s, api) => buzzCore.bot(s, 1, api),
+  bot: (s, api, who = 1) => buzzCore.bot(s, who, api),
   view: (el, s, ctx) => buzzCore.view(el, s, ctx),
 };

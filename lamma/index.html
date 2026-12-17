@@ -314,8 +314,8 @@ table.st{width:100%;border-collapse:collapse;font-size:13px}table.st td{padding:
 .anp-fill input:focus{outline:2px solid var(--gold)}
 .anp-fill .btn-gold{margin-top:4px}
 .anp-rev{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.anp-h,.anp-row{display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;align-items:center}.anp-h b{text-align:center;font-size:13px;color:var(--mut)}.anp-row>span{color:var(--gold);font-size:13px;text-align:center}
-.anp-c{position:relative;background:var(--card);border-radius:12px;padding:8px 6px;text-align:center;font-size:15px;border:2px solid transparent}
+.anp-h,.anp-row{display:grid;grid-template-columns:64px repeat(var(--ac,2),minmax(0,1fr));gap:6px;align-items:center}.anp-h b{text-align:center;font-size:13px;color:var(--mut)}.anp-row>span{color:var(--gold);font-size:13px;text-align:center}
+.anp-c{position:relative;background:var(--card);border-radius:12px;padding:8px 6px;text-align:center;font-size:15px;overflow-wrap:anywhere;border:2px solid transparent}
 .anp-c.bad{text-decoration:line-through;color:#ffb3bd;border-color:rgba(255,90,110,.4)}
 .anp-c em{position:absolute;top:-8px;left:-4px;font-style:normal;background:var(--gold);color:#3b2500;border-radius:8px;font-size:11px;padding:0 5px}
 button.anp-c:not(:disabled){border-style:dashed;border-color:rgba(255,255,255,.25)}
@@ -1665,6 +1665,26 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .dom.dt .pp{width:78%;height:78%}
 .dom.dt.last{box-shadow:0 0 0 2px #ffd35c,0 0 12px rgba(255,211,92,.8)!important;animation:dtin .35s ease-out}
 @keyframes dtin{from{transform:scale(1.35);opacity:.2}to{transform:none;opacity:1}}
+.sc-minis{display:flex;gap:6px;align-items:flex-start}
+.dopp{flex-wrap:wrap;row-gap:4px}.dopp>span{display:flex;align-items:center;gap:2px;padding:2px 6px;border-radius:10px}.dopp>span.on{background:rgba(255,200,61,.18);box-shadow:0 0 0 1px rgba(255,200,61,.5)}
+.seat.hidden{display:none}
+.seats.n4{gap:2px;padding:2px 6px}
+.seats.n4 .vs{display:none}
+.seats.n4 .seat .av{width:44px!important;height:44px!important}
+.seats.n4 .seat b{font-size:12px}
+.seats.n4 .seat small{font-size:9px}
+.seats.n4 .seat .score{font-size:16px;top:-2px;inset-inline-start:auto!important;inset-inline-end:6px!important;background:rgba(0,0,0,.55);border-radius:10px;padding:0 6px;line-height:20px}
+.gsh-n{margin:8px 0 0}
+.gsh-n button{font-weight:800}
+.lob4{display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(0,0,0,.25);border-radius:16px;padding:10px;margin-bottom:8px;text-align:center}
+.lob4 small{color:var(--mut);font-size:12px}
+.rsc4{display:flex;flex-direction:column;gap:6px;width:100%}
+.rsc4>span{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.06);border-radius:12px;padding:5px 10px}
+.rsc4>span.me{box-shadow:0 0 0 1px var(--gold)}
+.rsc4>span.won{background:rgba(255,200,61,.16)}
+.rsc4 i{font-style:normal;font-weight:900;color:var(--gold);width:16px}
+.rsc4 em{flex:1;font-style:normal;text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsc4 b{font-size:20px}
 </style>
 </head>
 <body>
