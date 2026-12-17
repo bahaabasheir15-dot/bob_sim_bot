@@ -3,6 +3,7 @@
 // round trip after the first answer and gives the round to the fastest reaction.
 import { h, esc, ring, setRing } from './util.js';
 import { pack } from './packs.js';
+import { known, loadDict } from './referee.js';
 import { t } from '../i18n.js';
 
 const ROUND = 20000, PAUSE = 3500, TARGET = 5;
@@ -12,6 +13,7 @@ export function check(word, letter, used, lang) {
   if (!P.valid(w)) return t(lang === 'ar' ? 'اكتب بالعربية فقط' : lang === 'it' ? 'اكتب بالإيطالية فقط' : 'اكتب بالإنجليزية فقط');
   if (w[0] !== P.norm(letter)) return t('يجب أن تبدأ بحرف {L}', { L: letter.toUpperCase() });
   if (used.includes(w)) return t('قيلت هذه الكلمة من قبل');
+  if (known(w, lang) === false) return t('هذه الكلمة غير موجودة في القاموس'); // the referee: only real words count
   return '';
 }
 function newRound(s, api) {
@@ -27,7 +29,7 @@ function award(s, who, w, api) {
 export default {
   id: 'words', name: 'حروف وكلمات', icon: 'ح', color: '#ffc83d', botName: 'أبو الكلمات',
   desc: 'يظهر حرف.. أسرع من يكتب كلمة به يفوز بالجولة. أول من يصل إلى 5.',
-  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, n: 0, letter: '', used: [], last: null, ch: [2, 2], sc: [0, 0], ph: 1, target: TARGET, dur: ROUND }),
+  init: (api) => (loadDict(api.lang), { lang: api.lang, st: 'pause', dl: api.now() + 1500, n: 0, letter: '', used: [], last: null, ch: [2, 2], sc: [0, 0], ph: 1, target: TARGET, dur: ROUND }),
   tick(s, api) {
     const now = api.now();
     if (s.st === 'pause' && now >= s.dl) newRound(s, api);
@@ -61,6 +63,7 @@ export default {
     return list.length ? { k: 'w', w: api.pick(list), n: s.n } : null;
   },
   view(el, s, ctx) {
+    if (!el.firstChild) loadDict(s.lang);
     const me = ctx.me, o = 1 - me;
     if (!el.firstChild) {
       el.innerHTML = `<div class="g-words" dir="${pack(s.lang).dir}">${ring(150, '<div class="tile big" data-let>؟</div>')}<div class="g-sub" data-sub></div><div class="g-err" data-err></div><div class="chips" data-chips></div><button class="btn-ghost danger hidden" data-ch></button><form class="g-input" data-f><input maxlength="30" autocomplete="off" enterkeyhint="send" data-in><button class="btn-gold">${t('أرسل')}</button></form></div>`;

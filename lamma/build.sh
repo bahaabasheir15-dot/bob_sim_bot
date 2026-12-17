@@ -10,3 +10,4 @@ for w in 700 900; do for s in arabic latin; do cp node_modules/@fontsource/cairo
 mkdir -p dist/gifts && cp assets/gifts/* dist/gifts/
 mkdir -p dist/cards && cp assets/cards/* dist/cards/
 mkdir -p dist/ui && cp -r assets/ui/* dist/ui/
+mkdir -p dist/dict && cp assets/dict/* dist/dict/

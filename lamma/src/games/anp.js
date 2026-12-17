@@ -2,6 +2,7 @@
 // Then both see each other's answers and can strike out a wrong one. Unique answer 10, same answer 5.
 import { ring, setRing, esc } from './util.js';
 import { pack } from './packs.js';
+import { anpVerdict, loadDict } from './referee.js';
 import { t } from '../i18n.js';
 
 const CATS = ['اسم', 'حيوان', 'نبات', 'جماد', 'بلد'];
@@ -12,10 +13,11 @@ function newRound(s, api) {
   s._a = [['', '', '', '', ''], ['', '', '', '', '']]; s.rev = null; s.pts = null;
   s._bot = { at: api.now() + 25000 + api.rnd(25000) };
 }
-const okWord = (w, L, P) => { w = P.norm(w); return w.length >= 2 && P.valid(w) && w[0] === P.norm(L); };
 function toReview(s, api) {
-  const P = pack(s.lang), auto = s._a.map((row) => row.map((w) => !okWord(w, s.letter, P)));
-  s.rev = { a: s._a.map((row) => row.map((w) => String(w).trim().slice(0, 24))), auto, bad: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]] };
+  // the referee: 'no' = no points (not a word / wrong letter), 'ok' = sure (cannot be struck), '?' = the opponent may strike it
+  const P = pack(s.lang), ver = s._a.map((row) => row.map((w, i) => anpVerdict(w, i, s.letter, s.lang)));
+  const auto = ver.map((row) => row.map((v) => v === 'no'));
+  s.rev = { a: s._a.map((row) => row.map((w) => String(w).trim().slice(0, 24))), auto, sure: ver.map((row) => row.map((v) => v === 'ok')), bad: [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]] };
   s.st = 'review'; s.dl = api.now() + REVIEW; s.ph++;
 }
 function score(s, api) {
@@ -27,7 +29,7 @@ function score(s, api) {
 export default {
   id: 'anp', name: 'اسم حيوان نبات', icon: '✎', color: '#7dff9b', botName: 'الشاطر',
   desc: 'حرف واحد و5 خانات: اسم، حيوان، نبات، جماد، بلد. الإجابة التي لم يكتبها أحد غيرك بـ10.',
-  init: (api) => ({ lang: api.lang, st: 'pause', dl: api.now() + 1500, r: 0, letters: [], sc: [0, 0], ph: 1, rounds: ROUNDS, cats: CATS }),
+  init: (api) => (loadDict(api.lang), { lang: api.lang, st: 'pause', dl: api.now() + 1500, r: 0, letters: [], sc: [0, 0], ph: 1, rounds: ROUNDS, cats: CATS }),
   tick(s, api) {
     const now = api.now();
     if (s.st === 'pause' && now >= s.dl) newRound(s, api);
@@ -48,7 +50,7 @@ export default {
         if (s.done[0] && s.done[1]) toReview(s, api);
       }
     }
-    if (a.k === 'flag' && s.st === 'review') { const i = a.i | 0; if (i >= 0 && i < 5) s.rev.bad[1 - who][i] = s.rev.bad[1 - who][i] ? 0 : 1; }
+    if (a.k === 'flag' && s.st === 'review') { const i = a.i | 0; if (i >= 0 && i < 5 && !(s.rev.sure && s.rev.sure[1 - who][i])) s.rev.bad[1 - who][i] = s.rev.bad[1 - who][i] ? 0 : 1; }
   },
   bot(s, api) {
     if ((s.st !== 'fill' && s.st !== 'stop') || s.done[1]) return null;
@@ -58,6 +60,7 @@ export default {
     return { k: 'done', a };
   },
   view(el, s, ctx) {
+    if (!el.firstChild) loadDict(s.lang);
     const me = ctx.me, o = 1 - me;
     if (!el.firstChild) {
       el.innerHTML = `<div class="g-anp"><div class="anp-top">${ring(76, '<div class="tile" data-let>؟</div>')}<div><div class="g-sub" data-sub></div><div class="anp-r" data-r></div></div></div>
@@ -87,8 +90,9 @@ export default {
     if (s.rev && (s.st === 'review' || s.st === 'score')) {
       const R = s.rev;
       rev.innerHTML = `<div class="anp-h"><span></span><b>${t('أنت')}</b><b>${esc(ctx.them())}</b></div>` + CATS.map((c, i) => {
-        const cell = (p, mine) => { const bad = R.auto[p][i] || R.bad[p][i], pts = s.pts ? s.pts[p][i] : null;
-          return `<${mine ? 'div' : 'button'} class="anp-c ${bad ? 'bad' : 'ok'}" ${mine ? '' : `data-flag="${i}"`} ${!mine && (R.auto[p][i] || s.st !== 'review') ? 'disabled' : ''}>${esc(R.a[p][i] || '—')}${pts !== null ? `<em>${pts}</em>` : ''}</${mine ? 'div' : 'button'}>`; };
+        const cell = (p, mine) => { const bad = R.auto[p][i] || R.bad[p][i], sure = R.sure && R.sure[p][i], pts = s.pts ? s.pts[p][i] : null;
+          const tag = R.auto[p][i] && R.a[p][i] ? `<i class="refx" title="${t('رفضها الحكم')}">⚖</i>` : sure ? `<i class="refok" title="${t('أكّدها الحكم')}">✓</i>` : '';
+          return `<${mine ? 'div' : 'button'} class="anp-c ${bad ? 'bad' : 'ok'}${sure ? ' sure' : ''}" ${mine ? '' : `data-flag="${i}"`} ${!mine && (R.auto[p][i] || sure || s.st !== 'review') ? 'disabled' : ''}>${tag}${esc(R.a[p][i] || '—')}${pts !== null ? `<em>${pts}</em>` : ''}</${mine ? 'div' : 'button'}>`; };
         return `<div class="anp-row"><span>${t(c)}</span>${cell(me, true)}${cell(o, false)}</div>`;
       }).join('');
     }

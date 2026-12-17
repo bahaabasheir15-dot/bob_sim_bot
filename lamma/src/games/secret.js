@@ -4,6 +4,7 @@
 // Typing: tap keys; tap a letter in the row (or ⌫) to remove it; hold ⌫ to clear the row.
 import { ring, setRing, esc } from './util.js';
 import { pack } from './packs.js';
+import { known, loadDict } from './referee.js';
 import { t } from '../i18n.js';
 
 const PLAY = 150000, SHOW = 5000, ROUNDS = 3, TRIES = 6, LEN = 4;
@@ -41,7 +42,7 @@ export default {
   },
   act(s, who, a, api) {
     if (a.k !== 'g' || s.st !== 'play' || s.solved[who] || s.m[who].length >= TRIES) return;
-    const P = pack(s.lang), g = P.norm(a.w); if (g.length !== LEN || !P.valid(g) || g.includes(' ')) return;
+    const P = pack(s.lang), g = P.norm(a.w); if (g.length !== LEN || !P.valid(g) || g.includes(' ') || (known(g, s.lang) === false && !P.secret.includes(g))) return;
     const m = marks(g, s._w);
     s.g[who].push(g); s.m[who].push(m);
     if (m.every((x) => x === 2)) { s.solved[who] = s.m[who].length; s.t[who] = a.rt; }
@@ -53,6 +54,7 @@ export default {
     return fits.length ? { k: 'g', w: api.pick(fits) } : null;
   },
   view(el, s, ctx) {
+    if (!el.firstChild) loadDict(s.lang);
     const me = ctx.me, o = 1 - me, P = pack(s.lang);
     const canType = () => { const st = ctx.state(); return st && st.st === 'play' && !st.solved[me] && st.m[me].length < TRIES; };
     const edit = (f) => { if (!canType()) return; f(); ctx.err(el, ''); drawBoard(); };
@@ -67,7 +69,8 @@ export default {
         if (el._held) { el._held = false; return; }
         ctx.sound('tap');
         if (k === 'del') edit(() => { el._cur = el._cur.slice(0, -1); });
-        else if (k === 'ok') { if (el._cur.length !== LEN) { ctx.err(el, t('يجب أن تكون الكلمة {n} حروف', { n: LEN })); return; } ctx.act({ k: 'g', w: el._cur }); el._pending = el._cur; el._cur = ''; ctx.err(el, ''); drawBoard(); }
+        else if (k === 'ok') { if (el._cur.length !== LEN) { ctx.err(el, t('يجب أن تكون الكلمة {n} حروف', { n: LEN })); return; }
+          if (known(el._cur, s.lang) === false && !P.secret.includes(P.norm(el._cur))) { ctx.err(el, t('هذه الكلمة غير موجودة في القاموس')); ctx.sound('bad'); return; } ctx.act({ k: 'g', w: el._cur }); el._pending = el._cur; el._cur = ''; ctx.err(el, ''); drawBoard(); }
         else if (el._cur.length < LEN) edit(() => { el._cur += k; });
       });
       // hold ⌫ = clear the whole row
