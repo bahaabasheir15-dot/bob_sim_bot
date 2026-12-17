@@ -1645,6 +1645,14 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .pv-dom .dom{display:inline-flex!important;flex-direction:row;pointer-events:none}.pv-dom .dom.dbl{flex-direction:column}
 .pv-dom .dom>span{width:24px;height:24px;display:grid;place-items:center}
 .pv-dom .dom>span:first-child{border-inline-end:1.5px solid}.pv-dom .dom.dbl>span:first-child{border-inline-end:0;border-bottom:1.5px solid}
+/* start screen v2: spinning gold ring + changing tips */
+.splash.brand{padding-top:62vh!important}
+.spring{width:54px;height:54px;border-radius:50%;position:relative;filter:drop-shadow(0 0 10px rgba(255,200,80,.45))}
+.spring>i{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,215,110,0) 0deg,rgba(255,215,110,.15) 90deg,#ffe9a8 300deg,#f0c25a 340deg,rgba(255,215,110,0) 360deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spring 1s linear infinite}
+.spring::before{content:'';position:absolute;inset:0;border-radius:50%;border:6px solid rgba(255,215,110,.14)}
+@keyframes spring{to{transform:rotate(360deg)}}
+.splash .sptip{transition:opacity .3s;color:#f1e4c0!important;font-size:14px!important;text-shadow:0 1px 6px #000}
+.splash .sptip.fade{opacity:0}
 </style>
 </head>
 <body>

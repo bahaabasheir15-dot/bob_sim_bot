@@ -1608,11 +1608,17 @@ on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) 
 
 // splash screen
 function splash() {
-  const tips = ['نصيحة: إذا انقطع الاتصال، عُد إلى الغرفة بنفس الرمز وأكمل', 'نصيحة: سجّل الدخول كل يوم لتحصل على صندوق الكنز', 'نصيحة: أنشئ مجلسك وادعُ أصدقاءك بالـ ID', 'نصيحة: الهدايا تزيد جاذبية صديقك'];
+  const tips = ['نصيحة: إذا انقطع الاتصال، عُد إلى الغرفة بنفس الرمز وأكمل', 'نصيحة: سجّل الدخول كل يوم لتحصل على صندوق الكنز', 'نصيحة: أنشئ مجلسك وادعُ أصدقاءك بالـ ID', 'نصيحة: الهدايا تزيد جاذبية صديقك',
+    'نصيحة: العب على عملات واربح ضعف رهانك', 'نصيحة: أكمل المهام اليومية لتفتح الصناديق', 'نصيحة: غيّر شكل قطع الدومينو والنرد من المتجر', 'نصيحة: أدر عجلة الحظ مجاناً كل يوم'];
+  const pick = tips.slice().sort(() => Math.random() - 0.5).slice(0, 3);
   const el = document.createElement('div'); el.className = 'splash brand';
-  el.innerHTML = `<div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spbar"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small>${t(tips[Math.floor(Math.random() * tips.length)])}</small>`;
-  document.body.appendChild(el); setTimeout(() => el.classList.add('out'), 1700); setTimeout(() => el.remove(), 2200);
+  el.innerHTML = `<div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
+  document.body.appendChild(el);
+  const tip = el.querySelector('.sptip');
+  pick.slice(1).forEach((x, k) => setTimeout(() => { tip.classList.add('fade'); setTimeout(() => { tip.textContent = t(x); tip.classList.remove('fade'); }, 300); }, 1700 * (k + 1)));
+  setTimeout(() => el.classList.add('out'), SPLASH_MS - 500); setTimeout(() => el.remove(), SPLASH_MS);
 }
+const SPLASH_MS = 5200;
 
 // ------------------------------------------------ first run
 function welcome() {
@@ -1688,7 +1694,7 @@ if (/[?&]dev\b/.test(location.search) || localStorage.getItem('lamma_dev') === '
 render();
 socialStart();
 if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
-setTimeout(() => updateCheck(P, save), 2300);
+setTimeout(() => updateCheck(P, save), SPLASH_MS + 300);
 // the gift card (roomfx.js) now names the sender and receiver; no title banner over the 3D show
 
 // ------------------------------------------------ online search screen

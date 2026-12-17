@@ -54,6 +54,33 @@ for dp, _, files in os.walk(os.path.join(app, 'res')):
         else:
             cover(sp, w, h).save(f, optimize=True)
 
+# Android 12+ draws its own first screen: the launcher icon on a white disc/box. Make it the logo alone on
+# the logo's own dark colour (no white box around it).
+DARK = '#141124'
+logo = Image.open(os.path.join(here, '..', 'assets', 'icon.png')).convert('RGB').resize((432, 432), Image.LANCZOS)
+dn = os.path.join(app, 'res', 'drawable-nodpi'); os.makedirs(dn, exist_ok=True); logo.save(os.path.join(dn, 'splash_logo.png'))
+open(os.path.join(app, 'res', 'drawable', 'splash_icon.xml'), 'w', encoding='utf-8').write(
+    '<?xml version="1.0" encoding="utf-8"?>\n<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/splash_logo" android:inset="18%"/>\n')
+s = open(sty, encoding='utf-8').read()
+m = re.search(r'<style name="AppTheme\.NoActionBarLaunch" parent="([^"]+)">(.*?)</style>', s, re.S)
+if m:
+    parent, body = m.group(1), m.group(2)
+    if 'SplashScreen' in parent:  # androidx core-splashscreen theme: its own attributes (all Android versions)
+        extra = ('\n        <item name="windowSplashScreenBackground">%s</item>\n        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>'
+                 '\n        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>\n    ' % DARK)
+        if 'windowSplashScreenBackground' not in body:
+            s = s.replace(m.group(0), '<style name="AppTheme.NoActionBarLaunch" parent="%s">%s%s</style>' % (parent, body.rstrip(), extra), 1)
+            open(sty, 'w', encoding='utf-8').write(s)
+            body = body.rstrip() + extra
+    v31 = os.path.join(app, 'res', 'values-v31'); os.makedirs(v31, exist_ok=True)
+    open(os.path.join(v31, 'styles.xml'), 'w', encoding='utf-8').write(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <style name="AppTheme.NoActionBarLaunch" parent="%s">%s\n'
+        '        <item name="android:windowSplashScreenBackground">%s</item>\n'
+        '        <item name="android:windowSplashScreenIconBackgroundColor">%s</item>\n'
+        '        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>\n    </style>\n</resources>\n'
+        % (parent, re.sub(r'\s*<item name="android:windowSplashScreen[^"]*">[^<]*</item>', '', body).rstrip(), DARK, DARK))
+    print('splash theme:', parent)
+
 # app name shown under the icon
 strs = os.path.join(app, 'res', 'values', 'strings.xml')
 if os.path.exists(strs):
