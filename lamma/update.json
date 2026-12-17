@@ -1,26 +1,26 @@
 {
- "latest": 85,
+ "latest": 87,
  "min": 0,
  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
  "size": 60,
  "notes": {
   "ar": [
-   "حَكَم للكلمات: الكلمات غير الموجودة في القاموس لا تُحسب",
-   "طاولة دومينو حقيقية بدون سحب الشاشة",
-   "أكثر من 450 سؤالاً جديداً بلا تكرار",
-   "الحروف لا تتكرر، وملعب الكرة يظهر كاملاً على كل الهواتف"
+   "كل الألعاب: اختر لاعبين أو 4 لاعبين",
+   "غرفة الأصدقاء تتسع لـ 4، والمقاعد الفارغة يلعبها الحاسوب",
+   "إكس أو والكرة 2 ضد 2 بفريقين، واللودو بأربعة ألوان",
+   "إذا خرج لاعب أثناء المباراة يكمل الحاسوب مكانه"
   ],
   "en": [
-   "Word referee: words not in the dictionary don't count",
-   "Real domino table, no scrolling",
-   "Hundreds of new quiz questions, no repeats",
-   "Letters don't repeat; the football pitch fits every phone"
+   "Every game: choose 2 players or 4 players",
+   "Friend rooms hold 4; the computer plays the empty seats",
+   "XO and football as 2 vs 2 teams, ludo with four colours",
+   "If a player leaves mid-match the computer takes their place"
   ],
   "it": [
-   "Arbitro delle parole: le parole non nel dizionario non contano",
-   "Vero tavolo del domino, senza scorrere",
-   "Centinaia di nuove domande, senza ripetizioni",
-   "Le lettere non si ripetono; il campo di calcio entra in ogni telefono"
+   "Ogni gioco: scegli 2 o 4 giocatori",
+   "Le stanze tra amici ospitano 4 persone; il computer gioca i posti vuoti",
+   "XO e calcio 2 contro 2 a squadre, ludo con quattro colori",
+   "Se un giocatore esce durante la partita, il computer prende il suo posto"
   ]
  }
 }
