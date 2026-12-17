@@ -1,0 +1,83 @@
+لوجو لَمّة + شاشة الدخول + صفحة التحديث — النصوص الجاهزة لـ Gemini، والكلام اللي هيظهر
+=====================================================================================
+(اتعمل 17 ديسمبر 2026)
+
+طريقة الشغل:
+- انسخ كل نص إنجليزي زي ما هو، صورة صورة.
+- Gemini بيكتب العربي غلط غالباً. عشان كده الصور كلها من غير كتابة، وأنا هكتب الكلام فوقها بخط التطبيق.
+  ما عدا اللوجو L2 (فيه كلمة LAMMA بالإنجليزي بس، لأن Gemini بيكتب الإنجليزي أحسن).
+- لو الخلفية الشفافة طلعت مربعات رمادي وأبيض، قوله:
+  "the background must be real transparency, not a drawn checkerboard"
+- لو رفض صورة، فوّتها وكمّل وقولّي رقمها.
+
+
+##########################################################
+1) اللوجو
+##########################################################
+
+L1. أيقونة التطبيق (اللي بتظهر على شاشة الموبايل) — مربع، بخلفية (مش شفافة)
+Luxury mobile game app icon, a single emblem: two golden speech bubbles overlapping in the shape of a heart, with a small purple crystal in the middle, polished gold and deep purple, soft studio light, solid deep purple background with a gentle radial glow, rounded square composition, centered, no text, no letters, no logo of any brand, 1024x1024
+
+L2. اللوجو بالاسم (للشاشة الأولى وجوه التطبيق) — شفاف، أفقي
+Luxury game logo, the word "LAMMA" in bold elegant 3D letters made of polished gold with thin purple crystal edges, a small golden crown above the second letter M, soft sparkles, fully transparent PNG background, no background color, centered, no other words, 1536x768
+
+L3. الرمز لوحده (بنستخدمه صغير فوق الصفحات) — شفاف
+Luxury 3D emblem, two golden speech bubbles overlapping in the shape of a heart with a small purple crystal in the middle, polished gold, soft studio light, fully transparent PNG background, no text, no letters, 1024x1024
+
+
+##########################################################
+2) شاشة الدخول (أول ما التطبيق يفتح)
+##########################################################
+
+S1. خلفية شاشة الدخول — طولي، مش شفافة
+Luxury mobile game splash screen background, a grand royal hall at night with purple velvet curtains and golden chandeliers, soft bokeh lights, golden sparkles floating, rich deep purple and gold colors, the upper half has an empty glowing space in the middle for a logo, the bottom third is calm and darker for loading text, no people, no text, no letters, vertical 1080x1920
+
+S2. (اختياري) نسخة تانية لشاشة الدخول — طولي
+Luxury mobile game splash background, night sky with a giant soft purple nebula and golden stars, a glowing golden arch gate in the center, gentle light rays, the middle top area empty for a logo, darker calm bottom area, no people, no text, no letters, vertical 1080x1920
+
+الكلام اللي هيظهر على شاشة الدخول (أنا هكتبه):
+- فوق: اللوجو L2
+- تحته:  العب.. اتكلم.. احتفل مع أصحابك
+- تحت خالص: شريط تحميل ذهبي، وجنبه:  جاري التحميل…
+- ونصيحة بتتغير كل مرة (موجودين فعلاً في التطبيق):
+  · نصيحة: إذا انقطع الاتصال، عُد إلى الغرفة بنفس الرمز وأكمل
+  · نصيحة: سجّل الدخول كل يوم لتحصل على صندوق الكنز
+  · نصيحة: أنشئ مجلسك وادعُ أصدقاءك بالـ ID
+  · نصيحة: الهدايا تزيد جاذبية صديقك
+
+
+##########################################################
+3) صفحة التحديث (لما تنزل نسخة جديدة)
+##########################################################
+
+U1. صورة التحديث (في نص الصفحة) — شفافة
+Luxury 3D illustration, a golden gift box opening with a glowing purple light and a golden upward arrow rising out of it, small sparkles and confetti around, polished gold and purple, soft studio light, fully transparent PNG background, no text, no letters, 1024x1024
+
+U2. خلفية صفحة التحديث — طولي، مش شفافة
+Luxury mobile game background, soft deep purple gradient with faint golden ornamental patterns and floating golden particles, very calm, low contrast so text is easy to read, no objects in the center, no text, no letters, vertical 1080x1920
+
+U3. شريط التقدّم (للتحميل والتحديث) — شفاف
+Luxury mobile game progress bar, empty long rounded track made of dark purple glass with a thin polished gold frame, front view, flat, fully transparent PNG background, no text, no letters, 1536x192
+
+الكلام اللي هيظهر في صفحة التحديث (أنا هكتبه):
+- العنوان:  تحديث جديد متاح!
+- الوصف:   نسخة جديدة من لَمّة فيها ألعاب ومزايا جديدة.. حدّث الآن لتستمتع بكل الجديد.
+- سطر صغير:  الإصدار الجديد: 1.x  ·  الحجم تقريباً: 60 ميجا
+- "إيه الجديد" (قائمة قصيرة بتتغير مع كل نسخة، مثلاً):
+  · الرهان على المباريات
+  · صندوق المكافآت
+  · إطارات ومركبات جديدة
+- زرار ذهبي:  حدّث الآن
+- زرار تاني:  لاحقاً
+- لو التحديث إجباري (النسخة القديمة مش هتشتغل):  هذا التحديث ضروري لمتابعة اللعب  (ومفيش زرار "لاحقاً")
+- أثناء التحميل:  جاري تنزيل التحديث… 45%
+- بعد ما يخلص:  تم التحديث ✓ أهلاً بك من جديد
+
+ملحوظة: لو عايز تغيّر أي جملة، اكتبهالي وأنا أحطها زي ما انت عايز.
+
+
+##########################################################
+الترتيب المقترح
+##########################################################
+L1 ثم L2 ثم L3، وبعدين S1 (و S2 لو حبيت)، وبعدين U1 و U2 و U3.
+المجموع: 8 صور (أو 9 مع S2).
