@@ -483,7 +483,7 @@ const MI = {
 };
 function mjMenu() {
   const own = mjOwner(), mod = mjCanMod(), lock = roomSet().lock;
-  const tile = (k, ic, n, on2) => `<button class="mm-t${on2 ? ' on' : ''}" data-mm="${k}"><span>${ic}</span><b>${t(n)}</b>${on2 != null ? `<i class="mm-sw">${on2 ? t('تشغيل') : t('إيقاف')}</i>` : ''}</button>`;
+  const tile = (k, ic, n, on2) => `<button class="mm-t${on2 ? ' on' : ''}" data-mmt="${k}"><span>${ic}</span><b>${t(n)}</b>${on2 != null ? `<i class="mm-sw">${on2 ? t('تشغيل') : t('إيقاف')}</i>` : ''}</button>`;
   const grp = (n, tiles) => `<div class="mm-g"><h4>${t(n)}</h4><div class="mm-grid">${tiles.join('')}</div></div>`;
   const html = `<div class="mm"><div class="ps-handle"></div>
     ${grp('الأدوات', [tile('eye', MI.eye, 'راحة العين', !!P.eye), tile('gfx', MI.gift, 'تأثيرات الهدايا', !P.gfxOff), tile('ns', MI.ns, 'تقليل الضوضاء', P.mjNs !== 0), tile('voice', MI.help, 'مشكلة في الصوت'), tile('bg', MI.theme, 'الثيمات'), tile('clr', MI.trash, 'مسح الرسائل')])}
@@ -492,7 +492,7 @@ function mjMenu() {
   </div>`;
   const c = modal(html, 'plmodal psheet mmsheet');
   c.onclick = async (e) => {
-    const b = e.target.closest('[data-mm]'); if (!b) return; const k = b.dataset.mm; sound('tap');
+    const b = e.target.closest('[data-mmt]'); if (!b) return; const k = b.dataset.mmt; sound('tap');
     if (k === 'eye') { P.eye = !P.eye; save(); $('#mj').classList.toggle('eyec', !!P.eye); mjMenu(); return; }
     if (k === 'gfx') { P.gfxOff = !P.gfxOff; save(); toast(P.gfxOff ? t('تأثيرات الهدايا متوقفة.. ستظهر بطاقة الهدية فقط') : t('تأثيرات الهدايا تعمل')); mjMenu(); return; }
     if (k === 'ns') { P.mjNs = P.mjNs === 0 ? 1 : 0; save(); if (MJ.mic) await mjVoiceReset(); mjMenu(); return; }
@@ -853,7 +853,7 @@ on(document, 'click', async (e) => {
   const gi = tg.closest('[data-ginfo]'); if (gi) { sound('tap'); gameSheet(gi.dataset.ginfo); return; }
   if ((tg.closest('[data-host]') || tg.closest('[data-mm]') || tg.closest('[data-bot]')) && (roomShown() || searching())) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
   const host = tg.closest('[data-host]'); if (host && !roomShown()) { audio(); pendingGame = host.dataset.host || ''; hostRoom(me()); render(); return; }
-  const mmb = tg.closest('[data-mm]'); if (mmb) { audio(); findMatch(me(), mmb.dataset.mm, mmUi); mmUi('tick'); return; }
+  const mmb = tg.closest('[data-mm]'); if (mmb && GAMES.some((g) => g.id === mmb.dataset.mm)) { audio(); findMatch(me(), mmb.dataset.mm, mmUi); mmUi('tick'); return; }
   const bot = tg.closest('[data-bot]'); if (bot) { audio(); botRoom(me(), bot.dataset.bot); render(); return; }
   if (tg.closest('[data-ad]')) { if (await watchAd()) { P.coins += AD_COINS; save(); sound('coin'); toast(t('+{c} عملة', { c: AD_COINS })); render(); } return; }
   const glb2 = tg.closest('[data-golb]'); if (glb2) { if (glb2.dataset.golb === 'mj') { lbMode = 'mj'; lbTab = 'mj'; } else lbMode = 'game'; if (Date.now() - boardAt > 60000) board = null; go('lb'); return; }
