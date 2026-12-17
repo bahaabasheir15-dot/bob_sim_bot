@@ -1415,7 +1415,12 @@ export const EN = {
 "تم التحديث ✓": "Updated ✓",
 "أهلاً بك من جديد": "Welcome back",
 "الإصدار {v}": "Version {v}",
-"هيا نلعب": "Let's play"
+"هيا نلعب": "Let's play",
+"قطع الدومينو": "Domino tiles",
+"ذهب خالص": "Pure gold",
+"رخام ملكي": "Royal marble",
+"زمرد": "Emerald",
+"ليل ملكي": "Royal night"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2833,5 +2838,10 @@ export const IT = {
 "تم التحديث ✓": "Aggiornato ✓",
 "أهلاً بك من جديد": "Bentornato",
 "الإصدار {v}": "Versione {v}",
-"هيا نلعب": "Giochiamo"
+"هيا نلعب": "Giochiamo",
+"قطع الدومينو": "Tessere del domino",
+"ذهب خالص": "Oro puro",
+"رخام ملكي": "Marmo reale",
+"زمرد": "Smeraldo",
+"ليل ملكي": "Notte reale"
 };

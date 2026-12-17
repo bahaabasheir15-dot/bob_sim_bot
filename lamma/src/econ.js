@@ -27,6 +27,12 @@ export const DICE = [
   { id: '', name: 'كلاسيك', p: 0 }, { id: 'gold', name: 'ذهبي', c: 800 }, { id: 'ruby', name: 'ياقوت', c: 1200 },
   { id: 'neon', name: 'نيون', g: 40 }, { id: 'night', name: 'ليل', g: 60 }, { id: 'vip', name: 'VIP', vip: true },
 ];
+// domino tiles: how the tiles look on your own table
+export const DOMS = [
+  { id: '', name: 'كلاسيك', p: 0 }, { id: 'gold', name: 'ذهب خالص', c: 1500, pop: 1 }, { id: 'marble', name: 'رخام ملكي', g: 40, lux: 1, n: 1 },
+  { id: 'ruby', name: 'ياقوت', c: 2000 }, { id: 'emerald', name: 'زمرد', g: 50, n: 1 }, { id: 'night', name: 'ليل ملكي', g: 60, lux: 1 },
+  { id: 'neon', name: 'نيون', g: 45, pop: 1 }, { id: 'vip', name: 'VIP', vip: true, lux: 1 },
+];
 export const BUBBLES = [
   { id: '', name: 'عادي', p: 0 }, { id: 'pink', name: 'وردي', c: 400 }, { id: 'mint', name: 'نعناعي', c: 400 },
   { id: 'gold', name: 'ذهبي', c: 900 }, { id: 'cloud', name: 'سحابة', g: 30 }, { id: 'vip', name: 'VIP', vip: true },
@@ -198,7 +204,7 @@ function fresh() {
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
-for (const k of ['av', 'frame', 'theme', 'dice', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
+for (const k of ['av', 'frame', 'theme', 'dice', 'dom', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
 if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
 for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted', 'glog', 'mh', 'ach', 'reports', 'reqs']) if (!Array.isArray(P[k])) P[k] = [];
 for (const [k, v] of [['bag', {}], ['priv', { stats: 1, gifts: 1, online: 1 }], ['notif', { msg: 1, fr: 1, ev: 1 }]]) if (!P[k] || typeof P[k] !== 'object' || Array.isArray(P[k])) P[k] = v;
@@ -309,7 +315,7 @@ export const RIDES = [
   { id: 'horse', name: 'غبار ذهبي', g: 90, fx: 'dust', pop: 1, lux: 1 , img: 'ui/rd/horse.webp' }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 , img: 'ui/rd/camel.webp' }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 , img: 'ui/rd/yacht.webp' },
   { id: 'regal', name: 'الموكب الملكي', g: 140, fx: 'streak2', n: 1, lux: 1, img: 'ui/rd/regal.webp' },
 ];
-export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
+export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, dom: DOMS, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
 // stickers I can send = every pack I own
 export const myStickers = () => STICKERS.filter((x) => owned('stk', x.id)).flatMap((x) => x.e);
 // a frame and a decoration are both rings around the photo: wearing one takes the other off

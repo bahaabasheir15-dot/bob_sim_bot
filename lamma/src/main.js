@@ -980,6 +980,7 @@ const ctx = {
   sound,
   toast,
   them: () => RM.them.name,
+  domSkin: () => P.dom || '',
   skin: (who) => (who === meIdx() ? P.dice : who === 1 - meIdx() ? RM.them.dice : '') || '',
   bubble: (who, text) => bubble(who === meIdx() ? 0 : 1, text),
   newEv: (s) => { if (!s.ev) return false; const k = s.gid + ':' + s.ev.id; if (ctx._ev === k) return false; ctx._ev = k; return true; },

@@ -4,7 +4,7 @@ import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CAR
   ID_TIERS, idTier, idPrice, idList, buyId, myId, GIFTS, buyGift, bagCount, purchase, newReq } from './econ.js';
 import { GIFT_CATALOG, GIFT_PHASES, playGift3D } from './gift3d.js';
 import { scene, cover, hang } from './art.js';
-import { tokImg } from './games/ludo.js';
+import { tokImg, pips as dPips } from './games/ludo.js';
 import { arriveFx, arriveThumb, giftImg, giftFx as gift2d } from './fx.js';
 import { gemPacksStore, packClick } from './legendsui.js';
 import { still } from './shaders.js';
@@ -19,14 +19,14 @@ export function storeInit(u) { U = u; }
 export const SH = { q: '', type: 'all', sort: 'new', cat: '', filt: 'all', bgTier: 'b', idTab: 'sug', idSeed: Date.now() % 9973, idQ: '' };
 
 const SHELF = [
-  ['cards', '🃏', 'باكجات البطاقات'], ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'النرد'], ['tok', '♟️', 'قطع اللودو'], ['bubble', '💬', 'فقاعات الدردشة'],
+  ['cards', '🃏', 'باكجات البطاقات'], ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'النرد'], ['tok', '♟️', 'قطع اللودو'], ['dom', '🁫', 'قطع الدومينو'], ['bubble', '💬', 'فقاعات الدردشة'],
   ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['hang', '🏮', 'المعلقات'],
   ['bg', '🎨', 'ثيم الغرفة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
   ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
   ['deco', '💫', 'زينة وخلفيات'], ['hist', '🧾', 'السجل'],
 ];
 // each shelf: a gold 3D icon (from the line icons / game pictures) over its own soft light (a still of a live background)
-const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
+const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], dom: ['a', 'domino'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
   id: ['i', 'key'], pin: ['i', 'crown'], ride: ['i', 'wheel'], ent: ['i', 'door'], frame: ['i', 'cam'], deco: ['i', 'users'], hist: ['i', 'task'] };
 const HUB_SH = ['royal', 'nebula', 'aurora', 'silk', 'ocean', 'gold', 'bokeh', 'crystal', 'sunset', 'royal', 'nebula', 'silk', 'aurora', 'gold', 'ocean'];
 const HUB_IMG = new Set(['deco', 'hist', 'dice', 'gift', 'cards', 'tok', 'bubble', 'stk', 'hang', 'bg', 'card', 'id', 'pin', 'frame', 'ent', 'ride']);
@@ -49,6 +49,7 @@ export function look(kind, it, big) {
   if (kind === 'ride') return `<span class="pv-ride">${it.fx ? `<img src="${arriveThumb(it.fx)}" alt="">` : `<small>${t('بدون')}</small>`}${it.img ? `<img class="rdimg" src="${it.img}" alt="">` : ''}</span>`;
   if (kind === 'ent') return `<span class="pv-ent"><span class="entry mini en-${id0 || 'x'}">${U.avHtml({ ...me(), deco: '', vip: false }, 22)}<b>${esc(P.name || t('لاعب'))}</b></span></span>`;
   if (kind === 'frame') return U.avHtml({ ...me(), deco: '', vip: false, frame: id0 }, big ? 80 : 54);
+  if (kind === 'dom') return `<span class="g-dom pv-dom ds-${id0 || 'x'}"><span class="dom dbl"><span>${dPips(6)}</span><span>${dPips(3)}</span></span><span class="dom"><span>${dPips(5)}</span><span>${dPips(2)}</span></span></span>`;
   if (kind === 'dice') return `<span class="dice mini sk-${id0}" data-v="5">${U.pips(5)}</span>`;
   if (kind === 'bubble') return `<span class="bubp bb-${id0}">${t('أهلا!')}</span>`;
   return '';

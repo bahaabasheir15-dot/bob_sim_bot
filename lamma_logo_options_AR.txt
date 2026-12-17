@@ -1,0 +1,93 @@
+اختيارات لوجو لَمّة + شاشة الدخول (عشان تعملهم في Gemini وتختار)
+=====================================================================
+
+ازاي تستخدم الملف:
+- كل اختيار فيه 3 صور: (أ) أيقونة التطبيق، (ب) اللوجو بالاسم، (ج) شاشة الدخول اللي ماشية معاه.
+- انسخ النص الإنجليزي زي ما هو وابعته لـ Gemini، صورة صورة وبالترتيب.
+- لو عايز تجرب بسرعة: اعمل (أ) بس من كل اختيار الأول، واختار اللي عجبك، وبعدين اعمل (ب) و(ج) بتوعه.
+- كل الصور من غير كتابة عربي (Gemini بيكتب العربي غلط). أنا هحط الكلام العربي فوقها في التطبيق.
+- الحاجة الوحيدة المكتوبة هي كلمة LAMMA بالإنجليزي في اللوجو بالاسم.
+- ابعتلي اللينك وقولي كل صورة رقمها كام (مثلاً 3أ، 3ب، 3ج).
+
+الأحجام:
+- (أ) أيقونة: مربع 1024 × 1024، خلفية مليانة (مش شفافة)، والرسمة في النص وسايبة هامش حواليها.
+- (ب) لوجو بالاسم: شفاف، عرضي 1536 × 768.
+- (ج) شاشة الدخول: طولي 1080 × 1920، مش شفافة، وفوق مكان فاضي للوجو، وتحت مكان فاضي للتحميل.
+
+#####################################################################
+الاختيار 1 — التاج والفقاعة (ملكي ذهب وبنفسجي)
+#####################################################################
+1أ أيقونة:
+Luxury mobile app icon, a single polished gold speech bubble with a small royal crown on its top edge, a glowing purple gem in the center of the bubble, deep royal purple background with a soft radial glow, 3D render, soft studio light, centered with generous margin, full-bleed square background with no rounded corners, no text, no letters, 1024x1024
+
+1ب لوجو بالاسم:
+Luxury game logo, the word "LAMMA" in bold polished gold serif capital letters with a thin purple outline, a small gold crown above the first letter, subtle sparkles, 3D render, fully transparent PNG background, horizontal 1536x768
+
+1ج شاشة الدخول:
+Luxury mobile game start screen background, a royal throne room at night, purple velvet curtains and gold pillars, warm golden glow at the top center, polished marble floor with reflections, empty space at the top third for a logo and empty space at the bottom for a loading bar, no people, no text, no letters, vertical 1080x1920
+
+#####################################################################
+الاختيار 2 — الحرف L الذهبي (بسيط وعصري)
+#####################################################################
+2أ أيقونة:
+Modern premium mobile app icon, a bold stylized capital letter L made of polished gold that curves at the bottom into a speech bubble tail, small sparkle at the corner, dark midnight purple background with a subtle gradient, clean minimal 3D render, centered with generous margin, full-bleed square background with no rounded corners, no other text, 1024x1024
+
+2ب لوجو بالاسم:
+Modern premium game logo, the word "LAMMA" in clean bold rounded gold sans-serif letters, the first letter L shaped like a speech bubble tail, soft glow, 3D render, fully transparent PNG background, horizontal 1536x768
+
+2ج شاشة الدخول:
+Modern premium mobile game start screen background, smooth dark purple gradient with flowing soft gold light ribbons and tiny floating golden particles, very clean and minimal, empty space at the top third for a logo and empty space at the bottom for a loading bar, no objects, no text, no letters, vertical 1080x1920
+
+#####################################################################
+الاختيار 3 — قطع الألعاب (دومينو + زهر + كورة)
+#####################################################################
+3أ أيقونة:
+Playful premium mobile app icon, a gold domino tile, a purple dice and a small gold football grouped together inside a glowing golden ring, rich purple background, glossy 3D render, soft studio light, centered with generous margin, full-bleed square background with no rounded corners, no text, no letters, 1024x1024
+
+3ب لوجو بالاسم:
+Playful premium game logo, the word "LAMMA" in chunky glossy gold letters, the two letters M slightly bouncing, a small purple dice and a gold domino tile resting next to the word, 3D render, fully transparent PNG background, horizontal 1536x768
+
+3ج شاشة الدخول:
+Playful premium mobile game start screen background, a luxurious game table seen from above at night with soft spotlight, dark green felt with gold edges, a few domino tiles, dice and cards scattered near the sides and corners only, empty dark space at the top third for a logo and at the bottom for a loading bar, no people, no text, no letters, vertical 1080x1920
+
+#####################################################################
+الاختيار 4 — الفانوس العربي (دافي وشرقي)
+#####################################################################
+4أ أيقونة:
+Luxury mobile app icon, an ornate golden Arabic lantern glowing with warm light, small speech bubble shaped light rays coming out of it, deep purple and midnight blue background with soft stars, 3D render, centered with generous margin, full-bleed square background with no rounded corners, no text, no letters, 1024x1024
+
+4ب لوجو بالاسم:
+Luxury game logo, the word "LAMMA" in elegant gold letters with subtle arabesque ornaments on the letter ends, a small glowing golden lantern hanging above the middle, 3D render, fully transparent PNG background, horizontal 1536x768
+
+4ج شاشة الدخول:
+Luxury mobile game start screen background, an elegant oriental majlis courtyard at night with arches, hanging golden lanterns glowing, soft carpets and cushions at the edges, starry purple sky above, empty space at the top third for a logo and empty space at the bottom for a loading bar, no people, no text, no letters, vertical 1080x1920
+
+#####################################################################
+الاختيار 5 — الدرع الملكي (شكل شعار نادي)
+#####################################################################
+5أ أيقونة:
+Luxury mobile app icon, a royal gold shield crest with two small wings, a purple gem in the center of the shield and a crown on top, deep purple background with soft glow, 3D render, centered with generous margin, full-bleed square background with no rounded corners, no text, no letters, 1024x1024
+
+5ب لوجو بالاسم:
+Luxury game logo, a gold ribbon banner with the word "LAMMA" in bold gold capital letters across it, a small royal shield with wings behind the banner, 3D render, fully transparent PNG background, horizontal 1536x768
+
+5ج شاشة الدخول:
+Luxury mobile game start screen background, a grand golden gate of a palace slightly open with bright purple and gold light coming out, stone steps, floating golden particles, night sky, empty space at the top third for a logo and empty space at the bottom for a loading bar, no people, no text, no letters, vertical 1080x1920
+
+#####################################################################
+الاختيار 6 — النجمة والكريستال (فضائي ولامع)
+#####################################################################
+6أ أيقونة:
+Luxury mobile app icon, a glowing purple crystal star with a thin gold frame, small orbiting gold sparkles around it like a tiny galaxy, deep space purple background, 3D render, centered with generous margin, full-bleed square background with no rounded corners, no text, no letters, 1024x1024
+
+6ب لوجو بالاسم:
+Luxury game logo, the word "LAMMA" in shining gold letters with a soft purple glow, a small crystal star replacing the dot of a sparkle above the letters, light trails, 3D render, fully transparent PNG background, horizontal 1536x768
+
+6ج شاشة الدخول:
+Luxury mobile game start screen background, a purple and gold nebula galaxy with soft glowing stars and floating crystals, a golden light at the center, empty space at the top third for a logo and empty space at the bottom for a loading bar, no planets in the middle, no text, no letters, vertical 1080x1920
+
+=====================================================================
+بعد ما تختار:
+- هركّب الأيقونة اللي اخترتها على التطبيق، واللوجو بالاسم فوق شاشة الدخول اللي معاه.
+- ينفع تخلط: مثلاً أيقونة من اختيار 2 وشاشة دخول من اختيار 4. قولّي بس الأرقام.
+- الأيقونة والشاشة اللي ركّبتهم المرة اللي فاتت (الفقاعتين الدهب والقاعة) لسه موجودين، ولو مافيش حاجة عجبتك نسيبهم.

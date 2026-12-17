@@ -77,7 +77,7 @@ export default {
   view(el, s, ctx) {
     const me = ctx.me, o = 1 - me, my = me === 0 ? s._h0 : s.h1, mine = s.st === 'play' && s.turn === me;
     if (!el.firstChild) {
-      el.innerHTML = `<div class="g-dom"><div class="dtop"><div class="dopp" data-opp></div><div class="dpile" data-pile></div></div>
+      el.innerHTML = `<div class="g-dom ds-${(ctx.domSkin && ctx.domSkin()) || 'x'}"><div class="dtop"><div class="dopp" data-opp></div><div class="dpile" data-pile></div></div>
         <div class="dtable" data-tab><div class="dchain" data-ch></div></div>
         <div class="dmid">${ring(56, '<b data-tn></b>')}<div class="g-sub" data-sub></div><button class="btn-gold sm hidden" data-draw></button></div>
         <div class="dside hidden" data-side><button class="btn-ghost sm" data-s="L"></button><button class="btn-ghost sm" data-s="R"></button></div>
