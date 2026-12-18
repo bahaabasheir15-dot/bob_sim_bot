@@ -73,3 +73,13 @@ export async function updateCheck(P, save) {
   }
   if (was && b > was) welcomeBack(u || {}, b);
 }
+
+// the "check for updates" button in the settings: 'new' (the update page is shown), 'same', 'offline' or 'web'
+export async function updateManual() {
+  const b = await myBuild(); const u = await getInfo();
+  if (!u) return { st: 'offline', b };
+  if (!b) return { st: 'web', b, latest: +u.latest };
+  if (+u.latest > b) { page(u, +u.min && b < +u.min); return { st: 'new', b, latest: +u.latest }; }
+  return { st: 'same', b, latest: +u.latest };
+}
+export async function myVersion() { const b = await myBuild(); return b ? verOf(b) : ''; }

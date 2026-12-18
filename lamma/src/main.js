@@ -2,7 +2,7 @@
 import { RM, NET, meIdx, sideOf, seatOf as rSeat, setSize, roomSize, setBotMaker, p2pOn, act, pickGame, toLobby, leave, hostRoom, joinRoom, botRoom, QUICK, EMOJI, AUDIO, TUNES,
   audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem, setStake } from './room.js';
 import { rewardFx } from './rewardfx.js';
-import { updateCheck } from './update.js';
+import { updateCheck, updateManual, myVersion } from './update.js';
 import { ytId, ytShow, ytHide } from './yt.js';
 import { GAMES } from './games/index.js';
 import { ECON, P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
@@ -36,6 +36,7 @@ import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
 import { relayWake } from './vrelay.js';
 import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount, openPackFlow } from './legendsui.js';
 import { wheelInit, wheelModal } from './wheel.js';
+import { arenaInit } from './arena.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree, legOwned, legCount } from './legends.js';
 
@@ -250,6 +251,7 @@ function setPage() {
     <label class="sl"><span>${t('صوت الغرفة (الكلام والموسيقى)')}</span><input type="range" min="0" max="1" step="0.05" value="${AUDIO.vol}" data-vol></label>
     <label class="sw"><span><img class="ici" src="ui/ic/vib.webp" alt="">${t('الاهتزاز عند الضغط على القلوب')}</span><input type="checkbox" data-pref="vib" ${P.noVib ? '' : 'checked'}></label>
     <label class="sw"><span>${t('اسألني قبل إرسال هدية غالية')}</span><input type="checkbox" data-pref="gask" ${P.giftNoAsk ? '' : 'checked'}></label></div>
+    <div class="sgroup supd"><h4>${t('التحديثات')}</h4><p class="note" data-myver>${t('الإصدار الحالي')}: …</p><button class="btn-gold" data-updchk>${t('تحقق من وجود تحديث')}</button></div>
     ${acctHtml()}
     ${ownerOk() ? `<div class="sgroup owner"><h4><img class="ici" src="ui/ic/crown_s.webp" alt=""> ${t('لوحة المالك')}</h4><p class="note">${t('تظهر لحسابك فقط')}</p>
       <div class="row2"><button class="btn-gold sm" data-own="g:100">+100 💎</button><button class="btn-gold sm" data-own="g:1000">+1000 💎</button><button class="btn-gold sm" data-own="g:10000">+10000 💎</button></div>
@@ -301,6 +303,7 @@ function render() {
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
   if (page === 'shop') storeMount();
   if (page === 'cards' || page === 'shop') packsMount();
+  if (page === 'set') myVersion().then((v) => { const el = $('[data-myver]'); if (el) el.textContent = `${t('الإصدار الحالي')}: ${v || t('نسخة المتصفح')}`; });
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
   const badge = { me: achReady(), fr: frBadge(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
   miniSync();
@@ -1644,7 +1647,16 @@ const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal,
 storeInit(U); mjInit(U);
 on(document, 'click', (e) => { const b = e.target.closest('[data-gtab]'); if (!b) return; gTab = b.dataset.gtab; const box = b.parentElement; box.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === b)); const gl = box.nextElementSibling; if (gl) gl.dataset.tab = gTab; sound('tap'); e.stopPropagation(); }, true);
 wheelInit({ modal, closeModal, sound, toast, watchAd, topbar, render, fmt, I, openPackFlow: (k) => openPackFlow(k) });
+arenaInit({ modal, closeModal, toast, sound, render, avHtml: (s) => avHtml(me(), s), openPackFlow: (k) => openPackFlow(k) });
 legendsInit({ goShop: (tab) => go('shop', tab), modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
+on(document, 'click', async (e) => {
+  const b = e.target.closest('[data-updchk]'); if (!b || b.disabled) return;
+  b.disabled = true; const old = b.textContent; b.textContent = t('جاري التحقق…'); sound('tap');
+  const r = await updateManual(); b.disabled = false; b.textContent = old;
+  if (r.st === 'same') { sound('win'); toast(t('لديك آخر إصدار ✓') + ' (1.' + r.b + ')'); }
+  else if (r.st === 'offline') { sound('error'); toast(t('تعذر الاتصال.. تأكد من الإنترنت وحاول مرة أخرى')); }
+  else if (r.st === 'web') toast(t('آخر إصدار: {v}', { v: '1.' + r.latest }));
+});
 on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) { viewCard(v.dataset.lcv); return; } if (page === 'cards' && !MJ.open && !roomShown() && !e.target.closest('#modal')) cardsClick(e); }); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
 
 // splash screen

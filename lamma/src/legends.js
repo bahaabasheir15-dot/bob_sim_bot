@@ -230,3 +230,53 @@ export function botHand(level = 1, rnd = Math.random) { // a bot's hand of 3, a 
 }
 export const DUEL_PRIZE = { win: 120, draw: 40, lose: 15 };
 export function duelResult(res) { P.coins += DUEL_PRIZE[res]; const s = S(); s.w = (s.w || 0) + (res === 'win' ? 1 : 0); s.p = (s.p || 0) + 1; save(); return DUEL_PRIZE[res]; }
+
+// ------------------------------------------------ the arena (ساحة الأساطير): campaign stages, trophies, the deck
+// the 10 campaign stages: name, background tint, boss card, boss hero life, bot deck odds
+export const STAGES = [
+  { n: 'بوابة القرية', boss: 'guard_knight', hp: 10, skill: 0.1, odds: { c: 1, r: 0, u: 0 } },
+  { n: 'الغابة الهامسة', boss: 'forest_druid', hp: 12, skill: 0.25, odds: { c: 0.9, r: 0.1, u: 0 } },
+  { n: 'كثبان الصحراء', boss: 'golden_lion', hp: 14, skill: 0.4, odds: { c: 0.82, r: 0.18, u: 0 } },
+  { n: 'الواحة المسحورة', boss: 'desert_queen', hp: 16, skill: 0.5, odds: { c: 0.75, r: 0.23, u: 0.02 } },
+  { n: 'أعماق البحر', boss: 'sea_dragon', hp: 18, skill: 0.6, odds: { c: 0.68, r: 0.28, u: 0.04 } },
+  { n: 'قمم الجبال', boss: 'mountain_giant', hp: 22, skill: 0.68, odds: { c: 0.6, r: 0.34, u: 0.06 } },
+  { n: 'القلعة الملكية', boss: 'royal_griffin', hp: 26, skill: 0.76, odds: { c: 0.52, r: 0.4, u: 0.08 } },
+  { n: 'المدينة العائمة', boss: 'star_titan', hp: 30, skill: 0.84, odds: { c: 0.45, r: 0.45, u: 0.1 } },
+  { n: 'عرش التنين', boss: 'sun_dragon', hp: 34, skill: 0.92, odds: { c: 0.38, r: 0.48, u: 0.14 } },
+  { n: 'قصر الملك الذهبي', boss: 'golden_king', hp: 38, skill: 1, odds: { c: 0.3, r: 0.5, u: 0.2 } },
+];
+export const TIERS = [[0, 'برونزي', '#c98b52'], [300, 'فضي', '#c9d3e0'], [700, 'ذهبي', '#ffd36b'], [1200, 'ماسي', '#7fe0ff'], [2000, 'أسطوري', '#ff8af0']];
+export const tierOf = (tro) => { let i = 0; TIERS.forEach((x, k) => { if (tro >= x[0]) i = k; }); return { i, n: TIERS[i][1], col: TIERS[i][2], next: TIERS[i + 1] ? TIERS[i + 1][0] : 0, from: TIERS[i][0] }; };
+export function arena() { const s = S(); if (!s.ar || typeof s.ar !== 'object') s.ar = { st: 0, stars: {}, tro: 0, w: 0, l: 0, deck: [], streak: 0 }; return s.ar; }
+export const DECK_N = 12;
+// the player's deck: the saved one (only cards still owned), filled up with the best owned cards, then with borrowed commons
+export function myDeck(rnd = Math.random) {
+  const a = arena(), out = [], cnt = {};
+  const can = (id) => LEG[id] && ready(LEG[id]) && (cnt[id] || 0) < legCount(id);
+  for (const id of a.deck || []) if (out.length < DECK_N && can(id)) { out.push(id); cnt[id] = (cnt[id] || 0) + 1; }
+  const best = legOwned().filter(ready).sort((x, y) => y.st - x.st || (y.pw[0] + y.pw[1] + y.pw[2]) - (x.pw[0] + x.pw[1] + x.pw[2]));
+  for (const c of best) while (out.length < DECK_N && can(c.id)) { out.push(c.id); cnt[c.id] = (cnt[c.id] || 0) + 1; }
+  const borrowed = [];
+  while (out.length + borrowed.length < DECK_N) borrowed.push(pick({ c: 1, r: 0, u: 0 }, rnd));
+  return { ids: [...out, ...borrowed], borrowed: borrowed.length };
+}
+export function saveDeck(ids) { arena().deck = ids.slice(0, DECK_N); save(); }
+export function botDeck(odds, boss, rnd = Math.random) { const d = Array.from({ length: DECK_N - (boss ? 1 : 0) }, () => pick(odds, rnd)); return boss ? [boss, ...d] : d; }
+export function rankedOdds(tro) { const k = Math.min(1, tro / 2200); return { c: 0.85 - 0.5 * k, r: 0.14 + 0.36 * k, u: 0.01 + 0.14 * k }; }
+// rewards. campaign: the first clear of a stage pays most; stars are kept at their best
+export function stageWin(i, stars) {
+  const a = arena(), first = a.st <= i, had = a.stars[i] || 0;
+  if (first) a.st = i + 1;
+  a.stars[i] = Math.max(had, stars);
+  const c = first ? 150 + i * 100 : 40 + i * 10, g = first && (i + 1) % 3 === 0 ? 20 + i * 5 : 0, pack = first && (i === 4 || i === 9);
+  P.coins += c; P.gems += g; a.w++; save();
+  return { c, g, pack, first };
+}
+export function rankedEnd(win) {
+  const a = arena(); a.streak = win ? (a.streak || 0) + 1 : 0;
+  const dt = win ? 25 + Math.min(10, (a.streak - 1) * 2) : -15; a.tro = Math.max(0, (a.tro || 0) + dt);
+  const c = win ? 100 : 20, g = win && a.streak % 3 === 0 ? 10 : 0;
+  P.coins += c; P.gems += g; if (win) a.w++; else a.l++; save();
+  return { dt, c, g, tro: a.tro };
+}
+export function arenaLose() { arena().l++; save(); }

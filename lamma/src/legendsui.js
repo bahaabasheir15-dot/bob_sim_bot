@@ -2,6 +2,7 @@
 // the quick duel against the computer and the market (melt spares, give a spare to a friend).
 import { rewardFx } from './rewardfx.js';
 import { P } from './econ.js';
+import { arenaHub } from './arena.js';
 import { LEGENDS, LEG, RARITY, cardImg, ready, legCount, legOwned, legProgress, isNewCard, seenCard, PACKS, freePackReady, openPack, packBlock, adPacksLeft, COIN_SIDE, GEM_SIDE,
   MELT, melt, shownCard, setShown, giveCard, STATS, botHand, DUEL_PRIZE, duelResult } from './legends.js';
 import { t, LANG } from './i18n.js';
@@ -78,7 +79,7 @@ export function cardsPage() {
     <h3 class="sec">${t('مجموعتي والبطاقات النشطة')}</h3>
     ${mine.length ? `<div class="lg-row">${mine.map((c) => cardHtml(c)).join('')}</div>` : `<p class="note">${t('ليس لديك بطاقات بعد.. افتح الباكج اليومي مجاناً')}</p>`}
     <button class="lg-act" data-lgshow><span>🏅</span><div><b>${t('استعراض في المجلس')}</b><small>${t('اعرض أندر بطاقاتك أمام أصدقائك في الغرفة')}</small></div><em>‹</em></button>
-    <div class="lg-duel"><div><b>${t('مواجهة الكروت')}</b><small>${t('3 جولات ضد الحاسوب.. الفائز يأخذ {c} عملة', { c: DUEL_PRIZE.win })}</small></div><button class="btn-gold" data-lgduel>${t('لعب سريع')}</button></div>
+    <button class="lg-arena" data-lgarena><span class="lg-arimg"></span><div><b>${t('ساحة الأساطير')}</b><small>${t('حملة من 10 مراحل وزعماء، ومباريات مصنّفة بالكؤوس')}</small></div><em class="btn-gold">${t('العب')}</em></button>
     <button class="lg-act" data-lgmarket><span>🔁</span><div><b>${t('سوق البطاقات والتبادل')}</b><small>${t('أهدِ نسخة مكررة لصديق أو حوّلها إلى عملات')}</small></div><em>‹</em></button>
     <h3 class="sec">${t('ألبوم البطاقات')}</h3>
     <div class="lg-filt">${[['all', 'الكل'], ['c', 'عادي'], ['r', 'نادر'], ['u', 'نادر جداً']].map(([k, n]) => `<button data-lgf="${k}" class="${filt === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>
@@ -253,6 +254,7 @@ export function cardsClick(e) {
   const p = tg.closest('[data-lgpack]'); if (p && !p.disabled) { packFlow(p.dataset.lgpack); return true; }
   if (tg.closest('[data-lggems]')) { U.goShop && U.goShop('cards'); return true; }
   if (tg.closest('[data-lgshow]')) { chooser(); return true; }
+  if (tg.closest('[data-lgarena]')) { U.sound('tap'); arenaHub(); return true; }
   if (tg.closest('[data-lgduel]')) { duelFlow(); return true; }
   if (tg.closest('[data-lgmarket]')) { market(); return true; }
   const c = tg.closest('.lg [data-lc]'); if (c) { openCard(c.dataset.lc); return true; }
