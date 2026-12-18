@@ -27,6 +27,28 @@ export const LEGENDS = [
   ['veteran_archer', 'الرامي المخضرم', 'Veteran Archer', 'c', 2, [62, 24, 30]],
   ['midnight_duelist', 'مبارز منتصف الليل', 'Midnight Duelist', 'c', 2, [64, 30, 28]],
   ['frost_warden', 'حارس الصقيع', 'Frost Warden', 'c', 2, [44, 58, 38]],
+  // common: the new set (pictures made by the owner in Gemini, docs/card_prompts_100.md)
+  ['spice_merchant', 'تاجر التوابل', 'Spice Merchant', 'c', 1, [16, 28, 44]],
+  ['village_smith', 'حداد القرية', 'Village Smith', 'c', 1, [48, 40, 8]],
+  ['oud_minstrel', 'عازف العود الجوّال', 'Oud Minstrel', 'c', 1, [12, 26, 54]],
+  ['royal_cook', 'الطباخ الملكي', 'Royal Cook', 'c', 1, [20, 42, 24]],
+  ['banner_bearer', 'حامل الراية', 'Banner Bearer', 'c', 2, [42, 54, 22]],
+  ['camel_rider', 'فارس الجمل', 'Camel Rider', 'c', 2, [56, 38, 16]],
+  ['spear_thrower', 'رامي الرمح', 'Spear Thrower', 'c', 1, [52, 22, 12]],
+  ['woodcutter', 'الحطّاب', 'Woodcutter', 'c', 1, [50, 34, 8]],
+  ['wise_raven', 'الغراب الحكيم', 'Wise Raven', 'c', 2, [22, 24, 60]],
+  ['forest_hedgehog', 'قنفذ الغابة', 'Forest Hedgehog', 'c', 1, [20, 50, 24]],
+  ['sand_cat', 'قط الرمال', 'Sand Cat', 'c', 1, [36, 22, 30]],
+  ['stone_tortoise', 'سلحفاة الحجر', 'Stone Tortoise', 'c', 2, [10, 66, 30]],
+  ['carrier_pigeon', 'الحمامة الزاجلة', 'Carrier Pigeon', 'c', 1, [18, 20, 40]],
+  ['fennec_fox', 'ثعلب الفنك', 'Fennec Fox', 'c', 1, [30, 24, 40]],
+  ['snow_pup', 'جرو الثلج', 'Snow Pup', 'c', 1, [38, 30, 22]],
+  ['sacred_scarab', 'الجعران المقدس', 'Sacred Scarab', 'c', 2, [24, 48, 52]],
+  ['royal_bee', 'النحلة الملكية', 'Royal Bee', 'c', 1, [40, 18, 34]],
+  ['golden_scorpion', 'العقرب الذهبي', 'Golden Scorpion', 'c', 2, [58, 40, 18]],
+  ['crowned_frog', 'الضفدع المتوّج', 'Crowned Frog', 'c', 1, [16, 30, 50]],
+  ['oak_squirrel', 'سنجاب البلوط', 'Oak Squirrel', 'c', 1, [32, 20, 28]],
+  ['crystal_snail', 'حلزون الكريستال', 'Crystal Snail', 'c', 1, [8, 62, 40]],
   // rare: mystic and elements
   ['astral_mage', 'ساحر النجوم', 'Astral Mage', 'r', 4, [40, 44, 84]],
   ['flame_sorcerer', 'ساحر اللهب', 'Flame Sorcerer', 'r', 4, [76, 34, 72]],
@@ -67,7 +89,8 @@ export const cardImg = (id) => `cards/${id}.webp`;
 // the cards whose picture is in the app; the rest show as "coming soon" and do not drop from packs yet
 export const ART = new Set(['guard_knight', 'scout_falcon', 'lucky_charm', 'novice_warrior', 'village_gate', 'herbalist', 'moon_rabbit', 'river_spirit', 'iron_squire', 'lantern_keeper',
   'eldritch_stag', 'ice_dragon', 'bronze_golem', 'starry_fox', 'dire_wolf', 'pegasus_wing', 'obsidian_gargoyle', 'golden_lion', 'phoenix_hatchling', 'emerald_serpent',
-  'ancient_library', 'whispering_woods', 'sunken_galleon', 'astronomy_observatory', 'royal_arena', 'crystal_cavern', 'treasury_vault', 'clockwork_tower', 'sanctuary_shrine', 'wind_weaver']);
+  'ancient_library', 'whispering_woods', 'sunken_galleon', 'astronomy_observatory', 'royal_arena', 'crystal_cavern', 'treasury_vault', 'clockwork_tower', 'sanctuary_shrine', 'wind_weaver',
+  'banner_bearer', 'camel_rider', 'carrier_pigeon', 'crowned_frog', 'crystal_snail', 'desert_ranger', 'fennec_fox', 'forest_hedgehog', 'frost_warden', 'golden_scorpion', 'griffin_rider', 'midnight_duelist', 'oak_squirrel', 'oud_minstrel', 'royal_bee', 'royal_champion', 'royal_cook', 'sacred_scarab', 'sand_cat', 'shadow_assassin', 'shield_maiden', 'silver_paladin', 'snow_pup', 'spear_thrower', 'spice_merchant', 'stone_tortoise', 'sun_vanguard', 'veteran_archer', 'village_smith', 'wise_raven', 'woodcutter']);
 export const ready = (c) => ART.has(c.id);
 export const power = (c) => c.pw[0] + c.pw[1] + c.pw[2];
 
