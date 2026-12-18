@@ -1,26 +1,26 @@
 {
-  "latest": 125,
+  "latest": 127,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "لعبة جديدة: الشايب لـ 4 لاعبين مع Pool وجوائز للمراكز",
-      "صفحة بداية: تسجيل دخول أو حساب جديد أو الدخول كضيف (حساب الضيف محفوظ على الهاتف)",
-      "بحث عادل عن منافس بنفس مستواك وحماية للاعبين الجدد",
-      "خصم VIP في المتجر وبيع الأغراض ومهام البداية"
+      "صور الأصدقاء تظهر في القائمة والرسائل",
+      "البحث بالـ ID أسرع بكثير",
+      "زر إلغاء الصداقة",
+      "حساب جوجل يبقى محفوظاً بعد التحديث ويرجع وحده"
     ],
     "en": [
-      "New game: Shayeb for 4 players with a pool and prizes by place",
-      "Start page: sign in, create an account or play as guest (guest account saved on the phone)",
-      "Fair matchmaking with players of your level and protection for new players",
-      "VIP shop discount, selling items and starter tasks"
+      "Friends' photos show in the list and messages",
+      "Search by ID is much faster",
+      "Unfriend button",
+      "Your Google account stays saved after updates and comes back by itself"
     ],
     "it": [
-      "Nuovo gioco: Shayeb a 4 giocatori con pool e premi per posizione",
-      "Pagina iniziale: accedi, crea un account o entra come ospite (account ospite salvato sul telefono)",
-      "Matchmaking equo con giocatori del tuo livello e protezione per i nuovi",
-      "Sconto VIP nel negozio, vendita oggetti e missioni iniziali"
+      "Le foto degli amici appaiono nella lista e nei messaggi",
+      "La ricerca per ID è molto più veloce",
+      "Pulsante rimuovi amico",
+      "L'account Google resta salvato dopo gli aggiornamenti e torna da solo"
     ]
   }
 }
