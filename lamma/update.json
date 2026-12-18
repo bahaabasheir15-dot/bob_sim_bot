@@ -1,26 +1,26 @@
 {
- "latest": 123,
- "min": 0,
- "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
- "size": 60,
- "notes": {
-  "ar": [
-   "العجلة من غير الإطار العريض (لمبات منورة بداله)، والكارت اللي في نص المتجر بقى نضيف",
-   "عجلة الحظ الجديدة: عجلة ملكية 3D بـ12 جايزة (عملات، جواهر، مؤثرات، إطارات، هدايا، باكج كروت، لفة كمان، والجائزة الكبرى)",
-   "فتح الباكجات بقى أسطوري: الباكج بيتهز وينفجر والكروت تنزل على دايرة تلفها",
-   "الباكجات بالصور الجديدة على دايرة 3D زي المتجر"
-  ],
-  "en": [
-   "The wheel without the wide rim (glowing bulbs instead), and a clean front card in the store",
-   "New lucky wheel: a royal 3D wheel with 12 prizes (coins, gems, effects, frames, gifts, a card pack, spin again and the jackpot)",
-   "Legendary pack opening: the pack shakes, bursts, and the cards land on a ring you spin",
-   "New pack pictures on a 3D ring like the store"
-  ],
-  "it": [
-   "La ruota senza il bordo largo (luci al suo posto) e la carta centrale del negozio pulita",
-   "Nuova ruota della fortuna: una ruota reale 3D con 12 premi (monete, gemme, effetti, cornici, regali, un pacchetto di carte, altro giro e il jackpot)",
-   "Apertura leggendaria dei pacchetti: il pacchetto trema, esplode e le carte arrivano su un cerchio da girare",
-   "Nuove immagini dei pacchetti su un cerchio 3D come il negozio"
-  ]
- }
+  "latest": 125,
+  "min": 0,
+  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
+  "size": 60,
+  "notes": {
+    "ar": [
+      "لعبة جديدة: الشايب لـ 4 لاعبين مع Pool وجوائز للمراكز",
+      "صفحة بداية: تسجيل دخول أو حساب جديد أو الدخول كضيف (حساب الضيف محفوظ على الهاتف)",
+      "بحث عادل عن منافس بنفس مستواك وحماية للاعبين الجدد",
+      "خصم VIP في المتجر وبيع الأغراض ومهام البداية"
+    ],
+    "en": [
+      "New game: Shayeb for 4 players with a pool and prizes by place",
+      "Start page: sign in, create an account or play as guest (guest account saved on the phone)",
+      "Fair matchmaking with players of your level and protection for new players",
+      "VIP shop discount, selling items and starter tasks"
+    ],
+    "it": [
+      "Nuovo gioco: Shayeb a 4 giocatori con pool e premi per posizione",
+      "Pagina iniziale: accedi, crea un account o entra come ospite (account ospite salvato sul telefono)",
+      "Matchmaking equo con giocatori del tuo livello e protezione per i nuovi",
+      "Sconto VIP nel negozio, vendita oggetti e missioni iniziali"
+    ]
+  }
 }
