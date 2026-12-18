@@ -1814,7 +1814,10 @@ export const EN = {
 "+10% عملات المباريات والمهام": "+10% coins from matches and missions",
 "خصم 10% في المتجر و+20% عملات المباريات والمهام": "10% off in the shop and +20% coins from matches and missions",
 "خصم 15% في المتجر و+30% عملات المباريات والمهام": "15% off in the shop and +30% coins from matches and missions",
-"سالم": "Salem"
+"سالم": "Salem",
+"إلغاء الصداقة": "Unfriend",
+"تم إلغاء الصداقة": "Friend removed",
+"تابع بحساب {e}": "Continue as {e}"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -3631,5 +3634,8 @@ export const IT = {
 "+10% عملات المباريات والمهام": "+10% monete da partite e missioni",
 "خصم 10% في المتجر و+20% عملات المباريات والمهام": "10% di sconto nel negozio e +20% monete da partite e missioni",
 "خصم 15% في المتجر و+30% عملات المباريات والمهام": "15% di sconto nel negozio e +30% monete da partite e missioni",
-"سالم": "Salem"
+"سالم": "Salem",
+"إلغاء الصداقة": "Rimuovi amico",
+"تم إلغاء الصداقة": "Amico rimosso",
+"تابع بحساب {e}": "Continua come {e}"
 };

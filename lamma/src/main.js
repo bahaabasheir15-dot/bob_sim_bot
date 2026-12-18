@@ -20,11 +20,11 @@ import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH, storeMount } from './store.js';
 import { SEAT_IC, mjWipe, MJ, mjInit, mjFilter, topDay, seatReply as mjSeatReply, BAN_DUR, BAN_WHY, auditList, banList, unban as mjUnban, delMsg as mjDelMsg, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
-import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, deleteCloud, errText as cloudErr } from './cloud.js';
+import { cloud, cloudInit, signInGoogle, fetchSave, backupNow, backupSoon, signOutCloud, deleteCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, randomBot, SHOW_BOT_TAG } from './bots.js';
-import { wipeSocial, SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, nameOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
+import { wipeSocial, SOC, socialStart, publishMe, resolveId, findPlayer, warmPhotos, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, nameOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -38,7 +38,7 @@ import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount, ope
 import { wheelInit, wheelModal } from './wheel.js';
 import { arenaInit } from './arena.js';
 import { wallInit, wallMount, wallClose, setBio } from './wall.js';
-import { restoreIfLost, mirror, forget } from './keep.js';
+import { restoreIfLost, mirror, forget, lastAcct, setAcct } from './keep.js';
 import { lobbyInfo, logOpponents, nearBot } from './fair.js';
 import { ECO, giftTier, tiersFor, suggestStake, tierOfStake, safeMax, shayebSplit, shayebPool } from './economy.js';
 import { badText, BAD_MSG } from './textguard.js';
@@ -110,7 +110,20 @@ async function watchAd() {
 }
 
 // ------------------------------------------------ avatar markup
-const avHtml = avatar;
+// a player without a photo in the record (friends list, messages, boards...) gets the photo from their public card:
+// shown at once from the phone's cache, or filled into every avatar of that player as soon as it arrives
+const avHtml = (p, size) => {
+  const u = p && p.uid ? String(p.uid) : '';
+  if (u && !p.photo && u !== P.uid && !isBot(u)) { const ph = photoOf(u, fillPhoto); if (ph) p = { ...p, photo: ph }; }
+  const h = avatar(p, size); return u ? h.replace('<span class="av ', `<span data-avu="${esc(u)}" class="av `) : h;
+};
+function fillPhoto(u) {
+  const ph = photoOf(u); if (!ph) return;
+  document.querySelectorAll(`[data-avu="${CSS.escape(String(u))}"]`).forEach((el) => {
+    const img = el.querySelector(':scope > img'); if (img) { img.src = ph; return; }
+    const im = document.createElement('img'); im.src = ph; im.alt = ''; const old = el.querySelector(':scope > svg, :scope > span:not(.vipb)'); if (old) old.replaceWith(im); else el.prepend(im);
+  });
+}
 function applyTheme() {
   const th = THEMES.find((x) => x.id === P.theme) || THEMES[0], r = document.documentElement.style;
   ['--t1', '--t2', '--t3', '--t4'].forEach((k, i) => r.setProperty(k, th.c3[i]));
@@ -469,7 +482,7 @@ function fullProfile(p, o = {}) {
       <button data-oact="copy">${I.copy}${t('انسخ الـ ID')}</button></div>`;
   const act = (k, ic, tx, cl = '') => `<button class="fp-act ${cl}" data-oact="${k}"><img src="ui/ic/${ic}.webp" alt=""><span>${tx}</span></button>`;
   const bar = mine ? '' : `<div class="fp-bot">${o.inRoom || o.gift ? act('gift', 'gift', t('أرسل هدية'), 'gold') : ''}${fr ? act('msg', 'ms_msg', t('راسله')) : sent ? act('', 'wait', t('تم إرسال الطلب'), 'dim') : act('friend', 'ms_addf', t('أضفه صديقاً'), 'gold')}
-    ${fr && isOnline(p.uid) && !o.inRoom ? act('invite', 'door', t('ادعه إلى غرفة')) : act('wall', 'mt_msg', t('صفحته'))}</div>`;
+    ${fr && isOnline(p.uid) && !o.inRoom ? act('invite', 'door', t('ادعه إلى غرفة')) : act('wall', 'mt_msg', t('صفحته'))}${fr ? `<button class="fp-act unf" data-oact="unfriend"><b>✕</b><span>${t('إلغاء الصداقة')}</span></button>` : ''}</div>`;
   const c = modal(`<div class="fp${p.vt ? ' vt' + p.vt : ''}"><button class="fp-x" data-fpx aria-label="${t('أغلق')}">✕</button>${side}${profHero(p, mine)}${profBody(p, mine)}${bar}</div>`, 'fprof');
   c.onclick = async (e) => {
     if (e.target.closest('[data-fpx]')) { closeModal(); return; }
@@ -486,7 +499,7 @@ function fullProfile(p, o = {}) {
     if (k === 'wall') { wallModal(p); return; }
     if (k === 'msg') { closeModal(); dmWith = p.uid; frTab = 'dm'; if (MJ.open) mjMin(); go('fr'); return; }
     if (k === 'friend') { if (askFriend(p)) toast(isFriend(p.uid) ? t('أصبحتما صديقين ✓') : t('تم إرسال طلب الصداقة')); }
-    if (k === 'unfriend') { if (!(await ask(t('هل تزيل {n} من أصدقائك؟', { n: p.name }), t('أزله')))) return; removeFriend(p.uid); }
+    if (k === 'unfriend') { if (!(await ask(t('هل تزيل {n} من أصدقائك؟', { n: p.name }), t('أزله')))) return; removeFriend(p.uid); toast(t('تم إلغاء الصداقة')); closeModal(); render(); return; }
     if (k === 'mute') { const m = toggleMute(p.uid); if (o.inRoom && RM.them.uid === p.uid) muteThem(m); toast(m ? t('تم الكتم') : t('أُلغي الكتم')); }
     if (k === 'block') {
       if (P.blocked.includes(p.uid)) { unblock(p.uid); toast(t('أُلغي الحظر')); }
@@ -517,10 +530,13 @@ function reportModal(p) {
   });
 }
 function copyId(u) { try { navigator.clipboard.writeText(String(u)); } catch (e) { /* old phone */ } toast(t('تم نسخ الـ ID')); }
-async function openUid(uid) {
+async function openUid(uid, typed) {
   const f = P.friends.find((x) => x.uid === uid) || P.reqIn.find((x) => x.uid === uid) || {};
-  toast(t('جارٍ البحث…'));
-  const c = await fetchCard(uid);
+  if (f.uid) { otherProfile({ ...f, photo: f.photo || photoOf(f.uid) }, false); } else toast(t('جارٍ البحث…')); // a friend opens at once, the card refreshes it
+  const c = await (typed ? findPlayer(uid) : fetchCard(uid));
+  if (f.uid && !c) return;
+  if (f.uid && c && !$('#modal').classList.contains('fprof')) return; // closed meanwhile
+  uid = c ? String(c.uid) : uid;
   if (!c) { if (f.uid) otherProfile(f, false); else toast(t('لم نجد أحداً بهذا الـ ID')); return; }
   const fr = P.friends.find((x) => x.uid === uid); if (fr) { Object.assign(fr, { name: c.name, sex: c.sex, lv: c.lv, deco: c.deco, frame: c.frame, vip: c.vip }); save(); }
   otherProfile(c, false);
@@ -684,7 +700,7 @@ function friendsPage() {
   const row = (f, right) => `<div class="frow" data-uid="${esc(f.uid)}">${avHtml(f, 46)}<span class="frx"><b>${esc(f.name)} ${sexIc(f.sex)}</b><small>${isOnline(f.uid) ? `<i class="dot on"></i>${t('متصل')}` : lastSeen(f.uid) ? t('آخر ظهور') + ' ' + ago(lastSeen(f.uid)) : t('مستوى {n}', { n: f.lv || 1 })}</small></span>${right || ''}</div>`;
   if (frTab === 'list') {
     const list = [...P.friends].sort((a, b) => (isOnline(b.uid) ? 1 : 0) - (isOnline(a.uid) ? 1 : 0));
-    body = list.length ? `<p class="note">${t('{n} متصلون الآن', { n: nOn })}</p>` + list.map((f) => row(f, `<button class="btn-ghost sm dmo" data-dmo="${esc(f.uid)}" aria-label="${t('رسالة')}">💬${dmUnread(f.uid) ? `<i class="badge in">${dmUnread(f.uid)}</i>` : ''}</button>` + (isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('ادعه')}</button>` : ''))).join('')
+    body = list.length ? `<p class="note">${t('{n} متصلون الآن', { n: nOn })}</p>` + list.map((f) => row(f, `<button class="btn-ghost sm dmo" data-dmo="${esc(f.uid)}" aria-label="${t('رسالة')}">💬${dmUnread(f.uid) ? `<i class="badge in">${dmUnread(f.uid)}</i>` : ''}</button>` + (isOnline(f.uid) ? `<button class="btn-gold sm" data-finv="${esc(f.uid)}">${I.door}${t('ادعه')}</button>` : '') + `<button class="btn-ghost sm unf" data-unf="${esc(f.uid)}" aria-label="${t('إلغاء الصداقة')}">✕</button>`)).join('')
       : empty({ icon: '<img class="emi" src="ui/ic/ev_wave.webp" alt="">', title: t('ليس لديك أصدقاء بعد'), sub: t('أرسل الـ ID الخاص بك لصديقك، أو ابحث بالـ ID الخاص به، أو اضغط على صورة من تلعب معه في الغرفة.') });
     if (P.reqOut.length) body += `<h3 class="sec">${t('طلبات أرسلتها')}</h3>` + P.reqOut.map((f) => row(f, `<em class="wait">${t('بانتظار')}</em>`)).join('');
     if (P.blocked.length) body += `<h3 class="sec">${t('المحظورون')}</h3>` + P.blocked.map((u) => `<div class="frow"><span class="frx"><b>${esc((P.blockedInfo || {})[u] || u)}</b><small>ID ${esc(u)}</small></span><button class="btn-ghost sm" data-unblk="${esc(u)}">${t('ألغِ الحظر')}</button></div>`).join('');
@@ -1028,6 +1044,7 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-lbre]')) { board = null; render(); return; }
   const dmo = tg.closest('[data-dmo]'); if (dmo) { dmWith = dmo.dataset.dmo; frTab = 'dm'; if (page !== 'fr') go('fr'); else render(); return; }
   const dmj = tg.closest('[data-dmj]'); if (dmj) { if (/^\d{6,12}$/.test(dmj.dataset.dmj)) { sound('tap'); mjOpen(dmj.dataset.dmj); } return; }
+  const uf = tg.closest('[data-unf]'); if (uf) { const f = P.friends.find((x) => x.uid === uf.dataset.unf); if (f && await ask(t('هل تزيل {n} من أصدقائك؟', { n: f.name }), t('أزله'))) { removeFriend(f.uid); toast(t('تم إلغاء الصداقة')); render(); } return; }
   const fi = tg.closest('[data-finv]'); if (fi) { const f = P.friends.find((x) => x.uid === fi.dataset.finv); if (f) inviteFriend(f); return; }
   const ra = tg.closest('[data-racc]'); if (ra) { acceptFriend(ra.dataset.racc); sound('coin'); toast(t('أصبحتما صديقين ✓')); render(); return; }
   const rd = tg.closest('[data-rdec]'); if (rd) { declineFriend(rd.dataset.rdec); render(); return; }
@@ -1066,7 +1083,7 @@ on(document, 'click', async (e) => {
 on(document, 'submit', (e) => {
   const f = e.target;
   if (storeSubmit(f)) { e.preventDefault(); return; }
-  if (f.matches('[data-srch]')) { e.preventDefault(); const u = $('[data-sid]', f).value.replace(/\D/g, ''); if (u.length < 6) { toast(t('الـ ID أرقام فقط (8 أرقام)')); return; } if (u === P.uid || u === P.vid) { toast(t('هذا هو الـ ID الخاص بك 😄')); return; } toast(t('جارٍ البحث…')); resolveId(u).then(openUid); return; }
+  if (f.matches('[data-srch]')) { e.preventDefault(); const u = $('[data-sid]', f).value.replace(/\D/g, ''); if (u.length < 6) { toast(t('الـ ID أرقام فقط (8 أرقام)')); return; } if (u === P.uid || u === P.vid) { toast(t('هذا هو الـ ID الخاص بك 😄')); return; } openUid(u, true); return; }
   if (f.matches('[data-join]')) { e.preventDefault(); const c = $('[data-code]', f).value.replace(/\D/g, ''); if (c.length !== 4) { toast(t('الرمز 4 أرقام')); return; } audio(); joinRoom(me(), c); render(); }
   if (f.matches('[data-name]')) { e.preventDefault(); const n = $('[data-nm]', f).value.trim(); if (!n) return; P.name = n.slice(0, 16); save(); toast(t('تم الحفظ')); render(); }
 });
@@ -1819,11 +1836,12 @@ const langRow = () => `<div class="wlang">${LANGS.map((l) => `<button class="${L
 function gate() {
   const c = modal(`<div class="welcome gate"><img class="wicon" src="icon.png" alt=""><div class="logo">Lamma Club</div>${langRow()}
     <p>${t('ألعاب ممتعة تلعبها مع أصدقائك')}</p>
-    <button class="gbtn" data-gin>${GICON}${t('تسجيل الدخول')}<small>${t('لديك حساب محفوظ على جوجل')}</small></button>
+    <button class="gbtn" data-gin>${GICON}${t('تسجيل الدخول')}<small data-lacct>${t('لديك حساب محفوظ على جوجل')}</small></button>
     <button class="btn-gold" data-gnew>${t('إنشاء حساب جديد')}<small>${t('يُحفظ على جوجل فلا يضيع أبداً')}</small></button>
     <button class="btn-ghost" data-gguest>${t('الدخول كضيف')}<small>${t('يُحفظ على هذا الهاتف ولا يُحذف عند التحديث')}</small></button>
     <small>${t('هدية البداية: {c} عملة و{g} جوهرة', { c: ECO.WELCOME.coins, g: ECO.WELCOME.gems })}</small></div>`, 'sticky');
   on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; setLang(b.dataset.wl); render(); gate(); });
+  lastAcct().then((a) => { const el = $('[data-lacct]', c); if (a && el) el.textContent = t('تابع بحساب {e}', { e: a }); });
   on($('[data-gin]', c), 'click', async () => { sound('tap'); closeModal(); await cloudLogin(true); if (!P.name) { if (cloud.user) welcome('new'); else gate(); } });
   on($('[data-gnew]', c), 'click', () => { sound('tap'); welcome('new'); });
   on($('[data-gguest]', c), 'click', () => { sound('tap'); welcome('guest'); });
@@ -1869,7 +1887,7 @@ async function deleteAccount() {
 async function cloudLogin(fromWelcome) {
   if (cloud.busy) return; cloud.busy = true; toast(t('جارٍ الدخول…'));
   try {
-    const sv = await signInGoogle(); cloud.busy = false;
+    const sv = cloud.user && !fromWelcome ? await fetchSave() : await signInGoogle(); cloud.busy = false; // already signed in: no second Google window
     let o = null; try { o = sv && sv.data ? JSON.parse(sv.data) : null; } catch (e) { o = null; }
     if (o && o.uid) {
       const newer = o.uid !== P.uid || !P.name || (+sv.t || 0) > (P.svT || 0) + 60000;
@@ -1890,7 +1908,19 @@ on(document, 'click', async (e) => {
   if (tg.hasAttribute('data-cbk')) { const ok = await backupNow(); toast(ok ? t('تم الحفظ ✓') : t(cloud.err || 'حدثت مشكلة، حاول مرة أخرى')); render(); return; }
   if (tg.hasAttribute('data-cout') && await ask(t('هل تخرج من حسابك؟ سيبقى اللعب على الهاتف لكن لن يُحفظ على جوجل.'), t('اخرج'), t('لا'))) { await signOutCloud(); toast(t('خرجت من الحساب')); render(); }
 });
-cloudInit(() => JSON.stringify(P), () => { if (page === 'set') render(); });
+// the Google account stays signed in on this phone (Firebase keeps it). If this phone has no profile but the account
+// is signed in (the app data was emptied), the account's save comes back by itself, without the start page.
+let autoBack = false;
+cloudInit(() => JSON.stringify(P), () => {
+  if (cloud.user) setAcct(cloud.user.email || '');
+  if (cloud.user && !P.name && !autoBack) {
+    autoBack = true;
+    fetchSave().then((sv) => { let o = null; try { o = sv && sv.data ? JSON.parse(sv.data) : null; } catch (e) { o = null; } if (o && o.uid && o.name) { localStorage.setItem('lamma_profile_v1', sv.data); closeModal(); toast(t('تمت استعادة حسابك')); setTimeout(() => location.reload(), 500); } }).catch(() => {});
+  }
+  if (page === 'set') render();
+});
+// before leaving to install an update, save the account on Google once more
+document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-updgo]') && cloud.user) backupNow(); }, true);
 // level-up popup: shown once per new level, when no sheet is open (waits otherwise)
 let lvBusy = 0;
 function lvCheck() {
@@ -1922,7 +1952,7 @@ if (/[?&]dev\b/.test(location.search) || localStorage.getItem('lamma_dev') === '
   requestAnimationFrame(f); m.onclick = () => { low = 99; };
 }
 render();
-socialStart();
+socialStart(); setTimeout(() => warmPhotos(fillPhoto), 2500);
 restoreIfLost().then((back) => { if (back) { location.reload(); return; } if (!P.name) gate(); else { mirror(() => JSON.stringify(P)); if (!P.sex || !P.birth) editProfile(true); else bdayCheck(); } });
 setTimeout(() => updateCheck(P, save), SPLASH_MS + 300);
 // the gift card (roomfx.js) now names the sender and receiver; no title banner over the 3D show

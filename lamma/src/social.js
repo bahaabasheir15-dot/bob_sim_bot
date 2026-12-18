@@ -191,22 +191,66 @@ export const isOnline = (u) => (isBot(u) ? botOnline(u) : Date.now() - (SOC.onli
 export const lastSeen = (u) => SOC.online[u] || 0;
 
 // ------------------------------------------------ look up a card / the leaderboard
+const CARDS = {}; // uid -> { c, t }: a card seen in the last 2 minutes is served at once
 export function fetchCard(uid, ms = 5000) {
+  const hit = CARDS[uid]; if (hit && Date.now() - hit.t < 120000) return Promise.resolve(hit.c);
+  return fetchCard0(uid, ms).then((c) => { if (c) CARDS[uid] = { c, t: Date.now() }; return c; });
+}
+// a typed ID: asks for the player's own card and for a pretty ID at the same time; the first answer wins
+export function findPlayer(v, ms = 4500) {
+  v = String(v); if (isBot(v)) return fetchCard(v);
+  const hit = CARDS[v]; if (hit && Date.now() - hit.t < 120000) return Promise.resolve(hit.c);
+  return new Promise((res) => {
+    let done = false; const fin = (c) => { if (done) return; done = true; offId(); res(c); };
+    const offId = sub(ROOT + 'id/' + v, (d) => { if (d && okUid(d.uid) && String(d.uid) !== v) fetchCard(String(d.uid), ms).then((c) => c && fin(c)); });
+    fetchCard(v, ms).then((c) => { if (c) fin(c); });
+    setTimeout(() => fin(null), ms + 300);
+  });
+}
+function fetchCard0(uid, ms) {
   return new Promise((res) => {
     if (isBot(uid)) { const b = botByUid(uid); res(b ? { ...botCard(b), xp: b.xp, w: b.w, n: Math.round(b.w * 1.8), charm: b.charm, gv: Math.round(b.charm * 0.6), flag: b.flag || '', vt: b.vip ? 1 + (b.lv % 3) : 0, rp: botRp(b), rpx: botRp(b) + (b.lv % 7) * 40 } : null); return; }
     if (!okUid(uid)) { res(null); return; }
-    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
+    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 60000 ? d.photo : '', t: +d.t || 0 }); });
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
   });
 }
-// everyone's photo, fetched once from their public card (presence beats stay small: no photo inside)
-const PHOTOS = {};
-export function photoOf(uid, onNew) {
-  if (!uid) return ''; if (uid === P.uid) return P.photo || '';
-  if (uid in PHOTOS) return PHOTOS[uid]; PHOTOS[uid] = '';
-  fetchCard(uid).then((c) => { if (c && c.name) NAMES[uid] = String(c.name).slice(0, 16); if (c && (c.photo || c.name)) { if (c.photo) PHOTOS[uid] = c.photo; if (onNew) onNew(); } });
-  return '';
+// everyone's photo. Kept on the phone (lamma_ph, the newest ~1.2 MB) so friends' photos show at once on the
+// next start; refreshed from their public card once per app start. A failed fetch is tried again after 20 s.
+const PHOTOS = {}, PH_TRY = {}, PH_KEY = 'lamma_ph', PH_MAX = 1200000;
+let phDisk = null;
+const phLoad = () => { if (phDisk) return phDisk; try { phDisk = JSON.parse(localStorage.getItem(PH_KEY) || '{}') || {}; } catch (e) { phDisk = {}; } return phDisk; };
+let phT = 0;
+function phSave() {
+  clearTimeout(phT); phT = setTimeout(() => {
+    const d = phLoad(), keys = Object.keys(d).sort((a, b) => (d[b].t || 0) - (d[a].t || 0)); let tot = 0; const out = {};
+    const fr = new Set((P.friends || []).map((f) => f.uid));
+    for (const k of [...keys.filter((k) => fr.has(k)), ...keys.filter((k) => !fr.has(k))]) { const n = (d[k].p || '').length; if (tot + n > PH_MAX) continue; tot += n; out[k] = d[k]; }
+    phDisk = out; try { localStorage.setItem(PH_KEY, JSON.stringify(out)); } catch (e) { /* storage full: memory only */ }
+  }, 1500);
 }
+export function photoOf(uid, onNew) {
+  if (!uid) return ''; uid = String(uid); if (uid === P.uid) return P.photo || '';
+  if (isBot(uid)) return '';
+  const disk = phLoad()[uid];
+  if (!(uid in PHOTOS) && disk && disk.p) PHOTOS[uid] = disk.p;
+  const busy = PH_TRY[uid] && (PH_TRY[uid] === 1 || Date.now() - PH_TRY[uid] < 20000);
+  if (!busy && !(PH_TRY[uid] === 2)) {
+    PH_TRY[uid] = 1;
+    fetchCard(uid).then((c) => {
+      if (!c || !c.name) { PH_TRY[uid] = Date.now(); return; } // nothing yet: try again later
+      PH_TRY[uid] = 2; NAMES[uid] = String(c.name).slice(0, 16);
+      const old = PHOTOS[uid] || '';
+      PHOTOS[uid] = c.photo || '';
+      if (c.photo) phLoad()[uid] = { p: c.photo, t: Date.now() }; else delete phLoad()[uid];
+      phSave();
+      if (onNew && c.photo !== old) onNew(uid);
+    });
+  }
+  return PHOTOS[uid] || '';
+}
+// photos of all friends, fetched a little after the brokers connect (so the friends list shows them)
+export function warmPhotos(onNew) { (P.friends || []).forEach((f, i) => setTimeout(() => photoOf(f.uid, onNew), 300 + i * 120)); }
 // the name on someone's public card (filled by photoOf / fetchCard)
 const NAMES = {};
 export const nameOf = (uid) => NAMES[uid] || '';

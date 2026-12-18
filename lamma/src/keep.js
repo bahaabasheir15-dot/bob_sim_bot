@@ -21,4 +21,7 @@ export function mirror(get) {
   if (!native()) return; clearTimeout(tm);
   tm = setTimeout(() => { try { Preferences.set({ key: K, value: get() }).catch(() => {}); } catch (e) { /* plugin missing */ } }, 1200);
 }
-export async function forget() { if (!native()) return; try { clearTimeout(tm); await Preferences.remove({ key: K }); } catch (e) { /* plugin missing */ } }
+export async function forget() { if (!native()) return; try { clearTimeout(tm); await Preferences.remove({ key: K }); await Preferences.remove({ key: 'lamma_acct' }); } catch (e) { /* plugin missing */ } }
+// the Google address last used on this phone (shown on the start page: "continue as ...")
+export async function lastAcct() { if (!native()) { try { return localStorage.getItem('lamma_acct') || ''; } catch (e) { return ''; } } try { return (await Preferences.get({ key: 'lamma_acct' })).value || ''; } catch (e) { return ''; } }
+export function setAcct(email) { try { localStorage.setItem('lamma_acct', email || ''); } catch (e) { /* blocked */ } if (native()) try { Preferences.set({ key: 'lamma_acct', value: email || '' }).catch(() => {}); } catch (e) { /* plugin missing */ } }

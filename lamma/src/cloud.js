@@ -51,7 +51,7 @@ export function errText(e) {
   if (/not.?implemented|not available|unimplemented/i.test(c)) return 'تسجيل الدخول غير مفعّل في هذه النسخة بعد';
   if (/permission/i.test(c)) return 'رفض الخادم الطلب';
   if (/developer|10:|DEVELOPER_ERROR|No credentials/i.test(c)) return 'تسجيل الدخول بجوجل غير مضبوط في Firebase بعد';
-  return 'حدثت مشكلة، حاول مرة أخرى';
+  return 'حدثت مشكلة، حاول مرة أخرى' + (c ? ' (' + c.slice(0, 60) + ')' : '');
 }
 
 // sign in with Google; returns the cloud save found for this account (or null)
