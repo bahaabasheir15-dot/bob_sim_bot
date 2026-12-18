@@ -31,4 +31,4 @@ Added 2026-12-14 (queue empty):
 22. REJECTED (2026-12-17, vs V462: skip N1 when price at 01:05 is > 0.15/0.2/0.3/0.5% below yesterday's close -> trade win 66.5% = same, N1 win 80.7 -> 80.9-81.5%, net 15,092-15,117 vs 15,197 (2025/2026 lower), DD 378 -> 402-419; extends C15 (margins -0.1..+0.1, also rejected)) — Night N1: skip when the 01:00 open gaps down > 0.2% vs yesterday's close (the drift is up; a gap down fights it) - N1 win % and net.
 
 Added 2026-12-18 (queue empty):
-23. IN PROGRESS (2026-12-18 02:15 UTC, baseline V462) — P1 (tag TP) closer target: 3R -> 2R / 2.5R (P1 wins only ~37%); win % must rise and net must not fall.
+23. REJECTED (2026-12-18, vs V462: target 1.5/2/2.5R -> P1 win 37.3 -> 38-45%, trade win 66.5 -> 66.5-66.9%, but net 14,016-14,658 vs 15,197 (2024-2026 lower in all); 3.5R: net 15,269 but win 66.6% / P1 36.4%, 2024 lower - P1 earns from the 3R runs) — P1 (tag TP) closer target: 3R -> 2R / 2.5R (P1 wins only ~37%); win % must rise and net must not fall.
