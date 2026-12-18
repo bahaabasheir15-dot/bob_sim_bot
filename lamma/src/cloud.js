@@ -3,7 +3,7 @@
 // On the phone Google sign-in is native (Google does not allow it inside a web view); in a browser it is a popup.
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithCredential, signInWithPopup, signOut, onAuthStateChanged } from 'firebase/auth';
-import { initializeFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
+import { initializeFirestore, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
 import { Capacitor } from '@capacitor/core';
 import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 
@@ -79,6 +79,17 @@ export async function backupNow() {
 }
 // a few seconds after each change of the profile
 export function backupSoon() { if (!cloud.user) return; clearTimeout(timer); timer = setTimeout(backupNow, 6000); }
+// delete the saved profile from the cloud, then the Google sign-in for this app; returns false if the save could not be removed
+export async function deleteCloud() {
+  clearTimeout(timer); getData = null;
+  if (!auth || !auth.currentUser) return true;
+  let ok = true;
+  try { await deleteDoc(doc(db, COL, auth.currentUser.uid)); } catch (e) { try { await setDoc(doc(db, COL, auth.currentUser.uid), { data: '', t: Date.now(), deleted: true }); } catch (e2) { ok = false; } }
+  try { await auth.currentUser.delete(); } catch (e) { /* needs a fresh sign-in: signing out is enough, the save is gone */ }
+  try { if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut(); } catch (e) { /* plugin missing */ }
+  try { if (auth) await signOut(auth); } catch (e) { /* signed out */ }
+  return ok;
+}
 export async function signOutCloud() {
   clearTimeout(timer); if (cloud.user) await backupNow();
   try { if (Capacitor.isNativePlatform()) await FirebaseAuthentication.signOut(); } catch (e) { /* plugin missing */ }

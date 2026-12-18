@@ -334,6 +334,7 @@ export function sit(n) {
   if (n === 1 && !isOwner()) return 'هذا المقعد لصاحب المجلس';
   if (seatLocked(n) && !canMod() && MJ.seat !== n) return roomSet().lock ? 'المقاعد مقفلة.. صاحب المجلس فقط يمكنه فتحها' : 'هذا المقعد مقفل';
   const s = seatOf(n); if (s && s.uid !== P.uid) return 'هذا المقعد مشغول';
+  if (!isMember() && !canMod() && MJ.seat !== n) return 'انضم إلى المجلس أولاً لتصعد إلى المايك';
   if (roomSet().req && !canMod() && !MJ.seat && reqOk !== n) { send('sreq', { n }); return 'أُرسل طلبك لصاحب المجلس.. انتظر الموافقة'; }
   reqOk = 0; MJ.seat = n; MJ.st = Date.now(); presence(); return '';
 }
@@ -591,6 +592,11 @@ export const SEAT_IC = {
   lock: sic('<path d="M7.6 10.6V8.2a4.4 4.4 0 0 1 8.8 0v2.4"/><rect x="5.2" y="10.6" width="13.6" height="10" rx="3"/><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"/><path d="M12 16.2v1.9"/>'),
   unlock: sic('<path d="M7.6 10.6V8.2a4.4 4.4 0 0 1 8.5-1.6"/><rect x="5.2" y="10.6" width="13.6" height="10" rx="3"/><circle cx="12" cy="15" r="1.3" fill="currentColor" stroke="none"/><path d="M12 16.2v1.9"/>'),
 };
+// account deleted: take down my own majlis and my place in the one I am in
+export function mjWipe() {
+  try { if (MJ.rid) { pub(T.mem(MJ.rid, P.uid), null); pub(T.mb(MJ.rid, P.uid), null); } } catch (e) { /* offline */ }
+  pub(T.info(P.uid), null); pub(T.cnt(P.uid), null); pub(T.mb(P.uid, P.uid), null);
+}
 export function seatsHtml() {
   let h = '';
   for (let n = 1; n <= SEATS; n++) {

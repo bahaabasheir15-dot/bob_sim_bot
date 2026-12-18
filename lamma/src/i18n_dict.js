@@ -1453,7 +1453,21 @@ export const EN = {
 "في الغرفة أكثر من لاعبين": "There are more than 2 players in the room",
 "ادعُ أصدقاءك إلى الجولة": "Invite your friends to the match",
 "أرسل الرمز {c} خارج اللعبة": "Send the code {c} outside the game",
-"دعوة صديق": "Invite a friend"
+"دعوة صديق": "Invite a friend",
+"انضم إلى المجلس أولاً": "Join the majlis first",
+"انضم إلى المجلس أولاً لتصعد إلى المايك": "Join the majlis first to take a mic",
+"المايكات لأعضاء المجلس فقط.. انضم ثم اصعد إلى المقعد": "Mics are for majlis members only.. join, then take the seat",
+"انضم واجلس": "Join and sit",
+"حذف الحساب وكل البيانات نهائياً": "Delete account and all data permanently",
+"سيُحذف حسابك نهائياً: ملفك وعملاتك وجواهرك وأغراضك وأصدقاؤك ورسائلك ومجلسك، من هذا الهاتف ومن جوجل. لا يمكن التراجع. هل أنت متأكد؟": "Your account will be deleted permanently: profile, coins, gems, items, friends, messages and majlis, from this phone and from Google. This cannot be undone. Are you sure?",
+"نعم، احذف": "Yes, delete",
+"تأكيد أخير: هل تحذف كل شيء الآن؟": "Last check: delete everything now?",
+"احذف نهائياً": "Delete forever",
+"تراجع": "Go back",
+"جارٍ حذف حسابك…": "Deleting your account…",
+"حُذف الحساب من هذا الهاتف، لكن تعذّر حذف النسخة المحفوظة على جوجل الآن. راسلنا لنحذفها.": "The account was deleted from this phone, but the Google backup could not be removed right now. Contact us and we will delete it.",
+"فاز فريقك!": "Your team won!",
+"خسر فريقك": "Your team lost"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -2909,5 +2923,19 @@ export const IT = {
 "في الغرفة أكثر من لاعبين": "Nella stanza ci sono più di 2 giocatori",
 "ادعُ أصدقاءك إلى الجولة": "Invita i tuoi amici alla partita",
 "أرسل الرمز {c} خارج اللعبة": "Invia il codice {c} fuori dal gioco",
-"دعوة صديق": "Invita un amico"
+"دعوة صديق": "Invita un amico",
+"انضم إلى المجلس أولاً": "Unisciti prima al majlis",
+"انضم إلى المجلس أولاً لتصعد إلى المايك": "Unisciti prima al majlis per salire al microfono",
+"المايكات لأعضاء المجلس فقط.. انضم ثم اصعد إلى المقعد": "I microfoni sono solo per i membri.. unisciti e poi prendi il posto",
+"انضم واجلس": "Unisciti e siediti",
+"حذف الحساب وكل البيانات نهائياً": "Elimina account e tutti i dati per sempre",
+"سيُحذف حسابك نهائياً: ملفك وعملاتك وجواهرك وأغراضك وأصدقاؤك ورسائلك ومجلسك، من هذا الهاتف ومن جوجل. لا يمكن التراجع. هل أنت متأكد؟": "Il tuo account sarà eliminato per sempre: profilo, monete, gemme, oggetti, amici, messaggi e majlis, da questo telefono e da Google. Non si può annullare. Sei sicuro?",
+"نعم، احذف": "Sì, elimina",
+"تأكيد أخير: هل تحذف كل شيء الآن؟": "Ultima conferma: eliminare tutto adesso?",
+"احذف نهائياً": "Elimina per sempre",
+"تراجع": "Annulla",
+"جارٍ حذف حسابك…": "Eliminazione dell'account…",
+"حُذف الحساب من هذا الهاتف، لكن تعذّر حذف النسخة المحفوظة على جوجل الآن. راسلنا لنحذفها.": "L'account è stato eliminato da questo telefono, ma il backup su Google non è stato rimosso ora. Contattaci e lo elimineremo.",
+"فاز فريقك!": "La tua squadra ha vinto!",
+"خسر فريقك": "La tua squadra ha perso"
 };

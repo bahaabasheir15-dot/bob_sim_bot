@@ -5,7 +5,7 @@ import { rewardFx } from './rewardfx.js';
 import { updateCheck } from './update.js';
 import { ytId, ytShow, ytHide } from './yt.js';
 import { GAMES } from './games/index.js';
-import { P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
+import { ECON, P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial, VIP_TIERS, vipTier, buyVip,
   DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, ACT_CHESTS, actPoints, openChest, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
@@ -18,13 +18,13 @@ import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
 import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
-import { SEAT_IC, MJ, mjInit, mjFilter, topDay, seatReply as mjSeatReply, BAN_DUR, BAN_WHY, auditList, banList, unban as mjUnban, delMsg as mjDelMsg, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
+import { SEAT_IC, mjWipe, MJ, mjInit, mjFilter, topDay, seatReply as mjSeatReply, BAN_DUR, BAN_WHY, auditList, banList, unban as mjUnban, delMsg as mjDelMsg, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
-import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, errText as cloudErr } from './cloud.js';
+import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, deleteCloud, errText as cloudErr } from './cloud.js';
 import { avatar, fxHtml } from './look.js';
 import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, randomBot, SHOW_BOT_TAG } from './bots.js';
-import { SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, nameOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
+import { wipeSocial, SOC, socialStart, publishMe, resolveId, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, nameOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
 import { esc } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
@@ -1033,7 +1033,7 @@ function roomShell() {
   r.dataset.built = '1';
 }
 function seatHtml(p, side, score, micOn) {
-  return `${avHtml(p, 58)}<b>${esc(p.name)}${p.bday ? ' 🎂' : ''}</b><small>${t('مستوى {n}', { n: p.lv || 1 })}${micOn ? ' · 🎙' : ''}</small><span class="score">${score}</span><span class="bub"></span>`;
+  return `<span class="sav">${avHtml(p, 40)}${score !== '' && score != null ? `<span class="score">${score}</span>` : ''}${micOn ? '<i class="smic">🎙</i>' : ''}</span><b>${esc(p.name)}${p.bday ? ' 🎂' : ''}</b><span class="bub"></span>`;
 }
 let shownGid = '', resultFor = '', tResult = 0;
 function renderRoom() {
@@ -1052,6 +1052,7 @@ function renderRoom() {
   const nS = s && s.sc ? Math.max(2, s.sc.length) : RM.n === 4 ? 4 : 2, wait = { name: t('بالانتظار…'), av: '⏳', frame: '' };
   $('[data-seats]', r).classList.toggle('n4', nS > 2);
   fill(0, me(), s ? sc[mi] : '', AUDIO.mic);
+  for (let side = 0; side < 4; side++) $(`.seat[data-s="${side}"]`, r).dataset.tm = nS > 2 ? (side === 0 ? mi : rSeat(side)) % 2 : '';
   for (let side = 1; side < 4; side++) {
     const el = $(`.seat[data-s="${side}"]`, r); el.classList.toggle('hidden', side >= nS);
     if (side >= nS) continue;
@@ -1106,7 +1107,7 @@ async function result(gid) {
   // the stake: 1 vs 1 and team games win or lose the stake; alone against 3 the winner takes it from each of the 3
   const stk = Math.max(0, +s.stake || 0), sd = !stk ? 0 : res === 'win' ? stk * (team || n === 2 ? 1 : n - 1) : res === 'lose' ? -Math.min(stk, P.coins) : 0; if (sd) { P.coins += sd; save(); } publishMe();
   if (res === 'win') { sound('win'); confetti(); setTimeout(() => rewardFx(rw.c + Math.max(0, sd), 0, t('فزت!')), 300); } else sound('lose');
-  const head = res === 'win' ? '🏆 ' + t('فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t('خسرت');
+  const tw = n === 4, head = res === 'win' ? '🏆 ' + t(tw ? 'فاز فريقك!' : 'فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t(tw ? 'خسر فريقك' : 'خسرت');
   const c = modal(`<div class="res ${res}"><h2>${head}</h2>${n > 2 ? `<div class="rsc4">${[...Array(n).keys()].sort((a, b) => s.sc[b] - s.sc[a]).map((i, k) => `<span class="${i === mi ? 'me' : ''}${(team ? team.includes(i) : i === w) ? ' won' : ''}"><i>${k + 1}</i>${avHtml(i === mi ? me() : seatPr(i), 36)}<em>${esc(i === mi ? t('أنت') : seatPr(i).name)}</em><b>${s.sc[i]}</b></span>`).join('')}</div>` : `<div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(seatPr(others[0]), 52)}<b>${s.sc[others[0]]}</b></span></div>`}
     <div class="earn"><span><span class="coin"></span>+${rw.c}</span><span>+${rw.x} XP</span></div>${stk ? `<div class="stkres ${sd > 0 ? 'up' : sd < 0 ? 'dn' : ''}">${t('الرهان')}: <span class="coin"></span>${sd > 0 ? '+' : sd < 0 ? '−' : ''}${fmt(Math.abs(sd) || stk)}${sd ? '' : ' ' + t('(أُعيد إليك)')}</div>` : ''}${rw.rk ? `<div class="rkres">${emblem(rw.rk.after, 40)}<span><b>${t(rw.rk.after.tier.n)}${rw.rk.after.div ? ' ' + rw.rk.after.div : ''}</b>${starsHtml(rw.rk.after)}</span><em class="${rw.rk.d >= 0 ? 'up' : 'down'}">${rw.rk.d >= 0 ? '+' : ''}${rw.rk.d} ⭐</em></div>${rw.rk.up ? `<p class="lvup">🎖 ${t('ترقية! أصبحت {r}', { r: t(rw.rk.after.tier.n) + (rw.rk.after.div ? ' ' + rw.rk.after.div : '') })}</p>` : ''}` : ''}${rw.up ? `<p class="lvup">🎉 ${t('مستوى جديد {n}! +5 جواهر', { n: level() })}</p>` : ''}
     <button class="btn-ad" data-dbl>${isVip() ? I.crown + t('ضاعف المكافأة (VIP)') : I.play + t('شاهد إعلاناً وضاعف المكافأة')} <b>+${rw.c}</b></button>
@@ -1483,6 +1484,9 @@ on(document, 'click', async (e) => {
         if (a.dataset.a === 'lock') { const ls = roomSet().ls.filter((x) => x !== n); if (!lk) ls.push(n); setRoom({ ls }); toast(lk ? t('فُتح المقعد') : t('أُقفل المقعد')); }
         else { const er = mjSit(n); if (er) { toast(t(er)); return; } sound('tap'); }
         mjLast = ''; render(); }); return; }
+    if (!isMember() && !mjCanMod() && n !== 1) { const c = modal(`<div class="mjsm"><b>${t('انضم إلى المجلس أولاً')}</b><p class="muted">${t('المايكات لأعضاء المجلس فقط.. انضم ثم اصعد إلى المقعد')}</p><button class="btn-gold" data-a="join">${t('انضم واجلس')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
+      on(c, 'click', (ev) => { if (ev.target.closest('[data-mclose]')) { closeModal(); return; } if (!ev.target.closest('[data-a]')) return; closeModal();
+        if (mjJoinRoom()) { sound('coin'); toast(t('أصبحت عضواً في المجلس 🎉')); } const er = mjSit(n); if (er) toast(t(er)); mjLast = ''; render(); }); return; }
     const err = mjSit(n); if (err) { toast(t(err)); return; } sound('tap'); mjLast = ''; render(); return;
   }
   if (tg.closest('[data-mjmic]')) { await mjMicToggle(); mjLast = ''; render(); return; }
@@ -1688,7 +1692,22 @@ function acctHtml() {
   const u = cloud.user, tm = cloud.last ? new Date(cloud.last).toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : LANG, { hour: '2-digit', minute: '2-digit' }) : '';
   return `<div class="sgroup acct"><h4>${t('حسابك')}</h4>${u ? `<div class="acrow">${GICON}<span><b dir="ltr">${esc(u.email || u.name)}</b><small>${cloud.busy ? t('جارٍ الحفظ…') : tm ? t('آخر حفظ {t}', { t: tm }) : t('حسابك محفوظ على جوجل')}</small></span><i class="acok">✓</i></div>
     <div class="row2"><button class="btn-ghost sm" data-cbk>${t('احفظ الآن')}</button><button class="btn-ghost sm" data-cout>${t('اخرج من الحساب')}</button></div>`
-    : `<p class="note">${t('اربط حسابك بجوجل حتى لا يضيع ملفك وعملاتك وأغراضك إذا غيّرت الهاتف أو حذفت اللعبة.')}</p><button class="gbtn" data-glogin>${GICON}${t('الدخول بحساب جوجل')}</button>`}</div>`;
+    : `<p class="note">${t('اربط حسابك بجوجل حتى لا يضيع ملفك وعملاتك وأغراضك إذا غيّرت الهاتف أو حذفت اللعبة.')}</p><button class="gbtn" data-glogin>${GICON}${t('الدخول بحساب جوجل')}</button>`}<button class="acdel" data-adel>${t('حذف الحساب وكل البيانات نهائياً')}</button></div>`;
+}
+// delete the account: the cloud save, everything on the brokers (card, rank, ID, messages, majlis) and this phone's data
+async function deleteAccount() {
+  if (!(await ask(t('سيُحذف حسابك نهائياً: ملفك وعملاتك وجواهرك وأغراضك وأصدقاؤك ورسائلك ومجلسك، من هذا الهاتف ومن جوجل. لا يمكن التراجع. هل أنت متأكد؟'), t('نعم، احذف'), t('لا')))) return;
+  if (!(await ask(t('تأكيد أخير: هل تحذف كل شيء الآن؟'), t('احذف نهائياً'), t('تراجع')))) return;
+  toast(t('جارٍ حذف حسابك…')); ECON.gone = true;
+  try { if (roomShown()) leave(); } catch (e) { /* not in a room */ }
+  try { mjWipe(); } catch (e) { /* offline */ }
+  try { wipeSocial(); } catch (e) { /* offline */ }
+  const ok = await deleteCloud();
+  await new Promise((r) => setTimeout(r, 1500)); // let the brokers take the deletions
+  try { for (const k of Object.keys(localStorage)) if (/^lamma/i.test(k)) localStorage.removeItem(k); sessionStorage.clear(); } catch (e) { /* storage blocked */ }
+  try { localStorage.setItem('lamma_deleted', String(Date.now())); localStorage.setItem('lamma_lang', LANG); } catch (e) { /* storage blocked */ }
+  if (!ok) alert(t('حُذف الحساب من هذا الهاتف، لكن تعذّر حذف النسخة المحفوظة على جوجل الآن. راسلنا لنحذفها.'));
+  location.reload();
 }
 async function cloudLogin(fromWelcome) {
   if (cloud.busy) return; cloud.busy = true; toast(t('جارٍ الدخول…'));
@@ -1708,7 +1727,8 @@ async function cloudLogin(fromWelcome) {
   } catch (e) { cloud.busy = false; const m = cloudErr(e); if (m !== 'أُلغي') toast(t(m)); }
 }
 on(document, 'click', async (e) => {
-  const tg = e.target.closest('[data-glogin],[data-cbk],[data-cout]'); if (!tg) return;
+  const tg = e.target.closest('[data-glogin],[data-cbk],[data-cout],[data-adel]'); if (!tg) return;
+  if (tg.hasAttribute('data-adel')) { deleteAccount(); return; }
   if (tg.hasAttribute('data-glogin')) { const w = tg.dataset.glogin === 'w'; if (w) closeModal(); await cloudLogin(w); if (w && !P.name) welcome(); return; }
   if (tg.hasAttribute('data-cbk')) { const ok = await backupNow(); toast(ok ? t('تم الحفظ ✓') : t(cloud.err || 'حدثت مشكلة، حاول مرة أخرى')); render(); return; }
   if (tg.hasAttribute('data-cout') && await ask(t('هل تخرج من حسابك؟ سيبقى اللعب على الهاتف لكن لن يُحفظ على جوجل.'), t('اخرج'), t('لا'))) { await signOutCloud(); toast(t('خرجت من الحساب')); render(); }

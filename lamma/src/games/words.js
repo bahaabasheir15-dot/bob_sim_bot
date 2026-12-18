@@ -50,7 +50,7 @@ export default {
     }
     if (a.k === 'ch') {
       const L = s.last; const o = L ? L.who : -1;
-      if (!L || o === who || s.ch[who] <= 0 || L.n < s.rn - (s.st === 'round' ? 1 : 0)) return;
+      if (!L || o === who || (s.sc.length === 4 && o % 2 === who % 2) || s.ch[who] <= 0 || L.n < s.rn - (s.st === 'round' ? 1 : 0)) return;
       s.ch[who]--; s.sc[o]--; s.used = s.used.filter((x) => x !== L.w); s.last = null;
       s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'void', who, w: L.w };
       if (s.st === 'over') { s.st = 'pause'; s.over = null; s.dl = api.now() + 2000; s.ph++; }

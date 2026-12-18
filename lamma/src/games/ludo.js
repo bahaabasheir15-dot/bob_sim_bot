@@ -52,13 +52,15 @@ function move(s, api, i) {
   p = p < 0 ? 0 : p + d; s.tok[c][i] = p; s.last = { c, i };
   let extra = d === 6, cap = 0;
   if (p <= 50 && !SAFE.has(abs(c, p))) {
-    for (const o of s.cols) if (o !== c) s.tok[o].forEach((q, j) => { if (q >= 0 && q <= 50 && abs(o, q) === abs(c, p)) { s.tok[o][j] = -1; cap++; } });
+    for (const o of s.cols) if (o !== c && !(s.n === 4 && o % 2 === c % 2)) s.tok[o].forEach((q, j) => { if (q >= 0 && q <= 50 && abs(o, q) === abs(c, p)) { s.tok[o][j] = -1; cap++; } });
   }
   if (cap) extra = true;
   if (p === END) extra = true;
   s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: cap ? 'cap' : p === END ? 'home' : 'move', c };
-  for (let who = 0; who < s.sc.length; who++) s.sc[who] = s.cols.filter((x) => s.own[x] === who).reduce((a, x) => a + s.tok[x].filter((q) => q === END).length, 0);
-  if (s.tok[c].every((q) => q === END)) {
+  for (let who = 0; who < s.sc.length; who++) s.sc[who] = s.cols.filter((x) => (s.n === 4 ? s.own[x] % 2 === who % 2 : s.own[x] === who)).reduce((a, x) => a + s.tok[x].filter((q) => q === END).length, 0);
+  // 4 players = 2 against 2 (opposite colours are partners): the team wins when both its colours are home
+  if (s.n === 4 && s.tok[c].every((q) => q === END) && s.tok[(c + 2) % 4].every((q) => q === END)) { const w = c % 2; s.over = { w, team: [w, w + 2] }; s.st = 'over'; s.dl = 0; s.ph++; s.winC = c; return; }
+  if (s.n !== 4 && s.tok[c].every((q) => q === END)) {
     const w = s.own[c];
     if (typeof w === 'number') s.over = { w };
     else { const pr = [0, 1].map((h) => s.cols.filter((x) => s.own[x] === h).reduce((a, x) => a + s.tok[x].reduce((b, q) => b + Math.max(0, q + 1), 0), 0)); s.over = { w: pr[0] === pr[1] ? -1 : pr[0] > pr[1] ? 0 : 1 }; }

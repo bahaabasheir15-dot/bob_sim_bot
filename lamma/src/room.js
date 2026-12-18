@@ -144,16 +144,26 @@ function startGame(id) {
   loop = setInterval(() => {
     const g = game(); if (!g || !RM.gs) return;
     const ph = RM.gs.ph;
-    g.tick(RM.gs, api);
+    g.tick(RM.gs, api); teamUp();
     if (!RM.gs.over && g.bot) RM.seats.forEach((p, i) => { if (i > 0 && p && p.bot && RM.gs && !RM.gs.over) { const a = g.bot(RM.gs, api, i); if (a) doAct(i, a, Date.now() - RM.gs.phT); } });
     if (RM.gs && RM.gs.ph !== ph) RM.gs.phT = Date.now();
     broadcast(false);
   }, 150);
 }
+// 4 players = 2 against 2: seats 0+2 and 1+3 are a team and share one score (each step adds what a player won to the
+// partner too, so both always hold the team total); the winner of the match is the team with more points
+const NATIVE_TEAMS = new Set(['xo', 'football', 'ludo', 'ludo4']);
+function teamUp() {
+  const s = RM.gs; if (!s || !s.sc || s.sc.length !== 4 || NATIVE_TEAMS.has(RM.gameId)) return;
+  s._tb = s._tb || [0, 0];
+  for (const k of [0, 1]) { const a = k, b = k + 2, base = s._tb[k], tot = base + (s.sc[a] - base) + (s.sc[b] - base); s.sc[a] = s.sc[b] = tot; s._tb[k] = tot; }
+  if (s.st === 'over' && s.over && !s.over.team) { const w = s.sc[0] === s.sc[1] ? -1 : s.sc[0] > s.sc[1] ? 0 : 1; s.over = w < 0 ? { w } : { w, team: [w, w + 2] }; }
+}
 function doAct(who, a, rt) {
   const g = game(); if (!g || !RM.gs || !a || typeof a !== 'object') return;
   const ph = RM.gs.ph;
   g.act(RM.gs, who, Object.assign({}, a, { rt: Math.max(0, +rt || 0) }), api);
+  teamUp();
   if (RM.gs.ph !== ph) RM.gs.phT = Date.now();
   broadcast(false);
 }

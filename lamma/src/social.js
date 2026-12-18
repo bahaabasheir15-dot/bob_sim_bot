@@ -35,6 +35,15 @@ export function pub(topic, obj, retain = true) {
   for (const c of clients) if (c.connected) try { c.publish(topic, s, { qos: 0, retain }); } catch (e) { /* next broker */ }
 }
 
+// delete everything this player left on the brokers: public card, leaderboard row, online mark, ID, messages
+export function wipeSocial() {
+  const u = P.uid; if (!okUid(u)) return;
+  pub(T.card(u), null); pub(T.lb(u), null); pub(T.on(u), null);
+  if (P.vid) pub(ROOT + 'id/' + P.vid, null);
+  const others = new Set([...(P.friends || []), ...(P.reqOut || []), ...(P.reqIn || [])].map((x) => x && x.uid).filter(okUid));
+  for (const k of Object.keys(P.dms || {})) if (okUid(k)) others.add(k);
+  for (const o of others) { pub(ROOT + 'dm/' + o + '/' + u, null); pub(T.mb(o, u), null); }
+}
 // start once when the app opens
 export function socialStart() {
   if (clients.length) return;
