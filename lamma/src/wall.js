@@ -4,7 +4,7 @@
 // its own retained message, so nobody has to rewrite someone else's data. The page owner can delete any comment.
 // Text passes the word guard (textguard.js) before it is posted.
 import { P, save, me } from './econ.js';
-import { sub, pub, topic, SOC } from './social.js';
+import { sub, pub, topic, SOC, publishMe } from './social.js';
 import { badText, BAD_MSG } from './textguard.js';
 import { t } from './i18n.js';
 import { esc } from './games/util.js';
@@ -27,7 +27,7 @@ export function wallPublish(all) {
 }
 export function setBio(txt) {
   const v = String(txt || '').trim().slice(0, 160); const bad = badText(v); if (bad) return BAD_MSG[bad];
-  mine().bio = v; save(); wallPublish(); return '';
+  mine().bio = v; save(); wallPublish(); publishMe(); return '';
 }
 export function addPost(txt, img) {
   const x = String(txt || '').trim().slice(0, 500); if (!x && !img) return 'اكتب شيئاً أو أضف صورة';

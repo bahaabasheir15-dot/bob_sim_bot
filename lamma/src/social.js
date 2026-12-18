@@ -5,8 +5,9 @@
 import mqtt from 'mqtt/dist/mqtt.esm';
 import { battleState } from './battle.js';
 import { isBot, botByUid, botCard, botOnline, boardBots } from './bots.js';
-import { P, save, me, level, totals, dayK, weekK, perNow } from './econ.js';
+import { P, save, me, level, totals, dayK, weekK, perNow, vipTier } from './econ.js';
 import { LEG, addCard } from './legends.js';
+import { botRp } from './rank.js';
 
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const urls = () => (typeof window !== 'undefined' && window.__relayUrls) || BROKERS;
@@ -69,7 +70,9 @@ export function publishMe(onlyOnline) {
   const sm = summary(), t = Date.now();
   if (!P.priv || P.priv.online) pub(T.on(P.uid), { ...sm, t });
   if (onlyOnline) return;
-  pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', t });
+  P.rpx = Math.max(+P.rpx || 0, +P.rp || 0);
+  const tg = Object.entries(P.gifts || {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  pub(T.card(P.uid), { ...sm, fx: P.fx, bday: me().bday, photo: P.photo || '', vt: vipTier(), flag: P.flag || '', bio: String((P.wall && P.wall.bio) || '').slice(0, 160), tg, ac: (P.ach || []).slice(0, 12), gv: P.priv && !P.priv.gifts ? 0 : P.given || 0, rpx: P.rpx, t });
   pub(T.lb(P.uid), { ...sm, sup: P.supV || 0, bk: P.bsk || '', bs: P.bsv || 0, ...perNow(), t });
   if (P.vid) pub(ROOT + 'id/' + P.vid, { uid: P.uid, t });
 }
@@ -190,9 +193,9 @@ export const lastSeen = (u) => SOC.online[u] || 0;
 // ------------------------------------------------ look up a card / the leaderboard
 export function fetchCard(uid, ms = 5000) {
   return new Promise((res) => {
-    if (isBot(uid)) { const b = botByUid(uid); res(b ? { ...botCard(b), xp: b.xp, w: b.w, n: Math.round(b.w * 1.8), charm: b.charm } : null); return; }
+    if (isBot(uid)) { const b = botByUid(uid); res(b ? { ...botCard(b), xp: b.xp, w: b.w, n: Math.round(b.w * 1.8), charm: b.charm, gv: Math.round(b.charm * 0.6), flag: b.flag || '', vt: b.vip ? 1 + (b.lv % 3) : 0, rp: botRp(b), rpx: botRp(b) + (b.lv % 7) * 40 } : null); return; }
     if (!okUid(uid)) { res(null); return; }
-    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
+    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 40000 ? d.photo : '', t: +d.t || 0 }); });
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
   });
 }

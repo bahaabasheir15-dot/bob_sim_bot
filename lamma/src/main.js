@@ -9,7 +9,7 @@ import { ECON, P, save, level, lvlProgress, isVip, vipDays, me, reward, dailySta
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial, VIP_TIERS, vipTier, buyVip,
   DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, ACT_CHESTS, actPoints, openChest, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
-  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals, oneRing } from './econ.js';
+  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, dayK, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals, oneRing } from './econ.js';
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
@@ -37,7 +37,7 @@ import { relayWake } from './vrelay.js';
 import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount, openPackFlow } from './legendsui.js';
 import { wheelInit, wheelModal } from './wheel.js';
 import { arenaInit } from './arena.js';
-import { wallInit, wallMount, wallClose } from './wall.js';
+import { wallInit, wallMount, wallClose, setBio } from './wall.js';
 import { badText, BAD_MSG } from './textguard.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree, legOwned, legCount } from './legends.js';
@@ -115,7 +115,7 @@ function applyTheme() {
 
 // ------------------------------------------------ top bar and pages
 function topbar() {
-  $('#top').innerHTML = `<button class="me-chip" data-go="me">${avHtml(me(), 40)}<span><b>${esc(P.name || t('لاعب'))}</b><small>${t('مستوى {n}', { n: level() })} <i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i></small></span></button>
+  $('#top').innerHTML = `<button class="me-chip" data-myprof>${avHtml(me(), 40)}<span><b>${esc(P.name || t('لاعب'))}</b><small>${t('مستوى {n}', { n: level() })} <i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i></small></span></button>
     <button class="money" data-go="shop" data-tab="coins"><span class="coin"></span>${fmt(P.coins)}<em>+</em></button>
     <button class="money gem-m" data-go="shop" data-tab="gems"><span class="gem"></span>${fmt(P.gems)}<em>+</em></button><button class="ic topfr" data-go="set" aria-label="${t('الإعدادات')}">${I.gear}</button>`;
 }
@@ -128,7 +128,7 @@ const SUB = { set: 1, lb: 1, cards: 1 }; let backTo = 'home'; const SCROLL = {};
 const frBadge = () => (P.notif.fr ? P.reqIn.length : 0) + (P.notif.msg ? unreadMsgs() + dmUnread() : 0);
 function setShop(tab) { if (['coins', 'gems', 'vip'].includes(tab)) shopTab = tab; else { shopTab = 'hub'; SH.cat = tab === 'av' ? 'deco' : tab && (CATS[tab] || tab === 'deco' || tab === 'cards') ? tab : ''; SH.filt = 'all'; } }
 function go(p, tab) { if (p === page && !tab) { $('#page').scrollTo({ top: 0, behavior: 'smooth' }); return; } SCROLL[page] = $('#page').scrollTop; if (SUB[p] && !SUB[page]) backTo = page; page = p; if (p === 'shop') setShop(tab || ''); render(); $('#page').scrollTop = tab ? 0 : SCROLL[p] || 0; sound('tap'); }
-on(document, 'click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go, b.dataset.tab); });
+on(document, 'click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go, b.dataset.tab); else if (e.target.closest('[data-myprof]')) { sound('tap'); fullProfile({}); } else { const cp = e.target.closest('[data-fpcp]'); if (cp) copyId(cp.dataset.fpcp); } });
 // connection state: a bar on top when the phone has no internet, with a retry button
 function netBar() {
   let b = document.getElementById('netbar'); if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); }
@@ -219,7 +219,7 @@ function mePage() {
   } else {
     body = P.mh.length ? `<div class="mh">${P.mh.slice(0, 20).map(mhRow).join('')}</div>` : empty({ icon: '🎮', title: t('لم تلعب مباريات بعد'), sub: t('العب أي لعبة وستجد نتيجتها هنا') });
   }
-  return `<div class="prof">${profileCard(me(), true)}
+  return `<div class="prof"><div class="fp fp-inpage${vipTier() ? ' vt' + vipTier() : ''}"><button class="fp-side l" data-edit aria-label="${t('عدّل بياناتك')}"><img src="ui/ic/h_edit.webp" alt=""></button><button class="fp-side r" data-go="shop" data-tab="deco"><img src="ui/ic/shop.webp" alt=""></button>${profHero(myProf(), true)}<button class="btn-ghost sm fp-more" data-myprof>${t('ملفي الشخصي الكامل')}</button></div>
     <div class="lvbig"><b>${t('مستوى {n}', { n: level() })}</b><i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i><small>${P.xp} XP · ${t('كل مستوى جديد = 5 جواهر')}</small></div>
     <div class="melinks"><button class="btn-ghost" data-go="fr" data-bk="fr">${I.users}${t('أصدقائي')}${bdg('fr')}</button><button class="btn-ghost" data-go="set">${I.gear}${t('الإعدادات')}</button></div>
     <div class="tabs metabs">${tabs.map(([k, nm]) => `<button data-metab="${k}" class="${meTab === k ? 'on' : ''}">${t(nm)}${k === 'ach' && ar ? ` <i class="badge in">${ar}</i>` : ''}</button>`).join('')}</div>
@@ -408,37 +408,95 @@ function wallModal(p) {
   on($('[data-mclose]', c), 'click', () => { wallClose(); closeModal(); });
   wallMount($('[data-wallhost]', c), p.uid, p);
 }
-function otherProfile(p, inRoom) {
-  const fr = isFriend(p.uid), sent = P.reqOut.some((x) => x.uid === p.uid), muted = P.muted.includes(p.uid), blk = P.blocked.includes(p.uid), mine = p.uid === P.uid;
-  const c = modal(`<div class="opf">${profileCard(p, false)}${mine ? '' : `<button class="opf-menu" data-omenu>⋮</button>
-    <div class="opf-sheet" data-osheet>
-      ${fr ? `<button data-oact="unfriend">${I.user}${t('أزله من أصدقائي')}</button>` : sent ? `<button disabled>${I.user}${t('تم إرسال الطلب')}</button>` : `<button data-oact="friend">${I.user}${t('أضفه صديقاً')}</button>`}
+// ---- full profile page (cover, centred photo, badges row, title plaque, bio, sections) ----
+const lvK = (l) => (l <= 5 ? 1 : l <= 10 ? 2 : l <= 20 ? 3 : l <= 35 ? 4 : 5);
+const lvShield = (l) => `<i class="lvsh" style="background-image:url(ui/ic/lv_${lvK(l)}.webp)">${l}</i>`;
+const vipIc = (vt, s = 26) => (vt ? `<img class="vipic" style="--s:${s}px" src="ui/ic/vip_${vt}.webp" alt="VIP">` : '');
+const PTITLES = [[(p) => (p.charm || 0) >= 50000, 'نجم الجماهير'], [(p) => (p.gv || 0) >= 50000, 'ثري الأصول'], [(p) => rankOf(p.rp || 0).idx >= 6, 'أسطورة لمّة'],
+  [(p) => (p.charm || 0) >= 5000, 'محبوب الجماهير'], [(p) => (p.gv || 0) >= 5000, 'كريم المجالس'], [(p) => (p.w || 0) >= 50, 'بطل لمّة']];
+const titleOf = (p) => (PTITLES.find(([f]) => f(p)) || [0, ''])[1];
+function myProf() {
+  const tt = totals();
+  return { ...me(), uid: P.uid, vid: P.vid || '', xp: P.xp, rp: P.rp || 0, rpx: Math.max(+P.rpx || 0, +P.rp || 0), w: tt.w, n: tt.n, charm: P.charm, gv: P.given || 0, vt: vipTier(), card: P.card,
+    tg: Object.entries(P.gifts || {}).sort((a, b) => b[1] - a[1]).slice(0, 4), ac: P.ach || [], bio: (P.wall && P.wall.bio) || '', flag: P.flag || '', ps: 0 };
+}
+function profBadges(p) {
+  const r = rankOf(p.rp || 0);
+  return `${p.bday ? `<span class="fp-chip">🎂</span>` : ''}${sexIc(p.sex)}${p.flag ? `<span class="fp-flag">${p.flag}</span>` : ''}<i class="fp-sep"></i>${lvShield(p.lv || 1)}${vipIc(p.vt)}${p.rp ? emblem(r, 26) : ''}${p.vid ? `<img class="vipic" style="--s:26px" src="ui/ic/idb_top.webp" alt="ID">` : ''}`;
+}
+function profHero(p, mine) {
+  const tl = titleOf(p);
+  return `<div class="fp-hero"><div class="fp-cv">${cover(p.card || 'classic')}<i class="fp-fade"></i></div>
+    <div class="fp-av">${avHtml(p, 104)}</div>
+    <b class="fp-nm${p.vt ? ' vt' + p.vt : ''}">${esc(p.name || '')}</b>
+    ${p.uid ? `<button class="fp-id${p.vid ? ' gold' : ''}" data-fpcp="${esc(p.vid || p.uid)}">${I.copy}ID:${esc(p.vid || p.uid)}</button>` : ''}
+    <div class="fp-bd">${profBadges(p)}</div>
+    ${tl ? `<div class="fp-ttl"><span>${t(tl)}</span></div>` : ''}
+    ${p.bio ? `<p class="fp-bio">${esc(p.bio)}</p>` : mine ? `<p class="fp-bio dim" data-fpgo="wall">${t('اكتب نبذة قصيرة عنك…')}</p>` : ''}</div>`;
+}
+const fpSec = (h, body, vt) => `<section class="fp-sec${vt ? ' vipc vt' + vt : ''}"><h4><span>${t(h)}</span></h4>${body}</section>`;
+const fpRow = (k, v, go) => `<div class="fp-row"${go ? ` data-fpgo="${go}"` : ''}><b>${t(k)}</b><span>${v}</span>${go ? '<i class="fp-ch">››</i>' : ''}</div>`;
+function profBody(p, mine) {
+  const lv = p.lv || 1, a = 120 * (lv - 1) ** 2, b = 120 * lv ** 2, xp0 = +p.xp || 0, xp = xp0 >= a && xp0 < b ? xp0 : 0, pct = xp ? (xp - a) / (b - a) : 0.5;
+  const hid = !mine && p.ps, r = rankOf(p.rp || 0), rx = rankOf(Math.max(p.rpx || 0, p.rp || 0));
+  const vtN = p.vt ? `${vipIc(p.vt, 30)} <em class="fp-v">VIP ${t((VIP_TIERS.find((v) => v.id === p.vt) || VIP_TIERS[0]).n)}</em>` : `<em class="fp-v dim">${t('لا يوجد')}</em>`;
+  const ac = (p.ac || []).filter((id) => ACHS.some((x) => x.id === id));
+  const achH = `<span class="fp-icons">${[0, 1, 2].map((i) => (ac[i] ? `<img src="ui/ic/ach_${ac[i]}.webp" alt="">` : '<i class="fp-empty">+</i>')).join('')}</span>${ac.length ? `<em class="fp-cnt">${ac.length}/${ACHS.length}</em>` : ''}`;
+  const tg = (p.tg || []).map(([id, n]) => [GIFTS.find((g) => g.id === id), n]).filter(([g]) => g);
+  const gH = `<span class="fp-icons">${[0, 1, 2, 3].map((i) => (tg[i] ? `<span class="fp-g">${giftImg(tg[i][0], 34)}<em>${fmt(tg[i][1])}</em></span>` : `<i class="fp-empty"><img src="ui/ic/gift.webp" alt=""></i>`)).join('')}</span>`;
+  return `<div class="fp-body">
+    <section class="fp-sec fp-lvs${p.vt ? ' vipc vt' + p.vt : ''}"><b>${t('المستوى')}</b><i class="fp-bar"><i style="width:${Math.round(pct * 100)}%"></i>${xp ? `<em>${fmt(xp - a)}/${fmt(b - a)}</em>` : ''}</i>${lvShield(lv)}</section>
+    ${fpSec('اللعبة', fpRow('المجموع', hid ? '—' : `<em class="fp-num">${fmt(p.n || 0)}</em>`) + fpRow('احتمال الفوز', hid ? '—' : `<em class="fp-num">${p.n ? ((100 * (p.w || 0)) / p.n).toFixed(1) : '0'}%</em>`)
+      + fpRow('بطولة الدوري', `<span class="fp-rk"><span>${emblem(r, 38)}<small>${t('الحالي')}</small></span><span>${emblem(rx, 38)}<small>${t('الأعلى')}</small></span></span>`), p.vt)}
+    ${fpSec('الإنجازات', fpRow('مستوى VIP', vtN, mine ? 'vip' : '') + fpRow('الشارات', achH, mine ? 'ach' : '') + fpRow('الهدايا', hid && p.pg ? '—' : gH, mine ? 'gifts' : '')
+      + (p.charm && !p.pg ? fpRow('الجاذبية', `<em class="fp-num">💖 ${fmt(p.charm)}</em>`) : ''), p.vt)}
+    ${fpSec('اجتماعي', fpRow(mine ? 'صفحتي' : 'صفحته', `<em class="fp-v">${t('المنشورات والنبذة')}</em>`, 'wall') + (mine ? fpRow('أصدقائي', `<em class="fp-num">${P.friends.length}</em>`, 'fr') + fpRow('مجلسي', `<em class="fp-v">${t('ادخل المجالس')}</em>`, 'mj') : ''), p.vt)}
+  </div>`;
+}
+// the page itself, full screen. mine: edit + outfit buttons; others: menu, add friend, gift, message
+function fullProfile(p, o = {}) {
+  const mine = !p.uid || p.uid === P.uid; if (mine) p = myProf();
+  const fr = !mine && isFriend(p.uid), sent = !mine && P.reqOut.some((x) => x.uid === p.uid), muted = P.muted.includes(p.uid), blk = P.blocked.includes(p.uid);
+  const side = mine ? `<button class="fp-side l" data-edit2 aria-label="${t('عدّل بياناتك')}"><img src="ui/ic/h_edit.webp" alt=""></button><button class="fp-side r" data-fpgo="deco" aria-label="${t('غيّر مظهرك من المتجر')}"><img src="ui/ic/shop.webp" alt=""></button>`
+    : `<button class="fp-side r dots" data-omenu>•••</button><div class="opf-sheet" data-osheet>
+      ${fr ? `<button data-oact="unfriend">${I.user}${t('أزله من أصدقائي')}</button>` : ''}
       <button data-oact="mute">${muted ? I.spk : I.spkOff}${muted ? t('ألغِ الكتم') : t('كتم (لن تسمعه ولن ترى رسائله)')}</button>
       <button data-oact="block" class="danger"><img class="ici" src="ui/ic/mod_banned.webp" alt=""> ${blk ? t('ألغِ الحظر') : t('حظر')}</button>
       <button data-oact="report" class="danger"><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ')}</button>
-      <button data-oact="copy">${I.copy}${t('انسخ الـ ID')}</button></div>`}
-    <div class="opf-btns"><button class="btn-ghost" data-owall>📰 ${t(mine ? 'صفحتي' : 'صفحته')}</button>${mine ? '' : fr ? `<span class="opf-st">${isOnline(p.uid) ? `<i class="on"></i>${t('متصل الآن')}` : t('صديقك')}</span>` : sent ? `<span class="opf-st">${t('تم إرسال الطلب')}</span>` : `<button class="btn-gold" data-oact="friend">${I.user}${t('أضفه صديقاً')}</button>`}
-    ${inRoom ? `<button class="btn-gold" data-pgift>${I.gift}${t('أرسل هدية')}</button>` : fr && isOnline(p.uid) ? `<button class="btn-gold" data-oact="invite">${I.door}${t('ادعه إلى غرفة')}</button>` : ''}</div>
-    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
-  on($('[data-mclose]', c), 'click', closeModal);
-  on($('[data-pgift]', c), 'click', () => { closeModal(); $('#room [data-gsheet]').classList.add('on'); });
-  on($('[data-owall]', c), 'click', () => wallModal(p));
-  on($('[data-omenu]', c), 'click', () => $('[data-osheet]', c).classList.toggle('on'));
-  on(c, 'click', async (e) => {
-    const b = e.target.closest('[data-oact]'); if (!b) return; const k = b.dataset.oact;
+      <button data-oact="copy">${I.copy}${t('انسخ الـ ID')}</button></div>`;
+  const act = (k, ic, tx, cl = '') => `<button class="fp-act ${cl}" data-oact="${k}"><img src="ui/ic/${ic}.webp" alt=""><span>${tx}</span></button>`;
+  const bar = mine ? '' : `<div class="fp-bot">${o.inRoom || o.gift ? act('gift', 'gift', t('أرسل هدية'), 'gold') : ''}${fr ? act('msg', 'ms_msg', t('راسله')) : sent ? act('', 'wait', t('تم إرسال الطلب'), 'dim') : act('friend', 'ms_addf', t('أضفه صديقاً'), 'gold')}
+    ${fr && isOnline(p.uid) && !o.inRoom ? act('invite', 'door', t('ادعه إلى غرفة')) : act('wall', 'mt_msg', t('صفحته'))}</div>`;
+  const c = modal(`<div class="fp${p.vt ? ' vt' + p.vt : ''}"><button class="fp-x" data-fpx aria-label="${t('أغلق')}">✕</button>${side}${profHero(p, mine)}${profBody(p, mine)}${bar}</div>`, 'fprof');
+  c.onclick = async (e) => {
+    if (e.target.closest('[data-fpx]')) { closeModal(); return; }
+    if (e.target.closest('[data-edit2]')) { closeModal(); editProfile(false); return; }
+    if (e.target.closest('[data-omenu]')) { $('[data-osheet]', c).classList.toggle('on'); return; }
+    const g = e.target.closest('[data-fpgo]');
+    if (g) { const k = g.dataset.fpgo; closeModal();
+      if (k === 'wall') { if (mine) { meTab = 'wall'; go('me'); } else wallModal(p); return; }
+      if (k === 'deco') { go('shop', 'deco'); return; } if (k === 'vip') { go('shop', 'vip'); return; }
+      if (k === 'ach' || k === 'gifts') { meTab = k === 'ach' ? 'ach' : 'gl'; go('me'); return; }
+      if (k === 'fr') { go('fr'); return; } if (k === 'mj') { go('mj'); return; } return; }
+    const b = e.target.closest('[data-oact]'); if (!b || !b.dataset.oact) return; const k = b.dataset.oact;
+    if (k === 'gift') { closeModal(); if (o.gift) o.gift(); else { const s = $('#room [data-gsheet]'); if (s) s.classList.add('on'); } return; }
+    if (k === 'wall') { wallModal(p); return; }
+    if (k === 'msg') { closeModal(); dmWith = p.uid; frTab = 'dm'; if (MJ.open) mjMin(); go('fr'); return; }
     if (k === 'friend') { if (askFriend(p)) toast(isFriend(p.uid) ? t('أصبحتما صديقين ✓') : t('تم إرسال طلب الصداقة')); }
     if (k === 'unfriend') { if (!(await ask(t('هل تزيل {n} من أصدقائك؟', { n: p.name }), t('أزله')))) return; removeFriend(p.uid); }
-    if (k === 'mute') { const m = toggleMute(p.uid); if (inRoom && RM.them.uid === p.uid) muteThem(m); toast(m ? t('تم الكتم') : t('أُلغي الكتم')); }
+    if (k === 'mute') { const m = toggleMute(p.uid); if (o.inRoom && RM.them.uid === p.uid) muteThem(m); toast(m ? t('تم الكتم') : t('أُلغي الكتم')); }
     if (k === 'block') {
       if (P.blocked.includes(p.uid)) { unblock(p.uid); toast(t('أُلغي الحظر')); }
-      else { if (!(await ask(t('هل تحظر {n}؟ لن يستطيع دخول غرفتك ولا إرسال طلبات إليك.', { n: p.name }), t('حظر')))) return; block(p); toast(t('تم الحظر')); if (inRoom && RM.them.uid === p.uid) { closeModal(); leave(); render(); return; } }
+      else { if (!(await ask(t('هل تحظر {n}؟ لن يستطيع دخول غرفتك ولا إرسال طلبات إليك.', { n: p.name }), t('حظر')))) return; block(p); toast(t('تم الحظر')); if (o.inRoom && RM.them.uid === p.uid) { closeModal(); leave(); render(); return; } }
     }
     if (k === 'copy') { copyId(p.uid); return; }
     if (k === 'report') { reportModal(p); return; }
     if (k === 'invite') { inviteFriend(p); return; }
-    otherProfile(p, inRoom); render();
-  });
+    fullProfile(p, o); render();
+  };
+  return c;
 }
+function otherProfile(p, inRoom) { fullProfile(p, { inRoom }); }
 const WHY = ['كلام بذيء أو شتائم', 'مضايقة أو تحرّش', 'اسم أو صورة غير لائقة', 'غش في اللعب', 'رسائل مزعجة أو احتيال', 'سبب آخر'];
 function reportModal(p) {
   const c = modal(`<div class="rep"><h2><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ عن {n}', { n: esc(p.name) })}</h2><p class="note">${t('اختر السبب.. تتم مراجعة البلاغ ولا يصل إلى هذا الشخص')}</p>
@@ -555,20 +613,29 @@ function mjMember(m) {
   const mod = canModOn(m.uid), role = roleOf(m.uid), owner = mjOwner(), fr = isFriend(m.uid), sent = P.reqOut.some((x) => x.uid === m.uid);
   const tag = role === 'owner' ? `<em class="rtag own"><img class="ici" src="ui/ic/crown_s.webp" alt=""> ${t('صاحب المجلس')}</em>` : role === 'admin' ? `<em class="rtag adm">🛡 ${t('مشرف')}</em>` : '';
   const big = (k, ic, tx, cl = '') => `<button class="ms-b ${cl}" data-a="${k}"><i>${ic}</i><span>${tx}</span></button>`;
-  const main = [fr ? big('msg', '<img class="ici" src="ui/ic/ms_msg.webp" alt="">', t('راسله')) : sent ? big('', '<img class="ici" src="ui/ic/wait.webp" alt="">', t('تم إرسال الطلب'), 'dim') : big('friend', '<img class="ici" src="ui/ic/ms_addf.webp" alt="">', t('أضفه صديقاً'), 'gold'),
-    big('gift', '<img class="ici" src="ui/ic/gift.webp" alt="">', t('أرسل هدية'), 'gold'), big('at', '<img class="ici" src="ui/ic/ms_at.webp" alt="">', t('اذكره')), big('more', '<img class="ici" src="ui/ic/ms_more.webp" alt="">', t('المزيد'))].join('');
+  const me1 = m.uid === P.uid;
+  const main = me1 ? big('more', '<img class="ici" src="ui/ic/user.webp" alt="">', t('ملفي الشخصي'), 'gold') : [big('gift', '<img class="ici" src="ui/ic/gift.webp" alt="">', t('أرسل هدية'), 'gold'), big('wall', '<img class="ici" src="ui/ic/mt_msg.webp" alt="">', t('صفحته')),
+    fr ? big('msg', '<img class="ici" src="ui/ic/ms_msg.webp" alt="">', t('راسله')) : sent ? big('', '<img class="ici" src="ui/ic/wait.webp" alt="">', t('تم إرسال الطلب'), 'dim') : big('friend', '<img class="ici" src="ui/ic/ms_addf.webp" alt="">', t('أضفه صديقاً'), 'gold')].join('');
   const mods = [mod && m.seat ? big('down', '<img class="ici" src="ui/ic/ms_down.webp" alt="">', t('أنزله من الميكروفون')) : '',
     mod ? (m.mu ? big('unmute', '<img class="ici" src="ui/ic/ms_unmute.webp" alt="">', t('افتح له الميكروفون')) : big('mute', '<img class="ici" src="ui/ic/micOff.webp" alt="">', t('أغلق ميكروفونه'))) : '',
     mod ? big('out', '<img class="ici" src="ui/ic/ms_out.webp" alt="">', t('اطرده'), 'danger') : '',
     owner ? (role === 'admin' ? big('unadm', '<img class="ici" src="ui/ic/ms_unadm.webp" alt="">', t('ألغِ الإشراف')) : big('adm', '<img class="ici" src="ui/ic/ms_adm.webp" alt="">', t('اجعله مشرفاً'))) : ''].join('');
   const p = withPhotoM(m);
-  const c = modal(`<div class="mjsm2">${profileCard(p, false)}${tag ? `<div class="ms-tag">${tag}</div>` : ''}
-    <div class="ms-row">${main}</div>${mods ? `<div class="ms-mod"><small>${t('إدارة المجلس')}</small><div class="ms-row">${mods}</div></div>` : ''}${m.uid !== P.uid ? `<button class="ms-rep" data-a="report"><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ عن هذا الشخص')}</button>` : ''}</div>`, 'psheet');
-  fetchCard(m.uid).then((x) => { if (x && $('#modal').classList.contains('psheet') && $('#modal .card') === c) { const pc = $('.pcard', c); if (pc) pc.outerHTML = profileCard({ ...p, ...x, photo: x.photo || p.photo }, false); } }).catch(() => {});
+  const roleTx = role === 'owner' ? t('صاحب المجلس') : role === 'admin' ? t('مشرف') : t('عضو');
+  const head = (x) => `<div class="ms-head${x.vt ? ' vt' + x.vt : ''}"><i class="ms-line"></i>${me1 ? '' : `<button class="ms-at" data-a="at" aria-label="${t('اذكره')}">@</button>`}<button class="ms-dots" data-a="more" aria-label="${t('الملف الشخصي')}">•••</button>
+    <div class="mss-av" data-a="more">${avHtml(x, 92)}</div>
+    <div class="ms-ics">${vipIc(x.vt, 30)}${role === 'owner' ? '<img class="vipic" style="--s:30px" src="ui/ic/crown_s.webp" alt="">' : role === 'admin' ? '<img class="vipic" style="--s:30px" src="ui/ic/h_adm.webp" alt="">' : ''}${x.rp ? emblem(rankOf(x.rp), 28) : ''}</div>
+    <b class="ms-nm fp-nm${x.vt ? ' vt' + x.vt : ''}">${esc(x.name || '')}</b><button class="fp-id${x.vid ? ' gold' : ''}" data-fpcp="${esc(x.vid || x.uid)}">${I.copy}ID:${esc(x.vid || x.uid)}</button>
+    <div class="fp-bd">${sexIc(x.sex)}${x.flag ? `<span class="fp-flag">${x.flag}</span>` : ''}${lvShield(x.lv || 1)}<span class="ms-role r-${role || 'm'}"><img src="ui/ic/user.webp" alt="">${roleTx}</span></div></div>`;
+  const c = modal(`<div class="mjsm2 mjsm3">${head(me1 ? myProf() : p)}
+    <div class="ms-row ms-big">${main}</div>${mods ? `<div class="ms-mod"><small>${t('إدارة المجلس')}</small><div class="ms-row">${mods}</div></div>` : ''}${m.uid !== P.uid ? `<button class="ms-rep" data-a="report"><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ عن هذا الشخص')}</button>` : ''}</div>`, 'psheet');
+  let full = p;
+  if (!me1) fetchCard(m.uid).then((x) => { if (x && $('#modal').classList.contains('psheet') && $('#modal .card') === c) { full = { ...p, ...x, photo: x.photo || p.photo }; const pc = $('.ms-head', c); if (pc) pc.outerHTML = head(full); } }).catch(() => {});
   c.onclick = async (ev) => {
     const a = ev.target.closest('[data-a]'); if (!a || !a.dataset.a) return; const k = a.dataset.a;
     if (k === 'friend') { if (askFriend(m)) { sound('tap'); toast(isFriend(m.uid) ? t('أصبحتما صديقين ✓') : t('تم إرسال طلب الصداقة')); } mjMember(m); return; }
-    if (k === 'more') { closeModal(); otherProfile(m, false); return; }
+    if (k === 'more') { closeModal(); fullProfile(me1 ? {} : full, { gift: () => { MJ.giftTo = m.uid; mjLast = ''; render(); $('#mj [data-mjgs]').classList.add('on'); } }); return; }
+    if (k === 'wall') { closeModal(); wallModal(full); return; }
     closeModal();
     if (k === 'msg') { dmWith = m.uid; frTab = 'dm'; if (MJ.open) mjMin(); go('fr'); return; }
     if (k === 'at') { const i = $('#mj [data-mjtx]'); if (i) { i.value = '@' + m.name + ' '; i.focus(); } return; }
@@ -758,10 +825,10 @@ SOC.ui = {
 };
 
 const reg = { photo: null };
-function regForm() {
+function regForm(lbl = '') {
   const maxD = new Date(Date.now() - 5 * 365.25 * 864e5).toISOString().slice(0, 10);
   return `<div class="regf"><div class="rg-ph"><span data-rgav>${avHtml({ photo: reg.photo ?? P.photo, sex: P.sex }, 84)}</span><button class="btn-ghost sm" data-rgph>${I.cam}${t('أضف صورتك')}</button>${(reg.photo ?? P.photo) ? `<button class="lnk" data-rgdel>${t('أزل الصورة')}</button>` : ''}</div>
-    <input maxlength="16" placeholder="${t('اكتب اسمك')}" data-wn value="${esc(P.name)}">
+    ${lbl}<input maxlength="16" placeholder="${t('اكتب اسمك')}" data-wn value="${esc(P.name)}">
     <div class="rg-sx"><button data-sx="m" class="${P.sex === 'm' ? 'on' : ''}">${avHtml({ sex: 'm' }, 40)}${t('ذكر')}</button><button data-sx="f" class="${P.sex === 'f' ? 'on' : ''}">${avHtml({ sex: 'f' }, 40)}${t('أنثى')}</button></div>
     <label class="rg-bd"><span>${t('تاريخ الميلاد')}</span><input type="date" min="1930-01-01" max="${maxD}" value="${esc(P.birth)}" data-bd></label></div>`;
 }
@@ -780,13 +847,27 @@ function regSave(c) {
   const a = ageOf(k.bd); if (!k.bd || a < 5 || a > 100) { toast(t('اكتب تاريخ ميلادك بشكل صحيح')); return false; }
   P.name = n.slice(0, 16); P.sex = k.sx; P.birth = k.bd; if (reg.photo !== null) P.photo = reg.photo; reg.photo = null; save(); publishMe(); return true;
 }
+const COUNTRIES = [['🇪🇬', 'مصر'], ['🇸🇦', 'السعودية'], ['🇦🇪', 'الإمارات'], ['🇰🇼', 'الكويت'], ['🇶🇦', 'قطر'], ['🇧🇭', 'البحرين'], ['🇴🇲', 'عُمان'], ['🇯🇴', 'الأردن'], ['🇵🇸', 'فلسطين'], ['🇱🇧', 'لبنان'], ['🇸🇾', 'سوريا'], ['🇮🇶', 'العراق'], ['🇾🇪', 'اليمن'],
+  ['🇸🇩', 'السودان'], ['🇱🇾', 'ليبيا'], ['🇹🇳', 'تونس'], ['🇩🇿', 'الجزائر'], ['🇲🇦', 'المغرب'], ['🇲🇷', 'موريتانيا'], ['🇸🇴', 'الصومال'], ['🇹🇷', 'تركيا'], ['🇮🇹', 'إيطاليا'], ['🇩🇪', 'ألمانيا'], ['🇫🇷', 'فرنسا'], ['🇬🇧', 'بريطانيا'], ['🇪🇸', 'إسبانيا'], ['🇳🇱', 'هولندا'], ['🇸🇪', 'السويد'], ['🇺🇸', 'الولايات المتحدة'], ['🇨🇦', 'كندا'], ['🇦🇺', 'أستراليا'], ['🇵🇰', 'باكستان'], ['🇮🇳', 'الهند'], ['🌍', 'أخرى']];
+const NAME_DAY = 3;
+const nameLeft = () => { const d = dayK(); if (!P.nmc || P.nmc.d !== d) P.nmc = { d, n: 0 }; return NAME_DAY - P.nmc.n; };
 function editProfile(first) {
   reg.photo = null;
-  const c = modal(`<div class="welcome"><h2>${first ? t('أكمل بياناتك') : t('عدّل بياناتك')}</h2>${first ? `<p>${t('يظهر الجنس والعمر لأصدقائك في الغرفة (العمر فقط، وليس التاريخ)')}</p>` : ''}${regForm()}
+  const extra = first ? '' : `<p class="rg-lbl">${t('اسم المستخدم')} <em>(${t('{n}/{m} مرات في اليوم', { n: NAME_DAY - nameLeft(), m: NAME_DAY })})</em></p>`;
+  const more = first ? '' : `<label class="rg-f"><span>${t('البلد')}</span><select data-rgfl><option value="">${t('اختر بلدك')}</option>${COUNTRIES.map(([f, n]) => `<option value="${f}" ${P.flag === f ? 'selected' : ''}>${f} ${t(n)}</option>`).join('')}</select></label>
+    <label class="rg-f"><span>${t('التعريف')}</span><textarea maxlength="160" rows="3" data-rgbio placeholder="${t('اكتب نبذة قصيرة عنك…')}">${esc((P.wall && P.wall.bio) || '')}</textarea></label>`;
+  const c = modal(`<div class="welcome${first ? '' : ' rg-edit'}"><h2>${first ? t('أكمل بياناتك') : t('تعديل الملف الشخصي')}</h2>${first ? `<p>${t('يظهر الجنس والعمر لأصدقائك في الغرفة (العمر فقط، وليس التاريخ)')}</p>` : ''}${regForm(extra)}${more}
     <button class="btn-gold" data-rsave>${t('حفظ')}</button>${first ? '' : `<button class="btn-ghost sm" data-mclose>${t('رجوع')}</button>`}</div>`, first ? 'sticky' : '');
   regWire(c);
   on($('[data-mclose]', c), 'click', () => { reg.photo = null; closeModal(); });
-  on($('[data-rsave]', c), 'click', () => { if (!regSave(c)) return; closeModal(); toast(t('تم الحفظ')); sound('coin'); render(); bdayCheck(); });
+  on($('[data-rsave]', c), 'click', () => {
+    if (!first) {
+      const nn = $('[data-wn]', c).value.trim(); if (nn && nn !== P.name) { if (nameLeft() <= 0) { toast(t('غيّرت اسمك 3 مرات اليوم.. جرّب غداً')); return; } const bd = badText(nn); if (bd) { toast(t(BAD_MSG[bd])); return; } }
+      const bio = $('[data-rgbio]', c).value; if (bio.trim() !== ((P.wall && P.wall.bio) || '')) { const er = setBio(bio); if (er) { toast(t(er)); return; } }
+      P.flag = $('[data-rgfl]', c).value || '';
+      if (nn && nn !== P.name) P.nmc.n++;
+    }
+    if (!regSave(c)) return; closeModal(); toast(t('تم الحفظ')); sound('coin'); render(); bdayCheck(); });
 }
 // pick a picture from the phone, crop it square and shrink it (it is sent to the other player)
 function pickPhoto(done, keep) {
