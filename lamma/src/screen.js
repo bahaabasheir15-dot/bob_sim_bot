@@ -4,6 +4,7 @@
 // Blocked: videos YouTube won't embed (age-restricted / 18+ ones are never embeddable) and titles with adult words.
 import { t } from './i18n.js';
 import { esc } from './games/util.js';
+import { fbWire, fbPlace, fbSaved, fbForget } from './floatbox.js';
 
 const BAD = /(porn|p[o0]rn|xxx|nsfw|hentai|onlyfans|nude|nudity|naked|erotic|\bsex\b|sexy|18\s*\+|\+\s*18|adult only|سكس|نيك|اباحي|إباحي|اباحى|عاري|عارية|عريان|للكبار فقط|\+١٨|١٨\+|بورن|سحاق|شرموط|قحب|مثير جنسي|جنسي)/i;
 export const badTitle = (s) => BAD.test(String(s || ''));
@@ -51,10 +52,12 @@ function build(s, ctl) {
   yt.ct = 0; yt.ps = -1; yt.title = ''; yt.ready = false; if (cur) cur.built = Date.now();
   const st = Math.max(0, Math.floor(target(s)));
   const src = `https://www.youtube-nocookie.com/embed/${s.vid}?enablejsapi=1&playsinline=1&autoplay=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0&controls=${ctl ? 1 : 0}&disablekb=${ctl ? 0 : 1}&start=${st}&origin=${encodeURIComponent(location.origin)}`;
-  box.innerHTML = `<div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : `<i class="scr-lock"></i><button class="scr-tap" data-scrtap hidden>▶ ${t('اضغط للتشغيل')}</button>`}</div>
+  box.innerHTML = `<button class="scr-pill" data-scrshow>📺 ${t('الشاشة')}</button><button class="scr-drag" data-scrdragh aria-label="${t('حرّك الشاشة')}">✥</button><i class="scr-grip" data-side="end"></i><div class="scr-v"><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>${ctl ? '' : `<i class="scr-lock"></i><button class="scr-tap" data-scrtap hidden>▶ ${t('اضغط للتشغيل')}</button>`}</div>
     <button class="scr-x" data-scrfull aria-label="${t('أغلق ملء الشاشة')}">✕</button>
     <div class="scr-bar"><span class="scr-live">${ctl ? t('أنت من يشغّل') : t('مباشر')}</span><b data-scrt>${esc(s.title || '…')}</b>
-      <button data-scrmute aria-label="${t('الصوت')}">🔊</button><input type="range" class="scr-vol" min="0" max="100" step="5" value="${vol()}" data-scrvol aria-label="${t('مستوى الصوت عندي')}">${ctl ? '' : `<button data-scrsync aria-label="${t('عُد إلى البث')}">⟳</button>`}<button data-scrfull aria-label="${t('ملء الشاشة')}">⛶</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('أوقف الشاشة')}">■</button>` : ''}</div>`;
+      <button data-scrmute aria-label="${t('الصوت')}">🔊</button><input type="range" class="scr-vol" min="0" max="100" step="5" value="${vol()}" data-scrvol aria-label="${t('مستوى الصوت عندي')}">${ctl ? '' : `<button data-scrsync aria-label="${t('عُد إلى البث')}">⟳</button>`}<button data-scrfull aria-label="${t('ملء الشاشة')}">⛶</button><button class="scr-dock" data-scrdock aria-label="${t('أرجعها مكانها')}">📌</button><button data-scrhide aria-label="${t('أغلق عندي فقط')}">✕</button>${cur && cur.canStop ? `<button class="stop" data-scrstop aria-label="${t('أوقف الشاشة للجميع')}">■</button>` : ''}</div>`;
+  fbWire(box, 'scr', { handle: box.querySelector('[data-scrdragh]'), grip: box.querySelector('.scr-grip'), onMove: () => { box.classList.add('free'); } });
+  if (cur && cur.mini) box.classList.add('mini');
   const f = box.querySelector('iframe');
   const hello = () => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) { /* not yet */ } };
   f.addEventListener('load', () => { hello(); let n = 0; const k = setInterval(() => { if (yt.ready || ++n > 20 || !box) clearInterval(k); else hello(); }, 400); });
@@ -66,13 +69,19 @@ function build(s, ctl) {
     if (b.hasAttribute('data-scrtap')) { b.hidden = true; post('playVideo'); setTimeout(() => post('seekTo', [target(cur.s), true]), 400); if (cur.muted === false) post('unMute'); }
     if (b.hasAttribute('data-scrsync')) { post('seekTo', [target(cur.s), true]); if (!cur.s.pz) post('playVideo'); }
     if (b.hasAttribute('data-scrstop')) cur.cb.stop();
+    if (b.hasAttribute('data-scrdock')) { box.classList.remove('free'); fbForget('scr'); place(); }
+    if (b.hasAttribute('data-scrhide')) { cur.mini = cur.s && cur.s.vid; box.classList.add('mini'); post('mute'); place(); }
+    if (b.hasAttribute('data-scrshow')) { cur.mini = ''; box.classList.remove('mini'); if (!cur.muted) post('unMute'); place(); }
   };
 }
 
 // lay the box over the slot in the room (or hide it while the room is not on screen)
 function place() {
-  if (!box) return;
+  if (!box || box._fbs) return; // the player is moving it right now
   if (box.classList.contains('full')) { box.style.cssText = ''; return; }
+  if (box.classList.contains('mini')) { box.style.cssText = `left:auto;inset-inline-end:10px;top:${Math.round(innerHeight * 0.18)}px;width:auto`; return; }
+  if (!box.classList.contains('free') && fbSaved('scr')) box.classList.add('free');
+  if (box.classList.contains('free')) { if (!document.querySelector('#mj:not(.hidden)')) { box.style.cssText = 'left:-9999px;top:0;width:320px;visibility:hidden'; return; } fbPlace(box, 'scr', { x: 10, y: 120, w: 300 }); return; }
   const sl = document.querySelector('#mj:not(.hidden) .mjscr-slot');
   if (!sl) { box.style.cssText = 'left:-9999px;top:0;width:320px;visibility:hidden'; return; }
   const r = sl.getBoundingClientRect(); box.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`;
@@ -84,6 +93,7 @@ function tick() {
   if (!cur) return; const s = cur.get();
   if (!s) { scrOff(); return; }
   const ctl = s.by === cur.me, canStop = cur.cb.canStop();
+  if (cur.mini && cur.mini !== s.vid) cur.mini = '';
   if (!box || cur.vid !== s.vid || cur.ctl !== ctl || cur.canStop !== canStop) { cur.vid = s.vid; cur.ctl = ctl; cur.canStop = canStop; build(s, ctl); }
   cur.s = s; place(); keepUp();
   if (!yt.title && s.title) { const tt = box.querySelector('[data-scrt]'); if (tt && tt.textContent !== s.title) tt.textContent = s.title; }

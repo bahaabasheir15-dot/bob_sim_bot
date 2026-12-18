@@ -97,11 +97,13 @@ function deckHtml() {
     <h4>${t('مجموعتك')}</h4><div class="ar-dgrid">${own.length ? own.map((c) => { const left = legCount(c.id) - (used[c.id] || 0);
       return miniCard(stats(c.id), { attr: `data-ardadd="${c.id}"`, cls: left > 0 ? '' : 'used' }) + ''; }).join('') : `<p class="note">${t('ليس لديك بطاقات بعد.. افتح الباكج اليومي مجاناً')}</p>`}</div></div>`;
 }
+// redraw only the deck part, keeping the scroll where it is
+function deckRedraw() { const b = document.querySelector('.ar-hub .ar-body'); if (!b) { arenaHub('deck'); return; } const card = b.closest('.card'), y = card ? card.scrollTop : 0; b.innerHTML = deckHtml(); if (card) card.scrollTop = y; }
 function deckClick(e) {
   const add = e.target.closest('[data-ardadd]'); const rm = e.target.closest('[data-ardrm]');
-  if (add) { const id = add.dataset.ardadd, n = deckSel.filter((x) => x === id).length; if (deckSel.length >= DECK_N) { U.toast(t('المجموعة ممتلئة ({n})', { n: DECK_N })); return; } if (n >= legCount(id)) { U.toast(t('لا تملك نسخة أخرى')); return; } deckSel.push(id); U.sound('tap'); arenaHub('deck'); return; }
-  if (rm) { deckSel.splice(+rm.dataset.ardrm, 1); U.sound('tap'); arenaHub('deck'); return; }
-  if (e.target.closest('[data-ardauto]')) { saveDeck([]); deckSel = myDeck().ids.filter((id) => legCount(id) > 0); U.sound('tap'); arenaHub('deck'); return; }
+  if (add) { const id = add.dataset.ardadd, n = deckSel.filter((x) => x === id).length; if (deckSel.length >= DECK_N) { U.toast(t('المجموعة ممتلئة ({n})', { n: DECK_N })); return; } if (n >= legCount(id)) { U.toast(t('لا تملك نسخة أخرى')); return; } deckSel.push(id); U.sound('tap'); deckRedraw(); return; }
+  if (rm) { deckSel.splice(+rm.dataset.ardrm, 1); U.sound('tap'); deckRedraw(); return; }
+  if (e.target.closest('[data-ardauto]')) { saveDeck([]); deckSel = myDeck().ids.filter((id) => legCount(id) > 0); U.sound('tap'); deckRedraw(); return; }
   if (e.target.closest('[data-ardsave]')) { saveDeck(deckSel); U.sound('win'); U.toast(t('تم حفظ المجموعة ✓')); }
 }
 

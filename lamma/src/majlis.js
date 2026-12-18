@@ -497,10 +497,11 @@ function scrIn(f, d) {
   if (fresh && !d.quiet) line(null, t('شغّل {p} الشاشة', { p: f.name }));
   U.mjRender();
 }
-export function musicStop() { stopMix(); if (MJ.music) send('music', { m: 'off' }); MJ.music = null; presence(); U.mjRender(); }
+export const canStopMusic = () => !MJ.music || MJ.music.by === P.uid || canMod();
+export function musicStop() { if (!canStopMusic()) return false; stopMix(); if (MJ.music) send('music', { m: 'off' }); MJ.music = null; presence(); U.mjRender(); }
 function musicIn(f, d) {
   const k = d.m || d.k;
-  if (k === 'off') { if (MJ.music && MJ.music.by === P.uid) stopMix(); MJ.music = null; U.mjRender(); return; }
+  if (k === 'off') { if (MJ.music && MJ.music.by !== f.uid && f.uid !== MJ.rid && roleOf(f.uid) !== 'admin') return; if (MJ.music && MJ.music.by === P.uid) stopMix(); MJ.music = null; U.mjRender(); return; } // only who started it, the owner or an admin stop it
   if (MJ.music && MJ.music.by === P.uid) stopMix(); // someone else took over the music
   const vid = String(d.vid || d.id || '');
   if (k === 'yt' && false && /^[\w-]{11}$/.test(vid)) MJ.music = { k: 'yt', id: vid, name: 'YouTube', by: f.uid, at: Date.now() - Math.max(0, Math.min(36e5, +d.off || 0)) };

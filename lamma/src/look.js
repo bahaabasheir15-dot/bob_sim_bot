@@ -43,7 +43,7 @@ export function avatar(p, size = 48) {
   const sil = human ? SIL[p.sex] || SIL[''] : `<span>${esc(p.av)}</span>`;
   const ai = AV_IMG[p.av];
   const inner = okImg(p.photo) ? `<img src="${p.photo}" alt="">` : bp ? `<img src="${bp}" alt="">` : ai ? `<img src="${ai}" alt="">` : bot ? `<span class="bphw" data-bph="${esc(p.uid)}">${sil}</span>` : sil;
-  return `<span class="av fr-${esc(p.frame || 'none')} sx-${p.sex || 'n'}" style="--as:${size}px">${inner}${p.frame ? '' : decoHtml(p.deco)}${p.vip ? '<em class="vipb">VIP</em>' : ''}</span>`;
+  return `<span class="av fr-${esc(p.frame || 'none')} sx-${p.sex || 'n'}" style="--as:${size}px">${inner}${p.frame ? '' : decoHtml(p.deco)}${p.vip ? '<em class="vipb"><i>♛</i>VIP</em>' : ''}</span>`;
 }
 
 // profile effect = an animated background (put inside a position:relative box)

@@ -3,7 +3,7 @@ import { RM, NET, meIdx, sideOf, seatOf as rSeat, setSize, roomSize, setBotMaker
   audio, talking, mic, speaker, volume, tune, song, musicStop, ytMusic, chat, react, gift, muteThem, setStake } from './room.js';
 import { rewardFx } from './rewardfx.js';
 import { updateCheck, updateManual, myVersion } from './update.js';
-import { ytId, ytShow, ytHide } from './yt.js';
+import { ytId, ytShow, ytHide, ytCloseMine } from './yt.js';
 import { GAMES } from './games/index.js';
 import { ECON, P, save, level, lvlProgress, isVip, vipDays, me, reward, dailyState, claimDaily, DAILY, adsLeft, adWatched, AD_COINS,
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial, VIP_TIERS, vipTier, buyVip,
@@ -37,6 +37,8 @@ import { relayWake } from './vrelay.js';
 import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount, openPackFlow } from './legendsui.js';
 import { wheelInit, wheelModal } from './wheel.js';
 import { arenaInit } from './arena.js';
+import { wallInit, wallMount, wallClose } from './wall.js';
+import { badText, BAD_MSG } from './textguard.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree, legOwned, legCount } from './legends.js';
 
@@ -63,7 +65,7 @@ function modal(html, cls = '') {
   $('#modal .card').innerHTML = `<button class="mx" data-mx aria-label="${t('أغلق')}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` + html;
   return $('#modal .card');
 }
-const closeModal = () => { $('#modal').className = 'modal'; };
+const closeModal = () => { $('#modal').className = 'modal'; setTimeout(() => badgeSync(), 30); };
 on(document, 'click', (e) => { if (!e.target.closest('#modal [data-mx]')) return; const f = onModalX; onModalX = null; closeModal(); if (f) f(); });
 // bottom sheets: an X in the header closes the sheet
 const SHEETS = '[data-mjgs],[data-mjstks],[data-mjgm],[data-mjms],[data-gsheet],[data-msheet],[data-emos]';
@@ -146,11 +148,11 @@ function homePage() {
       <button class="btn-gold sm">${d.claimed ? t('افتح') : t('استلام')}</button>
     </div>
     <div class="banners" data-ban><div class="btrack">${banners()}</div><div class="bdots">${[0, 1, 2, 3].map((i) => `<i class="${i === banIdx ? 'on' : ''}"></i>`).join('')}</div></div>
-    <div class="quickrow"><button data-wheel><span class="qic" style="--qc:#ff8a3d">${I.wheel}</span>${t('عجلة الحظ')}${wheelState().free ? '<i class="badge">1</i>' : ''}</button>
-      <button data-mis><span class="qic" style="--qc:#4ee07a">${I.task}</span>${t('المهام')}${missionsReady() ? `<i class="badge">${missionsReady()}</i>` : ''}</button>
+    <div class="quickrow"><button data-wheel data-bk="wheel"><span class="qic" style="--qc:#ff8a3d">${I.wheel}</span>${t('عجلة الحظ')}${bdg('wheel')}</button>
+      <button data-mis data-bk="mis"><span class="qic" style="--qc:#4ee07a">${I.task}</span>${t('المهام')}${bdg('mis')}</button>
       <button data-go="shop" data-tab="vip"><span class="qic" style="--qc:#ffc83d">${I.crown}</span>VIP</button>
       <button data-golb="game"><span class="qic" style="--qc:#c08bff">🏆</span>${t('المتصدرين')}</button>
-      <button data-go="cards"><span class="qic" style="--qc:#4dd8ff">🃏</span>${t('البطاقات')}${legFree() ? '<i class="badge">1</i>' : ''}</button></div>
+      <button data-go="cards" data-bk="cards"><span class="qic" style="--qc:#4dd8ff">🃏</span>${t('البطاقات')}${bdg('cards')}</button></div>
     <div class="play2">
       <button class="big-btn host" data-host><span class="bic">${I.door}</span><b>${t('أنشئ غرفة')}</b><small>${t('وأرسل الرمز لصديقك')}</small></button>
       <form class="big-btn join" data-join><span class="bic">${I.key}</span><b>${t('ادخل غرفة')}</b><input inputmode="numeric" maxlength="4" placeholder="${t('الرمز')}" data-code><button class="btn-gold sm">${t('ادخل')}</button></form>
@@ -192,13 +194,14 @@ function shopPage() {
     ${P.vipTrial ? '' : `<button class="btn-ghost" data-vtrial>${t('جرّب VIP يوماً مجاناً')}</button>`}</div>`; }
   return `<div class="shead"><button class="ic" data-scat="">${I.back}</button><b>${tabs.find(([k]) => k === shopTab)[1]}</b></div>${body}`;
 }
-let meTab = 'st', glTab = 'in';
+let meTab = 'wall', glTab = 'in';
 function mePage() {
   const tot = GAMES.reduce((a, g) => { const s = P.stats[g.id] || {}; a.w += s.w || 0; a.l += s.l || 0; a.d += s.d || 0; return a; }, { w: 0, l: 0, d: 0 });
   const n = tot.w + tot.l + tot.d, ar = achReady();
-  const tabs = [['st', 'إحصائيات'], ['gl', 'الهدايا'], ['ach', 'الإنجازات'], ['mh', 'مبارياتي']];
+  const tabs = [['wall', 'صفحتي'], ['st', 'إحصائيات'], ['gl', 'الهدايا'], ['ach', 'الإنجازات'], ['mh', 'مبارياتي']];
   let body = '';
-  if (meTab === 'st') {
+  if (meTab === 'wall') body = '<div data-wallhost></div>';
+  else if (meTab === 'st') {
     const mx = Math.max(1, ...GAMES.map((g) => { const s = P.stats[g.id] || {}; return (s.w || 0) + (s.l || 0) + (s.d || 0); }));
     body = `<div class="stats3"><div><b>${n}</b><small>${t('مباراة')}</small></div><div><b>${tot.w}</b><small>${t('فوز')}</small></div><div><b>${n ? Math.round((tot.w / n) * 100) : 0}%</b><small>${t('نسبة الفوز')}</small></div></div>
     <div class="wlbars">${GAMES.map((g) => { const s = P.stats[g.id] || {}, w = s.w || 0, l = s.l || 0, d = s.d || 0, k = w + l + d; return `<div class="wlb"><span class="gmini" style="--gc:${g.color}">${art(g.id)}</span><small>${t(g.name)}</small><i class="bt"><i class="w" style="width:${(w / mx) * 100}%"></i><i class="d" style="width:${(d / mx) * 100}%"></i><i class="l" style="width:${(l / mx) * 100}%"></i></i><em>${k}</em></div>`; }).join('')}</div>
@@ -218,7 +221,7 @@ function mePage() {
   }
   return `<div class="prof">${profileCard(me(), true)}
     <div class="lvbig"><b>${t('مستوى {n}', { n: level() })}</b><i class="lv"><i style="width:${Math.round(lvlProgress() * 100)}%"></i></i><small>${P.xp} XP · ${t('كل مستوى جديد = 5 جواهر')}</small></div>
-    <div class="melinks"><button class="btn-ghost" data-go="fr">${I.users}${t('أصدقائي')}${frBadge() ? `<i class="badge">${frBadge()}</i>` : ''}</button><button class="btn-ghost" data-go="set">${I.gear}${t('الإعدادات')}</button></div>
+    <div class="melinks"><button class="btn-ghost" data-go="fr" data-bk="fr">${I.users}${t('أصدقائي')}${bdg('fr')}</button><button class="btn-ghost" data-go="set">${I.gear}${t('الإعدادات')}</button></div>
     <div class="tabs metabs">${tabs.map(([k, nm]) => `<button data-metab="${k}" class="${meTab === k ? 'on' : ''}">${t(nm)}${k === 'ach' && ar ? ` <i class="badge in">${ar}</i>` : ''}</button>`).join('')}</div>
     ${body}
     <h3 class="sec">${t('من لعبت معهم')}</h3>
@@ -303,11 +306,13 @@ function render() {
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
   if (page === 'shop') storeMount();
   if (page === 'cards' || page === 'shop') packsMount();
+  if (page === 'me' && meTab === 'wall') { const h = $('[data-wallhost]'); if (h) wallMount(h, P.uid); } else wallClose();
   if (page === 'set') myVersion().then((v) => { const el = $('[data-myver]'); if (el) el.textContent = `${t('الإصدار الحالي')}: ${v || t('نسخة المتصفح')}`; });
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
-  const badge = { me: achReady(), fr: frBadge(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
+  const cur = SUB[page] ? backTo : page;
   miniSync();
-  $('#nav').innerHTML = TABS.map(([k, ic, n]) => `<button data-go="${k}" class="${cur === k ? 'on' : ''} ${k === 'home' ? 'mid' : ''}" aria-current="${cur === k ? 'page' : 'false'}">${ic}<span>${t(n)}</span>${badge[k] ? `<i class="badge">${badge[k]}</i>` : ''}</button>`).join('');
+  $('#nav').innerHTML = TABS.map(([k, ic, n]) => `<button data-go="${k}" class="${cur === k ? 'on' : ''} ${k === 'home' ? 'mid' : ''}" aria-current="${cur === k ? 'page' : 'false'}">${ic}<span>${t(n)}</span>${NAVB[k] ? bdg(NAVB[k]) : ''}</button>`).join('');
+  $$('#nav [data-go]').forEach((b) => { if (NAVB[b.dataset.go]) b.dataset.bk = NAVB[b.dataset.go]; });
 }
 
 const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<').replace('data-ga="words"', LANG === 'ar' ? 'data-ga="words"' : 'data-ga="words_en"');
@@ -397,6 +402,12 @@ function playerCard(p, other) {
   on($('[data-mclose]', c), 'click', closeModal);
 }
 // another player's profile: from the room or from a search / the friends list / the leaderboard
+// someone's profile page (bio and posts) in a sheet
+function wallModal(p) {
+  const c = modal(`<div class="wallm"><div class="wallh">${avHtml(p, 54)}<b>${esc(p.name || '')}</b></div><div data-wallhost></div><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal wallmodal');
+  on($('[data-mclose]', c), 'click', () => { wallClose(); closeModal(); });
+  wallMount($('[data-wallhost]', c), p.uid, p);
+}
 function otherProfile(p, inRoom) {
   const fr = isFriend(p.uid), sent = P.reqOut.some((x) => x.uid === p.uid), muted = P.muted.includes(p.uid), blk = P.blocked.includes(p.uid), mine = p.uid === P.uid;
   const c = modal(`<div class="opf">${profileCard(p, false)}${mine ? '' : `<button class="opf-menu" data-omenu>⋮</button>
@@ -406,11 +417,12 @@ function otherProfile(p, inRoom) {
       <button data-oact="block" class="danger"><img class="ici" src="ui/ic/mod_banned.webp" alt=""> ${blk ? t('ألغِ الحظر') : t('حظر')}</button>
       <button data-oact="report" class="danger"><img class="ici" src="ui/ic/mod_rep.webp" alt=""> ${t('إبلاغ')}</button>
       <button data-oact="copy">${I.copy}${t('انسخ الـ ID')}</button></div>`}
-    <div class="opf-btns">${mine ? '' : fr ? `<span class="opf-st">${isOnline(p.uid) ? `<i class="on"></i>${t('متصل الآن')}` : t('صديقك')}</span>` : sent ? `<span class="opf-st">${t('تم إرسال الطلب')}</span>` : `<button class="btn-gold" data-oact="friend">${I.user}${t('أضفه صديقاً')}</button>`}
+    <div class="opf-btns"><button class="btn-ghost" data-owall>📰 ${t(mine ? 'صفحتي' : 'صفحته')}</button>${mine ? '' : fr ? `<span class="opf-st">${isOnline(p.uid) ? `<i class="on"></i>${t('متصل الآن')}` : t('صديقك')}</span>` : sent ? `<span class="opf-st">${t('تم إرسال الطلب')}</span>` : `<button class="btn-gold" data-oact="friend">${I.user}${t('أضفه صديقاً')}</button>`}
     ${inRoom ? `<button class="btn-gold" data-pgift>${I.gift}${t('أرسل هدية')}</button>` : fr && isOnline(p.uid) ? `<button class="btn-gold" data-oact="invite">${I.door}${t('ادعه إلى غرفة')}</button>` : ''}</div>
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', closeModal);
   on($('[data-pgift]', c), 'click', () => { closeModal(); $('#room [data-gsheet]').classList.add('on'); });
+  on($('[data-owall]', c), 'click', () => wallModal(p));
   on($('[data-omenu]', c), 'click', () => $('[data-osheet]', c).classList.toggle('on'));
   on(c, 'click', async (e) => {
     const b = e.target.closest('[data-oact]'); if (!b) return; const k = b.dataset.oact;
@@ -1049,7 +1061,7 @@ function renderRoom() {
   $('[data-mic]', r).classList.toggle('on', AUDIO.mic); $('[data-mic]', r).innerHTML = AUDIO.mic ? I.mic : I.micOff;
   $('[data-spk]', r).innerHTML = AUDIO.spk ? I.spk : I.spkOff; $('[data-spk]', r).classList.toggle('off', !AUDIO.spk);
   $('[data-music]', r).classList.toggle('on', !!AUDIO.music);
-  if (AUDIO.music && AUDIO.music.k === 'yt') ytShow(AUDIO.music.id, (Date.now() - AUDIO.music.at) / 1000, () => musicStop()); else ytHide();
+  if (AUDIO.music && AUDIO.music.k === 'yt') ytShow(AUDIO.music.id, (Date.now() - AUDIO.music.at) / 1000, () => musicStop(), !AUDIO.music.by); else ytHide();
   $$('[data-mic],[data-spk],[data-music]', r).forEach((b) => { b.disabled = RM.bot && b.dataset.mic !== undefined; });
   // status / waiting / lobby / game
   const rs = $('[data-rs]', r), lob = $('[data-lobby]', r), gv = $('[data-gv]', r);
@@ -1157,11 +1169,11 @@ on(document, 'click', async (e) => {
   if (tg.closest('[data-e]')) { react(tg.closest('[data-e]').textContent); $('[data-emos]', r).classList.remove('on'); return; }
   if (tg.closest('[data-music]')) { $('[data-msheet]', r).classList.toggle('on'); $('[data-emos]', r).classList.remove('on'); return; }
   const tn = tg.closest('[data-tune]'); if (tn) { tune(tn.dataset.tune); $('[data-msheet]', r).classList.remove('on'); return; }
-  if (tg.closest('[data-mstop]')) { musicStop(); $('[data-msheet]', r).classList.remove('on'); return; }
+  if (tg.closest('[data-mstop]')) { $('[data-msheet]', r).classList.remove('on'); if (AUDIO.music && AUDIO.music.by) { if (AUDIO.music.k === 'yt') { ytCloseMine(); toast(t('أُغلق عندك فقط.. من شغّله هو من يوقفه للجميع')); } else toast(t('من شغّل الموسيقى هو من يوقفها')); return; } musicStop(); return; }
 });
-on(document, 'submit', (e) => { if (e.target.matches('[data-dmf]')) { e.preventDefault(); const i = $('[data-dmx]', e.target), x = i.value.trim(); if (!x || !dmWith) return; if (limited('dm', 6, 8000)) return; dmSend(dmWith, { x }); i.value = ''; render(); setTimeout(() => { const n = $('[data-dmx]'); if (n) n.focus(); }, 30); return; } if (e.target.matches('[data-mjscf]')) { e.preventDefault(); const err = scrStart(ytId($('[data-mjscu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); render(); return; } if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
+on(document, 'submit', (e) => { if (e.target.matches('[data-dmf]')) { e.preventDefault(); const i = $('[data-dmx]', e.target), x = i.value.trim(); if (!x || !dmWith) return; { const bd = badText(x); if (bd) { toast(t(BAD_MSG[bd])); return; } } if (limited('dm', 6, 8000)) return; dmSend(dmWith, { x }); i.value = ''; render(); setTimeout(() => { const n = $('[data-dmx]'); if (n) n.focus(); }, 30); return; } if (e.target.matches('[data-mjscf]')) { e.preventDefault(); const err = scrStart(ytId($('[data-mjscu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); render(); return; } if (e.target.matches('[data-mjytf]')) { e.preventDefault(); const err = mjYt(ytId($('[data-mjytu]', e.target).value)); if (err) { toast(t(err)); return; } $('#mj [data-mjms]').classList.remove('on'); return; }
   if (e.target.matches('[data-ytf]')) { e.preventDefault(); const id = ytId($('[data-ytu]', e.target).value); if (!id) { toast(t('هذا الرابط ليس رابط يوتيوب')); return; } ytMusic(id); $('[data-ytu]', e.target).value = ''; $('#room [data-msheet]').classList.remove('on'); return; }
-  if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); if (i.value.trim() && !limited('chat', 5, 8000)) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
+  if (e.target.matches('[data-cform]')) { e.preventDefault(); const i = $('[data-cin]', e.target); { const bd = badText(i.value); if (bd) { toast(t(BAD_MSG[bd])); return; } } if (i.value.trim() && !limited('chat', 5, 8000)) { chat(i.value); bubble(0, i.value.trim()); track('chat'); } i.value = ''; } });
 on(document, 'change', (e) => { if (e.target.matches('[data-mjsong]')) { const err = mjSong(e.target.files[0]); e.target.value = ''; if (err) toast(t(err)); else $('#mj [data-mjms]').classList.remove('on'); return; }
   if (e.target.matches('[data-song]')) { song(e.target.files[0]); $('#room [data-msheet]').classList.remove('on'); } });
 
@@ -1220,6 +1232,25 @@ function leagueResult() {
     ${r.prize ? `<div class="lvrw"><span>${r.prize.g ? `<span class="gem"></span>+${r.prize.g}` : `<span class="coin"></span>+${r.prize.c}`}</span></div>` : ''}<button class="btn-gold" data-lgok>${r.prize ? t('استلم') : t('حسناً')}</button></div>`, 'lvmodal');
   c.onclick = (e) => { if (!e.target.closest('[data-lgok]')) return; takeLeaguePrize(); closeModal(); topbar(); sound('coin'); };
 }
+// notification badges: each one counts things that wait on the page its button opens, and all of them are counted again
+// every second, so a badge goes away as soon as the thing is taken
+const BADGE = {
+  wheel: () => (wheelState().free ? 1 : 0), mis: () => missionsReady(), cards: () => (legFree() ? 1 : 0), ci: () => ciReady(), fr: () => frBadge(), ach: () => achReady(),
+  ev: () => (P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0), home: () => (wheelState().free ? 1 : 0) + missionsReady() + (legFree() ? 1 : 0),
+};
+const NAVB = { ev: 'ev', fr: 'fr', me: 'ach' };
+function bdg(k) { const n = BADGE[k] ? BADGE[k]() : 0; return n ? `<i class="badge" data-bdg>${n > 99 ? '99+' : n}</i>` : ''; }
+function badgeSync() {
+  for (const el of document.querySelectorAll('[data-bk]')) {
+    const n = BADGE[el.dataset.bk] ? BADGE[el.dataset.bk]() : 0, txt = n > 99 ? '99+' : String(n);
+    let b = el.querySelector(':scope > i.badge');
+    if (!n) { if (b) b.remove(); continue; }
+    if (!b) { b = document.createElement('i'); b.className = 'badge'; b.dataset.bdg = ''; el.appendChild(b); }
+    if (b.textContent !== txt) b.textContent = txt;
+  }
+}
+setInterval(() => { if (!document.hidden) badgeSync(); }, 1000);
+document.addEventListener("click", () => { setTimeout(badgeSync, 60); setTimeout(badgeSync, 400); }, true);
 function eventsPage() {
   const d = ciState(), ms = missions(), misN = MISSIONS.filter((x) => (ms.c[x.id] || 0) >= x.n).length;
   const bans = [
@@ -1227,15 +1258,15 @@ function eventsPage() {
     `<div class="eban e2" data-go="shop" data-tab="bg"><div><b>${t('ثيمات جديدة')}</b><small>${t('غيّر خلفية غرفتك ومجلسك')}</small></div><span class="ebart"><img class="emi" src="ui/ic/ev_theme.webp" alt=""></span></div>`,
     `<div class="eban e3" data-go="shop" data-tab="id"><div><b>${t('ID مميز')}</b><small>${t('رقم سهل يتذكرونك به')}</small></div><span class="ebart"><img class="emi" src="ui/ic/ev_id.webp" alt=""></span></div>`,
   ];
-  const card = (cls, attrs, title, sub, art, badge) => `<button class="evc ${cls}" ${attrs}><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><span class="evart">${art}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
+  const card = (cls, attrs, title, sub, art, bk) => `<button class="evc ${cls}" ${attrs}${bk ? ` data-bk="${bk}"` : ''}><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><span class="evart">${art}</span>${bk ? bdg(bk) : ''}</button>`;
   return `<div class="banners ev" data-ban><div class="btrack">${bans.join('')}</div><div class="bdots">${bans.map((_, i) => `<i class="${i === evBan ? 'on' : ''}"></i>`).join('')}</div></div>
-    ${card('c-ci', 'data-ci', t('تسجيل الدخول الشهري'), t('اليوم {n} · الأسبوع {w}/4', { n: d.slot + 1, w: d.week + 1 }), '<img class="emi" src="ui/ic/ev_cal.webp" alt="">', ciReady())}
+    ${card('c-ci', 'data-ci', t('تسجيل الدخول الشهري'), t('اليوم {n} · الأسبوع {w}/4', { n: d.slot + 1, w: d.week + 1 }), '<img class="emi" src="ui/ic/ev_cal.webp" alt="">', 'ci')}
     ${card('c-free', 'data-ad', t('مكافآت مجانية'), t('شاهد إعلاناً واحصل على {n} عملة (متبقٍ {m})', { n: AD_COINS, m: adsLeft() }), '<img class="emi" src="ui/ic/ev_ad.webp" alt="">')}
     ${card('c-vip', 'data-go="shop" data-tab="vip"', t('الاشتراك في VIP'), isVip() ? t('أنت VIP — متبقٍ {n} يوم', { n: vipDays() }) : t('مكافآت مضاعفة وشكل مميز'), '<img class="emi" src="ui/ic/crown.webp" alt="">')}
     ${card('c-lg', 'data-league', t('الدوري الأسبوعي'), (() => { const st = lgState(), me2 = lgTable().find((x) => x.me); return t('الدوري {n}', { n: t(LEAGUES[st.t].n) }) + ' · #' + me2.rank; })(), '<img class="emi" src="ui/ic/ev_league.webp" alt="">')}
-    ${card('c-mis', 'data-mis', t('المهام اليومية'), `${misN}/${MISSIONS.length}`, '<img class="emi" src="ui/ic/ev_task.webp" alt="">', missionsReady())}
+    ${card('c-mis', 'data-mis', t('المهام اليومية'), `${misN}/${MISSIONS.length}`, '<img class="emi" src="ui/ic/ev_task.webp" alt="">', 'mis')}
     ${card('c-chest', 'data-ci', t('صندوق كنز الوصول'), `<span class="evbar"><i style="width:${Math.min(100, (d.n / 7) * 100)}%"></i></span>${t('{n}/7 أيام', { n: Math.min(7, d.n) })}`, '<img class="emi" src="ui/ic/ev_chest.webp" alt="">')}
-    ${card('c-wheel', 'data-wheel', t('عجلة الحظ'), t('لفة مجانية كل يوم'), '<img class="emi" src="ui/ic/wheel.webp" alt="">', wheelState().free ? 1 : 0)}`;
+    ${card('c-wheel', 'data-wheel', t('عجلة الحظ'), t('لفة مجانية كل يوم'), '<img class="emi" src="ui/ic/wheel.webp" alt="">', 'wheel')}`;
 }
 setInterval(() => { const tr = document.querySelector('.banners.ev .btrack'); if (!tr || document.hidden) return; evBan = (evBan + 1) % 3; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * evBan * 100}%)`; document.querySelectorAll('.banners.ev .bdots i').forEach((x, i) => x.classList.toggle('on', i === evBan)); }, 4200);
 function evClick(tg) {
@@ -1307,10 +1338,13 @@ function renderMj() {
   $('#app').classList.add('hidden'); $('#room').classList.add('hidden');
   const el = $('#mj'); el.classList.remove('hidden');
   el.classList.toggle('withscr', !!MJ.scr); el.classList.toggle('eyec', !!P.eye);
-  const key = JSON.stringify([MJ.scr && MJ.scr.vid, MJ.scr && MJ.scr.by, MJ.info, MJ.g, Object.keys(MJ.top), MJ.giftTo, MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
-  const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('#mj [data-mjtx]');
-  if (typing && el.firstChild && mjLast !== key) mjDirty = 1; // never rebuild the room while someone is typing: the keyboard would close
-  if (!typing && (mjLast !== key || mjDirty || !el.firstChild)) { mjDirty = 0; mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
+  const key = JSON.stringify([MJ.scr && MJ.scr.vid, MJ.scr && MJ.scr.by, MJ.info, Object.keys(MJ.top), MJ.mic, MJ.spkOff, LANG, mjMembers().filter((m) => m.seat).map((m) => m.uid + m.name)]);
+  const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('#mj input:not([type=range]):not([type=checkbox]):not([type=file]), #mj textarea');
+  // never rebuild the room while someone is typing (the keyboard would close) or while a sheet is open (the gifts would
+  // jump back to the top): only mark it, it is drawn again when the keyboard or the sheet closes
+  const sheet = !!el.querySelector('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]') && mjLast !== '';
+  if ((typing || sheet) && el.firstChild && mjLast !== key) mjDirty = 1;
+  if (!typing && !sheet && (mjLast !== key || mjDirty || !el.firstChild)) { mjDirty = 0; mjLast = key; const keepIn = $('[data-mjtx]', el); const v = keepIn ? keepIn.value : ''; const op = [...el.querySelectorAll('.on[data-mjgs],.on[data-mjstks],.on[data-mjgm],.on[data-mjms]')].map((x) => [...x.attributes].find((a) => a.name.startsWith('data-')).name);
     el.innerHTML = roomView(); markGift(); const ni = $('[data-mjtx]', el); if (ni) ni.value = v; for (const a of op) { const x = el.querySelector(`[${a}]`); if (x) x.classList.add('on'); } }
   else { patchKids($('.mseats', el), seatsHtml()); const c = $('.mjcount', el); if (c) c.textContent = '👤 ' + (mjMembers().length + 1); const pp = $('.mjppl', el); if (pp) { const h = peopleHtml(); if (pp._h !== h) { pp._h = h; pp.innerHTML = h; } } const tp = $('[data-mjtop3]', el); if (tp) { const h = top3Html(); if (tp._h !== h) { tp._h = h; tp.innerHTML = h; } } }
   const np = $('[data-mjnp]', el); if (np) { const h = npHtml(); if (np._h !== h) { np._h = h; np.innerHTML = h; np.classList.toggle('on', !!h); } }
@@ -1457,7 +1491,7 @@ on(document, 'click', async (e) => {
   const sheets = { '[data-mjgift]': '[data-mjgs]', '[data-mjstk]': '[data-mjstks]', '[data-mjgame]': '[data-mjgm]', '[data-mjmus]': '[data-mjms]' };
   for (const [btn, sh] of Object.entries(sheets)) if (tg.closest(btn)) { const x = $(sh, r), was = x.classList.contains('on'); $$('[data-mjgs],[data-mjstks],[data-mjgm],[data-mjms]', r).forEach((y) => y.classList.remove('on')); x.classList.toggle('on', !was); return; }
   if (tg.closest('[data-mjscstop]')) { scrStop(); scrOff(); $('[data-mjms]', r).classList.remove('on'); render(); return; }
-  if (tg.closest('[data-mjmstop]')) { mjMusicStop(); $('[data-mjms]', r).classList.remove('on'); return; }
+  if (tg.closest('[data-mjmstop]')) { $('[data-mjms]', r).classList.remove('on'); if (mjMusicStop() === false) toast(t('يوقف الموسيقى من شغّلها أو صاحب المجلس والمشرفون')); return; }
   const ms = tg.closest('[data-ms]');
   if (ms) {
     const n = +ms.dataset.ms, m = n === MJ.seat ? null : seatOf(n);
@@ -1527,7 +1561,7 @@ async function mjSendGift(ok) {
   let sent = 0;
   for (const u of tos) { const err = mjGive(gid, u, GQ); if (err) { toast(t(err)); break; } sent++; }
   if (!sent) return;
-  const r = $('#mj'); const gl = $('[data-mjglist]', r); if (gl) { gl.innerHTML = giftBtns('mjg'); markGift(); } const wl = $('[data-mjwal]', r); if (wl) wl.innerHTML = wallet(); topbar();
+  const r = $('#mj'); const gl = $('[data-mjglist]', r); if (gl) { const y = gl.scrollTop, x = gl.scrollLeft; gl.innerHTML = giftBtns('mjg'); gl.scrollTop = y; gl.scrollLeft = x; markGift(); } const wl = $('[data-mjwal]', r); if (wl) wl.innerHTML = wallet(); topbar();
 }
 function giftAsk(gf, tos, n) {
   const cost = gf.g ? `${fmt(gf.g * n)} 💎` : `${fmt(gf.c * n)} 🪙`, to = tos.length > 1 ? t('{n} أشخاص', { n: tos.length }) : (MJ.mem[tos[0]] || {}).name || '?';
@@ -1615,8 +1649,10 @@ function mjInfo(tab) {
   const sf = $('[data-misf]', c); if (sf) { on(sf, 'submit', (ev) => { ev.preventDefault(); miQ = $('[data-misq]', c).value; mjInfo(); }); }
 }
 
+// a sheet was closed while the room waited to be drawn again
+on(document, 'click', () => { if (!mjDirty || !MJ.open) return; setTimeout(() => { if (mjDirty && MJ.open && !$('#mj .on[data-mjgs],#mj .on[data-mjstks],#mj .on[data-mjgm],#mj .on[data-mjms]') && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('#mj [data-mjtx]'))) renderMj(); }, 80); });
 on(document, 'focusout', (e) => { if (mjDirty && e.target.matches && e.target.matches('[data-mjtx]')) setTimeout(() => { if (MJ.open) renderMj(); }, 60); });
-on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); if (i.value.trim() && limited('chat', 5, 8000)) return; const er = mjSay(i.value); if (er) { toast(t(er)); return; } i.value = ''; render(); } });
+on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); { const bd = badText(i.value); if (bd) { toast(t(BAD_MSG[bd])); return; } } if (i.value.trim() && limited('chat', 5, 8000)) return; const er = mjSay(i.value); if (er) { toast(t(er)); return; } i.value = ''; render(); } });
 async function mjMicToggle() { if (MJ.mic) { mjMicOff(); return; } const err = await mjMicOn(); if (err) toast(t(err)); }
 const myIdFor = () => (MJ.info && MJ.info.owner && MJ.info.owner.vid) || MJ.rid;
 setInterval(() => { if (MJ.open && !roomShown()) renderMj(); }, 2000);
@@ -1647,6 +1683,7 @@ const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal,
 storeInit(U); mjInit(U);
 on(document, 'click', (e) => { const b = e.target.closest('[data-gtab]'); if (!b) return; gTab = b.dataset.gtab; const box = b.parentElement; box.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === b)); const gl = box.nextElementSibling; if (gl) gl.dataset.tab = gTab; sound('tap'); e.stopPropagation(); }, true);
 wheelInit({ modal, closeModal, sound, toast, watchAd, topbar, render, fmt, I, openPackFlow: (k) => openPackFlow(k) });
+wallInit({ avHtml, toast, sound, ago, confirm: (x) => ask(x, t('احذف')), openProfile: (uid) => { const f = P.friends.find((x) => x.uid === uid); if (f) otherProfile(f); } });
 arenaInit({ modal, closeModal, toast, sound, render, avHtml: (s) => avHtml(me(), s), openPackFlow: (k) => openPackFlow(k) });
 legendsInit({ goShop: (tab) => go('shop', tab), modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
 on(document, 'click', async (e) => {

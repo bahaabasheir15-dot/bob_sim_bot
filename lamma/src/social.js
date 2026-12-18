@@ -11,6 +11,7 @@ import { LEG, addCard } from './legends.js';
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const urls = () => (typeof window !== 'undefined' && window.__relayUrls) || BROKERS;
 const ROOT = 'lamma/s1/';
+export const topic = (k) => ROOT + k;
 const T = { card: (u) => ROOT + 'p/' + u, lb: (u) => ROOT + 'lb/' + u, on: (u) => ROOT + 'on/' + u, mb: (to, from) => ROOT + 'mb/' + to + '/' + from };
 export const SOC = { up: false, online: {}, invites: [], ui: null };
 let clients = [], timer = 0;
@@ -43,13 +44,14 @@ export function wipeSocial() {
   const others = new Set([...(P.friends || []), ...(P.reqOut || []), ...(P.reqIn || [])].map((x) => x && x.uid).filter(okUid));
   for (const k of Object.keys(P.dms || {})) if (okUid(k)) others.add(k);
   for (const o of others) { pub(ROOT + 'dm/' + o + '/' + u, null); pub(T.mb(o, u), null); }
+  pub(ROOT + 'w/' + u, null); for (const x of (P.wall && P.wall.posts) || []) { pub(ROOT + 'wi/' + u + '/' + x.id, null); } // the profile page
 }
 // start once when the app opens
 export function socialStart() {
   if (clients.length) return;
   clients = urls().map((u) => {
     let c; try { c = mqtt.connect(u, { clientId: 'ls_' + P.uid + '_' + Math.random().toString(36).slice(2, 6), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 8000 }); } catch (e) { return null; }
-    c.on('connect', () => { for (const k of subs.keys()) c.subscribe(k, { qos: 0 }); SOC.up = true; publishMe(); fire('change'); });
+    c.on('connect', () => { for (const k of subs.keys()) c.subscribe(k, { qos: 0 }); SOC.up = true; publishMe(); if (SOC.wallUp) SOC.wallUp(); fire('change'); });
     c.on('close', () => { SOC.up = clients.some((x) => x && x.connected); });
     c.on('error', () => { /* retries by itself */ });
     c.on('message', onMsg);
