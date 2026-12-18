@@ -102,10 +102,27 @@ export function buyGift(gf, n = 1) {
 }
 export const bagCount = (id) => P.bag[id] || 0;
 // lucky wheel: one free spin a day, one more with an ad, more for gems
-export const WHEEL = [{ c: 20 }, { c: 50 }, { g: 3 }, { c: 100 }, { c: 30 }, { g: 10 }, { c: 200 }, { c: 500 }];
-const WHEEL_W = [22, 20, 12, 14, 18, 3, 8, 3];
+// the lucky wheel: 12 slices (the wheel picture has 12). img = ui/wh/<img>.webp. k: c coins, g gems, ent / frame = an item
+// for a few days, gift = a cheap gift into the bag, pack = a small card pack, again = one more free spin, luck = a small coin.
+export const WHEEL = [
+  { k: 'c', v: 50, img: 'coins3' }, { k: 'gift', img: 'gift' }, { k: 'c', v: 200, img: 'coinpile' }, { k: 'g', v: 5, img: 'gems3' },
+  { k: 'luck', v: 10, img: 'pouch' }, { k: 'ent', days: 3, img: 'orb' }, { k: 'c', v: 500, img: 'chest' }, { k: 'again', img: 'again' },
+  { k: 'g', v: 25, img: 'gempile' }, { k: 'pack', img: 'pack' }, { k: 'frame', days: 3, img: 'frame' }, { k: 'jack', c: 1000, g: 30, img: 'jackpot' },
+];
+const WHEEL_W = [20, 9, 13, 12, 9, 6, 6, 8, 5, 6, 5, 1]; // out of 100: the jackpot is 1%
+export const wheelOdds = () => WHEEL_W.map((w) => w / WHEEL_W.reduce((a, b) => a + b, 0));
 export const SPIN_GEMS = 10;
 export function wheelState() { if (P.wheel.d !== today()) P.wheel = { d: today(), free: 1, ad: 1 }; return P.wheel; }
+// an item for some days: a new one, or more days on one that is running out; one owned for good gives coins instead
+function grantDays(kind, list, days) {
+  const pool = list.filter((x) => x.id && !x.vip && !x.ev && (x.c || x.g) && !(owned(kind, x.id) && !P.exp[kind + '|' + x.id]));
+  if (!pool.length) { P.coins += 300; return { c: 300 }; }
+  const it = pool[Math.floor(Math.random() * pool.length)], key = kind + '|' + it.id;
+  if (!P.owned[kind]) P.owned[kind] = [''];
+  if (!P.owned[kind].includes(it.id)) P.owned[kind].push(it.id);
+  P.exp[key] = Math.max(Date.now(), P.exp[key] || 0) + days * 864e5;
+  return { item: { kind, id: it.id, name: it.name, days } };
+}
 export function spin(how) {
   const w = wheelState();
   if (how === 'free') { if (!w.free) return null; w.free = 0; }
@@ -113,8 +130,16 @@ export function spin(how) {
   else { if (P.gems < SPIN_GEMS) return null; P.gems -= SPIN_GEMS; }
   let r = Math.random() * WHEEL_W.reduce((a, b) => a + b, 0), i = 0;
   while (r >= WHEEL_W[i]) { r -= WHEEL_W[i]; i++; }
-  const k = isVip() ? 2 : 1; P.coins += (WHEEL[i].c || 0) * k; P.gems += (WHEEL[i].g || 0) * k; save();
-  return { i, c: (WHEEL[i].c || 0) * k, g: (WHEEL[i].g || 0) * k };
+  const x = WHEEL[i], k = isVip() ? 2 : 1, out = { i, c: 0, g: 0 };
+  if (x.k === 'c' || x.k === 'luck') out.c = x.v * k;
+  else if (x.k === 'g') out.g = x.v * k;
+  else if (x.k === 'jack') { out.c = x.c * k; out.g = x.g * k; out.jack = 1; }
+  else if (x.k === 'ent' || x.k === 'frame') { const gr = grantDays(x.k, x.k === 'ent' ? ENTRIES : FRAMES, x.days); out.item = gr.item; out.c = gr.c || 0; }
+  else if (x.k === 'gift') { const pool = GIFTS.filter((g) => g.c && g.c <= 100); const gf = pool[Math.floor(Math.random() * pool.length)]; P.bag[gf.id] = (P.bag[gf.id] || 0) + 1; out.gift = { id: gf.id, name: gf.n }; }
+  else if (x.k === 'pack') out.pack = 1;
+  else if (x.k === 'again') { w.free = 1; out.again = 1; }
+  P.coins += out.c; P.gems += out.g; save();
+  return out;
 }
 // daily missions
 export const MISSIONS = [

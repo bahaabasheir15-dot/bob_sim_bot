@@ -134,6 +134,7 @@ function giftFlow(id) {
 // (it shakes and glows in the colour of the best card inside), it bursts open, and the cards land face down on a 3D ring.
 // Spin the ring like the store; tap the front card to turn it over (its light burst shows its rarity).
 const BEST = { c: 0, r: 1, u: 2 };
+export const openPackFlow = (kind) => packFlow(kind);
 async function packFlow(kind) {
   const blk = packBlock(kind); if (blk) { U.sound('error'); U.toast(t(blk)); return; }
   if (PACKS[kind].ad && !(await U.watchAd())) return;
@@ -142,11 +143,11 @@ async function packFlow(kind) {
   const md = U.modal(`<div class="pko pko-${best}" data-pko>
     <div class="pko-rays"></div><div class="pko-flash"></div>
     <h3 class="pko-h">${t(PACKS[kind].name)}</h3>
-    <div class="pko-stage"><img class="pko-burst" src="ui/pk/burst_${best}.webp" alt=""><div class="pko-pack" data-pkgo><img class="pko-img" src="${pkImg(kind)}" alt=""></div></div>
+    <div class="pko-stage"><img class="pko-burst" src="ui/pk/burst_${best}.webp" alt=""><div class="pko-pack" data-pkgo><img class="pko-img" src="${pkImg(PACKS[kind].img || kind)}" alt=""></div></div>
     <p class="pko-hint">${t('اضغط على الباكج لفتحه')}</p>
     <div class="pko-cards" hidden></div>
     <div class="pko-bar" hidden><button class="btn-ghost" data-pkall>${t('اكشف الكل')}</button><button class="btn-gold" data-lgdone hidden>${t('استلام')}</button></div></div>`, 'pkmodal sticky');
-  [pkImg(kind, 'o'), pkImg(kind, 'e'), 'ui/hub/cards.webp', ...r.ids.map(cardImg)].forEach((u) => { const im = new Image(); im.src = u; }); // warm the pictures
+  [pkImg(PACKS[kind].img || kind, 'o'), pkImg(PACKS[kind].img || kind, 'e'), 'ui/hub/cards.webp', ...r.ids.map(cardImg)].forEach((u) => { const im = new Image(); im.src = u; }); // warm the pictures
   const box = md.querySelector('[data-pko]'), pack = md.querySelector('[data-pkgo]'), img = md.querySelector('.pko-img');
   U.sound('whoosh');
   let stage = 0, flipped = 0, ring = null;
@@ -155,8 +156,8 @@ async function packFlow(kind) {
   function burstOpen() {
     if (stage) return; stage = 1;
     box.classList.add('charge'); U.sound('whoosh'); vib(30);
-    setTimeout(() => { img.src = pkImg(kind, 'o'); box.classList.remove('charge'); box.classList.add('burst'); U.sound('boom'); U.sound('sparkle'); vib(best === 'u' ? [60, 40, 90] : 40); }, 900);
-    setTimeout(() => { img.src = pkImg(kind, 'e'); box.classList.add('opened'); }, 1500);
+    setTimeout(() => { img.src = pkImg(PACKS[kind].img || kind, 'o'); box.classList.remove('charge'); box.classList.add('burst'); U.sound('boom'); U.sound('sparkle'); vib(best === 'u' ? [60, 40, 90] : 40); }, 900);
+    setTimeout(() => { img.src = pkImg(PACKS[kind].img || kind, 'e'); box.classList.add('opened'); }, 1500);
     setTimeout(deal, 1900);
   }
   function deal() {

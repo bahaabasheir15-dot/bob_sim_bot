@@ -182,6 +182,7 @@ export const PACKS = {
   coin: { n: 3, c: 2500, odds: { c: 0.88, r: 0.11, u: 0.01 }, name: 'باكج العملات' },
   gem: { n: 5, g: 3500, odds: { c: 0.45, r: 0.43, u: 0.12 }, sure: 'r', name: 'باكج الجواهر' }, // at least one rare
   rare: { n: 5, g: 8000, odds: { c: 0.1, r: 0.6, u: 0.3 }, sure: 'u', name: 'باكج الجواهر النادرة' }, // at least one ultra rare
+  wheel: { n: 2, free: 1, img: 'daily', odds: { c: 0.92, r: 0.075, u: 0.005 }, name: 'باكج العجلة' }, // won on the lucky wheel
 };
 PACKS.gold = PACKS.gem; PACKS.royal = PACKS.rare; // old names
 export const COIN_SIDE = ['daily', 'adp', 'coin'], GEM_SIDE = ['gem', 'rare'];
@@ -203,7 +204,7 @@ export function openPack(kind) {
   const s = S();
   if (kind === 'daily') s.d = today();
   else if (kind === 'adp') { if (s.ad !== today()) { s.ad = today(); s.adn = 0; } s.adn = (s.adn || 0) + 1; }
-  else if (pk.c) P.coins -= pk.c; else P.gems -= pk.g;
+  else if (pk.free) { /* a prize: nothing to pay */ } else if (pk.c) P.coins -= pk.c; else P.gems -= pk.g;
   const ids = Array.from({ length: pk.n }, () => pick(pk.odds));
   if (pk.sure && !ids.some((id) => LEG[id].r === pk.sure || (pk.sure === 'r' && LEG[id].r === 'u'))) { const pool = LEGENDS.filter((c) => c.r === pk.sure && ready(c)); if (pool.length) ids[ids.length - 1] = pool[Math.floor(Math.random() * pool.length)].id; }
   for (const id of ids) addCard(id);

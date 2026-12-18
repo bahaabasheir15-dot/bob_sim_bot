@@ -34,7 +34,8 @@ import { I, GAME_ART } from './icons.js';
 import { startIcons3D } from './icon3d.js';
 import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
 import { relayWake } from './vrelay.js';
-import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount } from './legendsui.js';
+import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount, openPackFlow } from './legendsui.js';
+import { wheelInit, wheelModal } from './wheel.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree, legOwned, legCount } from './legends.js';
 
@@ -313,34 +314,14 @@ function ago(ts) { const m = Math.round((Date.now() - ts) / 60000); return m < 6
 let banIdx = 0;
 function banners() {
   return [
-    `<div class="ban b1" data-wheel><div><b>${t('أدر العجلة مجاناً!')}</b><small>${t('لفة مجانية كل يوم.. حتى 500 عملة')}</small></div><span class="bart">${I.wheel}</span></div>`,
+    `<div class="ban b1" data-wheel><div><b>${t('أدر العجلة مجاناً!')}</b><small>${t('لفة مجانية كل يوم.. عملات وجواهر وهدايا')}</small></div><span class="bart">${I.wheel}</span></div>`,
     `<div class="ban b2" data-bot="ludo"><div><b>${t('وصل لودو ودومينو!')}</b><small>${t('العبهما مع صديقك أو ضد الحاسوب')}</small></div><span class="bart">${GAME_ART.ludo}</span></div>`,
     `<div class="ban b4" data-go="cards"><div><b>${t('بطاقات اللمة الأسطورية')}</b><small>${t('اجمع 50 بطاقة.. باكج مجاني كل يوم')}</small></div><span class="bart"><img src="cards/guard_knight.webp" alt=""></span></div>`,
     `<div class="ban b3" data-go="shop" data-tab="vip"><div><b>${t('كن VIP')}</b><small>${t('مكافآت مضاعفة وشكل مميز')}</small></div><span class="bart">${I.crown}</span></div>`,
   ].join('');
 }
 setInterval(() => { const tr = document.querySelector('.btrack'); if (!tr || document.hidden) return; banIdx = (banIdx + 1) % 4; tr.style.transform = `translateX(${(LANG === 'ar' ? 1 : -1) * banIdx * 100}%)`; document.querySelectorAll('.bdots i').forEach((x, i) => x.classList.toggle('on', i === banIdx)); }, 4500);
-// lucky wheel
-function wheelModal() {
-  const w = wheelState(), n = WHEEL.length;
-  const cols = ['#ff5a6e', '#ffc83d', '#4dd8ff', '#4ee07a', '#c08bff', '#ff8a3d', '#ff6bd6', '#7a5cff'];
-  const sl = WHEEL.map((x, i) => { const a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2;
-    return `<path d="M50 50 L${50 + 48 * Math.cos(a0)} ${50 + 48 * Math.sin(a0)} A48 48 0 0 1 ${50 + 48 * Math.cos(a1)} ${50 + 48 * Math.sin(a1)}Z" fill="${cols[i]}"/><g transform="translate(${50 + 32 * Math.cos(am)} ${50 + 32 * Math.sin(am)}) rotate(${(am * 180) / Math.PI + 90})"><text text-anchor="middle" y="2" class="wtx">${x.c || x.g}</text><text text-anchor="middle" y="10" class="wic">${x.c ? '🪙' : '💎'}</text></g>`; }).join('');
-  const c = modal(`<div class="wheelbox"><h2>${I.wheel} ${t('عجلة الحظ')}</h2><div class="wheel"><svg viewBox="0 0 100 100" data-wsvg><circle cx="50" cy="50" r="49.5" fill="#fff"/>${sl}<circle cx="50" cy="50" r="7" fill="#fff" stroke="#2a1f66" stroke-width="2"/></svg><i class="wptr"></i></div>
-    <div class="wbtns">${w.free ? `<button class="btn-gold" data-spin="free">${t('لفة مجانية')}</button>` : ''}${w.ad ? `<button class="btn-ad" data-spin="ad">${I.play}${t('لفة بإعلان')}</button>` : ''}<button class="btn-ghost" data-spin="gems"><span class="gem"></span>${SPIN_GEMS} ${t('لفة')}</button></div>
-    <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`);
-  on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
-  let busy = false, rot = 0;
-  on($('.wbtns', c), 'click', async (e) => {
-    const b = e.target.closest('[data-spin]'); if (!b || busy) return; const how = b.dataset.spin;
-    if (how === 'ad' && !(await watchAd())) return;
-    const r = spin(how); if (!r) { toast(how === 'gems' ? t('الجواهر غير كافية') : t('انتهت اليوم')); return; }
-    busy = true; sound('tap');
-    rot += 360 * 5 + (360 - (r.i + 0.5) * (360 / n)) - (rot % 360);
-    const svg = $('[data-wsvg]', c); svg.style.transform = `rotate(${rot}deg)`;
-    setTimeout(() => { busy = false; sound('win'); rewardFx(r.c, r.g, t('عجلة الحظ')); topbar(); wheelModal(); $('[data-wsvg]').style.transition = 'none'; $('[data-wsvg]').style.transform = `rotate(${rot}deg)`; }, 4200);
-  });
-}
+// lucky wheel: src/wheel.js
 // daily missions
 function missionsModal() {
   const m = missions();
@@ -1662,6 +1643,7 @@ const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal,
   mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; const re = () => { if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }; loadList(2600, re).then(() => { MJ.loading = 0; re(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
 storeInit(U); mjInit(U);
 on(document, 'click', (e) => { const b = e.target.closest('[data-gtab]'); if (!b) return; gTab = b.dataset.gtab; const box = b.parentElement; box.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === b)); const gl = box.nextElementSibling; if (gl) gl.dataset.tab = gTab; sound('tap'); e.stopPropagation(); }, true);
+wheelInit({ modal, closeModal, sound, toast, watchAd, topbar, render, fmt, I, openPackFlow: (k) => openPackFlow(k) });
 legendsInit({ goShop: (tab) => go('shop', tab), modal, closeModal, toast, sound, watchAd, render, friends: () => P.friends.filter((f) => f && f.uid), dmSend, inMajlis: () => !!(MJ.open && MJ.rid), shareCard: (id) => { mjShareCard(id); if (MJ.open && !roomShown()) renderMj(); } });
 on(document, 'click', (e) => { const v = e.target.closest('[data-lcv]'); if (v) { viewCard(v.dataset.lcv); return; } if (page === 'cards' && !MJ.open && !roomShown() && !e.target.closest('#modal')) cardsClick(e); }); bzInit({ sound, toast, bzRender: (f) => { if (MJ.open && !roomShown()) bzSlot(f); } }, LANG);
 
