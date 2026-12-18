@@ -1,29 +1,23 @@
 {
- "latest": 93,
+ "latest": 98,
  "min": 0,
  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
  "size": 60,
  "notes": {
   "ar": [
-   "4 لاعبين = فريقان (اثنان ضد اثنين) ونقاط الفريق مشتركة",
-   "شاشة اللعبة أوسع: شريط صغير للاعبين والباقي للعبة",
-   "الإطار يجلس على الصورة في الألعاب",
-   "لا يصعد إلى المايك في المجلس إلا الأعضاء",
-   "حذف الحساب وكل البيانات نهائياً من الإعدادات"
+   "81 هدية جديدة بالصور: أكلات وحيوانات ومركبات وهدايا أسطورية",
+   "الهدايا الجديدة في تبويبات كلاسيك وفاخر وأسطوري",
+   "باكجات الكروت المجانية وباكج العملات أعدل: أغلبها كروت عادية، وباكجات الجواهر أفضل"
   ],
   "en": [
-   "4 players = 2 teams (2 against 2) with a shared team score",
-   "Bigger game screen: a slim players strip, the rest is the game",
-   "Frames sit on the photo in games",
-   "Only majlis members can take a mic",
-   "Delete your account and all data from Settings"
+   "81 new picture gifts: treats, animals, vehicles and legendary gifts",
+   "New gifts sit in the Classic, Luxury and Legendary tabs",
+   "Fairer card packs: free and coin packs give mostly common cards, gem packs are better"
   ],
   "it": [
-   "4 giocatori = 2 squadre (2 contro 2) con punteggio di squadra condiviso",
-   "Schermo di gioco più grande: una striscia sottile per i giocatori",
-   "Le cornici stanno sulla foto nei giochi",
-   "Solo i membri del majlis possono salire al microfono",
-   "Elimina account e tutti i dati dalle Impostazioni"
+   "81 nuovi regali illustrati: dolci, animali, veicoli e regali leggendari",
+   "I nuovi regali sono nelle schede Classico, Lusso e Leggendario",
+   "Pacchetti di carte più equi: quelli gratis e a monete danno soprattutto carte comuni, quelli a gemme sono migliori"
   ]
  }
 }
