@@ -1393,25 +1393,37 @@ function evClick(tg) {
   return false;
 }
 // check-in calendar
+// chests sit evenly on the bar; the fill moves piecewise between them by days done
+const ciPos = (i) => 12 + i * (76 / (CI_CHESTS.length - 1));
+function ciBarPct(n) {
+  let prev = 0, pp = 0; for (let i = 0; i < CI_CHESTS.length; i++) { const at = CI_CHESTS[i].at, x = ciPos(i); if (n <= at) return pp + ((n - prev) / (at - prev)) * (x - pp); prev = at; pp = x; }
+  return 100;
+}
 function checkinModal() {
   const d = ciState(), left = d.left, dd = Math.floor(left / 86400), hh = Math.floor((left % 86400) / 3600), mm = Math.floor((left % 3600) / 60);
   const base = d.week * 7, done = d.n;
-  const cell = (i) => { const n = base + i, r = ciPreview(n), got = n < done, now = n === done && !d.claimed;
-    return `<div class="cid ${got ? 'got' : ''} ${now ? 'now' : ''} ${i === 6 ? 'd7' : ''}"><b>${t('اليوم {n}', { n: i + 1 })}</b><span class="cii">${r.g && !r.c ? '💎' : i === 6 ? '🎁' : '🪙'}</span><em>${r.c ? U.fmt(r.c) + ' 🪙' : ''}${r.g ? ` ${r.g} 💎` : ''}</em>${got ? '<i class="ok">✓</i>' : ''}</div>`; };
+  const ciImg = (r, i) => 'ui/' + (i === 6 ? 'wh/gift' : r.g && !r.c ? (r.g <= 3 ? 'wh/gems3' : 'wh/gempile') : r.c <= 200 ? 'wh/coins3' : 'wh/coinpile') + '.webp';
+  const cell = (i) => { const n = base + i, r = ciPreview(n), got = n < done, now = n === done && !d.claimed, mk = n === done && d.claimed && d.canMake > 0;
+    return `<button class="cid ${got ? 'got' : ''} ${now ? 'now' : ''} ${mk ? 'mk' : ''} ${i === 6 ? 'd7' : ''}" data-ciday="${now ? 'go' : mk ? 'mk' : got ? 'got' : 'wait'}"><b>${t('اليوم {n}', { n: i + 1 })}</b><img class="cii" src="${ciImg(r, i)}" alt=""><em>${r.c ? U.fmt(r.c) + ' 🪙' : ''}${r.g ? ` ${r.g} 💎` : ''}</em>${now ? `<small class="cit">${t('اضغط للاستلام')}</small>` : mk ? `<small class="cit">${I.play}${t('إعلان')}</small>` : ''}${got ? '<i class="ok">✓</i>' : ''}</button>`; };
   const c = modal(`<div class="cibox"><h2>${t('تسجيل الدخول الشهري')}</h2><small class="cileft">⏱ ${t('الأيام المتبقية')}: ${dd}d ${hh}h ${mm}m</small>
-    <div class="cifr">${avHtml({ ...me(), frame: 'month', deco: '', vip: false }, 46)}<span><b>${t('إطار الشهر')}</b><small>${t('إطار محدود (30 يوماً)')}</small></span>${d.fr ? `<em class="cur">${t('تم الاستلام ✓')}</em>` : `<button class="btn-gold sm" data-cifr ${d.n < 1 ? 'disabled' : ''}>${t('استلام')}</button>`}</div>
+    <div class="cifr ${d.fr || d.n < 1 ? '' : 'ok'}" data-cifr2>${avHtml({ ...me(), frame: 'month', deco: '', vip: false }, 46)}<span><b>${t('إطار الشهر')}</b><small>${t('إطار محدود (30 يوماً)')}</small></span>${d.fr ? `<em class="cur">${t('تم الاستلام ✓')}</em>` : `<button class="btn-gold sm" data-cifr ${d.n < 1 ? 'disabled' : ''}>${t('استلام')}</button>`}</div>
     <h3>${t('الأسبوع ({w}/4)', { w: d.week + 1 })}</h3><small class="note">${t('مرات إعادة تسجيل الدخول المتبقية: {n}/{m}', { n: CI_MAKEUP - d.mk, m: CI_MAKEUP })}</small>
     <div class="cigrid">${[0, 1, 2, 3, 4, 5, 6].map(cell).join('')}</div>
     <h3>${t('مكافآت تسجيل الدخول التراكمي')}</h3>
-    <div class="cich"><i class="cibar"><i style="width:${Math.min(100, (done / CI_CHESTS[CI_CHESTS.length - 1].at) * 100)}%"></i></i>${CI_CHESTS.map((ch, i) => { const ok = done >= ch.at, got = (P.ci.ch || []).includes(i);
-      return `<button class="chest ${ok ? 'ok' : ''} ${got ? 'got' : ''}" data-cich="${i}" style="--at:${4 + (ch.at / CI_CHESTS[CI_CHESTS.length - 1].at) * 88}%"><span>${got ? '📭' : ['🧰', '💼', '🎁', '👑'][i]}</span><small>${t('{n} يوم', { n: ch.at })}</small></button>`; }).join('')}</div>
-    ${d.claimed ? (d.canMake ? `<button class="btn-ad" data-cimk>${I.play}${t('عوّض يوماً فاتك بإعلان')}</button>` : `<p class="note">${t('سجّلت اليوم ✓ عُد غداً')}</p>`) : `<button class="btn-gold" data-cigo>${t('استلام')}</button>`}
+    <div class="cich"><i class="cibar"><i style="width:${ciBarPct(done)}%"></i></i>${CI_CHESTS.map((ch, i) => { const ok = done >= ch.at, got = (P.ci.ch || []).includes(i);
+      return `<button class="chest ${ok ? 'ok' : ''} ${got ? 'got' : ''}" data-cich="${i}" style="--at:${ciPos(i)}%"><span><img src="ui/${['wh/pouch', 'wh/chest', 'wh/jackpot', 'gift_crown'][i]}.webp" alt="">${got ? '<i class="ok">✓</i>' : ''}</span><small>${ok && !got ? t('اضغط للاستلام') : t('{n} يوم', { n: ch.at })}</small></button>`; }).join('')}</div>
+    <p class="note">${d.claimed ? (d.canMake ? t('اضغط على اليوم التالي وشاهد إعلاناً لتعويض يوم فاتك') : t('سجّلت اليوم ✓ عُد غداً')) : t('اضغط على جائزة اليوم المضيئة لاستلامها')}</p>
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', () => { closeModal(); render(); });
-  on($('[data-cigo]', c), 'click', () => { const r = ciClaim(); if (r) { sound('coin'); rewardFx(r.c, r.g, t('مكافأة الحضور')); publishMe(); checkinModal(); } });
-  on($('[data-cimk]', c), 'click', async () => { if (!(await watchAd())) return; const r = ciMakeup(); if (r) { sound('coin'); rewardFx(r.c, 0); checkinModal(); } });
+  const claimDay = async (b) => {
+    const k = b.dataset.ciday;
+    if (k === 'go') { const r = ciClaim(); if (r) { b.classList.add('pop'); sound('coin'); setTimeout(() => { rewardFx(r.c, r.g, t('مكافأة الحضور')); publishMe(); checkinModal(); }, 380); } }
+    else if (k === 'mk') { if (!(await watchAd())) return; const r = ciMakeup(); if (r) { sound('coin'); rewardFx(r.c, r.g); checkinModal(); } }
+    else toast(k === 'got' ? t('تم الاستلام ✓') : t('عُد غداً لاستلام هذه الجائزة'));
+  };
+  on($('[data-cifr2]', c), 'click', (e) => { if (!e.target.closest('[data-cifr]') && e.currentTarget.classList.contains('ok')) $('[data-cifr]', c).click(); });
   on($('[data-cifr]', c), 'click', () => { if (ciFrame()) { sound('win'); confetti(); toast(t('أصبح إطار الشهر لك لمدة 30 يوماً')); oneRing('frame', 'month'); P.frame = 'month'; save(); checkinModal(); } });
-  on(c, 'click', (e) => { const b = e.target.closest('[data-cich]'); if (!b) return; const r = ciChest(+b.dataset.cich); if (r) { sound('win'); rewardFx(r.c, r.g, t('صندوق الحضور')); checkinModal(); } else toast(b.classList.contains('got') ? t('تم الاستلام ✓') : t('أكمل أياماً أكثر')); });
+  on(c, 'click', (e) => { const dy = e.target.closest('[data-ciday]'); if (dy) { claimDay(dy); return; } const b = e.target.closest('[data-cich]'); if (!b) return; const r = ciChest(+b.dataset.cich); if (r) { sound('win'); rewardFx(r.c, r.g, t('صندوق الحضور')); checkinModal(); } else toast(b.classList.contains('got') ? t('تم الاستلام ✓') : t('أكمل أياماً أكثر')); });
 }
 // pin a majlis to the top (store page)
 function pinPage() {

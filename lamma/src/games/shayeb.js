@@ -6,6 +6,7 @@
 // Pure luck and memory: nothing about a player's money or VIP changes how the cards are dealt.
 import { ring, setRing, esc } from './util.js';
 import { t } from '../i18n.js';
+import { mountShayeb3D, webglOk } from './shayeb3d.js';
 
 const MOVE = 12000, DEAL = 1600, SH = 'K♠';
 const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -48,7 +49,45 @@ const face = (c, cls = '') => (c === SH ? `<span class="shc face sh ${cls}"><b>K
   : `<span class="shc face ${red(c) ? 'red' : ''} ${cls}"><b>${rk(c)}</b><i>${c.slice(-1)}</i></span>`);
 const back = (cls = '', attr = '') => `<button class="shc back ${cls}" ${attr}><i></i></button>`;
 
-export default {
+// 3D table unless this phone has no WebGL or the player chose the flat view (button in the game header)
+const use3d = () => { try { return localStorage.getItem('lamma_sh2d') !== '1' && webglOk(); } catch (e) { return false; } };
+const setMode = (d3) => { try { localStorage.setItem('lamma_sh2d', d3 ? '0' : '1'); } catch (e) { /* storage blocked */ } };
+const PIC = 'shayeb/';
+function view3d(el, s, ctx) {
+  const me = ctx.me, n = s.n, nm = (i) => (i === me ? t('أنت') : ctx.name ? ctx.name(i) : ctx.them());
+  if (!el.firstChild) {
+    el.innerHTML = `<div class="g-sh g3"><div class="sh-head">${ring(48, '<b data-t>👴</b>')}<div class="g-sub" data-sub></div><button class="sh-mode" data-shmode>2D</button></div>
+      <div class="sh3" data-st><div class="sh3-chips" data-chips></div><div class="sh3-pop" data-pop></div></div><div class="sh-pile" data-pile></div></div>`;
+    el.querySelector('[data-shmode]').addEventListener('click', () => { setMode(false); if (el._sh3) el._sh3.dispose(); el._sh3 = null; el.innerHTML = ''; GAME.view(el, ctx.state ? ctx.state() || s : s, ctx); });
+    try { el._sh3 = mountShayeb3D(el.querySelector('[data-st]'), (i) => ctx.act({ k: 'd', i })); } catch (e) { setMode(false); el.innerHTML = ''; return; }
+  }
+  if (el._sh3) el._sh3.update(s, me);
+  const sides = n === 4 ? ['me', 'r', 'top', 'l'] : n === 3 ? ['me', 'r', 'l'] : ['me', 'top'];
+  const medal = (i) => { const k = s.out.indexOf(i); if (k < 0) return ''; if (s.st === 'over' && i === s.over.loser) return `<img class="fez" src="${PIC}fez.webp" alt="">`; return k < 3 ? `<img class="md" src="${PIC}medal_${['gold', 'silver', 'bronze'][k]}.webp" alt="">` : ''; };
+  el.querySelector('[data-chips]').innerHTML = [...Array(n).keys()].map((i) => `<div class="sh3-chip c-${sides[(i - me + n) % n]}${s.st === 'play' && s.turn === i ? ' turn' : ''}${s.st === 'play' && s.turn === me && s.from === i ? ' pick' : ''}"><b>${esc(nm(i))}</b><em>${(s.h[i] || []).length}</em>${medal(i)}</div>`).join('');
+  el.querySelector('[data-pile]').innerHTML = `<span>${s.st === 'deal' ? t('رمي الأزواج…') : t('أزواج خرجت: {n}', { n: s.pairs })}</span>`;
+  const myTurn = s.st === 'play' && s.turn === me;
+  const sub = s.st === 'deal' ? t('توزيع الورق ورمي الأزواج…') : s.st === 'over' ? (s.over.loser === me ? t('الشايب معك! 👴😂') : t('بقي الشايب مع {p} 👴', { p: nm(s.over.loser) }))
+    : myTurn ? t('دورك: اسحب ورقة من {p}', { p: nm(s.from) }) : t('{a} يسحب من {b}…', { a: nm(s.turn), b: nm(s.from) });
+  el.querySelector('[data-sub]').textContent = sub;
+  el.querySelector('.g-sh').classList.toggle('mine', myTurn);
+  setRing(el, s, s.st === 'play' ? MOVE : 0);
+  const pop = el.querySelector('[data-pop]');
+  if (s.st === 'over' && !pop.dataset.end) {
+    pop.dataset.end = 1; pop.className = 'sh3-pop on end';
+    pop.innerHTML = `<img src="${PIC}shayeb_laugh.webp" alt=""><span>${s.over.loser === me ? t('الشايب معك! 👴😂') : t('بقي الشايب مع {p} 👴', { p: nm(s.over.loser) })}</span>`;
+    if (ctx.bubble) ctx.bubble(s.over.loser, '👴😂');
+  }
+  if (ctx.newEv(s)) {
+    const ev = s.ev;
+    if (ev.k === 'sh' && (ev.by === me || ev.from === me)) {
+      ctx.sound(ev.by === me ? 'lose' : 'win');
+      if (ev.by === me && s.st !== 'over') { pop.className = 'sh3-pop on'; pop.innerHTML = `<img src="${PIC}shayeb_laugh.webp" alt=""><span>${t('سحبت الشايب! 👴😂')}</span>`; clearTimeout(el._pt); el._pt = setTimeout(() => { if (!pop.dataset.end) pop.className = 'sh3-pop'; }, 1800); }
+    } else if (ev.k === 'pair') ctx.sound('tap');
+  }
+}
+
+const GAME = {
   id: 'shayeb', name: 'الشايب', icon: '👴', color: '#c58bff', botName: 'سالم', only4: true,
   desc: '4 لاعبين: تخلّص من أزواج الأوراق واسحب ورقة من جارك.. ومن يبقى معه الشايب يخسر. المركز الأول 37.5% من الـ Pool والثاني والثالث 31.25% لكل منهما.',
   init(api) {
@@ -78,10 +117,14 @@ export default {
     return api.now() >= s._bt.at ? { k: 'd', i: api.rnd(s.h[s.from].length) } : null;
   },
   view(el, s, ctx) {
+    const want3d = use3d();
+    if (el.firstChild && !!el.firstChild.classList.contains('g3') !== want3d) { if (el._sh3) el._sh3.dispose(); el._sh3 = null; el.innerHTML = ''; }
+    if (want3d) { view3d(el, s, ctx); return; }
     const me = ctx.me, n = s.n, nm = (i) => (i === me ? t('أنت') : ctx.name ? ctx.name(i) : ctx.them());
     if (!el.firstChild) {
-      el.innerHTML = `<div class="g-sh"><div class="sh-head">${ring(56, '<b data-t>👴</b>')}<div class="g-sub" data-sub></div></div>
+      el.innerHTML = `<div class="g-sh"><div class="sh-head">${ring(56, '<b data-t>👴</b>')}<div class="g-sub" data-sub></div><button class="sh-mode" data-shmode>3D</button></div>
         <div class="sh-table" data-tbl></div><div class="sh-pile" data-pile></div><div class="sh-mine" data-mine></div></div>`;
+      el.querySelector('[data-shmode]').addEventListener('click', () => { setMode(true); el.innerHTML = ''; GAME.view(el, ctx.state ? ctx.state() || s : s, ctx); });
       el.querySelector('[data-tbl]').addEventListener('click', (e) => { const b = e.target.closest('[data-di]'); if (b && !b.disabled) ctx.act({ k: 'd', i: +b.dataset.di }); });
     }
     // seats around the table, from my left: the one I draw from is usually the next seat
@@ -107,3 +150,4 @@ export default {
     if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'sh' && (ev.by === me || ev.from === me)) ctx.sound(ev.by === me ? 'lose' : 'win'); else if (ev.k === 'pair') ctx.sound('tap'); }
   },
 };
+export default GAME;

@@ -1817,7 +1817,13 @@ export const EN = {
 "سالم": "Salem",
 "إلغاء الصداقة": "Unfriend",
 "تم إلغاء الصداقة": "Friend removed",
-"تابع بحساب {e}": "Continue as {e}"
+"تابع بحساب {e}": "Continue as {e}",
+"اضغط للاستلام": "Tap to claim",
+"إعلان": "Ad",
+"اضغط على اليوم التالي وشاهد إعلاناً لتعويض يوم فاتك": "Tap the next day and watch an ad to make up a missed day",
+"اضغط على جائزة اليوم المضيئة لاستلامها": "Tap today's glowing reward to claim it",
+"عُد غداً لاستلام هذه الجائزة": "Come back tomorrow to claim this reward",
+"سحبت الشايب! 👴😂": "You drew the Old Man! 👴😂"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -3637,5 +3643,11 @@ export const IT = {
 "سالم": "Salem",
 "إلغاء الصداقة": "Rimuovi amico",
 "تم إلغاء الصداقة": "Amico rimosso",
-"تابع بحساب {e}": "Continua come {e}"
+"تابع بحساب {e}": "Continua come {e}",
+"اضغط للاستلام": "Tocca per riscattare",
+"إعلان": "Annuncio",
+"اضغط على اليوم التالي وشاهد إعلاناً لتعويض يوم فاتك": "Tocca il giorno successivo e guarda un annuncio per recuperare un giorno perso",
+"اضغط على جائزة اليوم المضيئة لاستلامها": "Tocca il premio di oggi illuminato per riscattarlo",
+"عُد غداً لاستلام هذه الجائزة": "Torna domani per riscattare questo premio",
+"سحبت الشايب! 👴😂": "Hai pescato il Vecchio! 👴😂"
 };
