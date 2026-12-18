@@ -1,10 +1,12 @@
 // Lamma Legends cards: the cards page, pack opening, the card sheet (tilt + shine), show-off in the majlis,
 // the quick duel against the computer and the market (melt spares, give a spare to a friend).
 import { rewardFx } from './rewardfx.js';
+import { P } from './econ.js';
 import { LEGENDS, LEG, RARITY, cardImg, ready, legCount, legOwned, legProgress, isNewCard, seenCard, PACKS, freePackReady, openPack, packBlock, adPacksLeft, COIN_SIDE, GEM_SIDE,
   MELT, melt, shownCard, setShown, giveCard, STATS, botHand, DUEL_PRIZE, duelResult } from './legends.js';
 import { t, LANG } from './i18n.js';
 import { esc } from './games/util.js';
+import { ringHtml, ringMount, ringReset } from './storering.js';
 
 let U = null; // helpers from main.js: modal, closeModal, toast, sound, watchAd, render, friends, dmSend, inMajlis, shareCard
 export function legendsInit(u) { U = u; }
@@ -43,8 +45,28 @@ function packTile(k) {
       <div class="lg-odds"><span class="oc">${t('عادي')} ${pct(o.c)}%</span><span class="or">${t('نادر')} ${pct(o.r)}%</span><span class="ou">${t('نادر جداً')} ${pct(o.u)}%</span></div>${btn}</div></div>`;
 }
 export const packsHtml = (keys) => `<div class="lg-pks">${keys.map(packTile).join('')}</div>`;
-// the store shelf: the gem packs only
-export const gemPacksStore = () => `<div class="lg lg-store">${packsHtml(GEM_SIDE)}<p class="note">${t('الجواهر النادرة تضمن بطاقة نادرة جداً في كل باكج')}</p></div>`;
+// all the packs on one 3D ring (like the store): the front pack shows its odds and price under the ring
+const ALL_PACKS = [...COIN_SIDE, ...GEM_SIDE];
+const pkImg = (k, st = 'c') => `ui/pk/${k}_${st}.webp`;
+function packInfo(k) {
+  const pk = PACKS[k], o = pk.odds, tile = packTile(k), btn = tile.slice(tile.indexOf('<button'), tile.lastIndexOf('</button>') + 9);
+  return `<small>${t('{n} بطاقات', { n: pk.n })}${pk.sure ? ' · ' + t(pk.sure === 'u' ? 'نادرة جداً مضمونة' : 'نادرة مضمونة') : ''}</small>
+    <div class="lg-odds"><span class="oc">${t('عادي')} ${pct(o.c)}%</span><span class="or">${t('نادر')} ${pct(o.r)}%</span><span class="ou">${t('نادر جداً')} ${pct(o.u)}%</span></div>${btn}`;
+}
+export function packsRing() {
+  const items = ALL_PACKS.map((k) => ({ name: t(PACKS[k].name), cls: 'pk-' + k, face: `<span class="pkimg"><img src="${pkImg(k)}" alt=""></span><b>${t(PACKS[k].name)}</b>` }));
+  const html = ringHtml(items, { key: 'packs', cls: 'pkring3d' });
+  return `${html}<div class="pkinfo" data-pkinfo></div>`;
+}
+// bind the packs ring after the page is drawn (cards page and the store shelf)
+export function packsMount() {
+  const el = document.querySelector('[data-pkinfo]'); if (!el) return;
+  const show = (i) => { el.innerHTML = packInfo(ALL_PACKS[i]); };
+  const r = ringMount((i) => packFlow(ALL_PACKS[i]), (i) => { show(i); U.sound('tick'); }, { key: 'packs', direct: true, maxW: 170, wFrac: 0.44 });
+  if (r) show(r.front());
+}
+// the store shelf
+export const gemPacksStore = () => `<div class="lg lg-store">${packsRing()}<p class="note">${t('الجواهر النادرة تضمن بطاقة نادرة جداً في كل باكج')}</p></div>`;
 export function cardsPage() {
   const pr = legProgress(), mine = legOwned().sort(byRarity), list = LEGENDS.filter((c) => filt === 'all' || c.r === filt);
   const free = freePackReady();
@@ -52,8 +74,7 @@ export function cardsPage() {
     <div class="lg-hero"><h2>${t('بطاقات اللمة الأسطورية')}</h2><small>Lamma Legends Cards</small>
       <div class="lg-prog"><span>${t('مجموعتي')} <b>${pr.have}/${pr.all}</b></span><i><i style="width:${Math.round(pr.have / pr.all * 100)}%"></i></i></div></div>
     <h3 class="sec">${t('افتح الباكجات')}</h3>
-    ${packsHtml(COIN_SIDE)}
-    <button class="lg-act" data-lggems><span><span class="gem"></span></span><div><b>${t('باكجات الجواهر')}</b><small>${t('باكج الجواهر وباكج الجواهر النادرة في المتجر')}</small></div><em>‹</em></button>
+    ${packsRing()}
     <h3 class="sec">${t('مجموعتي والبطاقات النشطة')}</h3>
     ${mine.length ? `<div class="lg-row">${mine.map((c) => cardHtml(c)).join('')}</div>` : `<p class="note">${t('ليس لديك بطاقات بعد.. افتح الباكج اليومي مجاناً')}</p>`}
     <button class="lg-act" data-lgshow><span>🏅</span><div><b>${t('استعراض في المجلس')}</b><small>${t('اعرض أندر بطاقاتك أمام أصدقائك في الغرفة')}</small></div><em>‹</em></button>
@@ -109,26 +130,66 @@ function giftFlow(id) {
   });
 }
 
-// ------------------------------------------------ pack opening: the pack shakes, bursts, the cards come face down; tap to flip
+// ------------------------------------------------ pack opening (legendary): the sealed pack floats; a tap charges it
+// (it shakes and glows in the colour of the best card inside), it bursts open, and the cards land face down on a 3D ring.
+// Spin the ring like the store; tap the front card to turn it over (its light burst shows its rarity).
+const BEST = { c: 0, r: 1, u: 2 };
 async function packFlow(kind) {
   const blk = packBlock(kind); if (blk) { U.sound('error'); U.toast(t(blk)); return; }
   if (PACKS[kind].ad && !(await U.watchAd())) return;
   const r = openPack(kind); if (r.err) { U.sound('error'); U.toast(t(r.err)); return; }
-  const best = r.ids.reduce((a, id) => (ORDER[LEG[id].r] < ORDER[a] ? LEG[id].r : a), 'c');
-  const md = U.modal(`<div class="lg-open lg-b${best}"><div class="lg-foil big shake pk-${kind}"><i></i><b>${t('ل')}</b></div><div class="lg-deal">${r.ids.map((id, i) => backHtml(i)).join('')}</div>
-    <p class="note lg-hint">${t('اضغط على كل بطاقة لتقلبها')}</p><button class="btn-gold" data-lgdone hidden>${t('استلام')}</button></div>`, 'lgmodal sticky');
+  const best = r.ids.reduce((a, id) => (BEST[LEG[id].r] > BEST[a] ? LEG[id].r : a), 'c');
+  const md = U.modal(`<div class="pko pko-${best}" data-pko>
+    <div class="pko-rays"></div><div class="pko-flash"></div>
+    <h3 class="pko-h">${t(PACKS[kind].name)}</h3>
+    <div class="pko-stage"><img class="pko-burst" src="ui/pk/burst_${best}.webp" alt=""><div class="pko-pack" data-pkgo><img class="pko-img" src="${pkImg(kind)}" alt=""></div></div>
+    <p class="pko-hint">${t('اضغط على الباكج لفتحه')}</p>
+    <div class="pko-cards" hidden></div>
+    <div class="pko-bar" hidden><button class="btn-ghost" data-pkall>${t('اكشف الكل')}</button><button class="btn-gold" data-lgdone hidden>${t('استلام')}</button></div></div>`, 'pkmodal sticky');
+  [pkImg(kind, 'o'), pkImg(kind, 'e'), 'ui/hub/cards.webp', ...r.ids.map(cardImg)].forEach((u) => { const im = new Image(); im.src = u; }); // warm the pictures
+  const box = md.querySelector('[data-pko]'), pack = md.querySelector('[data-pkgo]'), img = md.querySelector('.pko-img');
   U.sound('whoosh');
-  setTimeout(() => { const f = $('.lg-foil', md); if (f) f.classList.add('burst'); U.sound('boom'); U.sound('sparkle'); }, 900);
-  setTimeout(() => { const d = $('.lg-deal', md); if (d) d.classList.add('on'); }, 1300);
-  let flipped = 0;
-  md.onclick = ((e) => {
+  let stage = 0, flipped = 0, ring = null;
+  const done = new Set();
+  const vib = (ms) => { try { if (navigator.vibrate && !P.noVib) navigator.vibrate(ms); } catch (er) { /* none */ } };
+  function burstOpen() {
+    if (stage) return; stage = 1;
+    box.classList.add('charge'); U.sound('whoosh'); vib(30);
+    setTimeout(() => { img.src = pkImg(kind, 'o'); box.classList.remove('charge'); box.classList.add('burst'); U.sound('boom'); U.sound('sparkle'); vib(best === 'u' ? [60, 40, 90] : 40); }, 900);
+    setTimeout(() => { img.src = pkImg(kind, 'e'); box.classList.add('opened'); }, 1500);
+    setTimeout(deal, 1900);
+  }
+  function deal() {
+    const items = r.ids.map((id, i) => ({ name: t('بطاقة {n}', { n: i + 1 }), face: `<span class="pkback"><img src="ui/hub/cards.webp" alt=""></span>` }));
+    ringReset('pkopen');
+    const holder = md.querySelector('.pko-cards'); holder.hidden = false; holder.innerHTML = ringHtml(items, { key: 'pkopen', cls: 'pkring', noTitle: 1 });
+    md.querySelector('.pko-bar').hidden = false; md.querySelector('.pko-hint').textContent = t('اضغط على البطاقة في المنتصف لتقلبها.. ولفّ الدائرة');
+    box.classList.add('dealt'); U.sound('whoosh');
+    ring = ringMount((i, el) => flip(i, el), () => U.sound('tick'), { key: 'pkopen', direct: true, maxW: 190, wFrac: 0.5 });
+  }
+  function flip(i, el) {
+    if (done.has(i)) return;
+    done.add(i);
+    const id = r.ids[i], c = LEG[id], face = el.querySelector('.rface');
+    el.classList.add('flipping');
+    setTimeout(() => {
+      face.querySelector('.pkback').outerHTML = `<img class="pkfx" src="ui/pk/burst_${c.r}.webp" alt="">${cardHtml(c, { open: 1, noCount: 1, attr: 'data-x' })}${isNewCard(id) ? `<span class="lc-new">${t('جديد')}</span>` : ''}`;
+      el.classList.remove('flipping'); el.classList.add('flipped', 'fr-' + c.r); el.setAttribute('aria-label', nm(c));
+      U.sound(c.r === 'u' ? 'fanfare' : c.r === 'r' ? 'chime' : 'tap');
+      if (c.r === 'u') { box.classList.remove('ufx'); void box.offsetWidth; box.classList.add('ufx'); vib([50, 40, 120]); } else if (c.r === 'r') vib(25);
+      if (++flipped === r.ids.length) { md.querySelector('[data-lgdone]').hidden = false; md.querySelector('[data-pkall]').hidden = true; md.querySelector('.pko-hint').textContent = summary(); }
+      else setTimeout(() => { const nx = r.ids.findIndex((x, k) => !done.has(k) && k > i); const k2 = nx >= 0 ? nx : r.ids.findIndex((x, k) => !done.has(k)); if (k2 >= 0 && ring) ring.goTo(k2); }, c.r === 'c' ? 450 : 900);
+    }, 200);
+  }
+  const summary = () => { const n = { c: 0, r: 0, u: 0 }; r.ids.forEach((id) => n[LEG[id].r]++); return [['u', 'نادر جداً'], ['r', 'نادر'], ['c', 'عادي']].filter(([k]) => n[k]).map(([k, x]) => `${t(x)} ×${n[k]}`).join(' · '); };
+  md.onclick = (e) => {
     if (e.target.closest('[data-lgdone]')) { U.closeModal(); U.render(); return; }
-    const b = e.target.closest('[data-flip]'); if (!b || b.classList.contains('done')) return;
-    const id = r.ids[+b.dataset.flip], c = LEG[id]; b.classList.add('done');
-    const front = document.createElement('div'); front.innerHTML = cardHtml(c, { open: 1, noCount: 1 }); const fc = front.firstElementChild; fc.classList.add('flipin');
-    if (isNewCard(id)) fc.insertAdjacentHTML('beforeend', `<span class="lc-new">${t('جديد')}</span>`);
-    b.replaceWith(fc); U.sound(c.r === 'u' ? 'fanfare' : c.r === 'r' ? 'chime' : 'tap'); if (++flipped === r.ids.length) { $('[data-lgdone]', md).hidden = false; $('.lg-hint', md).hidden = true; }
-  });
+    if (e.target.closest('[data-pkgo]')) { burstOpen(); return; }
+    if (e.target.closest('[data-pkall]')) { // turn the rest over one after another
+      const left = r.ids.map((x, k) => k).filter((k) => !done.has(k)); e.target.closest('[data-pkall]').hidden = true;
+      left.forEach((k, j) => setTimeout(() => { if (ring) { ring.goTo(k); flip(k, ring.cards[k]); } }, j * 520));
+    }
+  };
 }
 
 // ------------------------------------------------ the duel against the computer

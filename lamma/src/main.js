@@ -34,7 +34,7 @@ import { I, GAME_ART } from './icons.js';
 import { startIcons3D } from './icon3d.js';
 import { rankOf, emblem, starsHtml, RANK_TIERS } from './rank.js';
 import { relayWake } from './vrelay.js';
-import { legendsInit, cardsPage, cardsClick, miniCard, viewCard } from './legendsui.js';
+import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount } from './legendsui.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree, legOwned, legCount } from './legends.js';
 
@@ -299,6 +299,7 @@ function render() {
   const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(page === 'lb' ? (lbMode === 'game' ? 'متصدرو الألعاب' : 'متصدرو المجالس') : TITLES[page] || '')}</h2></div>`;
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
   if (page === 'shop') storeMount();
+  if (page === 'cards' || page === 'shop') packsMount();
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
   const badge = { me: achReady(), fr: frBadge(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
   miniSync();
