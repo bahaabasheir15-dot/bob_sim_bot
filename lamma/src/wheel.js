@@ -44,7 +44,7 @@ export function wheelModal() {
       <img class="wh-stand" src="ui/wh/stand.webp" alt="">
       <div class="wh-wheel" data-wwheel>
         <div class="wh-disc" data-wdisc style="transform:rotate(${rot}deg)"><img class="wh-discimg" src="ui/wh/disc.webp" alt="">${prizes}</div>
-        <img class="wh-rim" src="ui/wh/rim.webp" alt="">
+        <div class="wh-bulbs">${Array.from({ length: 24 }, (_, i) => `<i style="transform:rotate(${i * 15}deg)"></i>`).join('')}</div>
         <button class="wh-hub" data-whub aria-label="${t('لف العجلة')}"><img src="ui/wh/hub.webp" alt=""></button>
         <img class="wh-ptr" data-wptr src="ui/wh/pointer.webp" alt="">
       </div></div></div>

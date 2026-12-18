@@ -64,7 +64,8 @@ export function ringMount(onOpen, onTick, opts = {}) {
       const rel = norm(dir * (i * sp - s.a)), f = Math.cos((rel * Math.PI) / 180), af = Math.abs(rel);
       const sc = 0.8 + 0.34 * Math.pow(Math.max(0, f), 6); // the front card grows and comes forward
       const c = cards[i];
-      c.style.transform = `translate(-50%,-50%) rotateY(${rel.toFixed(2)}deg) translateZ(${R.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+      const lift = 0.2 * R * Math.pow(Math.max(0, f), 6); // the front card also moves towards you, so the side cards never cut into it
+      c.style.transform = `translate(-50%,-50%) rotateY(${rel.toFixed(2)}deg) translateZ(${(R + lift).toFixed(1)}px) scale(${sc.toFixed(3)})`;
       c.style.opacity = af > 112 ? 0 : (af > 80 ? (112 - af) / 32 : 1).toFixed(3);
       c.style.visibility = af > 112 ? 'hidden' : 'visible';
       dims[i].style.opacity = Math.min(0.72, (1 - Math.max(0, f)) * 0.9).toFixed(3);
