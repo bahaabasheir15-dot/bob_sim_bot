@@ -118,3 +118,6 @@ Added 2026-12-18 (queue empty):
 
 Added 2026-12-18 midday (queue empty):
 46. REJECTED (2026-12-18, vs V462: buy 04:05 -> 06:00/07:00/08:00 after a >= 0.5/1/1.5% day or every day: engine PF 0.86-0.98 in all 6 settings, total 14,716-15,182 vs 15,197, DD 378 -> 500-620 - the night drift lives in N1's 01-04 window only) — Second night window (N2): N1's rules (after a >= 1% day, no Mondays, stop 0.5%) but buy 04:05 and sell 07:00 - does gold's Asian up-drift continue after N1's exit? Separate engine next to N1.
+
+Added 2026-12-18 evening (queue empty):
+47. IN PROGRESS (2026-12-18 19:30 UTC, baseline V462) — Week-turn long (WT, like MT at the month turn): buy Friday 21:30 server, sell Monday 04:00, stop 1%, risk 0.15% (weekend gap risk included); variants Friday 20:00 / Monday 08:00, only after an up week.
