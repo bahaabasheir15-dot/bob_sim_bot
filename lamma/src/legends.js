@@ -82,11 +82,12 @@ export function seenCard(id) { const s = S(), i = s.new.indexOf(id); if (i >= 0)
 export function addCard(id, n = 1) { const s = S(); if (!LEG[id]) return; if (!s.n[id]) s.new.push(id); s.n[id] = (s.n[id] || 0) + n; save(); }
 
 // packs. Coin side (cards page): a free pack once a day after an ad, extra ad packs, and a coin pack.
+// free and coin packs give mostly common cards; the gem packs are clearly better per gem (and promise a rare / ultra rare)
 // Gem side (store only, priced above the dearest gift): the gem pack and the rare gem pack. The odds are shown on every pack.
 export const PACKS = {
-  daily: { n: 3, ad: 1, odds: { c: 0.84, r: 0.14, u: 0.02 }, name: 'الباكج اليومي' },
-  adp: { n: 2, ad: 1, day: 3, odds: { c: 0.84, r: 0.14, u: 0.02 }, name: 'باكج الإعلان' },
-  coin: { n: 3, c: 2500, odds: { c: 0.76, r: 0.21, u: 0.03 }, name: 'باكج العملات' },
+  daily: { n: 3, ad: 1, odds: { c: 0.92, r: 0.075, u: 0.005 }, name: 'الباكج اليومي' },
+  adp: { n: 2, ad: 1, day: 3, odds: { c: 0.92, r: 0.075, u: 0.005 }, name: 'باكج الإعلان' },
+  coin: { n: 3, c: 2500, odds: { c: 0.88, r: 0.11, u: 0.01 }, name: 'باكج العملات' },
   gem: { n: 5, g: 3500, odds: { c: 0.45, r: 0.43, u: 0.12 }, sure: 'r', name: 'باكج الجواهر' }, // at least one rare
   rare: { n: 5, g: 8000, odds: { c: 0.1, r: 0.6, u: 0.3 }, sure: 'u', name: 'باكج الجواهر النادرة' }, // at least one ultra rare
 };

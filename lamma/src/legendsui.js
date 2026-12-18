@@ -31,7 +31,7 @@ const backHtml = (i) => `<div class="lc lc-back" data-flip="${i}"><div class="lc
 // ------------------------------------------------ the page
 function packLeft() { const d = new Date(), m = 24 * 60 - d.getUTCHours() * 60 - d.getUTCMinutes(); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
 // one pack tile: its foil, name, cards, odds by rarity (like the cards) and its price button
-const pct = (x) => Math.round(x * 100);
+const pct = (x) => (x * 100 < 1 ? +(x * 100).toFixed(1) : Math.round(x * 100 * 10) / 10);
 function packTile(k) {
   const pk = PACKS[k], blk = packBlock(k), o = pk.odds;
   let btn;
