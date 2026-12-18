@@ -38,7 +38,7 @@ DEFAULTS = dict(
     max_positions=2, friday_filter=True, friday_stop_hour=20,
     sw_calm_atr_pct=0.0, sw_fail_exit=False, sw_fail_pct=0.0, sw_confirm=False, sw_confirm_h=8.0, sc_calm_month_mult=1.0, sc_calm_q=0.33, sw_calm_mult=0.5, sc_calm_atr_pct=0.0, sc_calm_tags=('S1',), sw_fri_cut_h=0, sc_half_bars=0, sc_half_frac=0.5, sw_opp_mult=1.0, stk_mult=1.0, stk_tags=('X1', 'TP', 'AF', 'L1', 'N1', 'MT'), max_open_risk_pct=20.0, daily_loss_pct=10.0, emergency_float_pct=25.0,
     recover_spike_guard=True, recover_hours_only=True,
-    rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0, rec_confirm=False, rec_confirm_body=0.0, rr_trail_atr=0.0, rr_trail_start=1.0, rr_trail_keep_tp=False,
+    rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0, rec_leg_cut_atr=0.0, rec_confirm=False, rec_confirm_body=0.0, rr_trail_atr=0.0, rr_trail_start=1.0, rr_trail_keep_tp=False,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
     commission_per_lot_side=3.0, leverage=100.0, contract=100.0,
     use_ldn=False, ldn_start=3, ldn_end=9, ldn_close=21, ldn_tp=1.0, ldn_lot_mult=0.5, ldn_against_mult=1.0, ldn_risk_pct=0.0, ldn_be_at=0.0, ldn_sl_mult=1.0, ldn_last_entry=19, ldn_min_rng_atr=0.0, ldn_max_rng_atr=99.0, ldn_min_rng_d1=0.0, ldn_max_rng_d1=99.0, ldn_buffer_atr=0.0, ldn_stop_entry=False, ldn_stop_on_ask=False, ldn_fill_at_level=False, ldn_be_lock=0.05, ldn_sar=False, ldn_max_minlot_risk=0.0, ldn_max_rng_med=0.0, ldn_tight_at=0.0, ldn_tight_sl=1.0, ldn_med_n=20,
@@ -891,6 +891,16 @@ class Sim:
                                 x.sl = ns
                     continue
                 self.close_pos(x, bid if x.buy else ask, t, 'orphan')
+        if P['rec_leg_cut_atr'] > 0:
+            # track A 23: price far against the original -> close its recovery leg(s), keep the original
+            byid = {x.id: x for x in self.pos}
+            for y in list(self.pos):
+                if y.tag == 'R' and y.parent in byid and not getattr(y, 'runner', False):
+                    x = byid[y.parent]
+                    adv = (x.op - bid) if x.buy else (ask - x.op)
+                    if adv >= P['rec_leg_cut_atr'] * x.atr_e:
+                        x.leg_cut = True
+                        self.close_pos(y, bid if y.buy else ask, t, 'leg_cut')
         if self.locked:
             return
         if P['recover_hours_only'] and not self.in_window(t):
@@ -901,7 +911,7 @@ class Sim:
             if x.tag in ('R', 'B1', 'L1', 'T1', 'N1', 'X1', 'X2', 'X3', 'RL', 'H', 'G1', 'AF', 'MT', 'TP', 'PN', 'N7', 'UD', 'BR', 'WR', 'DC', 'LF', 'NB', 'IB', 'HI', 'SQ', 'EV', 'HP', 'TK', 'RT', 'DP', 'MP', 'P2', 'WS', 'FB', 'T3', 'R2', 'Y5', 'AM', 'VB', 'A2', 'A4', 'MF', 'N2', 'WT'):
                 continue
             legs = [y for y in self.pos if y.tag == 'R' and y.parent == x.id]
-            if len(legs) >= P['rec_max_legs']:
+            if len(legs) >= P['rec_max_legs'] or getattr(x, 'leg_cut', False):
                 continue
             if x.sl <= 0 or (x.buy and x.sl >= x.op) or (not x.buy and x.sl <= x.op):
                 continue
