@@ -8,6 +8,8 @@ import { tokImg, pips as dPips } from './games/ludo.js';
 import { arriveFx, arriveThumb, giftImg, giftFx as gift2d } from './fx.js';
 import { gemPacksStore, packClick } from './legendsui.js';
 import { still } from './shaders.js';
+import { ringHtml, ringMount, RING } from './storering.js';
+import { LEGENDS } from './legends.js';
 const ID_SH = { common: 'ocean', rare: 'nebula', epic: 'silk', top: 'gold' };
 const plate = (sh, w, h) => { const s = still(sh, w, h); return s ? `background-image:url(${s})` : ''; };
 import { idFree, claimId } from './social.js';
@@ -161,12 +163,40 @@ async function idBuy(v) {
   claimId(v); U.sound('win'); U.confetti(); U.toast(t('مبارك! أصبح الـ ID الخاص بك {v}', { v })); U.render();
 }
 // ------------------------------------------------ the page
+
+// ---------------------------------------------------------------- the 3D ring of sections
+// one line per section: add a section here (and its page in storePage) and it joins the ring.
+// count() reads the live catalogue; if a list is not ready yet, the demo number in FALLBACK is shown instead.
+const FALLBACK = { cards: 6, gift: 80, dice: 8, tok: 8, dom: 6, bubble: 10, stk: 12, card: 10, hang: 10, bg: 12, ride: 8, ent: 8, frame: 12, deco: 10 };
+const COUNT = { gift: () => GIFTS.length, cards: () => LEGENDS.length, hist: () => P.hist.length };
+function ringCount(k) {
+  try { const f = COUNT[k]; const n = f ? f() : CATS[k] ? CATS[k].length : null; if (Number.isFinite(n) && n >= 0) return n; } catch (er) { /* the list is not ready */ }
+  return FALLBACK[k] ?? null;
+}
+const SUBTXT = { id: 'أرقام مميزة', pin: 'لمجلسك', hist: '{n} عملية', cards: '{n} بطاقة' };
+function ringItems() {
+  return SHELF.map(([k, e, n], i) => {
+    const c = ringCount(k), bg = still(HUB_SH[i % HUB_SH.length], 120, 160);
+    const sub = SUBTXT[k] ? t(SUBTXT[k], { n: U.fmt(c || 0) }) : c !== null ? t('{n} عنصر', { n: U.fmt(c) }) : '';
+    return { k, icon: hubIcon(k, e), name: t(n), sub, bg: bg ? `background-image:linear-gradient(180deg,rgba(32,16,78,.15),rgba(14,6,40,.88)),url(${bg})` : '' };
+  });
+}
+let lastTick = 0;
+export function storeMount() {
+  if (SH.cat || SH.q || SH.type !== 'all') return;
+  ringMount((i) => { SH.cat = SHELF[i][0]; SH.filt = 'all'; U.sound('tap'); U.render(); U.top(); }, () => {
+    const now = performance.now(); if (now - lastTick < 70) return; lastTick = now;
+    U.sound('tick'); try { if (navigator.vibrate && !P.noVib) navigator.vibrate(6); } catch (er) { /* no vibration */ }
+  });
+}
+export { RING };
+
 export function storePage() {
   if (!SH.cat && (SH.q || SH.type !== 'all')) return catalogBody();
-  if (!SH.cat) return searchBar() + `<div class="hub">${SHELF.map(([k, e, n], i) => { const bg = still(HUB_SH[i % HUB_SH.length], 120, 120); return `<button class="hubi" data-scat="${k}"${bg ? ` style="background-image:linear-gradient(180deg,rgba(20,12,52,.25),rgba(14,8,40,.78)),url(${bg})"` : ''}><span class="hub-e">${hubIcon(k, e)}</span><b>${t(n)}</b></button>`; }).join('')}</div>
+  if (!SH.cat) return searchBar() + ringHtml(ringItems()) + `
     <div class="row2"><button class="btn-ghost" data-stab="coins"><span class="coin"></span>${t('عملات')}</button><button class="btn-ghost" data-stab="gems"><span class="gem"></span>${t('جواهر')}</button><button class="btn-ghost" data-stab="vip">VIP 👑</button></div>`;
   const nm = (SHELF.find(([k]) => k === SH.cat) || [])[2] || '';
-  const head = `<div class="shead"><button class="ic" data-scat="">${U.I.back}</button><b>${t(nm)}</b></div>`;
+  const head = `<div class="shead ringin"><button class="ic" data-scat="" aria-label="${t('رجوع')}">${U.I.back}</button><b>${t(nm)}</b></div>`;
   if (SH.cat === 'id') return head + idsBody();
   if (SH.cat === 'pin') return head + U.pinPage();
   if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لم تشترِ شيئاً بعد')}</p>`);

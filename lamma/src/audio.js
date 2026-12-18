@@ -27,6 +27,7 @@ const beep = (f, d = 0.12, type = 'sine', v = 0.18, when = 0) => tone(f, ctx().c
 const KIT = {
   // app
   tap: () => beep(660, 0.05, 'triangle', 0.1),
+  tick: () => beep(1250, 0.018, 'sine', 0.035),
   letter: () => { beep(523, 0.09, 'triangle'); beep(784, 0.14, 'triangle', 0.18, 0.08); },
   good: () => { beep(659, 0.1, 'square', 0.08); beep(880, 0.1, 'square', 0.08, 0.09); beep(1319, 0.2, 'square', 0.08, 0.18); },
   bad: () => { beep(330, 0.14, 'sawtooth', 0.08); beep(220, 0.24, 'sawtooth', 0.08, 0.12); },

@@ -17,7 +17,7 @@ import { AudioManager } from './audio.js';
 import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
 import { entryBanner, giftCard, clearRoomFx } from './roomfx.js';
-import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH } from './store.js';
+import { storeInit, storePage, storeClick, storeSubmit, storeChange, buyFlow, SH, storeMount } from './store.js';
 import { SEAT_IC, mjWipe, MJ, mjInit, mjFilter, topDay, seatReply as mjSeatReply, BAN_DUR, BAN_WHY, auditList, banList, unban as mjUnban, delMsg as mjDelMsg, shareCard as mjShareCard, scrStart, scrState, scrStop, scrTitle, canScreen, loadList, listPage, roomView, seatsHtml, peopleHtml, listHtml as mjListHtml, top3Html, npHtml, musicSong as mjSong, musicYt as mjYt, musicStop as mjMusicStop, chatHtml, enter as mjEnter, leaveRoom as mjLeave, say as mjSay, sticker as mjStk, sit as mjSit, stand as mjStand, follow as mjFollow, giveGift as mjGive, micOn as mjMicOn, micOff as mjMicOff, speakerToggle as mjSpk, shareGame as mjShareGame, kick as mjKick, isOwner as mjOwner, modAct, setAdmin, roleOf, canModOn, tapRoom, seatOf, seatStates, members as mjMembers, roomLevel, roomSet, setRoom, modAll, topList, giftToNow, giftToList, giftToHtml, joinRoom as mjJoinRoom, quitRoom, clearChat as mjClearChat, voiceReset as mjVoiceReset, callMembers as mjCallMembers, canMod as mjCanMod, dropMember, memberList, memberCount, isMember, saveMyRoom, pinRoom, PIN_SLOTS, PIN_H, PIN_BASE, PIN_STEP, FLAGS, MCATS } from './majlis.js';
 import { scrSync, scrOff } from './screen.js';
 import { cloud, cloudInit, signInGoogle, backupNow, backupSoon, signOutCloud, deleteCloud, errText as cloudErr } from './cloud.js';
@@ -298,6 +298,7 @@ function render() {
   pgDirty = 0;
   const pg = $('#page'), keep = pg.scrollTop, head = page === 'home' ? '' : `<div class="pghead">${SUB[page] ? `<button class="ic" data-go="${backTo}" aria-label="${t('رجوع')}">${I.back}</button>` : ''}<h2>${t(page === 'lb' ? (lbMode === 'game' ? 'متصدرو الألعاب' : 'متصدرو المجالس') : TITLES[page] || '')}</h2></div>`;
   pg.innerHTML = head + (page === 'shop' ? shopPage() : page === 'fr' ? friendsPage() : page === 'me' ? mePage() : page === 'set' ? setPage() : page === 'ev' ? eventsPage() : page === 'mj' ? listPage() : page === 'lb' ? lbPage() : page === 'cards' ? cardsPage() : homePage());
+  if (page === 'shop') storeMount();
   if (lastPage === page) pg.scrollTop = keep; else { pg.classList.remove('pg-in'); void pg.offsetWidth; pg.classList.add('pg-in'); lastPage = page; } // short entrance only when the page changes
   const badge = { me: achReady(), fr: frBadge(), ev: P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0 }, cur = SUB[page] ? backTo : page;
   miniSync();

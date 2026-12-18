@@ -1724,6 +1724,36 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 #room .seats.n4 .seat[data-tm="1"] .score{background:linear-gradient(180deg,#8fe7ff,#2fa8e0);color:#06223a}
 #room .seats.n4 .seat[data-tm]::after{content:'';position:absolute;bottom:-3px;width:26px;height:3px;border-radius:2px;background:#f5b52e}
 #room .seats.n4 .seat[data-tm="1"]::after{background:#2fa8e0}
+/* 3D ring store (src/storering.js) */
+.ring3d{--rw:132px;position:relative;margin:2px -12px 8px;padding:6px 0 4px;outline:none;user-select:none;-webkit-user-select:none;transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
+.ring3d::before{content:"";position:absolute;inset:6% 4% 18%;background:radial-gradient(ellipse at 50% 55%,rgba(255,200,90,.22),rgba(140,80,255,.16) 40%,transparent 70%);pointer-events:none}
+.ring3d::after{content:"";position:absolute;left:18%;right:18%;top:calc(var(--rw)*1.68);height:26px;background:radial-gradient(ellipse,rgba(0,0,0,.55),transparent 70%);pointer-events:none;filter:blur(2px)}
+.rstage{position:relative;height:calc(var(--rw)*1.75);perspective:760px;perspective-origin:50% 42%;touch-action:pan-y;overflow:hidden;cursor:grab}
+.rstage:active{cursor:grabbing}
+.rspin{position:absolute;inset:0;transform-style:preserve-3d;transform:translateZ(calc(var(--rw)*-1.9))}
+.rcard{position:absolute;left:50%;top:50%;width:var(--rw);height:calc(var(--rw)*1.36);padding:0;border:0;background:none;transform-style:preserve-3d;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform,opacity;-webkit-tap-highlight-color:transparent}
+.rface{position:absolute;inset:0;border-radius:20px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:10px 8px 12px;background:linear-gradient(170deg,#4a2fa8,#24125e 60%,#170a3e);background-size:cover;background-position:center;border:1.5px solid rgba(255,214,130,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 28px rgba(0,0,0,.5);transition:border-color .3s,box-shadow .3s}
+.rglow{position:absolute;inset:-40%;background:radial-gradient(circle at 50% 38%,rgba(255,215,120,.5),transparent 45%);opacity:0;transition:opacity .35s;pointer-events:none}
+.ricon{position:relative;flex:1;display:grid;place-items:center;width:100%;font-size:46px;filter:drop-shadow(0 8px 12px rgba(0,0,0,.5))}
+.ricon img.hubimg,.ricon svg,.ricon .ic3d{width:calc(var(--rw)*.62)!important;height:calc(var(--rw)*.62)!important;object-fit:contain}
+.ricon img.hubcard{width:calc(var(--rw)*.42);height:calc(var(--rw)*.62);border-radius:7px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,215,130,.7),0 6px 14px rgba(0,0,0,.5)}
+.rface b{position:relative;font-size:13.5px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7);line-height:1.25;text-align:center}
+.rface small{position:relative;font-size:11px;color:#ffe1a0;background:rgba(0,0,0,.38);border:1px solid rgba(255,214,130,.3);border-radius:10px;padding:1px 8px}
+.rdim{position:absolute;inset:0;background:#0c0624;opacity:0;pointer-events:none}
+.rcard.on .rface{border-color:#ffd77e;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 0 1px rgba(255,215,126,.5),0 0 26px rgba(255,196,80,.55),0 18px 34px rgba(0,0,0,.55)}
+.rcard.on .rglow{opacity:1;animation:rglow 2.6s ease-in-out infinite}
+@keyframes rglow{50%{transform:scale(1.08);opacity:.7}}
+.rtitle{text-align:center;font-weight:800;font-size:17px;color:#ffe3a3;text-shadow:0 0 14px rgba(255,190,70,.45);min-height:24px;margin-top:2px}
+.rdots{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;padding:8px 20px 2px}
+.rdots i{width:6px;height:6px;border-radius:6px;background:rgba(255,255,255,.25);cursor:pointer;transition:width .25s,background .25s}
+.rdots i.on{width:18px;background:linear-gradient(90deg,#ffd77e,#ffb340);box-shadow:0 0 8px rgba(255,200,90,.6)}
+.ring3d.opening{pointer-events:none}
+.ring3d.opening .rcard:not(.pick){opacity:0!important;transition:opacity .22s}
+.ring3d.opening .rcard.pick .rface{transform:scale(1.22) translateZ(40px);transition:transform .26s cubic-bezier(.3,.7,.2,1)}
+.ring3d.back{transform:scale(1.12);opacity:0}
+.shead.ringin,.shead.ringin~*{animation:ringin .34s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ringin{from{opacity:0;transform:translateY(14px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){.rcard.on .rglow{animation:none}.ring3d,.shead.ringin,.shead.ringin~*{animation:none;transition:none}}
 </style>
 </head>
 <body>

@@ -248,7 +248,7 @@ export const EN = {
 "اسحب قطعة ({n})": "Draw a tile ({n})",
 "افز بمباراة": "Win a match",
 "الجاذبية": "Charm",
-"النرد": "Dicey",
+"النرد": "Dice",
 "السحب": "Pile",
 "العب 3 مباريات": "Play 3 matches",
 "العب لودو أو دومينو": "Play Ludo or Dominoes",
@@ -1547,7 +1547,12 @@ export const EN = {
 "الغريفين": "Griffin",
 "العرش الملكي": "Royal throne",
 "جبل الذهب": "Mountain of gold",
-"بوابة النجوم": "Star gate"
+"بوابة النجوم": "Star gate",
+"أرقام مميزة": "Special numbers",
+"لمجلسك": "For your majlis",
+"{n} عملية": "{n} purchases",
+"{n} بطاقة": "{n} cards",
+"الأصدقاء": "Friends"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -1798,7 +1803,7 @@ export const IT = {
 "اسحب قطعة ({n})": "Pesca una tessera ({n})",
 "افز بمباراة": "Vinci una partita",
 "الجاذبية": "Fascino",
-"النرد": "Dadino",
+"النرد": "Dadi",
 "السحب": "Mazzo",
 "العب 3 مباريات": "Gioca 3 partite",
 "العب لودو أو دومينو": "Gioca a Ludo o Domino",
@@ -3097,5 +3102,10 @@ export const IT = {
 "الغريفين": "Grifone",
 "العرش الملكي": "Trono reale",
 "جبل الذهب": "Montagna d'oro",
-"بوابة النجوم": "Portale delle stelle"
+"بوابة النجوم": "Portale delle stelle",
+"أرقام مميزة": "Numeri speciali",
+"لمجلسك": "Per il tuo majlis",
+"{n} عملية": "{n} acquisti",
+"{n} بطاقة": "{n} carte",
+"الأصدقاء": "Amici"
 };
