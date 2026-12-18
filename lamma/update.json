@@ -1,26 +1,29 @@
 {
- "latest": 91,
+ "latest": 93,
  "min": 0,
  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
  "size": 60,
  "notes": {
   "ar": [
-   "زر \"دعوة صديق\" في الغرفة يرسل دعوة الجولة لأصدقائك",
-   "المتجر يعرض كل زينة وخلفية على حقيقتها",
-   "الإطار يلف بسلاسة في المجلس ويستقر على الصورة في الألعاب",
-   "مقاعد المجلس دائرية شفافة بأيقونات جديدة للقفل والفتح"
+   "4 لاعبين = فريقان (اثنان ضد اثنين) ونقاط الفريق مشتركة",
+   "شاشة اللعبة أوسع: شريط صغير للاعبين والباقي للعبة",
+   "الإطار يجلس على الصورة في الألعاب",
+   "لا يصعد إلى المايك في المجلس إلا الأعضاء",
+   "حذف الحساب وكل البيانات نهائياً من الإعدادات"
   ],
   "en": [
-   "\"Invite a friend\" in the room sends a match invite to your friends",
-   "The store shows each decoration and background as it is",
-   "Frames spin smoothly in the majlis and sit on the photo in games",
-   "Majlis seats are round and see-through, with new lock and unlock icons"
+   "4 players = 2 teams (2 against 2) with a shared team score",
+   "Bigger game screen: a slim players strip, the rest is the game",
+   "Frames sit on the photo in games",
+   "Only majlis members can take a mic",
+   "Delete your account and all data from Settings"
   ],
   "it": [
-   "\"Invita un amico\" nella stanza invia un invito alla partita ai tuoi amici",
-   "Il negozio mostra ogni decorazione e sfondo così com'è",
-   "Le cornici girano fluide nel majlis e stanno sulla foto nei giochi",
-   "I posti del majlis sono rotondi e trasparenti, con nuove icone di blocco e sblocco"
+   "4 giocatori = 2 squadre (2 contro 2) con punteggio di squadra condiviso",
+   "Schermo di gioco più grande: una striscia sottile per i giocatori",
+   "Le cornici stanno sulla foto nei giochi",
+   "Solo i membri del majlis possono salire al microfono",
+   "Elimina account e tutti i dati dalle Impostazioni"
   ]
  }
 }
