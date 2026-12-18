@@ -1,5 +1,6 @@
 // The player's profile and the economy: coins (earned by playing), gems (bought), XP and levels,
 // a 7-day daily reward, cosmetic items, VIP, and rewarded ads. Saved on this phone.
+import { PIC_GIFTS, picId, picImg, picCharm } from './giftpics.js';
 import { GIFT_SPECS } from './giftspecs.js';
 import { giftValue, battleState } from './battle.js';
 const KEY = 'lamma_profile_v1';
@@ -59,6 +60,8 @@ export const GIFTS = [
   { id: 'iorb', fx: 'galaxy', n: 'كرة المجرّة', g: 40, ch: 550, img: 'ui/gift_orb.webp' },
   { id: 'ichest', fx: 'gem', n: 'صندوق الكنز', g: 60, ch: 820, img: 'ui/gift_chest.webp' },
   { id: 'ipalace', fx: 'galaxy', n: 'القصر الذهبي', g: 110, ch: 1600, img: 'ui/gift_palace.webp' },
+  // the owner's Gemini picture gifts (giftpics.js)
+  ...PIC_GIFTS.map(([n, name, pr]) => ({ id: picId(n), fx: 'gem', n: name, ...pr, ch: picCharm(pr), img: picImg(n) })),
   // gifts made from the template (giftspecs.js)
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];

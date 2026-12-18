@@ -216,7 +216,7 @@ heart-shaped pink sunglasses, 3D game gift icon, luxurious glossy stylized rende
 ### 35. الحذاء الذهبي
 
 ```
-a golden sneaker with sparkles, no brand, 3D game gift icon, luxurious glossy stylized render, polished gold details with small purple amethyst gems, soft studio lighting, rich vivid colors, highly detailed, one single object centered, the whole object visible with empty space around it, isolated on a plain pure white background, no floor, no shadow, no text, no logo, no watermark, square 1:1
+a golden high-top sneaker covered with star patterns and gems, original design, plain smooth sides with no logo, no swoosh, no stripes, no brand marks, 3D game gift icon, luxurious glossy stylized render, polished gold details with small purple amethyst gems, soft studio lighting, rich vivid colors, highly detailed, one single object centered, the whole object visible with empty space around it, isolated on a plain pure white background, no floor, no shadow, no text, no logo, no watermark, square 1:1
 ```
 
 ### 36. الكرة الذهبية

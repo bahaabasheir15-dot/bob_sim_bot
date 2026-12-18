@@ -1,6 +1,7 @@
 // 3D gift stage (three.js): real PBR models (polished gold, cut gems, crystal) on a lit podium, with a soft
 // UnrealBloom (strength 0.45) so gems, crowns and light rings glow. GiftStageController runs inside its own
 // requestAnimationFrame loop, which only runs while a gift is on stage (no battery cost otherwise).
+import { PIC_GIFTS, picId, picImg } from './giftpics.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -710,6 +711,7 @@ function loop(now) {
 // public: play a gift on the stage. Returns false when this phone has no WebGL (the caller then uses the 2D effect).
 // picture gifts: the owner's own art shown as a glowing card that pops in, floats and flies to the receiver (no WebGL needed)
 const IMG_GIFTS = Object.fromEntries(['rose', 'perfume', 'bouquet', 'heart', 'ring', 'crown', 'cup', 'orb', 'chest', 'palace'].map((k) => ['i' + k, `ui/gift_${k}.webp`]));
+for (const [n] of PIC_GIFTS) IMG_GIFTS[picId(n)] = picImg(n);
 const imgQ = []; let imgBusy = false;
 function imgNext() {
   const j = imgQ.shift(); if (!j) { imgBusy = false; return; } imgBusy = true;
