@@ -9,7 +9,7 @@ import { ECON, P, save, level, lvlProgress, isVip, vipDays, me, reward, dailySta
   AVATARS, FRAMES, THEMES, GEM_PACKS, COIN_PACKS, VIP_PRICE, buy, owned, coinPack, vipTrial, VIP_TIERS, vipTier, buyVip,
   DICE, BUBBLES, ENTRIES, GIFTS, GIFT_QTY, payGift, gotGift, bagCount, ACHS, achState, achReady, achClaim, report, WHEEL, SPIN_GEMS, wheelState, spin, MISSIONS, MISSION_BONUS, missions, track, claimMission, claimBonus, missionsReady, ACT_CHESTS, actPoints, openChest, metPlayer,
   DECOS, EFFECTS, BUNDLES, bundleFull, buyBundle, toggleFav, ageOf, zodiac, isBirthday, birthdayGift, BDAY_GIFT,
-  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, dayK, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals, oneRing } from './econ.js';
+  onSave, level as lvOf, CATS, myStickers, addMsg, unreadMsgs, readMsgs, takeMsgGift, ciState, ciPreview, ciClaim, ciMakeup, ciChest, ciFrame, ciReady, dayK, settleShayeb, NEWBIE_TASKS, newbieOn, newbieReady, newbieClaim, CI_CHESTS, CI_MAKEUP, myId, RIDES, totals, oneRing } from './econ.js';
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
@@ -38,6 +38,9 @@ import { legendsInit, cardsPage, cardsClick, miniCard, viewCard, packsMount, ope
 import { wheelInit, wheelModal } from './wheel.js';
 import { arenaInit } from './arena.js';
 import { wallInit, wallMount, wallClose, setBio } from './wall.js';
+import { restoreIfLost, mirror, forget } from './keep.js';
+import { lobbyInfo, logOpponents, nearBot } from './fair.js';
+import { ECO, giftTier, tiersFor, suggestStake, tierOfStake, safeMax, shayebSplit, shayebPool } from './economy.js';
 import { badText, BAD_MSG } from './textguard.js';
 import { LEAGUES, LG_PTS, LG_SIZE, LG_MOVE, weekEnds, table as lgTable, lgState, takeLeaguePrize, prizeOf } from './league.js';
 import { freePackReady as legFree, legOwned, legCount } from './legends.js';
@@ -210,7 +213,7 @@ function mePage() {
   } else if (meTab === 'gl') {
     const list = P.glog.filter((x) => x.d === glTab);
     body = `<div class="seg2"><button data-gl="in" class="${glTab === 'in' ? 'on' : ''}">${t('وصلتني')} (${P.glog.filter((x) => x.d === 'in').length})</button><button data-gl="out" class="${glTab === 'out' ? 'on' : ''}">${t('أرسلتها')} (${P.glog.filter((x) => x.d === 'out').length})</button></div>
-    ${list.length ? `<div class="glog">${list.map((x) => { const g = GIFTS.find((y) => y.id === x.id); return g ? `<div>${giftImg(g, 40)}<span><b>${t(g.n)}</b><small>${glTab === 'in' ? t('من {n}', { n: esc(x.who || '?') }) : t('إلى {n}', { n: esc(x.who || '?') })} · ${ago(x.t)}</small></span><em>💖 ${g.ch}</em></div>` : ''; }).join('')}</div>`
+    ${list.length ? `<div class="glog">${list.map((x) => { const g = GIFTS.find((y) => y.id === x.id); return g ? `<div>${giftImg(g, 40)}<span><b>${t(g.n)}${x.q ? ' ×' + x.q : ''}</b><small>${glTab === 'in' ? t('من {n}', { n: esc(x.who || '?') }) : t('إلى {n}', { n: esc(x.who || '?') })} · ${ago(x.t)}</small></span><em>💖 ${g.ch * (x.q || 1)}${x.v ? `<i class="glv">${glTab === 'in' ? '+' : '−'}${x.v.g ? `<span class="gem"></span>${fmt(x.v.g)}` : `<span class="coin"></span>${fmt(x.v.c || 0)}`}</i>` : ''}</em></div>` : ''; }).join('')}</div>`
       : empty({ icon: '<img class="emi" src="ui/ic/ev_gift.webp" alt="">', title: glTab === 'in' ? t('لم تصلك هدايا بعد') : t('لم ترسل هدايا بعد'), sub: t('تُرسل الهدايا من الغرفة أو المجلس') })}
     ${Object.keys(P.bag).length ? `<h3 class="sec"><img class="ici" src="ui/ic/bag.webp" alt=""> ${t('حقيبة الهدايا')}</h3><div class="gotg">${GIFTS.filter((g) => P.bag[g.id]).map((g) => `<span>${giftImg(g, 34)}<b>×${P.bag[g.id]}</b></span>`).join('')}</div>` : ''}`;
   } else if (meTab === 'ach') {
@@ -384,8 +387,8 @@ const gPrice = (g) => bagCount(g.id) ? `<em class="inbag"><img class="ici" src="
 const wallet = () => `<em class="wal"><span class="gem"></span>${fmt(P.gems)}</em><em class="wal"><span class="coin"></span>${fmt(P.coins)}</em>`;
 // gift tabs: classic (coins), luxury (gems), legendary (100+ gems), my bag (bought in the store); the list keeps every gift and CSS shows one tab
 let gTab = 'c';
-const gTier = (g) => (g.c ? 'c' : g.g >= 100 ? 'u' : 'l');
-const giftTabs = () => `<div class="gtabs">${[['c', 'كلاسيك'], ['l', 'فاخر'], ['u', 'أسطوري'], ['b', 'حقيبتي']].map(([k, n]) => `<button data-gtab="${k}" class="${gTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
+const gTier = (g) => ({ light: 'c', prime: 'l', show: 'u' })[giftTier(g).id]; // economy.js gift tiers: light / prime / show
+const giftTabs = () => `<div class="gtabs">${[['c', 'خفيفة'], ['l', 'مميزة'], ['u', 'استعراض'], ['b', 'حقيبتي']].map(([k, n]) => `<button data-gtab="${k}" class="${gTab === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
 const giftBtns = (attr) => GIFTS.map((g) => `<button class="gt-${gTier(g)}${P.bag[g.id] ? ' gt-b' : ''}" data-${attr}="${g.id}">${giftImg(g, 44)}<small>${t(g.n)}</small>${gPrice(g)}</button>`).join('');
 const sexIc = (x) => (x === 'f' ? '<i class="sxi f">♀</i>' : x === 'm' ? '<i class="sxi m">♂</i>' : '');
 function profileCard(p, mine) {
@@ -947,9 +950,20 @@ async function ocOpen(key) {
 const RES = { win: ['ف', 'w'], lose: ['خ', 'l'], draw: ['ت', 'd'] };
 const mhRow = (m) => { const g = GAMES.find((x) => x.id === m.g); return `<div class="mhr r-${RES[m.r][1]}"><i>${t(RES[m.r][0])}</i><span><b>${g ? t(g.name) : ''}</b><small>${t('ضد {n}', { n: esc(m.them || '?') })}${m.bot ? ' 🤖' : ''} · ${ago(m.t)}</small></span>${m.sc ? `<em>${m.sc[0]} - ${m.sc[1]}</em>` : ''}</div>`; };
 let gsMode = 'mm', gsN = 2;
-const STAKES = [0, 100, 500, 1000, 5000, 10000];
-const stakeHtml = () => `<div class="stk"><b>${t('على كم عملة تلعب المباراة؟')}</b><div class="stk-r">${STAKES.map((v) => `<button data-stk="${v}" class="${(P.stake || 0) === v ? 'on' : ''}"${v > P.coins ? ' disabled' : ''}>${v ? `<span class="coin"></span>${fmt(v)}` : t('مجاناً')}</button>`).join('')}</div><small>${t('الفائز يأخذ الرهان من الخاسر.. ومن يخرج من المباراة يخسره')}</small></div>`;
-Object.defineProperty(RM, 'cap', { get: () => P.coins });
+const isNewbie = () => totals().n < ECO.NEWBIE_GAMES;
+// entry tiers (economy.js): a stake is open only when it is at most 20% of your coins; new players play the beginners' tier
+const stakeOk = (v) => !v || tiersFor(P.coins, isNewbie()).some((tr) => tr.stakes.some((x) => x.v === v && x.ok));
+function stakeHtml(n = gsN) {
+  if (!stakeOk(P.stake || 0)) P.stake = 0;
+  const nb = isNewbie(), sg = suggestStake(P.coins, nb), tiers = tiersFor(P.coins, nb), cur = P.stake || 0;
+  return `<div class="stk"><b>${t('على كم عملة تلعب المباراة؟')}</b>
+    <button data-stk="0" class="stk-free ${cur === 0 ? 'on' : ''}">${t('مجاناً')}</button>
+    ${tiers.map((tr) => `<div class="stk-t${tr.open ? '' : ' shut'}"><i>${t(tr.n)}</i><div class="stk-r">${tr.stakes.map((x) => `<button data-stk="${x.v}" class="${cur === x.v ? 'on' : ''}${sg.v === x.v ? ' sug' : ''}"${x.ok ? '' : ' disabled'}><span class="coin"></span>${fmt(x.v)}${sg.v === x.v ? `<em>${t('الأنسب')}</em>` : ''}</button>`).join('')}</div></div>`).join('')}
+    <p class="stk-info" data-stkinfo>${stakeInfo(cur, n)}</p>
+    <small>${nb ? t('حماية البداية: أول {n} مباريات في شريحة المبتدئين فقط', { n: ECO.NEWBIE_GAMES }) + ' · ' : ''}${t('الحد الآمن: {v} عملة (20% من رصيدك)', { v: fmt(safeMax(P.coins)) })}</small></div>`;
+}
+const stakeInfo = (v, n) => (v ? t('الشريحة: {t} · الـ Pool المتوقع: {p} عملة', { t: t(tierOfStake(v).n), p: fmt(v * (n || 2)) }) : t('مباراة ودية بلا رهان'));
+Object.defineProperty(RM, 'cap', { get: () => safeMax(P.coins) }); // nobody is pulled into a stake above 20% of their coins
 // ask the stake before any match, whatever button started it
 const roomSizeSeg = () => `<div class="seg2 gsh-n rsz"><button data-rsz="2" class="${RM.n !== 4 ? 'on' : ''}">${t('لاعبان')}</button><button data-rsz="4" class="${RM.n === 4 ? 'on' : ''}">${t('4 لاعبين')}</button></div>`;
 const sizeSeg = () => `<div class="seg2 gsh-n"><button data-gsn="2" class="${gsN === 2 ? 'on' : ''}">${t('لاعبان')}</button><button data-gsn="4" class="${gsN === 4 ? 'on' : ''}">${t('4 لاعبين')}</button></div>`;
@@ -957,24 +971,24 @@ function stakeThen(go, withN) {
   const c = modal(`<div class="stkbox">${withN ? sizeSeg() : ''}${stakeHtml()}<button class="btn-gold" data-stgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'small');
   on(c, 'click', (e) => {
     if (e.target.closest('[data-mclose]')) { closeModal(); return; }
-    const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); sound('tap'); return; }
+    const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); const si = $('[data-stkinfo]', c); if (si) si.textContent = stakeInfo(P.stake, gsN); sound('tap'); return; }
     const gn = e.target.closest('[data-gsn]'); if (gn) { gsN = +gn.dataset.gsn; $$('[data-gsn]', c).forEach((b) => b.classList.toggle('on', b === gn)); sound('tap'); return; }
     if (e.target.closest('[data-stgo]')) { closeModal(); setStake(Math.min(P.stake || 0, P.coins)); if (withN) { setSize(gsN); MM.n = gsN; } go(); }
   });
 }
 function gameSheet(gid) {
-  const g = GAMES.find((x) => x.id === gid); if (!g) return;
+  const g = GAMES.find((x) => x.id === gid); if (!g) return; if (g.only4) gsN = 4;
   const st = P.stats[gid] || { w: 0, l: 0, d: 0 }, mh = P.mh.filter((m) => m.g === gid).slice(0, 5);
   const modes = [['mm', I.duo, 'عبر الإنترنت'], ['bot', I.bot, 'تدرّب'], ['host', I.door, 'مع صديق']];
   const c = modal(`<div class="gsh" style="--gc:${g.color}"><div class="gsh-top"><span class="gic">${art(g.id)}</span><h2>${t(g.name)}</h2></div>
     <p class="gsh-how">${t(g.desc)}</p>
     <div class="stats3"><div><b>${st.w || 0}</b><small>${t('فوز')}</small></div><div><b>${st.l || 0}</b><small>${t('خسارة')}</small></div><div><b>${st.d || 0}</b><small>${t('تعادل')}</small></div></div>
     ${mh.length ? `<div class="mh">${mh.map(mhRow).join('')}</div>` : `<p class="note">${t('لم تلعبها بعد.. ستُسجل أول مباراة هنا')}</p>`}
-    ${sizeSeg()}
+    ${g.only4 ? `<p class="note">${t('هذه اللعبة لـ 4 لاعبين دائماً.. المقاعد الفارغة يلعبها الحاسوب')}</p>` : sizeSeg()}
     ${stakeHtml()}<div class="seg2 gsh-m">${modes.map(([k, ic, n]) => `<button data-gsm="${k}" class="${gsMode === k ? 'on' : ''}">${ic}${t(n)}</button>`).join('')}</div>
     <button class="btn-gold" data-gsgo>${t('ابدأ')}</button><button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   on($('[data-mclose]', c), 'click', closeModal);
-  on(c, 'click', (e) => { const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); sound('tap'); return; } const gn = e.target.closest('[data-gsn]'); if (gn) { gsN = +gn.dataset.gsn; $$('[data-gsn]', c).forEach((b) => b.classList.toggle('on', b === gn)); sound('tap'); return; } const m = e.target.closest('[data-gsm]'); if (!m) return; gsMode = m.dataset.gsm; $$('[data-gsm]', c).forEach((b) => b.classList.toggle('on', b === m)); });
+  on(c, 'click', (e) => { const sk = e.target.closest('[data-stk]'); if (sk && !sk.disabled) { P.stake = +sk.dataset.stk; save(); $$('[data-stk]', c).forEach((b) => b.classList.toggle('on', b === sk)); const si = $('[data-stkinfo]', c); if (si) si.textContent = stakeInfo(P.stake, gsN); sound('tap'); return; } const gn = e.target.closest('[data-gsn]'); if (gn) { gsN = +gn.dataset.gsn; $$('[data-gsn]', c).forEach((b) => b.classList.toggle('on', b === gn)); sound('tap'); return; } const m = e.target.closest('[data-gsm]'); if (!m) return; gsMode = m.dataset.gsm; $$('[data-gsm]', c).forEach((b) => b.classList.toggle('on', b === m)); });
   on($('[data-gsgo]', c), 'click', (e) => {
     const b = e.currentTarget; if (b.disabled) return; b.disabled = true; // one tap = one match
     if (roomShown() || searching()) { closeModal(); toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
@@ -1027,6 +1041,7 @@ on(document, 'click', async (e) => {
   const oc = tg.closest('[data-oc]'); if (oc) { sound('tap'); ocOpen(oc.dataset.oc); return; }
   const unw = tg.closest('[data-unw]'); if (unw) { P[unw.dataset.unw] = ''; save(); render(); return; }
   if (tg.closest('[data-edit]')) { editProfile(false); return; }
+  const nbb = tg.closest('[data-nbt]'); if (nbb) { const r = newbieClaim(nbb.dataset.nbt); if (r) { sound('coin'); rewardFx(r.c, r.g, t('مهام البداية')); render(); } return; }
   if (tg.closest('[data-photo]')) { pickPhoto(() => {}); return; }
   const tab = tg.closest('[data-stab]'); if (tab) { setShop(tab.dataset.stab); sound('tap'); render(); return; }
   if (page === 'shop' && !roomShown() && storeClick(tg)) return;
@@ -1180,14 +1195,18 @@ function net() {
 async function result(gid) {
   const s = RM.gs; if (!s || s.gid !== gid || s.st !== 'over' || !s.over) { resultFor = ''; return; }
   const mi = meIdx(), w = s.over.w, team = Array.isArray(s.over.team) ? s.over.team : null, n = s.sc.length, gm = G();
-  const res = w === -1 ? 'draw' : (team ? team.includes(mi) : w === mi) ? 'win' : 'lose';
+  const shy = gm.id === 'shayeb' && Array.isArray(s.over.order), place = shy ? s.over.order.indexOf(mi) : -1;
+  const res = shy ? (place === 0 ? 'win' : place === n - 1 ? 'lose' : 'draw') : w === -1 ? 'draw' : (team ? team.includes(mi) : w === mi) ? 'win' : 'lose';
   const others = [...Array(n).keys()].filter((i) => i !== mi), best = others.reduce((b, i) => (b < 0 || s.sc[i] > s.sc[b] ? i : b), -1);
-  const rw = reward(gm.id, res, { sc: [s.sc[mi], s.sc[best]], them: seatPr(best).name, bot: RM.bot, prac: RM.bot && !RM.mm });
+  const rw = reward(gm.id, res, { sc: [s.sc[mi], s.sc[best]], them: seatPr(best).name, bot: RM.bot, prac: RM.bot && !RM.mm, priv: !RM.bot && !RM.mm });
   // the stake: 1 vs 1 and team games win or lose the stake; alone against 3 the winner takes it from each of the 3
-  const stk = Math.max(0, +s.stake || 0), sd = !stk ? 0 : res === 'win' ? stk * (team || n === 2 ? 1 : n - 1) : res === 'lose' ? -Math.min(stk, P.coins) : 0; if (sd) { P.coins += sd; save(); } publishMe();
+  // الشايب: one pool of n entries, split 37.5 / 31.25 / 31.25 / 0 (paid once per match: settleShayeb keeps a key)
+  if (!RM.bot) logOpponents(RM.seats.filter((p, i) => i !== mi && p && !p.bot).map((p) => p.uid), +s.stake || 0); // anti-collusion record
+  const stk = Math.max(0, +s.stake || 0), sh = shy && stk ? settleShayeb(s.gid, place, stk, n, tierOfStake(stk).gem) : null;
+  const sd = shy ? (sh ? sh.net : 0) : !stk ? 0 : res === 'win' ? stk * (team || n === 2 ? 1 : n - 1) : res === 'lose' ? -Math.min(stk, P.coins) : 0; if (sd && !shy) { P.coins += sd; save(); } publishMe();
   if (res === 'win') { sound('win'); confetti(); setTimeout(() => rewardFx(rw.c + Math.max(0, sd), 0, t('فزت!')), 300); } else sound('lose');
-  const tw = n === 4, head = res === 'win' ? '🏆 ' + t(tw ? 'فاز فريقك!' : 'فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t(tw ? 'خسر فريقك' : 'خسرت');
-  const c = modal(`<div class="res ${res}"><h2>${head}</h2>${n > 2 ? `<div class="rsc4">${[...Array(n).keys()].sort((a, b) => s.sc[b] - s.sc[a]).map((i, k) => `<span class="${i === mi ? 'me' : ''}${(team ? team.includes(i) : i === w) ? ' won' : ''}"><i>${k + 1}</i>${avHtml(i === mi ? me() : seatPr(i), 36)}<em>${esc(i === mi ? t('أنت') : seatPr(i).name)}</em><b>${s.sc[i]}</b></span>`).join('')}</div>` : `<div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(seatPr(others[0]), 52)}<b>${s.sc[others[0]]}</b></span></div>`}
+  const tw = n === 4 && !shy, head = shy ? (place === n - 1 ? '👴😂 ' + t('بقي الشايب معك!') : ['🥇 ', '🥈 ', '🥉 '][place] + t('المركز {n}', { n: place + 1 })) : res === 'win' ? '🏆 ' + t(tw ? 'فاز فريقك!' : 'فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t(tw ? 'خسر فريقك' : 'خسرت');
+  const c = modal(`<div class="res ${res}"><h2>${head}</h2>${n > 2 ? `<div class="rsc4">${(shy ? s.over.order.slice() : [...Array(n).keys()].sort((a, b) => s.sc[b] - s.sc[a])).map((i, k) => `<span class="${i === mi ? 'me' : ''}${(team ? team.includes(i) : i === w) ? ' won' : ''}"><i>${k + 1}</i>${avHtml(i === mi ? me() : seatPr(i), 36)}<em>${esc(i === mi ? t('أنت') : seatPr(i).name)}</em><b>${shy ? (k === n - 1 ? '👴' : stk ? fmt(shayebSplit(shayebPool(stk, n), n)[k]) : ['🥇', '🥈', '🥉'][k]) : s.sc[i]}</b></span>`).join('')}</div>${shy && stk ? `<p class="shpool">${t('الـ Pool: {p} عملة · الأول 37.5% والثاني والثالث 31.25%', { p: fmt(shayebPool(stk, n)) })}${sh && sh.gems ? ` · 💎+${sh.gems}` : ''}</p>` : ''}` : `<div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(seatPr(others[0]), 52)}<b>${s.sc[others[0]]}</b></span></div>`}
     <div class="earn"><span><span class="coin"></span>+${rw.c}</span><span>+${rw.x} XP</span></div>${stk ? `<div class="stkres ${sd > 0 ? 'up' : sd < 0 ? 'dn' : ''}">${t('الرهان')}: <span class="coin"></span>${sd > 0 ? '+' : sd < 0 ? '−' : ''}${fmt(Math.abs(sd) || stk)}${sd ? '' : ' ' + t('(أُعيد إليك)')}</div>` : ''}${rw.rk ? `<div class="rkres">${emblem(rw.rk.after, 40)}<span><b>${t(rw.rk.after.tier.n)}${rw.rk.after.div ? ' ' + rw.rk.after.div : ''}</b>${starsHtml(rw.rk.after)}</span><em class="${rw.rk.d >= 0 ? 'up' : 'down'}">${rw.rk.d >= 0 ? '+' : ''}${rw.rk.d} ⭐</em></div>${rw.rk.up ? `<p class="lvup">🎖 ${t('ترقية! أصبحت {r}', { r: t(rw.rk.after.tier.n) + (rw.rk.after.div ? ' ' + rw.rk.after.div : '') })}</p>` : ''}` : ''}${rw.up ? `<p class="lvup">🎉 ${t('مستوى جديد {n}! +5 جواهر', { n: level() })}</p>` : ''}
     <button class="btn-ad" data-dbl>${isVip() ? I.crown + t('ضاعف المكافأة (VIP)') : I.play + t('شاهد إعلاناً وضاعف المكافأة')} <b>+${rw.c}</b></button>
     <div class="row2"><button class="btn-gold" data-again>${t('مباراة أخرى')}</button><button class="btn-ghost" data-out>${RM.bot ? t('الرئيسية') : n > 2 ? t('اختاروا لعبة') : t('اختارا لعبة')}</button></div></div>`, 'sticky');
@@ -1259,7 +1278,7 @@ on(document, 'change', (e) => { if (e.target.matches('[data-mjsong]')) { const e
   if (e.target.matches('[data-song]')) { song(e.target.files[0]); $('#room [data-msheet]').classList.remove('on'); } });
 
 // computer players in the empty seats of online matches look like the other players
-setBotMaker((i, rm) => { if (!rm.mm) return null; const have = new Set(rm.seats.map((p) => p && p.uid)); const b = randomBot(have); return b ? { ...botCard(b), flag: b.flag, av: '' } : null; });
+setBotMaker((i, rm) => { if (!rm.mm) return null; const have = new Set(rm.seats.map((p) => p && p.uid)); const b = nearBot(have) || randomBot(have); return b ? { ...botCard(b), flag: b.flag, av: '' } : null; });
 RM.ui = {
   forfeit: (n) => { P.coins += n; save(); sound('coin'); rewardFx(n, 0, t('انسحب منافسك.. كسبت الرهان')); },
   status: (x) => { statusTxt = x || ''; render(); },
@@ -1317,7 +1336,7 @@ function leagueResult() {
 // every second, so a badge goes away as soon as the thing is taken
 const BADGE = {
   wheel: () => (wheelState().free ? 1 : 0), mis: () => missionsReady(), cards: () => (legFree() ? 1 : 0), ci: () => ciReady(), fr: () => frBadge(), ach: () => achReady(),
-  ev: () => (P.notif.ev ? ciReady() + missionsReady() + (wheelState().free ? 1 : 0) : 0), home: () => (wheelState().free ? 1 : 0) + missionsReady() + (legFree() ? 1 : 0),
+  ev: () => (P.notif.ev ? ciReady() + missionsReady() + newbieReady() + (wheelState().free ? 1 : 0) : 0), home: () => (wheelState().free ? 1 : 0) + missionsReady() + (legFree() ? 1 : 0),
 };
 const NAVB = { ev: 'ev', fr: 'fr', me: 'ach' };
 function bdg(k) { const n = BADGE[k] ? BADGE[k]() : 0; return n ? `<i class="badge" data-bdg>${n > 99 ? '99+' : n}</i>` : ''; }
@@ -1340,7 +1359,9 @@ function eventsPage() {
     `<div class="eban e3" data-go="shop" data-tab="id"><div><b>${t('ID مميز')}</b><small>${t('رقم سهل يتذكرونك به')}</small></div><span class="ebart"><img class="emi" src="ui/ic/ev_id.webp" alt=""></span></div>`,
   ];
   const card = (cls, attrs, title, sub, art, bk) => `<button class="evc ${cls}" ${attrs}${bk ? ` data-bk="${bk}"` : ''}><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div><span class="evart">${art}</span>${bk ? bdg(bk) : ''}</button>`;
-  return `<div class="banners ev" data-ban><div class="btrack">${bans.join('')}</div><div class="bdots">${bans.map((_, i) => `<i class="${i === evBan ? 'on' : ''}"></i>`).join('')}</div></div>
+  const nb = newbieOn() ? `<section class="nbt"><h3 class="sec">🌱 ${t('مهام البداية')}<small>${t('هدية الترحيب: {c} عملة + إطار مجرّة 3 أيام', { c: fmt(ECO.WELCOME.coins) })}</small></h3>${NEWBIE_TASKS.map((x) => { const got = (P.nbt || []).includes(x.id), v = Math.min(x.n, x.v());
+    return `<div class="nbr${got ? ' got' : ''}"><b>${t(x.name)}</b><em><span class="coin"></span>${x.c}${x.g ? ` <span class="gem"></span>${x.g}` : ''}</em>${got ? '<i>✓</i>' : v >= x.n ? `<button class="btn-gold sm" data-nbt="${x.id}">${t('استلم')}</button>` : `<small>${v}/${x.n}</small>`}</div>`; }).join('')}</section>` : '';
+  return nb + `<div class="banners ev" data-ban><div class="btrack">${bans.join('')}</div><div class="bdots">${bans.map((_, i) => `<i class="${i === evBan ? 'on' : ''}"></i>`).join('')}</div></div>
     ${card('c-ci', 'data-ci', t('تسجيل الدخول الشهري'), t('اليوم {n} · الأسبوع {w}/4', { n: d.slot + 1, w: d.week + 1 }), '<img class="emi" src="ui/ic/ev_cal.webp" alt="">', 'ci')}
     ${card('c-free', 'data-ad', t('مكافآت مجانية'), t('شاهد إعلاناً واحصل على {n} عملة (متبقٍ {m})', { n: AD_COINS, m: adsLeft() }), '<img class="emi" src="ui/ic/ev_ad.webp" alt="">')}
     ${card('c-vip', 'data-go="shop" data-tab="vip"', t('الاشتراك في VIP'), isVip() ? t('أنت VIP — متبقٍ {n} يوم', { n: vipDays() }) : t('مكافآت مضاعفة وشكل مميز'), '<img class="emi" src="ui/ic/crown.webp" alt="">')}
@@ -1759,7 +1780,7 @@ if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.is
 window.__back = backStep; // for tests in the browser
 
 // helpers for the store and the majlis modules
-const U = { wallet, fmt, toast, ask, sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, giftTabs, gTab: () => gTab, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
+const U = { wallet, fmt, toast, ask, confirm: (x) => ask(x, t("بِع")), sound, confetti, render, modal, closeModal, avHtml, pips: pipsHtml, I, ago, profileCard, decoShop, pinPage, giftBtns, giftTabs, gTab: () => gTab, fxHtml, ocOpen, gq: () => GQ, isShop: () => page === 'shop' && !roomShown() && !MJ.open, goShop: (tab) => { go('shop', tab); }, top: () => { $('#page').scrollTop = 0; },
   mjRender: () => { if (MJ.open && !roomShown()) renderMj(); }, mjSticker, mjEntry, mjGift, loadMj: () => { if (MJ.loading) return; MJ.loading = 1; const re = () => { if ((page === 'mj' || page === 'lb') && !MJ.open && !roomShown()) render(); }; loadList(2600, re).then(() => { MJ.loading = 0; re(); }); }, gameName, gamesPick, art, qtyHtml, shHead, mjKicked: () => mjExit(), tierBadge, mjTap: (n) => { heartFx(n, false); mjCounts(); }, battle: () => battleState() };
 storeInit(U); mjInit(U);
 on(document, 'click', (e) => { const b = e.target.closest('[data-gtab]'); if (!b) return; gTab = b.dataset.gtab; const box = b.parentElement; box.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === b)); const gl = box.nextElementSibling; if (gl) gl.dataset.tab = gTab; sound('tap'); e.stopPropagation(); }, true);
@@ -1792,13 +1813,35 @@ function splash() {
 const SPLASH_MS = 5200;
 
 // ------------------------------------------------ first run
-function welcome() {
-  const c = modal(`<div class="welcome"><img class="wicon" src="icon.png" alt=""><div class="logo lc">Lamma Club</div><div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>
-    <p>${t('ألعاب ممتعة تلعبها مع أصدقائك')}</p><button class="gbtn" data-glogin="w">${GICON}${t('لديك حساب محفوظ؟ ادخل بحساب جوجل')}</button>${regForm()}
-    <button class="btn-gold" data-wgo>${t('هيا نبدأ')}</button><small>${t('هدية البداية: 300 عملة و20 جوهرة')}</small></div>`, 'sticky');
-  on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const keep = regRead(c); setLang(b.dataset.wl); render(); welcome(); regFill($('#modal .card'), keep); });
+// the first page: sign in (an account saved on Google), create a new account (saved on Google), or play as a guest
+// (saved on this phone only; an app update keeps it; it can be linked to Google later from the settings)
+const langRow = () => `<div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>`;
+function gate() {
+  const c = modal(`<div class="welcome gate"><img class="wicon" src="icon.png" alt=""><div class="logo">Lamma Club</div>${langRow()}
+    <p>${t('ألعاب ممتعة تلعبها مع أصدقائك')}</p>
+    <button class="gbtn" data-gin>${GICON}${t('تسجيل الدخول')}<small>${t('لديك حساب محفوظ على جوجل')}</small></button>
+    <button class="btn-gold" data-gnew>${t('إنشاء حساب جديد')}<small>${t('يُحفظ على جوجل فلا يضيع أبداً')}</small></button>
+    <button class="btn-ghost" data-gguest>${t('الدخول كضيف')}<small>${t('يُحفظ على هذا الهاتف ولا يُحذف عند التحديث')}</small></button>
+    <small>${t('هدية البداية: {c} عملة و{g} جوهرة', { c: ECO.WELCOME.coins, g: ECO.WELCOME.gems })}</small></div>`, 'sticky');
+  on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; setLang(b.dataset.wl); render(); gate(); });
+  on($('[data-gin]', c), 'click', async () => { sound('tap'); closeModal(); await cloudLogin(true); if (!P.name) { if (cloud.user) welcome('new'); else gate(); } });
+  on($('[data-gnew]', c), 'click', () => { sound('tap'); welcome('new'); });
+  on($('[data-gguest]', c), 'click', () => { sound('tap'); welcome('guest'); });
+}
+function welcome(mode = 'guest') {
+  const guest = mode === 'guest';
+  const c = modal(`<div class="welcome"><button class="wback" data-wback>‹ ${t('رجوع')}</button><img class="wicon sm" src="icon.png" alt="">${langRow()}
+    <h2>${guest ? t('الدخول كضيف') : t('إنشاء حساب جديد')}</h2>${regForm()}
+    <p class="note">${guest ? t('حسابك محفوظ على هذا الهاتف ولن يُحذف عند تحديث اللعبة. إذا حذفت اللعبة أو غيّرت الهاتف يضيع.. اربطه بجوجل في أي وقت من الإعدادات.') : t('بعد الضغط على «هيا نبدأ» اختر حساب جوجل ليُحفظ ملفك وعملاتك عليه.')}</p>
+    <button class="btn-gold" data-wgo>${guest ? t('هيا نبدأ') : GICON + t('هيا نبدأ')}</button></div>`, 'sticky');
+  on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; const keep = regRead(c); setLang(b.dataset.wl); render(); welcome(mode); regFill($('#modal .card'), keep); });
+  on($('[data-wback]', c), 'click', () => { sound('tap'); gate(); });
   regWire(c);
-  on($('[data-wgo]', c), 'click', () => { if (!regSave(c)) return; setLang(LANG); save(); closeModal(); sound('coin'); render(); bdayCheck(); });
+  on($('[data-wgo]', c), 'click', async () => {
+    if (!regSave(c)) return; P.guest = guest ? 1 : 0; setLang(LANG); save(); mirror(() => JSON.stringify(P)); closeModal(); sound('coin'); render();
+    if (!guest) await cloudLogin(false);
+    bdayCheck();
+  });
 }
 // ---- account: Gmail sign-in + the profile saved in the cloud
 const GICON = '<svg class="gico" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
@@ -1816,7 +1859,7 @@ async function deleteAccount() {
   try { if (roomShown()) leave(); } catch (e) { /* not in a room */ }
   try { mjWipe(); } catch (e) { /* offline */ }
   try { wipeSocial(); } catch (e) { /* offline */ }
-  const ok = await deleteCloud();
+  const ok = await deleteCloud(); await forget();
   await new Promise((r) => setTimeout(r, 1500)); // let the brokers take the deletions
   try { for (const k of Object.keys(localStorage)) if (/^lamma/i.test(k)) localStorage.removeItem(k); sessionStorage.clear(); } catch (e) { /* storage blocked */ }
   try { localStorage.setItem('lamma_deleted', String(Date.now())); localStorage.setItem('lamma_lang', LANG); } catch (e) { /* storage blocked */ }
@@ -1843,7 +1886,7 @@ async function cloudLogin(fromWelcome) {
 on(document, 'click', async (e) => {
   const tg = e.target.closest('[data-glogin],[data-cbk],[data-cout],[data-adel]'); if (!tg) return;
   if (tg.hasAttribute('data-adel')) { deleteAccount(); return; }
-  if (tg.hasAttribute('data-glogin')) { const w = tg.dataset.glogin === 'w'; if (w) closeModal(); await cloudLogin(w); if (w && !P.name) welcome(); return; }
+  if (tg.hasAttribute('data-glogin')) { const w = tg.dataset.glogin === 'w'; if (w) closeModal(); await cloudLogin(w); if (w && !P.name) gate(); return; }
   if (tg.hasAttribute('data-cbk')) { const ok = await backupNow(); toast(ok ? t('تم الحفظ ✓') : t(cloud.err || 'حدثت مشكلة، حاول مرة أخرى')); render(); return; }
   if (tg.hasAttribute('data-cout') && await ask(t('هل تخرج من حسابك؟ سيبقى اللعب على الهاتف لكن لن يُحفظ على جوجل.'), t('اخرج'), t('لا'))) { await signOutCloud(); toast(t('خرجت من الحساب')); render(); }
 });
@@ -1858,7 +1901,7 @@ function lvCheck() {
     sound('win'); confetti(); on($('[data-mclose]', c), 'click', () => { closeModal(); save(); }); };
   setTimeout(show, 1200);
 }
-onSave(() => { backupSoon(); lvCheck(); });
+onSave(() => { backupSoon(); lvCheck(); mirror(() => JSON.stringify(P)); });
 setTimeout(() => { if (!$('#modal').classList.contains('on') && !roomShown()) leagueResult(); }, 6000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && cloud.user) backupNow(); });
 RM.blocked = (u) => P.blocked.includes(u);
@@ -1880,20 +1923,26 @@ if (/[?&]dev\b/.test(location.search) || localStorage.getItem('lamma_dev') === '
 }
 render();
 socialStart();
-if (!P.name) welcome(); else if (!P.sex || !P.birth) editProfile(true); else bdayCheck();
+restoreIfLost().then((back) => { if (back) { location.reload(); return; } if (!P.name) gate(); else { mirror(() => JSON.stringify(P)); if (!P.sex || !P.birth) editProfile(true); else bdayCheck(); } });
 setTimeout(() => updateCheck(P, save), SPLASH_MS + 300);
 // the gift card (roomfx.js) now names the sender and receiver; no title banner over the 3D show
 
 // ------------------------------------------------ online search screen
+// "balanced lobby" chip: stake tier, expected pool and (when the opponent is known) how close the skill scores are
+function balHtml(scores) {
+  const stk = Math.min(P.stake || 0, P.coins), n = MM.n === 4 || (G4() && G4().only4) ? 4 : 2, L = lobbyInfo(stk, n, scores);
+  return `<div class="bal ${scores && !L.ok ? 'wide' : ''}"><b>⚖️ ${t('لوبي متوازن')}</b><span>${L.tier ? t('الشريحة: {t}', { t: t(L.tier) }) + ' · ' + t('الـ Pool المتوقع: {p} عملة', { p: fmt(L.pool) }) : t('مباراة ودية بلا رهان')}</span><small>${scores ? t('مستواك {a} · منافسك {b}', { a: L.my, b: scores[1] == null ? '?' : scores[1] }) : t('نطاق البحث ±{n} نقطة مهارة', { n: MM.br || 10 })}</small></div>`;
+}
+const G4 = () => GAMES.find((g) => g.id === MM.gid);
 function mmUi(k) {
   if (k === 'start') { closeModal(); render(); return; }
   const G = GAMES.find((g) => g.id === MM.gid); if (!G) return;
   const secs = Math.floor((Date.now() - MM.t0) / 1000), f = MM.found;
-  if (k === 'tick' && $('#modal.on .mmx') && !f) { const e = $('[data-mmt]'); if (e) e.textContent = secs + 's'; return; }
+  if (k === 'tick' && $('#modal.on .mmx') && !f) { const e = $('[data-mmt]'); if (e) e.textContent = secs + 's'; const bl = $('#modal .mmx .bal small'); if (bl) bl.textContent = t('نطاق البحث ±{n} نقطة مهارة', { n: MM.br || 10 }); return; }
   const c = modal(`<div class="mmx"><div class="mm-game">${art(G.id)}<b>${t(G.name)}</b></div>
     <div class="mm-vs"><div class="mm-p">${avHtml({ ...me(), sex: P.sex, photo: P.photo }, 76)}<small>${esc(me().name)}</small></div><em>VS</em>
       <div class="mm-p ${f ? 'got' : 'look'}">${f ? avHtml({ ...f, av: '' }, 76) : '<span class="mm-q">?</span>'}<small>${f ? `${esc(f.flag || '')} ${esc(f.name)}` : t('جارٍ البحث…')}</small></div></div>
-    <p class="mm-st">${f ? t('وجدنا لاعباً! المباراة تبدأ') : t('نبحث عن لاعب متصل…')} <b data-mmt>${f ? '' : secs + 's'}</b></p>
+    <p class="mm-st">${f ? t('وجدنا لاعباً! المباراة تبدأ') : t('نبحث عن لاعب متصل…')} <b data-mmt>${f ? '' : secs + 's'}</b></p>${balHtml(f ? [MM.sk, MM.osk] : null)}
     ${f ? '' : `<button class="btn-ghost sm" data-mmx>${t('إلغاء')}</button>`}</div>`, 'sticky mmodal');
   const x = $('[data-mmx]', c); if (x) on(x, 'click', () => { cancelMatch(); closeModal(); });
 }

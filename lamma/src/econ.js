@@ -3,6 +3,7 @@
 import { PIC_GIFTS, picId, picImg, picCharm } from './giftpics.js';
 import { GIFT_SPECS } from './giftspecs.js';
 import { giftValue, battleState } from './battle.js';
+import { ECO, gemPacks, coinPacks, bandPrice, priceFor, vipBonus, sellQuote, shayebSplit, shayebPool, payKey } from './economy.js';
 const KEY = 'lamma_profile_v1';
 export const AVATARS = [
   { id: '😎', p: 0 }, { id: '🙂', p: 0 }, { id: '😺', p: 0 }, { id: '🦁', p: 0 }, { id: '🐯', c: 150 }, { id: '🦊', c: 150 },
@@ -66,7 +67,7 @@ export const GIFTS = [
   ...Object.entries(GIFT_SPECS).map(([id, s]) => ({ id, fx: 'galaxy', n: s.name, ...(s.price || { c: 100 }), ch: s.charm || 10, spec: 1 })),
 ];
 // a gift log on this phone: what I sent and what I got (newest first)
-function glog(d, gf, who, q) { P.glog.unshift({ d, id: gf.id, who: String(who || '').slice(0, 24), q: q > 1 ? q : undefined, t: Date.now() }); P.glog = P.glog.slice(0, 80); }
+function glog(d, gf, who, q, v) { P.glog.unshift({ d, id: gf.id, who: String(who || '').slice(0, 24), q: q > 1 ? q : undefined, v: v || undefined, t: Date.now() }); P.glog = P.glog.slice(0, 80); }
 // sending a gift: one from the bag (bought before in the store) is used first, then coins or gems
 export const GIFT_QTY = [1, 5, 10, 66, 99, 520];
 // day and week totals for the leaderboards (charm received c, support given s)
@@ -78,6 +79,9 @@ export function perAdd(k, v) {
   p['d' + k] = (p['d' + k] || 0) + v; p['w' + k] = (p['w' + k] || 0) + v; P.per = p;
 }
 export const perNow = () => { const p = P.per || {}, d = p.dk === dayK(), w = p.wk === weekK(); return { dk: dayK(), wk: weekK(), dc: d ? p.dc || 0 : 0, ds: d ? p.ds || 0 : 0, wc: w ? p.wc || 0 : 0, ws: w ? p.ws || 0 : 0 }; };
+// daily caps: how much of `want` may still be paid today under `cap` (the rest is dropped)
+export function capLeft(k, cap) { const d = new Date().toISOString().slice(0, 10); if (!P.caps || P.caps.d !== d) P.caps = { d }; return Math.max(0, cap - (P.caps[k] || 0)); }
+export function capTake(k, want, cap) { const n = Math.min(Math.max(0, want | 0), capLeft(k, cap)); P.caps[k] = (P.caps[k] || 0) + n; return n; }
 export function payGift(gf, to, q = 1) {
   q = GIFT_QTY.includes(q | 0) ? q | 0 : 1;
   const fromBag = Math.min(q, P.bag[gf.id] || 0), rest = q - fromBag;
@@ -88,11 +92,11 @@ export function payGift(gf, to, q = 1) {
   P.given += gf.ch * q; P.sentN = (P.sentN || 0) + q;
   const v = giftValue(gf) * q, b = battleState(); P.supV = (P.supV || 0) + v; perAdd('s', v); // support given, for the leaderboard and the battle
   if (b.on) { if (P.bsk !== b.key) { P.bsk = b.key; P.bsv = 0; } P.bsv += v; }
-  glog('out', gf, to, q); track('gift'); save(); return '';
+  glog('out', gf, to, q, { g: (gf.g || 0) * q, c: (gf.c || 0) * q }); track('gift'); save(); return '';
 }
 // the one who gets a gift also gets half of its price (gems for a gem gift, coins for a coin gift)
 export const giftShare = (gf) => ({ g: Math.floor((gf.g || 0) / 2), c: Math.floor((gf.c || 0) / 2) });
-export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: s1.g * q, c: s1.c * q }; P.charm += gf.ch * q; perAdd('c', gf.ch * q); P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q); save(); return sh; }
+export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: capTake('giftG', s1.g * q, ECO.CAPS.giftGemsIn), c: s1.c * q }; P.charm += gf.ch * q; perAdd('c', gf.ch * q); P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q, sh); save(); return sh; }
 // buying gifts into the bag from the store (n of one gift)
 export function buyGift(gf, n = 1) {
   const c = (gf.c || 0) * n, g = (gf.g || 0) * n;
@@ -152,7 +156,7 @@ export function missions() { if (P.mis.d !== today()) P.mis = { d: today(), c: {
 export function track(k, n = 1) { const m = missions(); m.c[k] = (m.c[k] || 0) + n; save(); }
 export function claimMission(id) {
   const m = missions(), x = MISSIONS.find((q) => q.id === id); if (!x || m.got.includes(id) || (m.c[id] || 0) < x.n) return 0;
-  m.got.push(id); P.coins += x.c; m.pts = (m.pts || 0) + ACT_PER; save(); return x.c;
+  const c = x.c + vipBonus(vipTier(), x.c); m.got.push(id); P.coins += c; m.pts = (m.pts || 0) + ACT_PER; save(); return c;
 }
 export function claimBonus() { const m = missions(); if (m.bonus || m.got.length < MISSIONS.length) return 0; m.bonus = 1; P.gems += MISSION_BONUS; save(); return MISSION_BONUS; }
 export const missionsReady = () => { const m = missions(); return MISSIONS.filter((x) => !m.got.includes(x.id) && (m.c[x.id] || 0) >= x.n).length + (!m.bonus && m.got.length === MISSIONS.length ? 1 : 0) + chestsReady(); };
@@ -197,8 +201,8 @@ const itemCost = (it) => it.g || Math.ceil((it.c || 0) / 50);
 export function bundleFull(b) { return itemCost(DECOS.find((x) => x.id === b.deco)) + itemCost(EFFECTS.find((x) => x.id === b.fx)); }
 export function buyBundle(b) {
   if (owned('deco', b.deco) && owned('fx', b.fx)) return 'عندك';
-  if (P.gems < b.g) return 'الجواهر غير كافية';
-  P.gems -= b.g; for (const [k, id] of [['deco', b.deco], ['fx', b.fx]]) if (!owned(k, id)) P.owned[k].push(id);
+  const pr = priceFor(b, vipTier()); if (P.gems < pr.g) return 'الجواهر غير كافية';
+  P.gems -= pr.g; for (const [k, id] of [['deco', b.deco], ['fx', b.fx]]) if (!owned(k, id)) P.owned[k].push(id);
   save(); return '';
 }
 export function toggleFav(key) { const i = P.fav.indexOf(key); if (i < 0) P.fav.push(key); else P.fav.splice(i, 1); save(); return i < 0; }
@@ -217,8 +221,8 @@ export function birthdayGift() {
   if (!isBirthday() || P.bdayGot === y) return null;
   P.bdayGot = y; P.coins += BDAY_GIFT.c; P.gems += BDAY_GIFT.g; save(); return BDAY_GIFT;
 }
-export const GEM_PACKS = [{ g: 100, price: '$0.99' }, { g: 550, price: '$4.99', tag: '+10%' }, { g: 1200, price: '$9.99', tag: '+20%' }, { g: 3000, price: '$19.99', tag: 'الأوفر' }];
-export const COIN_PACKS = [{ c: 1000, g: 20 }, { c: 6000, g: 100 }, { c: 15000, g: 220 }];
+export const GEM_PACKS = gemPacks(); // from economy.js: bonus 5%..25% only
+export const COIN_PACKS = coinPacks();
 export const VIP_PRICE = '$2.99 / شهر';
 export const DAILY = [{ c: 50 }, { c: 75 }, { c: 100 }, { c: 150 }, { c: 200 }, { c: 250 }, { c: 300, g: 10 }];
 export const AD_COINS = 40, AD_MAX = 6;
@@ -226,8 +230,8 @@ export const AD_COINS = 40, AD_MAX = 6;
 const today = () => new Date().toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 function fresh() {
-  return { name: '', av: '😎', frame: '', theme: 'gold', coins: 300, gems: 20, xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: [''], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', uid: '', friends: [], reqIn: [], reqOut: [], blocked: [], muted: [], dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
-    bg: '', tok: '', card: '', hang: '', stk: '', ride: '', vid: '', exp: {}, hist: [], inbox: [], ci: { m: '' }, follow: [], mjName: '', mjAnn: '', mjFlag: '🇪🇬',
+  return { name: '', av: '😎', frame: ECO.WELCOME.frame, theme: 'gold', coins: ECO.WELCOME.coins, gems: ECO.WELCOME.gems, welc: Date.now(), xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: ['', ECO.WELCOME.frame], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', uid: '', friends: [], reqIn: [], reqOut: [], blocked: [], muted: [], dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
+    bg: '', tok: '', card: '', hang: '', stk: '', ride: '', vid: '', exp: { ['frame|' + ECO.WELCOME.frame]: Date.now() + ECO.WELCOME.days * 864e5 }, hist: [], inbox: [], ci: { m: '' }, follow: [], mjName: '', mjAnn: '', mjFlag: '🇪🇬',
     bag: {}, glog: [], mh: [], ach: [], reports: [], priv: { stats: 1, gifts: 1, online: 1 }, notif: { msg: 1, fr: 1, ev: 1 }, reqs: [], sentN: 0,
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
@@ -253,7 +257,9 @@ import { applyRank } from './rank.js';
 import { leagueTrack } from './league.js';
 export function reward(gameId, res, extra) {
   const base = res === 'win' ? { c: 60, x: 50 } : res === 'draw' ? { c: 25, x: 25 } : { c: 15, x: 15 };
-  const c = Math.round(base.c * (isVip() ? 1.5 : 1)), l0 = level();
+  let c = base.c + vipBonus(vipTier(), base.c); const l0 = level();
+  // private / friendly rooms pay half, up to a small daily cap (against farming with friends)
+  if (extra && extra.priv) c = capTake('priv', Math.floor((c * ECO.PRIV_RATE) / 100), ECO.CAPS.privCoins);
   P.coins += c; P.xp += base.x; leagueTrack(res);
   const st = P.stats[gameId] = P.stats[gameId] || { w: 0, l: 0, d: 0 };
   st[res === 'win' ? 'w' : res === 'draw' ? 'd' : 'l']++;
@@ -282,18 +288,44 @@ function logBuy(kind, item, c, g) { P.hist.unshift({ k: kind, id: item.id, name:
 export function buy(kind, item) {
   if (owned(kind, item.id)) return 'عندك';
   if (item.vip) return isVip() ? ((P.owned[kind] = P.owned[kind] || ['']).push(item.id), save(), '') : 'لأعضاء VIP فقط';
-  if (item.c && P.coins < item.c) return 'العملات غير كافية';
-  if (item.g && P.gems < item.g) return 'الجواهر غير كافية';
   if (item.ev) return 'من الأحداث فقط';
+  const pr = priceFor(item, vipTier()); // VIP pays less (5-15%)
+  if (pr.c && P.coins < pr.c) return 'العملات غير كافية';
+  if (pr.g && P.gems < pr.g) return 'الجواهر غير كافية';
   if (!P.owned[kind]) P.owned[kind] = [''];
-  P.coins -= item.c || 0; P.gems -= item.g || 0; P.owned[kind].push(item.id); logBuy(kind, item, item.c, item.g); save(); return '';
+  P.coins -= pr.c; P.gems -= pr.g; P.owned[kind].push(item.id); logBuy(kind, item, pr.c, pr.g); save(); return '';
+}
+// selling an item back: only things bought with coins or gems, never the one you wear; 65% minus a 15% fee, 5 a day
+export function sellInfo(kind, id) {
+  const h = P.hist.find((x) => x.k === kind && x.id === id && (x.c || x.g) && !x.sold);
+  if (!h || !owned(kind, id) || !id) return null;
+  return { h, cur: h.g ? 'g' : 'c', q: sellQuote(h.g || h.c) };
+}
+export function sellItem(kind, id) {
+  const si = sellInfo(kind, id); if (!si) return 'لا يمكن بيع هذا';
+  if (P[kind] === id) return 'اخلعه أولاً قبل البيع';
+  if (capLeft('sell', ECO.CAPS.sells) <= 0) return 'وصلت لحد البيع اليوم (5)';
+  capTake('sell', 1, ECO.CAPS.sells);
+  P.owned[kind] = P.owned[kind].filter((x) => x !== id); delete P.exp[kind + '|' + id]; si.h.sold = 1;
+  if (si.cur === 'g') P.gems += si.q.net; else P.coins += si.q.net;
+  P.hist.unshift({ k: kind, id, name: si.h.name, c: si.cur === 'c' ? -si.q.net : 0, g: si.cur === 'g' ? -si.q.net : 0, sell: 1, t: Date.now() }); P.hist = P.hist.slice(0, 60);
+  save(); return '';
+}
+// the Shayeb pool, paid once per match (idempotency key = match id + player)
+export function settleShayeb(gid, place, entry, nPlayers, tierGems) {
+  const k = payKey(gid, P.uid); P.paid = Array.isArray(P.paid) ? P.paid : [];
+  if (P.paid.includes(k)) return null;
+  P.paid.push(k); P.paid = P.paid.slice(-60);
+  const pay = shayebSplit(shayebPool(entry, nPlayers), nPlayers)[place] || 0, gems = place === 0 && entry ? capTake('shG', tierGems || 0, ECO.CAPS.shayebGems) : 0;
+  P.coins = Math.max(0, P.coins - entry) + pay; P.gems += gems; save();
+  return { pay, net: pay - entry, gems };
 }
 export function coinPack(pk) { if (P.gems < pk.g) return 'الجواهر غير كافية'; P.gems -= pk.g; P.coins += pk.c; save(); return ''; }
 // VIP tiers: bought with gems for 30 days (real money later, on Google Play). A higher tier replaces a lower one.
 export const VIP_TIERS = [
-  { id: 1, n: 'فارس', g: 1500, col: '#7fc8ff', perks: ['بدون إعلانات: المكافأة المضاعفة بضغطة واحدة', 'عملات أكثر ×1.5 في كل مباراة', 'الهدية اليومية ×2', 'علامة VIP بجانب اسمك في الغرفة'] },
-  { id: 2, n: 'أمير', g: 4000, col: '#c58bff', perks: ['كل مزايا الفارس', 'زينة «ملك لمّة» + خلفية ذهبية + إطار ماسي', 'دخول مميز للمجلس', '+300 جوهرة هدية فورية'], bonus: 300 },
-  { id: 3, n: 'ملك', g: 9000, col: '#ffd36b', perks: ['كل مزايا الأمير', 'اسم ملوّن ذهبي في الدردشة', 'أولوية في المقاعد عند امتلاء المجلس', '+900 جوهرة هدية فورية'], bonus: 900 },
+  { id: 1, n: 'فارس', g: 1500, col: '#7fc8ff', perks: ['بدون إعلانات: المكافأة المضاعفة بضغطة واحدة', 'خصم 5% في المتجر', '+10% عملات المباريات والمهام', 'الهدية اليومية ×2', 'علامة VIP بجانب اسمك في الغرفة'] },
+  { id: 2, n: 'أمير', g: 4000, col: '#c58bff', perks: ['كل مزايا الفارس', 'خصم 10% في المتجر و+20% عملات المباريات والمهام', 'زينة «ملك لمّة» + خلفية ذهبية + إطار ماسي', 'دخول مميز للمجلس', '+300 جوهرة هدية فورية'], bonus: 300 },
+  { id: 3, n: 'ملك', g: 9000, col: '#ffd36b', perks: ['كل مزايا الأمير', 'خصم 15% في المتجر و+30% عملات المباريات والمهام', 'اسم ملوّن ذهبي في الدردشة', 'أولوية في المقاعد عند امتلاء المجلس', '+900 جوهرة هدية فورية'], bonus: 900 },
 ];
 export const vipTier = () => (isVip() ? P.vipT || 1 : 0);
 export function buyVip(id) { const x = VIP_TIERS.find((v) => v.id === id); if (!x) return 'خطأ'; if (P.gems < x.g) return 'الجواهر غير كافية';
@@ -469,3 +501,23 @@ export const achReady = () => ACHS.filter((a) => { const s = achState(a); return
 export function achClaim(id) { const a = ACHS.find((x) => x.id === id); if (!a) return 0; const s = achState(a); if (!s.done || s.got) return 0; P.ach.push(id); P.gems += a.g; save(); return a.g; }
 // a report about another player: kept here and sent to the moderators' queue when there is a server
 export function report(uid, name, why) { P.reports.unshift({ uid, name: String(name || '').slice(0, 24), why, t: Date.now() }); P.reports = P.reports.slice(0, 30); save(); }
+// every shop price is pulled into its category band (economy.js BANDS, counted in rounds of play)
+for (const [kind, arr] of [['av', AVATARS], ['frame', FRAMES], ['theme', THEMES], ['dice', DICE], ['dom', DOMS], ['bubble', BUBBLES], ['ent', ENTRIES], ['deco', DECOS], ['fx', EFFECTS], ['bg', BGS], ['tok', TOKENS], ['card', CARDS], ['hang', HANGS], ['stk', STICKERS], ['ride', RIDES]]) {
+  for (let i = 0; i < arr.length; i++) { const it = arr[i]; if (!it.c && !it.g) continue; const b = bandPrice(kind, it); it.c = b.c; it.g = b.g; }
+}
+// a VIP's price for an item (shown in the shop and charged by buy)
+export const myPrice = (it) => priceFor(it, vipTier());
+// first-week tasks for a new player (shown on the events page for 7 days after the welcome gift)
+export const NEWBIE_TASKS = [
+  { id: 'n1', name: 'العب أول مباراة', v: () => totals().n, n: 1, c: 100 },
+  { id: 'n2', name: 'أضف صورتك أو نبذة', v: () => (P.photo || (P.wall && P.wall.bio) ? 1 : 0), n: 1, c: 100 },
+  { id: 'n3', name: 'أرسل أول هدية', v: () => P.sentN || 0, n: 1, c: 150 },
+  { id: 'n4', name: 'أضف صديقاً', v: () => P.friends.length, n: 1, c: 150 },
+  { id: 'n5', name: 'العب 5 مباريات', v: () => totals().n, n: 5, c: 200, g: 5 },
+];
+export const newbieOn = () => !!P.welc && Date.now() - P.welc < 7 * 864e5 && NEWBIE_TASKS.some((x) => !(P.nbt || []).includes(x.id));
+export const newbieReady = () => (newbieOn() ? NEWBIE_TASKS.filter((x) => !(P.nbt || []).includes(x.id) && x.v() >= x.n).length : 0);
+export function newbieClaim(id) {
+  const x = NEWBIE_TASKS.find((q) => q.id === id); P.nbt = Array.isArray(P.nbt) ? P.nbt : [];
+  if (!x || P.nbt.includes(id) || x.v() < x.n) return null; P.nbt.push(id); P.coins += x.c; P.gems += x.g || 0; save(); return { c: x.c, g: x.g || 0 };
+}

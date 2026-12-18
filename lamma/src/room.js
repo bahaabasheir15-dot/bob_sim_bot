@@ -13,6 +13,7 @@ import { relayOpen } from './relay.js';
 import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
 import { GAMES } from './games/index.js';
 import { t, LANG } from './i18n.js';
+import { skillScore } from './fair.js';
 
 const PFX = 'lamma-room-';
 const ICE = { iceServers: [
@@ -115,6 +116,7 @@ function broadcast(force) {
 }
 // the match stake (coins): chosen in the game sheet; friends who join by code play for the host's stake
 let STAKE = null;
+export const getStake = () => STAKE || 0;
 export function setStake(n) { STAKE = n == null ? null : Math.max(0, Math.floor(+n || 0)); }
 function matchStake() {
   if (!STAKE) return 0; if (RM.bot) return STAKE;
@@ -135,7 +137,7 @@ function fillSeats(n, G) {
 }
 function startGame(id) {
   const G = GAMES.find((g) => g.id === id); if (!G) return;
-  const n = Math.max(RM.n === 4 ? 4 : 2, humans() > 2 ? 4 : 2);
+  const n = G.only4 ? 4 : Math.max(RM.n === 4 ? 4 : 2, humans() > 2 ? 4 : 2);
   RM.n = n; fillSeats(n, G);
   api.n = n; api.guests = RM.seats.map((p, i) => (i > 0 && p && !p.bot ? i : -1)).filter((i) => i > 0);
   RM.gameId = id; RM.st = 'game'; RM.gs = G.init(api); RM.gs.stake = matchStake(); RM.gs.np = RM.gs.np || n; RM.gs.sc = RM.gs.sc || Array(n).fill(0); RM.gs.ph = RM.gs.ph || 1; RM.gs.phT = Date.now(); RM.gs.gid = Math.random().toString(36).slice(2, 8);
@@ -152,7 +154,7 @@ function startGame(id) {
 }
 // 4 players = 2 against 2: seats 0+2 and 1+3 are a team and share one score (each step adds what a player won to the
 // partner too, so both always hold the team total); the winner of the match is the team with more points
-const NATIVE_TEAMS = new Set(['xo', 'football', 'ludo', 'ludo4']);
+const NATIVE_TEAMS = new Set(['xo', 'football', 'ludo', 'ludo4', 'shayeb']);
 function teamUp() {
   const s = RM.gs; if (!s || !s.sc || s.sc.length !== 4 || NATIVE_TEAMS.has(RM.gameId)) return;
   s._tb = s._tb || [0, 0];
@@ -225,7 +227,7 @@ function gone() {
   else if (RM.st !== 'idle') { RM.st = 'idle'; ui('status', t('غادر صديقك أو انقطع اتصاله')); }
   themUpdate(); ui('render');
 }
-const hello = () => ({ t: 'hi', k: myK, p: Object.assign({}, RM.me, { photo: undefined, stk: STAKE, cap: RM.cap }), pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
+const hello = () => ({ t: 'hi', k: myK, p: Object.assign({}, RM.me, { photo: undefined, stk: STAKE, cap: RM.cap, sk: skillScore() }), pid: RM.peer && RM.peer.open ? RM.peer.id : '' });
 // guest: the direct link to the host
 function wire(conn) {
   const old = RM.conn; RM.conn = conn;

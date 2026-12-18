@@ -1,7 +1,8 @@
 // The store hub: a shelf of categories (like a real shop), each with filters, try-before-you-buy previews,
 // the purchase history, pretty IDs and pinning a majlis to the top.
 import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CARDS, HANGS, STICKERS, RIDES, FRAMES, DICE, BUBBLES, ENTRIES,
-  ID_TIERS, idTier, idPrice, idList, buyId, myId, GIFTS, buyGift, bagCount, purchase, newReq } from './econ.js';
+  ID_TIERS, idTier, idPrice, idList, buyId, myId, GIFTS, buyGift, bagCount, purchase, newReq, myPrice, sellInfo, sellItem } from './econ.js';
+import { giftTier } from './economy.js';
 import { GIFT_CATALOG, GIFT_PHASES, playGift3D } from './gift3d.js';
 import { scene, cover, hang } from './art.js';
 import { tokImg, pips as dPips } from './games/ludo.js';
@@ -38,7 +39,8 @@ const priceTag = (it, kind) => {
   if (owned(kind, it.id)) { const e = expiresIn(kind, it.id); return (P[kind] === it.id ? `<em class="cur">${t('مستخدم')}</em>` : `<em>${t('استخدم')}</em>`) + (e ? `<i class="exp">${t('{n} يوم', { n: e })}</i>` : ''); }
   if (it.ev) return `<em class="evp">${t('من الأحداث')}</em>`;
   if (it.vip) return '<em class="vipp">VIP</em>';
-  return it.g ? `<em><span class="gem"></span>${it.g}</em>` : it.c ? `<em><span class="coin"></span>${U.fmt(it.c)}</em>` : `<em>${t('مجاني')}</em>`;
+  const pr = myPrice(it), old = (v) => (pr.d ? `<s>${U.fmt(v)}</s>` : '');
+  return it.g ? `<em${pr.d ? ' class="vipd"' : ''}><span class="gem"></span>${old(it.g)}${pr.g}</em>` : it.c ? `<em${pr.d ? ' class="vipd"' : ''}><span class="coin"></span>${old(it.c)}${U.fmt(pr.c)}</em>` : `<em>${t('مجاني')}</em>`;
 };
 // how one item looks on a shelf card
 export function look(kind, it, big) {
@@ -199,7 +201,7 @@ export function storePage() {
   const head = `<div class="shead ringin"><button class="ic" data-scat="" aria-label="${t('رجوع')}">${U.I.back}</button><b>${t(nm)}</b></div>`;
   if (SH.cat === 'id') return head + idsBody();
   if (SH.cat === 'pin') return head + U.pinPage();
-  if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em>${h.g ? `<span class="gem"></span>${h.g}` : `<span class="coin"></span>${U.fmt(h.c)}`}</em></div>`).join('')}</div>` : `<p class="note">${t('لم تشترِ شيئاً بعد')}</p>`);
+  if (SH.cat === 'hist') return head + (P.hist.length ? `<div class="hist">${P.hist.map((h) => `<div><b>${esc(t(h.name))}</b><small>${U.ago(h.t)}</small><em class="${h.sell ? 'sold' : ''}">${h.sell ? '+' : ''}${h.g ? `<span class="gem"></span>${Math.abs(h.g)}` : `<span class="coin"></span>${U.fmt(Math.abs(h.c))}`}${h.sell ? ' · ' + t('بيع') : ''}</em></div>`).join('')}</div>` : `<p class="note">${t('لم تشترِ شيئاً بعد')}</p>`);
   if (SH.cat === 'deco') return head + U.decoShop();
   if (SH.cat === 'gift') return head + giftShelf();
   if (SH.cat === 'cards') return head + gemPacksStore();
@@ -215,11 +217,18 @@ async function itemOpen(kind, id0) {
         : kind === 'ride' ? `<div class="bigpv ridepv">${it.fx ? `<img class="ridepic" src="${arriveThumb(it.fx, 320, 200)}" alt="">${it.img ? `<img class="rdimg big" src="${it.img}" alt="">` : ''}` : scene(P.bg)}${it.fx ? '' : `<div class="ridein"><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div>`}</div>`
           : kind === 'stk' ? `<div class="bigpv stkpv">${it.e.map((e, i) => `<i style="animation-delay:${i * 0.15}s">${e}</i>`).join('')}</div>`
             : `<div class="bigpv sm">${look(kind, it, true)}</div>`;
-  const cost = it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${it.g}` : it.c ? `<span class="coin"></span>${U.fmt(it.c)}` : '';
+  const pr = myPrice(it), si = has ? sellInfo(kind, id0) : null;
+  const cost = it.vip ? 'VIP' : it.g ? `<span class="gem"></span>${pr.g}` : it.c ? `<span class="coin"></span>${U.fmt(pr.c)}` : '';
+  const sellH = si ? `<div class="sellbox"><p>${t('بيع: {a}% من سعر الشراء ناقص عمولة {f}%', { a: 65, f: 15 })}</p><button class="btn-ghost sm" data-isell><span class="${si.cur === 'g' ? 'gem' : 'coin'}"></span>+${U.fmt(si.q.net)} · ${t('بِع')}</button></div>` : '';
   const c = U.modal(`<div class="ocv"><h2>${t(it.name)}</h2>${pv}
     ${has ? (P[kind] === id0 ? `<button class="btn-ghost" data-iun>${t('أزله')}</button>` : `<button class="btn-gold" data-iuse>${t('استخدم')}</button>`) : it.ev ? `<p class="note">${t('يُحصل عليه من الأحداث وتسجيل الدخول')}</p>` : `<button class="btn-gold" data-ibuy>${t('اشترِ')} · ${cost}</button>`}
+    ${pr.d && !has ? `<p class="note vipnote">👑 ${t('خصم VIP {d}%', { d: pr.d })}</p>` : ''}${sellH}
     <button class="btn-ghost sm" data-mclose>${t('رجوع')}</button></div>`, 'pmodal');
   const q = (s) => c.querySelector(s);
+  if (q('[data-isell]')) q('[data-isell]').onclick = async () => {
+    if (!(await U.confirm(t('تبيع {n} وتسترد {v}؟', { n: t(it.name), v: U.fmt(si.q.net) })))) return;
+    const er = sellItem(kind, id0); if (er) { U.toast(t(er)); return; } U.sound('coin'); U.toast(t('تم البيع ✓')); U.closeModal(); U.render();
+  };
   if (kind === 'ride' && it.fx) setTimeout(() => arriveFx(it.fx, `${P.name || ''} ${t('وصل')}`, it.img), 250);
   q('[data-mclose]').onclick = U.closeModal;
   const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('تم الارتداء ✓')); };
@@ -227,7 +236,7 @@ async function itemOpen(kind, id0) {
   if (q('[data-iun]')) q('[data-iun]').onclick = () => { wear(kind, ''); U.closeModal(); U.render(); };
   if (q('[data-ibuy]')) q('[data-ibuy]').onclick = (e) => {
     if (it.vip && !isVip()) { U.closeModal(); U.goShop('vip'); U.toast(t('هذا لأعضاء VIP')); return; }
-    buyFlow(e.currentTarget, t(it.name), it.g ? t('{n} جوهرة', { n: it.g }) : t('{n} عملة', { n: it.c }), () => buy(kind, it), () => { wear(kind, id0); U.closeModal(); U.render(); });
+    buyFlow(e.currentTarget, t(it.name), it.g ? t('{n} جوهرة', { n: pr.g }) : t('{n} عملة', { n: pr.c }), () => buy(kind, it), () => { wear(kind, id0); U.closeModal(); U.render(); });
   };
 }
 export function storeClick(tg) {

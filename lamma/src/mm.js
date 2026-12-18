@@ -2,7 +2,8 @@
 // Two real people who see each other are paired: the lower ID opens a room and sends the code to the other,
 // and the game starts by itself. If no real person shows up in time, a bot player takes the seat.
 import { sub, pub } from './social.js';
-import { RM, hostRoom, joinRoom, botRoom, pickGame, leave, setSize } from './room.js';
+import { RM, hostRoom, joinRoom, botRoom, pickGame, leave, setSize, getStake } from './room.js';
+import { seekInfo, canPair, repeatBlocked, nearBot, bracket, skillScore } from './fair.js';
 import { P } from './econ.js';
 import { randomBot, botCard, onlineNow } from './bots.js';
 
@@ -18,16 +19,17 @@ export const playersOnline = () => onlineNow().length;
 // ui(kind): 'tick' while searching, 'found' when an opponent is set, 'start' when the game view should show
 export function findMatch(me, gid, ui, wait) {
   cancelMatch();
-  Object.assign(MM, { on: true, gid, t0: Date.now(), found: null, real: false });
+  Object.assign(MM, { on: true, gid, t0: Date.now(), found: null, real: false, osk: null, br: bracket(0), sk: skillScore() });
   let until = Date.now() + (wait || 5000 + Math.random() * 5000), held = false; const topic = ROOT + gid + (MM.n === 4 ? '_4' : '');
   let paired = false;
-  const seek = () => pub(topic, { k: 'seek', uid: P.uid, name: me.name, t: Date.now() }, false);
+  const secs = () => Math.floor((Date.now() - MM.t0) / 1000);
+  const seek = () => { MM.br = bracket(secs()); pub(topic, { k: 'seek', uid: P.uid, name: me.name, t: Date.now(), ...seekInfo(getStake()) }, false); };
   off = sub(topic, (d) => {
     if (d && d.uid !== P.uid) lg('in ' + d.k + ' ' + d.uid + ' age ' + (Date.now() - (+d.t || 0)) + (paired ? ' paired' : ''));
     if (!d || !MM.on || paired || String(d.uid) === P.uid || Date.now() - (+d.t || 0) > 8000) return;
-    if (d.k === 'seek' && P.uid < String(d.uid)) { paired = true; host(String(d.uid), d.name); }
+    if (d.k === 'seek') { const ok = canPair(d, getStake(), secs()); if (ok !== true) { lg('skip ' + d.uid + ' ' + ok); return; } if (P.uid < String(d.uid)) { paired = true; MM.osk = d.sk; host(String(d.uid), d.name); } }
     if (d.k === 'hold' && d.to === P.uid && !held) { held = true; until = Math.max(until, Date.now() + 15000); MM.found = { name: String(d.name || '').slice(0, 16) }; MM.real = true; ui('found'); }
-    if (d.k === 'go' && d.to === P.uid && /^\d{4}$/.test(String(d.code))) { paired = true; guest(String(d.code), d.name); }
+    if (d.k === 'go' && d.to === P.uid && /^\d{4}$/.test(String(d.code)) && !repeatBlocked(String(d.uid), getStake())) { paired = true; guest(String(d.code), d.name); }
   });
   seek();
   tk = setInterval(() => { if (paired) return; if (!held) seek(); if (Date.now() > until) toBot(); else if (!held) ui('tick'); }, 1000);
@@ -59,7 +61,7 @@ export function findMatch(me, gid, ui, wait) {
   function toBot(again) {
     lg('toBot ' + (again ? 'again st=' + RM.st : 'timeout'));
     clear(); clearInterval(watch); if (again) leave();
-    const b = randomBot(new Set(), undefined); MM.found = { ...botCard(b), flag: b.flag }; MM.real = false; ui('found');
+    const b = nearBot() || randomBot(new Set(), undefined); MM.osk = Math.min(100, 25 + Math.min(30, (b.lv || 1) - 1)); MM.found = { ...botCard(b), flag: b.flag }; MM.real = false; ui('found');
     setTimeout(() => { if (!MM.on) return; setSize(MM.n); botRoom(me, gid, { ...botCard(b), flag: b.flag }); MM.on = false; ui('start'); }, 1400);
   }
 }
