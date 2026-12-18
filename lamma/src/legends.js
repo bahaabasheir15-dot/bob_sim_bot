@@ -49,6 +49,30 @@ export const LEGENDS = [
   ['crowned_frog', 'الضفدع المتوّج', 'Crowned Frog', 'c', 1, [16, 30, 50]],
   ['oak_squirrel', 'سنجاب البلوط', 'Oak Squirrel', 'c', 1, [32, 20, 28]],
   ['crystal_snail', 'حلزون الكريستال', 'Crystal Snail', 'c', 1, [8, 62, 40]],
+  ['net_fisher', 'صياد الشباك', 'Net Fisher', 'c', 1, [30, 34, 26]],
+  ['young_shepherd', 'الراعي الصغير', 'Young Shepherd', 'c', 1, [22, 36, 30]],
+  ['mountain_goat', 'الماعز الجبلي', 'Mountain Goat', 'c', 1, [40, 44, 10]],
+  ['mushroom_sprite', 'روح الفطر', 'Mushroom Sprite', 'c', 2, [14, 36, 60]],
+  ['candle_spirit', 'روح الشمعة', 'Candle Spirit', 'c', 1, [30, 14, 52]],
+  ['wooden_puppet', 'الدمية الخشبية', 'Clockwork Puppet', 'c', 1, [36, 42, 20]],
+  ['scarecrow', 'الفزّاعة', 'Scarecrow', 'c', 1, [20, 40, 32]],
+  ['clay_soldier', 'جندي الطين', 'Clay Soldier', 'c', 2, [46, 56, 14]],
+  ['dwarf_miner', 'القزم المنقّب', 'Dwarf Miner', 'c', 2, [50, 52, 20]],
+  ['little_fairy', 'الجنّية الصغيرة', 'Little Fairy', 'c', 1, [10, 22, 62]],
+  ['bridge_troll', 'غول الجسر', 'Bridge Troll', 'c', 2, [54, 62, 8]],
+  ['sand_pirate', 'قرصان الرمال', 'Sand Pirate', 'c', 2, [58, 30, 24]],
+  ['ship_sailor', 'البحّار', 'Sailor', 'c', 1, [40, 36, 16]],
+  ['forest_scout', 'كشّاف الغابة', 'Forest Scout', 'c', 1, [38, 26, 32]],
+  ['apprentice_mage', 'الساحر المتدرب', 'Apprentice Mage', 'c', 1, [18, 24, 56]],
+  ['star_gazer', 'راصد النجوم', 'Star Gazer', 'c', 1, [12, 26, 58]],
+  ['flower_seller', 'بائعة الورد', 'Flower Seller', 'c', 1, [10, 30, 48]],
+  ['war_drummer', 'الطبّال', 'War Drummer', 'c', 1, [44, 32, 26]],
+  ['night_watchman', 'الحارس الليلي', 'Night Watchman', 'c', 2, [46, 58, 18]],
+  ['little_pony', 'المهر الصغير', 'Little Pony', 'c', 1, [32, 34, 22]],
+  ['mountain_eagle', 'نسر الجبل', 'Mountain Eagle', 'c', 2, [60, 26, 30]],
+  ['little_octopus', 'الأخطبوط الصغير', 'Little Octopus', 'c', 1, [26, 32, 40]],
+  ['moon_fish', 'سمكة القمر', 'Moon Fish', 'c', 1, [14, 30, 54]],
+  ['chameleon', 'الحرباء', 'Chameleon', 'c', 1, [24, 30, 46]],
   // rare: mystic and elements
   ['astral_mage', 'ساحر النجوم', 'Astral Mage', 'r', 4, [40, 44, 84]],
   ['flame_sorcerer', 'ساحر اللهب', 'Flame Sorcerer', 'r', 4, [76, 34, 72]],
@@ -60,6 +84,7 @@ export const LEGENDS = [
   ['sand_oracle', 'عرّاف الرمال', 'Sand Oracle', 'r', 3, [34, 50, 78]],
   ['wind_weaver', 'ناسج الرياح', 'Wind Weaver', 'r', 3, [58, 40, 70]],
   ['void_seer', 'بصير الفراغ', 'Void Seer', 'r', 4, [50, 40, 86]],
+  ['lake_sorceress', 'سيدة البحيرة', 'Lake Sorceress', 'r', 4, [44, 56, 84]],
   // rare: fortresses and places
   ['citadel_bastion', 'حصن القلعة', 'Citadel Bastion', 'r', 4, [50, 88, 24]],
   ['treasury_vault', 'خزينة المملكة', 'Treasury Vault', 'r', 3, [20, 80, 54]],
@@ -90,7 +115,8 @@ export const cardImg = (id) => `cards/${id}.webp`;
 export const ART = new Set(['guard_knight', 'scout_falcon', 'lucky_charm', 'novice_warrior', 'village_gate', 'herbalist', 'moon_rabbit', 'river_spirit', 'iron_squire', 'lantern_keeper',
   'eldritch_stag', 'ice_dragon', 'bronze_golem', 'starry_fox', 'dire_wolf', 'pegasus_wing', 'obsidian_gargoyle', 'golden_lion', 'phoenix_hatchling', 'emerald_serpent',
   'ancient_library', 'whispering_woods', 'sunken_galleon', 'astronomy_observatory', 'royal_arena', 'crystal_cavern', 'treasury_vault', 'clockwork_tower', 'sanctuary_shrine', 'wind_weaver',
-  'banner_bearer', 'camel_rider', 'carrier_pigeon', 'crowned_frog', 'crystal_snail', 'desert_ranger', 'fennec_fox', 'forest_hedgehog', 'frost_warden', 'golden_scorpion', 'griffin_rider', 'midnight_duelist', 'oak_squirrel', 'oud_minstrel', 'royal_bee', 'royal_champion', 'royal_cook', 'sacred_scarab', 'sand_cat', 'shadow_assassin', 'shield_maiden', 'silver_paladin', 'snow_pup', 'spear_thrower', 'spice_merchant', 'stone_tortoise', 'sun_vanguard', 'veteran_archer', 'village_smith', 'wise_raven', 'woodcutter']);
+  'banner_bearer', 'camel_rider', 'carrier_pigeon', 'crowned_frog', 'crystal_snail', 'desert_ranger', 'fennec_fox', 'forest_hedgehog', 'frost_warden', 'golden_scorpion', 'griffin_rider', 'midnight_duelist', 'oak_squirrel', 'oud_minstrel', 'royal_bee', 'royal_champion', 'royal_cook', 'sacred_scarab', 'sand_cat', 'shadow_assassin', 'shield_maiden', 'silver_paladin', 'snow_pup', 'spear_thrower', 'spice_merchant', 'stone_tortoise', 'sun_vanguard', 'veteran_archer', 'village_smith', 'wise_raven', 'woodcutter',
+  'apprentice_mage', 'astral_mage', 'bridge_troll', 'candle_spirit', 'chameleon', 'clay_soldier', 'dwarf_miner', 'flame_sorcerer', 'flower_seller', 'forest_druid', 'forest_scout', 'lake_sorceress', 'little_fairy', 'little_octopus', 'little_pony', 'moon_fish', 'mountain_eagle', 'mountain_goat', 'mushroom_sprite', 'net_fisher', 'night_watchman', 'sand_pirate', 'scarecrow', 'ship_sailor', 'star_gazer', 'thunder_caller', 'war_drummer', 'wooden_puppet', 'young_shepherd']);
 export const ready = (c) => ART.has(c.id);
 export const power = (c) => c.pw[0] + c.pw[1] + c.pw[2];
 
