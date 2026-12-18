@@ -112,3 +112,6 @@ Added 2026-12-17 midday (queue empty):
 
 Added 2026-12-17 evening (queue empty):
 44. REJECTED (2026-12-17, vs V462: too few trades - daily reopen gaps >= 0.15% only 28 in 4 years (none in 2024), >= 0.2/0.3% 21/11; >= 0.1% 63 trades but 2024 -3; totals 15,298-15,397 vs 15,197 from a handful of trades (half-target 96% win on 28 trades) - sample too small to trust) — Daily reopening gap fade (DG): gold pauses ~1 h every night; if the 01:00 reopen is >= 0.15% away from the last price before the break, trade back toward it (target = that price, stop = gap size), close after 5 h; Tue-Fri only (the Monday weekend gap was rejected). Reuses the G1 engine with a 0.5 h break threshold.
+
+Added 2026-12-18 (queue empty):
+45. IN PROGRESS (2026-12-18 08:30 UTC, baseline V462) — Monday quiet-range fade (MF): if Monday's D1 range <= 0.8 x the D1 ATR before it, fade the first touch of Monday's high/low (+-0.1 range) on Tue-Wed; SL 1 range, TP 0.5 range, close Wednesday 23:00, risk 0.15%, min-lot cap 0.2%.
