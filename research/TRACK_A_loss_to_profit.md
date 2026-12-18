@@ -33,3 +33,6 @@ Added 2026-12-16 (queue empty):
 
 Added 2026-12-17 night (queue empty):
 22. REJECTED (2026-12-17, vs V462: leg only after a bounce candle (body > 0/0.1/0.2/0.3 ATR) -> R legs 319 -> 197-236, R net 1,365 -> 569-896, total 14,660-15,069 vs 15,197, 2024 and 2026 lower in all, DD 378 -> 380-418; basket win 82.7 -> 85.9-87.1% but profit lower - the plain 2 ATR leg earns more) — Recovery leg on a bounce: at >= 2 ATR against, open the leg only when the last closed M5 candle closed in the basket's direction (bullish for a buy basket), optionally with a body >= X ATR; the group stop is unchanged. (Later fixed distance and S/R-only legs were rejected; this is a candle-confirmed leg.)
+
+Added 2026-12-19 (queue empty):
+23. IN PROGRESS (2026-12-18 23:25 UTC, baseline V462) — Cut only the recovery leg on deep moves: when price is >= X ATR (4/5/6) against the original, close the R leg (the doubled exposure) and keep the original to its 7 ATR stop. (Tightening the whole group stop was rejected; this only removes the add-on.)
