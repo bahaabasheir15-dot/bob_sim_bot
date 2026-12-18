@@ -29,3 +29,6 @@ Added 2026-12-13 (queue empty; log 18: the max DD at $2k and $5k is the calm win
 
 Added 2026-12-17 (queue empty):
 22. REJECTED (2026-12-17, vs V462: daily loss lock 4/6/8% (now 10%): $2k 1,111,193/1,231,726/1,338,375 vs 1,359,560 with DD 15.1/15.4/14.2% (higher or same); $5k 1,904,534/1,934,338/2,050,923 with DD 15.5/15.5/13.2%; locking the day blocks the trades that recover the loss) — Lower daily loss lock: the EA stops new trades for the day after -10% of the day's start balance (`daily_loss_pct`); test 4/6/8% (account runs) - a smaller cap on the rare -10% days (25 Nov type).
+
+Added 2026-12-18 (queue empty):
+23. IN PROGRESS (2026-12-18 00:45 UTC, baseline V462) — Combine the two waiting candidates: HP (v46.4) + A2 (v46.5) together vs each alone and vs V462 - does A2's lower DD survive with HP's profit added? (Information for the MT5 test plan; no new EA unless the pair is clearly better than each alone.)
