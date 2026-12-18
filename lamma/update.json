@@ -1,23 +1,23 @@
 {
- "latest": 101,
+ "latest": 106,
  "min": 0,
  "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
  "size": 60,
  "notes": {
   "ar": [
-   "31 كارت جديد بالصور في بطاقات اللمة (المجموعة بقت 71 كارت)",
-   "81 هدية جديدة بالصور",
-   "باكجات الكروت المجانية وباكج العملات أعدل"
+   "كروت جديدة بالصور: المجموعة بقت 136 كارت (130 منها بالصور)",
+   "15 كارت أسطوري جديد: تنانين وعمالقة وملوك",
+   "81 هدية جديدة بالصور"
   ],
   "en": [
-   "31 new card pictures in Lamma Legends (the set is now 71 cards)",
-   "81 new picture gifts",
-   "Fairer free and coin card packs"
+   "New picture cards: the set is now 136 cards (130 with pictures)",
+   "15 new ultra rare cards: dragons, giants and kings",
+   "81 new picture gifts"
   ],
   "it": [
-   "31 nuove carte illustrate in Lamma Legends (la collezione ora ha 71 carte)",
-   "81 nuovi regali illustrati",
-   "Pacchetti gratis e a monete più equi"
+   "Nuove carte illustrate: la collezione ora ha 136 carte (130 con immagine)",
+   "15 nuove carte ultra rare: draghi, giganti e re",
+   "81 nuovi regali illustrati"
   ]
  }
 }
