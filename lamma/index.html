@@ -2229,7 +2229,7 @@ em.vipd s{opacity:.55;font-size:.8em;margin-inline-end:3px}
 /* animated frames from the owner's videos: transparent looping webp around the avatar (empty centre = the photo) */
 .av.fr-vcrown::before,.av.fr-vflame::before,.av.fr-vangel::before{border:0!important;box-shadow:none!important;background:none!important;animation:none!important;-webkit-mask:none!important;mask:none!important}
 .av.fr-vcrown::after,.av.fr-vflame::after,.av.fr-vangel::after{content:'';position:absolute;pointer-events:none;background-position:center;background-size:contain;background-repeat:no-repeat;z-index:2}
-.av.fr-vcrown::after{inset:-26.5%;background-image:url(ui/fr/vcrown.webp)}
+.av.fr-vcrown::after{inset:-33% -25% -17% -25%;background-image:url(ui/fr/vcrown.webp)}
 .av.fr-vflame::after{inset:-38.5%;background-image:url(ui/fr/vflame.webp)}
 .av.fr-vangel::after{inset:-125%;background-image:url(ui/fr/vangel.webp)}
 /* animated entrances from the owner's videos (sized by the shared [class*=" en-"] rule) */
@@ -2250,7 +2250,7 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 /* light frames where many avatars are on screen (majlis seats, game players bar, match screen): same design, a still
    picture, no animation, ring-only for the winged frame, all one size. The full animated frames stay on the profile. */
 .mseat .av::before,.mseat .av::after,.seats .av::before,.seats .av::after,.mm-p .av::before,.mm-p .av::after{animation:none!important}
-.mseat .av.fr-vcrown::after,.seats .av.fr-vcrown::after,.mm-p .av.fr-vcrown::after{inset:-26.5%;background-image:url(ui/fr/vcrown_s.webp)}
+.mseat .av.fr-vcrown::after,.seats .av.fr-vcrown::after,.mm-p .av.fr-vcrown::after{inset:-33% -25% -17% -25%;background-image:url(ui/fr/vcrown_s.webp)}
 .mseat .av.fr-vflame::after,.seats .av.fr-vflame::after,.mm-p .av.fr-vflame::after{inset:-38.5%;background-image:url(ui/fr/vflame_s.webp)}
 .mseat .av.fr-vangel::after,.seats .av.fr-vangel::after,.mm-p .av.fr-vangel::after{inset:-31%;background-image:url(ui/fr/vangel_s.webp)}
 /* splash: the logo at the top, the golden ring in the middle, the lion comes out of the ring */
@@ -2281,6 +2281,45 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 @keyframes spTag{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .splash.hasvid .spload{justify-content:center;width:100%}
 .splash.hasvid .sptip{left:16px!important;right:16px!important;text-align:center!important}
+/* royal panel frame around profile sections: gold bar + purple band + corner ornaments (9-slice svg) */
+.fp-sec,.fp-sec.vipc{border:22px solid transparent!important;border-image:url(ui/panel/royal.svg) 40 / 22px / 4px stretch!important;border-radius:0!important;
+  background:linear-gradient(180deg,#2c1a58,#1c1042) padding-box!important;padding:2px 2px 0!important;margin:14px -6px!important;box-shadow:0 10px 24px rgba(0,0,0,.45)!important}
+.fp-sec::before,.fp-sec::after,.fp-sec.vipc::before,.fp-sec.vipc::after{content:'';position:absolute!important;top:-31px!important;bottom:auto!important;inset-inline-start:calc(50% - 15px)!important;width:30px;height:22px;z-index:3;
+  background:radial-gradient(circle at 50% 55%,#fff 0 2px,#c77dff 3px 5px,#5a1f9a 6px 7px,transparent 8px),linear-gradient(135deg,#fff3c4,#ffd36b 40%,#b8741a 70%,#ffe9a6);
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+.fp-sec::after,.fp-sec.vipc::after{top:auto!important;bottom:-31px!important}
+.fp-sec>h4{top:-6px!important;inset-inline-end:auto!important;inset-inline-start:-14px!important}
+.fp-sec>h4 span{background:linear-gradient(180deg,#b06cf5,#7b3fc4 55%,#5a2697)!important;color:#fff7de!important;padding:0 30px 0 18px!important;height:32px!important;line-height:32px!important;
+  clip-path:polygon(0 0,100% 0,91% 50%,100% 100%,0 100%)!important;border-radius:4px 0 0 4px!important;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.25);
+  text-shadow:0 1px 2px rgba(0,0,0,.6)!important;border-top:2px solid #ffd36b;border-bottom:2px solid #b8741a}
+.fp-sec>h4+.fp-row{margin-top:34px!important}
+/* ludo: bright board in a wooden frame, players at their colour corners, the dice beside whoever plays */
+.g-ludo{gap:4px!important;justify-content:center}
+.g-ludo .lboard{width:min(96vw,440px)!important;background:#fff!important;padding:6px!important;border-radius:14px!important;border:7px solid #8a5a2b;box-shadow:inset 0 0 0 2px #c48a4e,0 10px 26px rgba(0,0,0,.5)!important}
+.g-ludo .lt{fill:#fff;stroke:#2b2b2b;stroke-width:.03}
+.g-ludo .lbase{opacity:1;rx:.35}
+.g-ludo .lbin{fill:rgba(0,0,0,.16)}
+.g-ludo .lhole{fill:rgba(255,255,255,.28);stroke:rgba(255,255,255,.55)!important;stroke-width:.06}
+.g-ludo .lstar{fill:#8d8d8d;font-size:.7px}
+.lrow{display:flex;justify-content:space-between;width:min(96vw,440px);direction:ltr;min-height:74px}
+.lpl{position:relative;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:14px;min-width:120px}
+.lpl.empty{visibility:hidden}
+.lrow .lpl:nth-child(2){flex-direction:row-reverse}
+.lpl .lav{position:relative;border-radius:50%;box-shadow:0 0 0 3px var(--pc),0 4px 10px rgba(0,0,0,.45)}
+.lpl.on .lav{animation:lplOn 1s ease-in-out infinite alternate}
+@keyframes lplOn{to{box-shadow:0 0 0 4px var(--pc),0 0 18px var(--pc)}}
+.lpl .lnm{position:absolute;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.lrow.top .lnm{top:-15px}.lrow.bot .lnm{bottom:-15px}
+.lrow.top{padding-top:14px}.lrow.bot{padding-bottom:14px}
+#room:has(.g-ludo) .seats{display:none!important}
+.lrow .lpl:nth-child(1) .lnm{left:4px}.lrow .lpl:nth-child(2) .lnm{right:4px}
+.lpl .lslot{width:58px;height:58px;display:grid;place-items:center}
+.lpl .ldw{position:static!important;width:58px!important;transform:none!important}
+.g-ludo>.ldw{display:none}
+.lpl .lbub{position:absolute;top:50%;transform:translateY(-50%) scale(0);background:#fff;color:#222;font-size:12px;font-style:normal;padding:4px 8px;border-radius:10px;white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;z-index:5;transition:transform .2s;pointer-events:none}
+.lrow .lpl:nth-child(1) .lbub{left:100%}.lrow .lpl:nth-child(2) .lbub{right:100%}
+.lpl .lbub.on{animation:lbub 3.2s ease forwards}
+@keyframes lbub{0%{transform:translateY(-50%) scale(0)}8%,85%{transform:translateY(-50%) scale(1)}100%{transform:translateY(-50%) scale(0)}}
 </style>
 </head>
 <body>

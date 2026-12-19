@@ -126,7 +126,8 @@ async function giftOpen(id) {
   c.querySelectorAll('[data-gq]').forEach((b) => { b.onclick = () => { n = +b.dataset.gq; c.querySelectorAll('[data-gq]').forEach((y) => y.classList.toggle('on', y === b)); q('[data-gcost]').innerHTML = cost(n); }; });
   q('[data-gplay]').onclick = () => {
     U.closeModal();
-    const back = () => { removeEventListener('gift-show-end', back); setTimeout(() => { if (U.isShop()) giftOpen(id); }, 300); };
+    // after the preview the player stays on the store page (the owner asked that the sheet does not open again)
+    const back = () => { removeEventListener('gift-show-end', back); };
     if (playGift3D(id, t('معاينة'), { gift: t(g.n), preview: 1 })) addEventListener('gift-show-end', back);
     else { gift2d(g.fx, !!g.g, t(g.n)); setTimeout(back, 2600); } // no 3D on this phone: the 2D effect
   };

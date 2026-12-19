@@ -117,11 +117,15 @@ function make(id, four) {
         const sq = [];
         TRACK.forEach(([x, y], k) => { const c = [0, 1, 2, 3].find((q) => q * 13 === k); sq.push(`<rect x="${x}" y="${y}" width="1" height="1" class="lt${c !== undefined ? ' st' : ''}" ${c !== undefined ? `style="fill:${COLORS[c]}"` : ''}/>${SAFE.has(k) && c === undefined ? `<text x="${x + 0.5}" y="${y + 0.72}" class="lstar">★</text>` : ''}`); });
         HOME.forEach((h, c) => h.forEach(([x, y]) => sq.push(`<rect x="${x}" y="${y}" width="1" height="1" class="lt" style="fill:${COLORS[c]};opacity:.75"/>`)));
-        const bases = BASE.map((b, c) => `<rect x="${b[0] - 1.5}" y="${b[1] - 1.5}" width="6" height="6" rx=".6" style="fill:${COLORS[c]}" class="lbase"/><rect x="${b[0] - 0.6}" y="${b[1] - 0.6}" width="4.2" height="4.2" rx=".5" class="lbin"/>` +
+        const bases = BASE.map((b, c) => `<rect x="${b[0] - 1.5}" y="${b[1] - 1.5}" width="6" height="6" rx=".6" style="fill:${COLORS[c]}" class="lbase"/><circle cx="${b[0] + 1.5}" cy="${b[1] + 1.5}" r="2.45" class="lbin"/>` +
           [0, 1, 2, 3].map((i) => `<circle cx="${b[0] + (i % 2) * 2.7 + 0.15}" cy="${b[1] + Math.floor(i / 2) * 2.7 + 0.15}" r=".55" class="lhole" style="stroke:${COLORS[c]}"/>`).join('')).join('');
         const mid = `<polygon points="6,6 7.5,7.5 6,9" style="fill:${COLORS[0]}"/><polygon points="6,6 7.5,7.5 9,6" style="fill:${COLORS[1]}"/><polygon points="9,6 7.5,7.5 9,9" style="fill:${COLORS[2]}"/><polygon points="6,9 7.5,7.5 9,9" style="fill:${COLORS[3]}"/>`;
-        el.innerHTML = `<div class="g-ludo"><div class="lboard"><div class="lin"><svg viewBox="0 0 15 15">${bases}${sq.join('')}${mid}<g data-tk></g></svg><div class="ldw" data-ldw>${ring(60, '<button class="dice" data-dice><span data-dv></span></button>')}</div></div></div>
+        // players sit at the corners of their own colour (red top-left, green top-right, yellow bottom-right, blue bottom-left); the dice sits beside whoever plays
+        const pl = (c) => (s.cols.includes(c) ? `<div class="lpl c${c}" data-lpl="${c}" data-who="${s.own[c]}" style="--pc:${COLORS[c]}"><div class="lav" data-lav></div><div class="lslot" data-slot></div><b class="lnm" data-lnm></b><i class="lbub"></i></div>` : '<div class="lpl empty"></div>');
+        el.innerHTML = `<div class="g-ludo"><div class="lrow top">${pl(0)}${pl(1)}</div><div class="lboard"><div class="lin"><svg viewBox="0 0 15 15">${bases}${sq.join('')}${mid}<g data-tk></g></svg></div></div>
+          <div class="lrow bot">${pl(3)}${pl(2)}</div><div class="ldw" data-ldw>${ring(60, '<button class="dice" data-dice><span data-dv></span></button>')}</div>
           <div class="lbar"><div class="g-sub" data-sub></div></div></div>`;
+        s.cols.forEach((c) => { const w = s.own[c], box = el.querySelector(`[data-lpl="${c}"]`); box.querySelector('[data-lav]').innerHTML = ctx.av ? ctx.av(w, 46) : ''; box.querySelector('[data-lnm]').textContent = w === me ? t('أنت') : w === 'b' ? t('الحاسوب') : ctx.name ? ctx.name(w) : ''; });
         el.querySelector('[data-dice]').addEventListener('click', () => { const st = ctx.state(); if (st.st === 'roll' && st.own[st.turn] === ctx.me) { ctx.act({ k: 'roll' }); ctx.sound('tap'); } });
         el.querySelector('[data-tk]').addEventListener('click', (e) => { const g = e.target.closest('[data-t]'); if (!g) return; const [c, i] = g.dataset.t.split(',').map(Number); const st = ctx.state(); if (st.st === 'move' && st.turn === c && st.own[c] === ctx.me) ctx.act({ k: 'mv', i }); });
       }
@@ -132,8 +136,9 @@ function make(id, four) {
       const g = el.querySelector('[data-tk]');
       if (!g._b) { g._b = 1; g.innerHTML = s.cols.map((c) => [0, 1, 2, 3].map((i) => `<g class="ltok" data-t="${c},${i}"><ellipse rx=".36" ry=".16" cy=".3" class="lsh"/><circle r=".46" cy=".05" class="lring"/>${tokImg(ctx.tok ? ctx.tok(s.own[c]) : '', c)}</g>`).join('')).join(''); }
       for (const [c, i, x, y] of out) { const tk = g.querySelector(`[data-t="${c},${i}"]`); tk.style.transform = `translate(${x}px,${y}px)`; tk.classList.toggle('can', s.turn === c && can.includes(i)); }
-      const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]'), bb = BASE[s.turn];
-      dw.style.left = ((bb[0] + 1.5) / 15) * 100 + '%'; dw.style.top = ((bb[1] + 1.5) / 15) * 100 + '%'; dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
+      const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]');
+      const slot = el.querySelector(`[data-lpl="${s.turn}"] [data-slot]`); if (slot && dw.parentNode !== slot) slot.appendChild(dw);
+      el.querySelectorAll('[data-lpl]').forEach((x) => x.classList.toggle('on', +x.dataset.lpl === s.turn && s.st !== 'over')); dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
       dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } dice.dataset.v = s.d || 6; dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
       if (dv.dataset.d !== String(s.d) + s.rolls) { dv.dataset.d = String(s.d) + s.rolls; dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); }
       const who = s.own[s.turn], name = who === me ? t('أنت') : who === 'b' ? t('الحاسوب') : ctx.name ? ctx.name(who) : ctx.them();

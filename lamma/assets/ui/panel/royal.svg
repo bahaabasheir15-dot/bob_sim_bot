@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+<defs>
+ <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".3" stop-color="#ffd36b"/><stop offset=".55" stop-color="#b8741a"/><stop offset=".8" stop-color="#ffe08a"/><stop offset="1" stop-color="#fff2c2"/></linearGradient>
+ <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2c2"/><stop offset=".45" stop-color="#f0b93e"/><stop offset="1" stop-color="#9a5a0e"/></linearGradient>
+ <linearGradient id="barv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff2c2"/><stop offset=".45" stop-color="#f0b93e"/><stop offset="1" stop-color="#9a5a0e"/></linearGradient>
+ <radialGradient id="gem" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f3d9ff"/><stop offset=".45" stop-color="#b45cf0"/><stop offset="1" stop-color="#4a1580"/></radialGradient>
+</defs>
+<!-- purple band just inside the gold bar -->
+<rect x="9" y="9" width="102" height="102" rx="12" fill="none" stroke="#7b3fc4" stroke-width="6"/>
+<rect x="9" y="9" width="102" height="102" rx="12" fill="none" stroke="#c995ff" stroke-width="1" opacity=".7"/>
+<!-- outer gold bar -->
+<rect x="4" y="4" width="112" height="112" rx="16" fill="none" stroke="url(#g)" stroke-width="5"/>
+<!-- thin inner gold line -->
+<rect x="14" y="14" width="92" height="92" rx="9" fill="none" stroke="#ffd36b" stroke-width="1.6" opacity=".9"/>
+<g transform="rotate(0 60 60)">
+ <path d="M6 34 C6 16 16 6 34 6" fill="none" stroke="url(#g)" stroke-width="5"/>
+ <path d="M14 40 C12 26 20 16 30 14 C24 20 22 28 26 34 C20 32 16 34 14 40Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <path d="M40 14 C26 12 16 20 14 30 C20 24 28 22 34 26 C32 20 34 16 40 14Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <circle cx="13" cy="13" r="7" fill="url(#gem)" stroke="url(#g)" stroke-width="2.5"/>
+ <circle cx="11" cy="11" r="2" fill="#fff" opacity=".85"/>
+</g><g transform="rotate(90 60 60)">
+ <path d="M6 34 C6 16 16 6 34 6" fill="none" stroke="url(#g)" stroke-width="5"/>
+ <path d="M14 40 C12 26 20 16 30 14 C24 20 22 28 26 34 C20 32 16 34 14 40Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <path d="M40 14 C26 12 16 20 14 30 C20 24 28 22 34 26 C32 20 34 16 40 14Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <circle cx="13" cy="13" r="7" fill="url(#gem)" stroke="url(#g)" stroke-width="2.5"/>
+ <circle cx="11" cy="11" r="2" fill="#fff" opacity=".85"/>
+</g><g transform="rotate(180 60 60)">
+ <path d="M6 34 C6 16 16 6 34 6" fill="none" stroke="url(#g)" stroke-width="5"/>
+ <path d="M14 40 C12 26 20 16 30 14 C24 20 22 28 26 34 C20 32 16 34 14 40Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <path d="M40 14 C26 12 16 20 14 30 C20 24 28 22 34 26 C32 20 34 16 40 14Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <circle cx="13" cy="13" r="7" fill="url(#gem)" stroke="url(#g)" stroke-width="2.5"/>
+ <circle cx="11" cy="11" r="2" fill="#fff" opacity=".85"/>
+</g><g transform="rotate(270 60 60)">
+ <path d="M6 34 C6 16 16 6 34 6" fill="none" stroke="url(#g)" stroke-width="5"/>
+ <path d="M14 40 C12 26 20 16 30 14 C24 20 22 28 26 34 C20 32 16 34 14 40Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <path d="M40 14 C26 12 16 20 14 30 C20 24 28 22 34 26 C32 20 34 16 40 14Z" fill="url(#g)" stroke="#6b3d00" stroke-width=".8"/>
+ <circle cx="13" cy="13" r="7" fill="url(#gem)" stroke="url(#g)" stroke-width="2.5"/>
+ <circle cx="11" cy="11" r="2" fill="#fff" opacity=".85"/>
+</g>
+</svg>

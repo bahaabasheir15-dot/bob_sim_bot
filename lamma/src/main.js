@@ -1119,7 +1119,8 @@ const ctx = {
   domSkin: () => P.dom || '',
   skin: (who) => (who === meIdx() ? P.dice : (RM.seats[who] || {}).dice) || '',
   tok: (who) => (who === meIdx() ? P.tok : (RM.seats[who] || {}).tok) || '',
-  bubble: (who, text) => bubble(sideOf(who), text),
+  av: (i, size) => avatar(i === meIdx() ? P : seatPr(i) || {}, size),
+  bubble: (who, text) => { const lb = document.querySelector(`.lpl[data-who="${who}"] .lbub`); if (lb) { lb.textContent = text; lb.classList.remove('on'); void lb.offsetWidth; lb.classList.add('on'); return; } bubble(sideOf(who), text); },
   newEv: (s) => { if (!s.ev) return false; const k = s.gid + ':' + s.ev.id; if (ctx._ev === k) return false; ctx._ev = k; return true; },
 };
 function bubble(side, text) {
