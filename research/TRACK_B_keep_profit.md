@@ -32,3 +32,6 @@ Added 2026-12-17 (queue empty):
 
 Added 2026-12-18 (queue empty):
 23. ACCEPTED (2026-12-18: HP + A2 together beat each alone every year: $2k 1,534,890 (A2 1,421,486, HP 1,398,907, V462 1,359,560) DD 13.5% worst -4.4%; $5k 2,349,099 (A2 2,258,875, HP 2,135,829) DD 11.0% worst -5.2%; fixed 16,894 DD 477. Candidate ea/XAU_HiWin_EA_v46_6.mq5 = v46.2 + A2 + HP, NOT tested in MT5) — Combine the two waiting candidates: HP (v46.4) + A2 (v46.5) together vs each alone and vs V462 - does A2's lower DD survive with HP's profit added? (Information for the MT5 test plan; no new EA unless the pair is clearly better than each alone.)
+
+Added 2026-12-19 (queue empty):
+24. IN PROGRESS (2026-12-19 00:50 UTC, baseline V462) — Cost stress test of candidate v46.6 (HP + A2): with spread x1.5 and x3 (IFC-like), does v46.6 still beat v46.2 every year and keep the lower DD? (Robustness check before the MT5 tester; no new EA.)
