@@ -124,3 +124,6 @@ Added 2026-12-18 evening (queue empty):
 
 Added 2026-12-19 (queue empty):
 48. REJECTED (2026-12-19, vs V462: engine PF 0.75-0.92 in all 6 settings (quiet limit 0.5/0.6/0.8, band 2/2.5, stop 0.5/1 width, close 16/18), 2023 positive (+36..+136) but 2025/2026 negative in most; total 14,359-15,050 vs 15,197, DD up to 589) — Quiet-day H1 band fade (QB): only while today's range so far is < 0.6 D1 ATR, an H1 close outside Bollinger(20,2) is faded toward the middle band; stop 0.5 band-width beyond the close, close at 18:00, risk 0.15%, min-lot cap 0.2%, hours 03-17.
+
+Added 2026-12-19 midday (queue empty):
+49. IN PROGRESS (2026-12-19 12:30 UTC, baseline V462) — Round-number fade (RN): when price reaches a $25 round level (2650, 2675, ...) that was not touched in the last 24 h, fade it (from below -> sell, from above -> buy); stop 0.25 D1 ATR, target 0.15 D1 ATR, entries 03-18 server, close 21:00, risk 0.15%, min-lot cap 0.2%. Variants: step $10/$50, fresh 12/48 h, target 0.25 ATR.
