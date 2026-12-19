@@ -8,7 +8,7 @@ import { ring, setRing, esc } from './util.js';
 import { t } from '../i18n.js';
 import { mountShayeb3D, webglOk } from './shayeb3d.js';
 
-const MOVE = 12000, DEAL = 1600, SH = 'K♠';
+const MOVE = 12000, DEAL = 3500, SH = 'K♠';
 const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const rk = (c) => c.slice(0, -1), red = (c) => c.endsWith('♥') || c.endsWith('♦');
 function shuffle(a, api) { for (let i = a.length - 1; i > 0; i--) { const j = api.rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -53,13 +53,22 @@ const back = (cls = '', attr = '') => `<button class="shc back ${cls}" ${attr}><
 const use3d = () => { try { return localStorage.getItem('lamma_sh2d') !== '1' && webglOk(); } catch (e) { return false; } };
 const setMode = (d3) => { try { localStorage.setItem('lamma_sh2d', d3 ? '0' : '1'); } catch (e) { /* storage blocked */ } };
 const PIC = 'shayeb/';
+function remount(el, ctx) {
+  try {
+    if (el._sh3) el._sh3.dispose();
+    el._sh3 = mountShayeb3D(el.querySelector('[data-st]'), (i) => ctx.act({ k: 'd', i }), () => { if (!el.isConnected || !el._last) return; const [ls, lc] = el._last; el._sh3 = null; remount(el, lc); if (el._sh3) el._sh3.update(ls, lc.me); });
+    return true;
+  } catch (e) { el._sh3 = null; return false; }
+}
 function view3d(el, s, ctx) {
   const me = ctx.me, n = s.n, nm = (i) => (i === me ? t('أنت') : ctx.name ? ctx.name(i) : ctx.them());
+  el._last = [s, ctx];
+  if (el.firstChild && (!el._sh3 || el._sh3.dead()) && el.querySelector('[data-st]')) remount(el, ctx); // table lost (GL context taken back): build it again
   if (!el.firstChild) {
     el.innerHTML = `<div class="g-sh g3"><div class="sh-head">${ring(48, '<b data-t>👴</b>')}<div class="g-sub" data-sub></div><button class="sh-mode" data-shmode>2D</button></div>
       <div class="sh3" data-st><div class="sh3-chips" data-chips></div><div class="sh3-pop" data-pop></div></div><div class="sh-pile" data-pile></div></div>`;
     el.querySelector('[data-shmode]').addEventListener('click', () => { setMode(false); if (el._sh3) el._sh3.dispose(); el._sh3 = null; el.innerHTML = ''; GAME.view(el, ctx.state ? ctx.state() || s : s, ctx); });
-    try { el._sh3 = mountShayeb3D(el.querySelector('[data-st]'), (i) => ctx.act({ k: 'd', i })); } catch (e) { setMode(false); el.innerHTML = ''; return; }
+    if (!remount(el, ctx)) { setMode(false); el.innerHTML = ''; return; }
   }
   if (el._sh3) el._sh3.update(s, me);
   const sides = n === 4 ? ['me', 'r', 'top', 'l'] : n === 3 ? ['me', 'r', 'l'] : ['me', 'top'];
@@ -113,7 +122,7 @@ const GAME = {
   },
   bot(s, api, who = 1) {
     if (s.st !== 'play' || s.turn !== who || s.from < 0) return null;
-    if (!s._bt || s._bt.ph !== s.ph) s._bt = { ph: s.ph, at: api.now() + 800 + api.rnd(1200) };
+    if (!s._bt || s._bt.ph !== s.ph) s._bt = { ph: s.ph, at: api.now() + 1800 + api.rnd(1700) } // a bot thinks a little, like a person;
     return api.now() >= s._bt.at ? { k: 'd', i: api.rnd(s.h[s.from].length) } : null;
   },
   view(el, s, ctx) {

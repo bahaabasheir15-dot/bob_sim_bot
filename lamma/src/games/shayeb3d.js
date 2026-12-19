@@ -88,8 +88,10 @@ const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 export function webglOk() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
 
 // mount(box, onPick) -> { update(state, me, names), dispose() }
-export function mountShayeb3D(box, onPick) {
+export function mountShayeb3D(box, onPick, onDead) {
   const canvas = document.createElement('canvas'); canvas.className = 'sh3c'; box.appendChild(canvas);
+  // the phone can take the GL context back (too many WebGL layers, app in background): rebuild the table instead of a blank screen
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (alive) { dispose(); if (onDead) setTimeout(onDead, 50); } });
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
@@ -108,11 +110,11 @@ export function mountShayeb3D(box, onPick) {
   const ring = new THREE.Sprite(fxMat('fx_ring')); ring.scale.set(2.2, 2.2, 1); scene.add(ring);
   const bursts = [];
   const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), TH.bloomStrength * 0.7, 0.35, 0.97); composer.addPass(bloom); composer.addPass(new OutputPass());
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), TH.bloomStrength * 0.4, 0.3, 0.98); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   const cards = new Map(); // card id -> mesh with userData { from, to, t0, dur, arc }
   const dummy = new THREE.Object3D(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let W = 1, H = 1, st = null, me = 0, pickable = [], shake = 0, lastEv = 0, first = true, alive = true, raf = 0;
+  let W = 1, H = 1, st = null, me = 0, pickable = [], shake = 0, lastEv = 0, first = true, alive = true, raf = 0, offSince = 0;
 
   function fit() {
     const r = box.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height);
@@ -166,15 +168,19 @@ export function mountShayeb3D(box, onPick) {
       h.forEach((c, k) => {
         seen.add(c); const m = cardMesh(c), tg = place(c, side(i), k, h.length, mode);
         const moved = m.userData.owner != null && m.userData.owner !== i; m.userData.owner = i; m.userData.idx = k;
-        moveTo(m, tg, first ? (i * 13 + k) * 0.035 : 0, moved ? 0.75 : 0.45, moved ? 1.2 : 0);
+        if (m.userData.next) m.userData.next.tg = tg;
+        else if (moved && i === me) { // I drew it: lift it to the middle face-up so I see what I got, then into my hand
+          dummy.position.set(0, 2.2, 2.2); dummy.lookAt(camera.position); const show = { p: dummy.position.clone(), q: dummy.quaternion.clone() }; dummy.position.set(0, 0, 0);
+          moveTo(m, show, 0, 0.9, 0.8); m.userData.next = { tg, at: performance.now() / 1000 + 2.0 };
+        } else moveTo(m, tg, first ? (i * 13 + k) * 0.06 : 0, moved ? 1.1 : 0.6, moved ? 1.0 : 0);
         if (mode === 'pick') pickable.push(m);
       });
     }
     // cards that left every hand = a pair thrown away: up to the middle, then gone in a gold burst
     for (const [c, m] of cards) if (!seen.has(c) && !m.userData.gone) {
-      m.userData.gone = performance.now() / 1000 + 0.75;
+      m.userData.gone = performance.now() / 1000 + 1.9; // the pair stays in the middle long enough to be seen
       dummy.position.set(su(c) === '♠' || su(c) === '♣' ? -0.35 : 0.35, 1.6, 0.2); dummy.lookAt(camera.position);
-      moveTo(m, { p: dummy.position.clone(), q: dummy.quaternion.clone() }, 0, 0.6, 0.6); dummy.position.set(0, 0, 0);
+      moveTo(m, { p: dummy.position.clone(), q: dummy.quaternion.clone() }, 0.3, 0.9, 0.5); dummy.position.set(0, 0, 0);
     }
     first = false;
     const ev = s.ev; if (ev && ev.id !== lastEv) { lastEv = ev.id; if (ev.k === 'sh' && ev.by === me) shake = 0.6; }
@@ -184,8 +190,10 @@ export function mountShayeb3D(box, onPick) {
 
   function frame() {
     if (!alive) return;
-    if (!canvas.isConnected) { dispose(); return; }
     raf = requestAnimationFrame(frame);
+    // the game screen can be moved in the page for a moment (chat, sheets): wait instead of throwing the table away
+    if (!canvas.isConnected) { if (!offSince) offSince = performance.now(); else if (performance.now() - offSince > 4000) dispose(); return; }
+    offSince = 0;
     if (document.hidden) return;
     const now = performance.now() / 1000;
     for (const [c, m] of cards) {
@@ -196,15 +204,16 @@ export function mountShayeb3D(box, onPick) {
         m.quaternion.slerpQuaternions(u.from.q, u.to.q, e);
         if (p >= 1) { u.from = null; m.position.copy(u.to.p); m.quaternion.copy(u.to.q); }
       }
+      if (u.next && !u.from && now >= u.next.at) { const tg = u.next.tg; u.next = null; moveTo(m, tg, 0, 0.8, 0.3); }
       if (u.gone && now > u.gone) { burst(m.position.clone()); scene.remove(m); cards.delete(c); }
     }
     // a soft hover of the cards I can pick
     pickable.forEach((m, k) => { if (!m.userData.from && m.userData.to) m.position.y = m.userData.to.p.y + Math.sin(now * 3 + k) * 0.03; });
     for (let k = bursts.length - 1; k >= 0; k--) {
       const b = bursts[k], a = (now - b.t0) / 0.8; if (a >= 1) { scene.remove(b.sp); b.sp.material.dispose(); bursts.splice(k, 1); continue; }
-      const z = 0.4 + a * 2.6; b.sp.scale.set(z, z, 1); b.sp.material.opacity = 1 - a;
+      const z = 0.4 + a * 1.4; b.sp.scale.set(z, z, 1); b.sp.material.opacity = 0.6 * (1 - a);
     }
-    ring.material.opacity = ring.visible ? 0.55 + Math.sin(now * 4) * 0.25 : 0;
+    ring.material.opacity = ring.visible ? 0.4 + Math.sin(now * 2) * 0.06 : 0;
     let cx = 0, cy = 0; if (shake > 0) { shake = Math.max(0, shake - 1 / 60); cx = (Math.random() - 0.5) * shake * 0.4; cy = (Math.random() - 0.5) * shake * 0.4; }
     camera.position.x = cx; const y0 = camera.position.y; camera.position.y = y0 + cy;
     composer.render(); camera.position.y = y0; camera.position.x = 0;
@@ -223,5 +232,5 @@ export function mountShayeb3D(box, onPick) {
     scene.traverse((o) => { if (o.geometry && o.geometry !== cardGeo) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((mm) => { if (mm.map && !Object.values(TEX).includes(mm.map) && !Object.values(FACE).includes(mm.map)) mm.map.dispose(); mm.dispose(); }); });
     composer.dispose && composer.dispose(); renderer.dispose(); canvas.remove();
   }
-  return { update, dispose, canvas };
+  return { update, dispose, canvas, dead: () => !alive };
 }
