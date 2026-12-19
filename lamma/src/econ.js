@@ -86,8 +86,8 @@ function glog(d, gf, who, q, v) { P.glog.unshift({ d, id: gf.id, who: String(who
 // sending a gift: one from the bag (bought before in the store) is used first, then coins or gems
 export const GIFT_QTY = [1, 5, 10, 66, 99, 520];
 // day and week totals for the leaderboards (charm received c, support given s)
-export const dayK = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-export const weekK = () => { const d = new Date(); return 'w' + Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7); };
+export const dayK = () => { const d = new Date(clockT()); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const weekK = () => { const d = new Date(clockT()); return 'w' + Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5 + 3) / 7); };
 export function perAdd(k, v) {
   const p = P.per && typeof P.per === 'object' ? P.per : {}, dk = dayK(), wk = weekK();
   if (p.dk !== dk) Object.assign(p, { dk, dc: 0, ds: 0 }); if (p.wk !== wk) Object.assign(p, { wk, wc: 0, ws: 0 });
@@ -111,7 +111,7 @@ export function payGift(gf, to, q = 1) {
 }
 // the one who gets a gift also gets half of its price (gems for a gem gift, coins for a coin gift)
 export const giftShare = (gf) => ({ g: Math.floor((gf.g || 0) / 2), c: Math.floor((gf.c || 0) / 2) });
-export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: capTake('giftG', s1.g * q, ECO.CAPS.giftGemsIn), c: s1.c * q }; P.charm += gf.ch * q; perAdd('c', gf.ch * q); P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q, sh); save(); return sh; }
+export function gotGift(gf, from, q = 1) { q = Math.max(1, Math.min(999, q | 0)); const s1 = giftShare(gf), sh = { g: capTake('giftG', s1.g * q, ECO.CAPS.giftGemsIn), c: capTake('giftC', s1.c * q, ECO.CAPS.giftCoinsIn) }; P.charm += gf.ch * q; perAdd('c', gf.ch * q); P.gems += sh.g; P.coins += sh.c; P.gifts[gf.id] = (P.gifts[gf.id] || 0) + q; glog('in', gf, from, q, sh); save(); return sh; }
 // buying gifts into the bag from the store (n of one gift)
 export function buyGift(gf, n = 1) {
   const c = (gf.c || 0) * n, g = (gf.g || 0) * n;
@@ -242,7 +242,9 @@ export const VIP_PRICE = '$2.99 / شهر';
 export const DAILY = [{ c: 50 }, { c: 75 }, { c: 100 }, { c: 150 }, { c: 200 }, { c: 250 }, { c: 300, g: 10 }];
 export const AD_COINS = 40, AD_MAX = 6;
 
-const today = () => new Date().toISOString().slice(0, 10);
+// the clock never goes back for rewards: moving the phone's date forward and back again cannot claim a day twice
+const clockT = () => { try { return Math.max(Date.now(), +P.maxT || 0); } catch (e) { return Date.now(); } };
+const today = () => new Date(clockT()).toISOString().slice(0, 10);
 const yesterday = () => new Date(Date.now() - 864e5).toISOString().slice(0, 10);
 function fresh() {
   return { name: '', av: '😎', frame: ECO.WELCOME.frame, theme: 'gold', coins: ECO.WELCOME.coins, gems: ECO.WELCOME.gems, welc: Date.now(), xp: 0, owned: { av: AVATARS.filter((a) => a.p === 0).map((a) => a.id), frame: ['', ECO.WELCOME.frame], theme: ['gold'], dice: [''], bubble: [''], ent: [''], deco: [''], fx: [''] }, deco: '', fx: '', photo: '', sex: '', birth: '', fav: [], bdayGot: '', uid: '', friends: [], reqIn: [], reqOut: [], blocked: [], muted: [], dice: '', bubble: '', ent: '', charm: 0, given: 0, gifts: {}, wheel: { d: '' }, mis: { d: '' }, recent: [],
@@ -251,13 +253,16 @@ function fresh() {
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
+if (!P.owned || typeof P.owned !== 'object' || Array.isArray(P.owned)) P.owned = {};
 for (const k of ['av', 'frame', 'theme', 'dice', 'dom', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'pnl', 'lboard', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
 if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
-for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted', 'glog', 'mh', 'ach', 'reports', 'reqs']) if (!Array.isArray(P[k])) P[k] = [];
+for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted', 'glog', 'mh', 'ach', 'reports', 'reqs', 'inbox', 'hist', 'follow', 'fav']) if (!Array.isArray(P[k])) P[k] = [];
+for (const k of ['owned', 'exp', 'bag', 'stats', 'priv', 'notif', 'daily', 'ads', 'ci', 'caps', 'gifts']) if (!P[k] || typeof P[k] !== 'object' || Array.isArray(P[k])) P[k] = k === 'daily' ? { last: '', streak: 0 } : k === 'ads' ? { d: '', n: 0 } : k === 'ci' ? { m: '' } : {};
+for (const k of ['coins', 'gems', 'xp', 'charm']) if (!Number.isFinite(+P[k]) || +P[k] < 0) P[k] = 0; else P[k] = +P[k];
 for (const [k, v] of [['bag', {}], ['priv', { stats: 1, gifts: 1, online: 1 }], ['notif', { msg: 1, fr: 1, ev: 1 }]]) if (!P[k] || typeof P[k] !== 'object' || Array.isArray(P[k])) P[k] = v;
 let saved = null; export const onSave = (f) => { saved = f; };
 export const ECON = { gone: false }; // the account was deleted: nothing is written back until the app reloads
-export function save() { if (ECON.gone) return; P.svT = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } if (saved) saved(); }
+export function save() { if (ECON.gone) return; P.svT = Date.now(); if (!P.maxT) P.maxT = P.svT; else if (P.svT > P.maxT) P.maxT = P.svT - P.maxT < 36 * 36e5 ? P.svT : P.maxT + 36e5; /* a big jump forward is followed slowly */ try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { /* storage full */ } if (saved) saved(); }
 export const level = (xp = P.xp) => Math.floor(Math.sqrt(xp / 120)) + 1;
 export const lvlProgress = () => { const l = level(), a = 120 * (l - 1) ** 2, b = 120 * l ** 2; return (P.xp - a) / (b - a); };
 export const totals = () => Object.values(P.stats).reduce((a, s) => { a.w += s.w || 0; a.n += (s.w || 0) + (s.l || 0) + (s.d || 0); return a; }, { w: 0, n: 0 });
@@ -538,6 +543,15 @@ export function report(uid, name, why) { P.reports.unshift({ uid, name: String(n
 for (const [kind, arr] of [['av', AVATARS], ['frame', FRAMES], ['theme', THEMES], ['dice', DICE], ['dom', DOMS], ['bubble', BUBBLES], ['ent', ENTRIES], ['deco', DECOS], ['fx', EFFECTS], ['bg', BGS], ['tok', TOKENS], ['card', CARDS], ['pnl', PANELS], ['lboard', LBOARDS], ['hang', HANGS], ['stk', STICKERS], ['ride', RIDES]]) {
   for (let i = 0; i < arr.length; i++) { const it = arr[i]; if (!it.c && !it.g) continue; const b = bandPrice(kind, it); it.c = b.c; it.g = b.g; }
 }
+// premium = animated work (video/animated frames, entrances, backgrounds, animal dice, animated panels, vehicles, 3D and video gifts):
+// never below PREMIUM_MIN gems. The old order is kept: 500 + 1.5 x the old gem value, in steps of 50.
+const PREMIUM_MIN = 500;
+const premiumG = (it) => (it.g >= PREMIUM_MIN ? it.g : Math.ceil((PREMIUM_MIN + 1.5 * (it.g || (it.c || 0) / 50)) / 50) * 50);
+const PREMIUM = { frame: (x) => /^[va]/.test(x.id), ent: (x) => /^v/.test(x.id), bg: (x) => /^v/.test(x.id), dice: (x) => x.fx, pnl: (x) => x.anim, ride: (x) => x.img };
+for (const [kind, arr] of [['frame', FRAMES], ['ent', ENTRIES], ['bg', BGS], ['dice', DICE], ['pnl', PANELS], ['ride', RIDES]]) {
+  for (const it of arr) if ((it.c || it.g) && !it.vip && !it.ev && PREMIUM[kind](it)) { it.g = premiumG(it); it.c = 0; it.prem = 1; }
+}
+for (const gf of GIFTS) if (gf.spec || gf.id === 'stingray') { const g = premiumG(gf); gf.ch = Math.round(gf.ch * (g / Math.max(1, gf.g || (gf.c || 0) / 50))); if (!gf.g) gf.ch = Math.round(g * 13); gf.g = g; gf.c = 0; gf.prem = 1; }
 // a VIP's price for an item (shown in the shop and charged by buy)
 export const myPrice = (it) => priceFor(it, vipTier());
 // first-week tasks for a new player (shown on the events page for 7 days after the welcome gift)

@@ -14,7 +14,7 @@ export function wallInit(u) { U = u; SOC.wallUp = () => setTimeout(() => wallPub
 let sentAll = false; // the pictures are sent again once per session (a public broker may have dropped them)
 const MAX_POSTS = 20, MAX_IMG = 70000;
 const mine = () => { if (!P.wall || typeof P.wall !== 'object') P.wall = { bio: '', posts: [] }; if (!Array.isArray(P.wall.posts)) P.wall.posts = []; return P.wall; };
-const okImg = (d) => typeof d === 'string' && /^data:image\/(jpeg|webp|png);base64,/.test(d) && d.length <= MAX_IMG * 1.4;
+const okImg = (d) => typeof d === 'string' && d.length <= MAX_IMG * 1.4 && /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(d);
 const okId = (x) => /^[a-z0-9]{4,16}$/.test(String(x || ''));
 const okUid = (u) => /^\d{6,10}$/.test(String(u || ''));
 

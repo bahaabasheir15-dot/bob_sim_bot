@@ -16,7 +16,7 @@ export const ECO = {
   // selling an item back: 65% of what was paid, then a 15% platform fee on that -> about 55% back
   SELL_BACK: 65, SELL_FEE: 15, SELL_DAY: 5,
   // daily caps against farming and abuse
-  CAPS: { giftGemsIn: 3000, privCoins: 300, sells: 5, shayebGems: 60 },
+  CAPS: { giftGemsIn: 3000, giftCoinsIn: 60000, privCoins: 300, sells: 5, shayebGems: 60 },
   PRIV_RATE: 50, // private/friendly rooms pay 50% of the normal match coins (and stop at the daily cap)
   // shop price bands per category, in rounds (min..max): every price is pulled inside its band
   BANDS: { av: [1.5, 6], frame: [4, 15], theme: [3, 8], dice: [8, 12], dom: [15, 20], bubble: [4, 9], ent: [15, 30], deco: [12, 20], fx: [22, 30],

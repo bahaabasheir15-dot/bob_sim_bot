@@ -1224,8 +1224,10 @@ async function result(gid) {
   // the stake: 1 vs 1 and team games win or lose the stake; alone against 3 the winner takes it from each of the 3
   // الشايب: one pool of n entries, split 37.5 / 31.25 / 31.25 / 0 (paid once per match: settleShayeb keeps a key)
   if (!RM.bot) logOpponents(RM.seats.filter((p, i) => i !== mi && p && !p.bot).map((p) => p.uid), +s.stake || 0); // anti-collusion record
-  const stk = Math.max(0, +s.stake || 0), sh = shy && stk ? settleShayeb(s.gid, place, stk, n, tierOfStake(stk).gem) : null;
-  const sd = shy ? (sh ? sh.net : 0) : !stk ? 0 : res === 'win' ? stk * (team || n === 2 ? 1 : n - 1) : res === 'lose' ? -Math.min(stk, P.coins) : 0; if (sd && !shy) { P.coins += sd; save(); } publishMe();
+  const STK_OK = ECO.TIERS.flatMap((x) => x.stakes), stk0 = +s.stake || 0, stk = STK_OK.includes(stk0) ? stk0 : 0; // only a real entry of the tiers can move coins (a modified host cannot send a giant stake)
+  const gk = String(s.gid || '').slice(0, 16), paid = (P.paidG = P.paidG || []).includes(gk); if (!paid && gk) { P.paidG.push(gk); P.paidG = P.paidG.slice(-200); }
+  const sh = shy && stk ? settleShayeb(s.gid, place, stk, n, tierOfStake(stk).gem) : null;
+  const sd = shy ? (sh ? sh.net : 0) : !stk ? 0 : res === 'win' ? stk * (team || n === 2 ? 1 : n - 1) : res === 'lose' ? -Math.min(stk, P.coins) : 0; if (sd && !shy && !paid) { P.coins += sd; save(); } publishMe();
   if (res === 'win') { sound('win'); confetti(); setTimeout(() => rewardFx(rw.c + Math.max(0, sd), 0, t('فزت!')), 300); } else sound('lose');
   const tw = n === 4 && !shy, head = shy ? (place === n - 1 ? '👴😂 ' + t('بقي الشايب معك!') : ['🥇 ', '🥈 ', '🥉 '][place] + t('المركز {n}', { n: place + 1 })) : res === 'win' ? '🏆 ' + t(tw ? 'فاز فريقك!' : 'فزت!') : res === 'draw' ? '🤝 ' + t('تعادل') : '😓 ' + t(tw ? 'خسر فريقك' : 'خسرت');
   const c = modal(`<div class="res ${res}"><h2>${head}</h2>${n > 2 ? `<div class="rsc4">${(shy ? s.over.order.slice() : [...Array(n).keys()].sort((a, b) => s.sc[b] - s.sc[a])).map((i, k) => `<span class="${i === mi ? 'me' : ''}${(team ? team.includes(i) : i === w) ? ' won' : ''}"><i>${k + 1}</i>${avHtml(i === mi ? me() : seatPr(i), 36)}<em>${esc(i === mi ? t('أنت') : seatPr(i).name)}</em><b>${shy ? (k === n - 1 ? '👴' : stk ? fmt(shayebSplit(shayebPool(stk, n), n)[k]) : ['🥇', '🥈', '🥉'][k]) : s.sc[i]}</b></span>`).join('')}</div>${shy && stk ? `<p class="shpool">${t('الـ Pool: {p} عملة · الأول 37.5% والثاني والثالث 31.25%', { p: fmt(shayebPool(stk, n)) })}${sh && sh.gems ? ` · 💎+${sh.gems}` : ''}</p>` : ''}` : `<div class="rsc"><span>${avHtml(me(), 52)}<b>${s.sc[mi]}</b></span><i>-</i><span>${avHtml(seatPr(others[0]), 52)}<b>${s.sc[others[0]]}</b></span></div>`}
@@ -1240,7 +1242,7 @@ async function result(gid) {
   on($('[data-out]', c), 'click', () => { closeModal(); if (RM.bot) { leave(); statusTxt = ''; page = 'home'; render(); } else toLobby(); });
 }
 async function exitRoom() {
-  const lose = RM.st === 'game' && RM.gs && RM.gs.st !== 'over' ? Math.max(0, +RM.gs.stake || 0) : 0;
+  const sk0 = RM.st === 'game' && RM.gs && RM.gs.st !== 'over' ? +RM.gs.stake || 0 : 0, lose = ECO.TIERS.some((x) => x.stakes.includes(sk0)) ? sk0 : 0;
   if (RM.st === 'game' && RM.gs && RM.gs.st !== 'over' && !(await ask(lose ? t('لو خرجت تخسر الرهان ({n} عملة).. تخرج؟', { n: fmt(lose) }) : t('هل تخرج من المباراة؟'), t('اخرج'), t('تابع')))) return;
   if (lose) { P.coins = Math.max(0, P.coins - lose); save(); }
   musicStop(); ytHide(); clearRoomFx(); stopGiftSounds(); leave(); statusTxt = ''; pendingGame = ''; chatOpen = false; unread = 0;

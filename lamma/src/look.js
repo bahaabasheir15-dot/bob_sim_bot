@@ -7,7 +7,7 @@ const SIL = {
   f: '<svg viewBox="0 0 64 64" class="sil"><path d="M17 40c-2-8-2-14 0-20 2.5-7 8-10.5 15-10.5S44.5 13 47 20c2 6 2 12 0 20z" class="hair"/><circle cx="32" cy="26" r="11.5"/><path d="M8 64c1-12.5 10.5-20.5 24-20.5S55 51.5 56 64z"/></svg>',
   '': '<svg viewBox="0 0 64 64" class="sil"><circle cx="32" cy="25" r="12"/><path d="M8 64c1-13 10.5-21 24-21s23 8 24 21z"/></svg>',
 };
-const okImg = (x) => typeof x === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(x);
+const okImg = (x) => typeof x === 'string' && x.length < 120000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 
 // pieces drawn around the picture; each one is animated in CSS
 // pieces drawn around the picture: light only (auras, rings, orbiting sparks), animated in CSS
@@ -42,8 +42,8 @@ export function avatar(p, size = 48) {
   const bot = !okImg(p.photo) && hasBotPhoto(p.uid), bp = bot ? botPhoto(String(p.uid)) : '';
   const sil = human ? SIL[p.sex] || SIL[''] : `<span>${esc(p.av)}</span>`;
   const ai = AV_IMG[p.av];
-  const inner = okImg(p.photo) ? `<img src="${p.photo}" alt="">` : bp ? `<img src="${bp}" alt="">` : ai ? `<img src="${ai}" alt="">` : bot ? `<span class="bphw" data-bph="${esc(p.uid)}">${sil}</span>` : sil;
-  return `<span class="av fr-${esc(p.frame || 'none')} sx-${p.sex || 'n'}" style="--as:${size}px">${inner}${p.frame ? '' : decoHtml(p.deco)}${p.vip ? '<em class="vipb"><i>♛</i>VIP</em>' : ''}</span>`;
+  const inner = okImg(p.photo) ? `<img src="${esc(p.photo)}" alt="">` : bp ? `<img src="${bp}" alt="">` : ai ? `<img src="${ai}" alt="">` : bot ? `<span class="bphw" data-bph="${esc(p.uid)}">${sil}</span>` : sil;
+  return `<span class="av fr-${esc(p.frame || 'none')} sx-${p.sex === 'm' || p.sex === 'f' ? p.sex : 'n'}" style="--as:${size}px">${inner}${p.frame ? '' : decoHtml(p.deco)}${p.vip ? '<em class="vipb"><i>♛</i>VIP</em>' : ''}</span>`;
 }
 
 // profile effect = an animated background (put inside a position:relative box)

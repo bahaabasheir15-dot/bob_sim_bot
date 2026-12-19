@@ -24,8 +24,8 @@ export const summary = () => { const m = me(), tt = totals(); return { uid: P.ui
 function onMsg(topic, buf) {
   const txt = buf.toString(); let d = null;
   if (txt) try { d = JSON.parse(txt); } catch (e) { return; }
-  const set = subs.get(topic); if (set) for (const f of set) f(d, topic);
-  for (const [k, fs] of subs) if (k.endsWith('/+') && topic.startsWith(k.slice(0, -1)) && topic.indexOf('/', k.length - 1) < 0) for (const f of fs) f(d, topic);
+  const set = subs.get(topic); if (set) for (const f of set) try { f(d, topic); } catch (e) { /* one bad message must not stop the others */ }
+  for (const [k, fs] of subs) if (k.endsWith('/+') && topic.startsWith(k.slice(0, -1)) && topic.indexOf('/', k.length - 1) < 0) for (const f of fs) try { f(d, topic); } catch (e) { /* skip */ }
 }
 export function sub(topic, f) {
   if (!subs.has(topic)) { subs.set(topic, new Set()); for (const c of clients) if (c.connected) c.subscribe(topic, { qos: 0 }); }
@@ -102,7 +102,7 @@ function mailbox(d, topic) {
   const key = from + ':' + d.k + ':' + d.t; if (seen.has(key)) return; seen.add(key);
   pub(T.mb(P.uid, from), null); // read: clear it
   if (P.blocked.includes(from)) return;
-  const who = { ...(d.from || {}), uid: from };
+  const who = clean({ ...(d.from || {}), uid: from });
   if (d.k === 'req') {
     if (isFriend(from)) { send(from, 'acc'); return; }
     if (P.reqOut.some((x) => x.uid === from)) { addFriend(who); send(from, 'acc'); return; } // both asked
@@ -156,12 +156,13 @@ export function dmSend(to, msg) {
 }
 function dmIn(d, topic) {
   const from = topic.split('/').pop(); if (!d || !okUid(from) || from === P.uid || P.blocked.includes(from) || !isFriend(from) || !Array.isArray(d.list)) return;
-  const l = thread(from), have = new Set(l.map((m) => m.id)); let got = null;
+  const l = thread(from), have = new Set(l.map((m) => m.id));
+  for (const r of d.list) if (r && typeof r.id === 'string') r.id = r.id.slice(0, 12); let got = null;
   for (const r of d.list.slice(-20)) {
     if (!r || typeof r.id !== 'string' || have.has(r.id) || !(+r.t)) continue;
     const m = { id: r.id.slice(0, 12), me: 0, t: Math.min(Date.now(), +r.t), k: r.k === 'mj' || r.k === 'cd' ? r.k : 't', x: String(r.x || '').slice(0, 300) };
     if (m.k === 'mj') { m.rid = String(r.rid || '').replace(/[^\d]/g, '').slice(0, 12); m.rn = String(r.rn || '').slice(0, 24); }
-    if (m.k === 'cd') { m.id2 = String(r.id2 || ''); if (!LEG[m.id2]) continue; addCard(m.id2); } // the card arrives once: messages are kept by id
+    if (m.k === 'cd') { m.id2 = String(r.id2 || ''); if (!LEG[m.id2]) continue; P.cdGot = P.cdGot || []; const ck = from + ':' + m.id; if (P.cdGot.includes(ck)) continue; P.cdGot.push(ck); P.cdGot = P.cdGot.slice(-500); addCard(m.id2); } // the card arrives once: messages are kept by id
     l.push(m); got = m;
   }
   if (!got) return;
@@ -211,7 +212,7 @@ function fetchCard0(uid, ms) {
   return new Promise((res) => {
     if (isBot(uid)) { const b = botByUid(uid); res(b ? { ...botCard(b), xp: b.xp, w: b.w, n: Math.round(b.w * 1.8), charm: b.charm, gv: Math.round(b.charm * 0.6), flag: b.flag || '', vt: b.vip ? 1 + (b.lv % 3) : 0, rp: botRp(b), rpx: botRp(b) + (b.lv % 7) * 40 } : null); return; }
     if (!okUid(uid)) { res(null); return; }
-    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), pnl: String(d.pnl || '').replace(/[^a-z]/g, '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 60000 ? d.photo : '', t: +d.t || 0 }); });
+    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), pnl: String(d.pnl || '').replace(/[^a-z]/g, '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && d.photo.length < 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d.photo) ? d.photo : '', t: +d.t || 0 }); });
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
   });
 }
@@ -233,7 +234,7 @@ export function photoOf(uid, onNew) {
   if (!uid) return ''; uid = String(uid); if (uid === P.uid) return P.photo || '';
   if (isBot(uid)) return '';
   const disk = phLoad()[uid];
-  if (!(uid in PHOTOS) && disk && disk.p) PHOTOS[uid] = disk.p;
+  if (!(uid in PHOTOS) && disk && typeof disk.p === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(disk.p)) PHOTOS[uid] = disk.p;
   const busy = PH_TRY[uid] && (PH_TRY[uid] === 1 || Date.now() - PH_TRY[uid] < 20000);
   if (!busy && !(PH_TRY[uid] === 2)) {
     PH_TRY[uid] = 1;

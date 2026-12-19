@@ -28,7 +28,7 @@ export function relayOpen(code, role, onMsg, onState) {
       let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; }
       if (!m || m.f === me || !m.id || seen.has(m.id)) return;
       seen.add(m.id); order.push(m.id); if (order.length > 400) seen.delete(order.shift());
-      onMsg(m.d, m.f);
+      try { onMsg(m.d, m.f); } catch (e) { /* a bad message is dropped */ }
     });
     return c;
   }).filter(Boolean);

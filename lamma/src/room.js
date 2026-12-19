@@ -10,6 +10,7 @@
 // clock); the guest gets it as time left. Keys starting with "_" stay on the host (answers, secret words).
 import { Peer } from 'peerjs';
 import { relayOpen } from './relay.js';
+import { scrub } from './scrub.js';
 import { tunesInit, tuneStart, tuneStop, TUNES } from './tunes.js';
 import { GAMES } from './games/index.js';
 import { t, LANG } from './i18n.js';
@@ -279,6 +280,7 @@ const okPhoto = (x) => typeof x === 'string' && x.length < 40000 && /^data:image
 function hostIn(g, d) {
   if (!d || typeof d !== 'object' || !fresh(d.mid)) return;
   g.last = Date.now(); lastIn = Date.now(); startBeat();
+  if (d.t === 'chat' || d.t === 'react' || d.t === 'gift') { const now = Date.now(); if (now - (g.rlT || 0) > 5000) { g.rlT = now; g.rlN = 0; } if (++g.rlN > 12) return; } // flood guard
   const w = g.seat, p = RM.seats[w];
   switch (d.t) {
     case 'ping': sendTo(g, { t: 'pong', ts: d.ts }); return;
@@ -348,9 +350,9 @@ function guestIn(d) {
     }
     case 'lobby': if (RM.st !== 'lobby') { RM.st = 'lobby'; RM.gs = null; RM.gameId = ''; ui('render'); } return;
     case 'snap': {
-      if (d.seq <= gotSeq) return;
-      gotSeq = d.seq;
-      const s = d.s;
+      if (!(+d.seq > gotSeq)) return;
+      const s = scrub(d.s); if (!s || typeof s !== 'object' || Array.isArray(s)) return;
+      gotSeq = +d.seq;
       if (s.dlLeft !== undefined) s.dl = Date.now() + s.dlLeft - NET.rtt / 2;
       if (!RM.gs || RM.gs.gid !== s.gid) for (const k in seenAt) delete seenAt[k]; // a new match
       if (!seenAt[s.ph]) seenAt[s.ph] = Date.now();

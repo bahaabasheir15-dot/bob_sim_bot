@@ -1,6 +1,7 @@
 // The buzzer game inside the majlis: 2 or 4 players, everyone else in the room watches.
 // The phone that starts it runs the game (the same logic as the room version, games/buzz.js) and sends the
 // state on the room topic; players send their presses to it. Empty places can be filled with computer players.
+import { scrub } from './scrub.js';
 import { MJ, MJH, mjSend, members } from './majlis.js';
 import { P, me, reward } from './econ.js';
 import { buzzCore } from './games/buzz.js';
@@ -90,7 +91,7 @@ function bzIn(f, d) {
   if (bzMine()) return; // one game at a time: ours stays
   if (BZ.on && BZ.host !== f.uid && Date.now() - BZ.at < 10000) return;
   const pl = (Array.isArray(d.pl) ? d.pl : []).slice(0, 4).map((p) => ({ uid: String(p.uid || '').slice(0, 12), name: String(p.name || '?').slice(0, 16), bot: p.bot ? 1 : 0 }));
-  const s = d.s && typeof d.s === 'object' && Array.isArray(d.s.sc) ? d.s : null;
+  const s0 = d.s && typeof d.s === 'object' ? scrub(d.s) : null, s = s0 && Array.isArray(s0.sc) ? s0 : null;
   if (s && s.dlLeft !== undefined) s.dl = Date.now() + (+s.dlLeft || 0);
   const fresh = BZ.gid !== gid;
   Object.assign(BZ, { on: true, gid, host: f.uid, n: d.n === 4 ? 4 : 2, pl, s, at: Date.now() });

@@ -22,6 +22,7 @@ const SEATS = 15, LIVE = 80000, BEAT = 25000;
 export const PIN_SLOTS = 3, PIN_H = 2, PIN_BASE = 200, PIN_STEP = 100;
 export const FLAGS = ['🇪🇬', '🇸🇦', '🇦🇪', '🇰🇼', '🇶🇦', '🇯🇴', '🇲🇦', '🇩🇿', '🇹🇳', '🇮🇶', '🇱🇧', '🇸🇾', '🇵🇸', '🇱🇾', '🇸🇩', '🇮🇹'];
 export const MCATS = [['chat', 'دردشة'], ['watch', 'مشاهدة جماعية'], ['fun', 'منطقة المرح'], ['games', 'ألعاب'], ['music', 'موسيقى']];
+const RL = {}; // per-person message counter (flood guard)
 export const MJH = {}; // extra message handlers by kind (the majlis buzzer game)
 export const MJ = { open: false, rid: '', info: null, mem: {}, cnt: null, chat: [], seat: 0, mic: false, g: 0, top: {}, list: null, pins: {}, tab: 'disc', cat: 'rec', spoke: {}, q: '', flag: '' };
 let U = null, offs = [], beat = 0, peer = null, micStream = null, calls = new Map(), voices = new Map(), seen = new Set(), joinedAt = 0;
@@ -90,7 +91,7 @@ export function loadList(ms = 2600, onMore) {
     const info = {}, cnt = {}, pins = {};
     const o1 = sub(ROOT + 'i/+', (d, tp) => { const r = tp.split('/').pop(); const x = okId(r) && cleanInfo(d, r); if (x && Date.now() - x.t < 30 * 864e5) info[r] = x; });
     const o2 = sub(ROOT + 'c/+', (d, tp) => { const r = tp.split('/').pop(); if (d && okId(r)) cnt[r] = { n: Math.max(0, Math.min(999, +d.n || 0)), ...cleanSt(d), t: +d.t || 0, top: Array.isArray(d.top) ? d.top.slice(0, 5) : [] }; });
-    const o3 = sub(ROOT + 'pin/+', (d, tp) => { const i = +tp.split('/').pop(); if (d && i >= 1 && i <= PIN_SLOTS && okId(d.rid)) pins[i] = { rid: String(d.rid), name: String(d.name || '').slice(0, 24), until: +d.until || 0, bid: +d.bid || 0, by: String(d.by || '') }; });
+    const o3 = sub(ROOT + 'pin/+', (d, tp) => { const i = +tp.split('/').pop(); if (d && i >= 1 && i <= PIN_SLOTS && okId(d.rid)) pins[i] = { rid: String(d.rid), name: String(d.name || '').slice(0, 24), until: Math.min(+d.until || 0, Date.now() + PIN_H * 3600e3), bid: Math.min(+d.bid || 0, PIN_BASE * 50), by: String(d.by || '') }; });
     const build = () => {
       MJ.pins = pins;
       MJ.list = Object.values(info).filter((x) => !P.blocked.includes(x.rid)).map((x) => { const c = cnt[x.rid], on = c && Date.now() - c.t < LIVE; return { ...x, n: on ? c.n : 0, ...listSt(c, x.st), pin: Object.entries(pins).find(([, p]) => p.rid === x.rid && p.until > Date.now()) }; });
@@ -160,7 +161,7 @@ export function enter(rid) {
   const bi = isBot(rid) && botRoomInfo(rid); if (bi) { MJ.info = cleanInfo(bi, rid); mergeSt(botSt(bi)); }
   if (!MJ.info) { const li = rid === P.uid ? myRoomInfo() : (MJ.list || []).find((x) => x.rid === rid); if (li) MJ.info = cleanInfo(li, rid); } // show the room at once, the live card follows
   MJ.botWant = bi ? Math.min(14, Math.max(4, bi.n)) : 2 + Math.floor(Math.random() * 6); botStart = Date.now();
-  offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x && x.ban[P.uid] && rid !== P.uid) { P.mjBan = P.mjBan || {}; P.mjBan[rid] = x.ban[P.uid]; save(); U.toast(t('أنت محظور من هذا المجلس')); setTimeout(() => U.mjKicked(), 50); return; } if (x) { MJ.info = x; mergeSt(x.st); enforce(); botLocks(); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
+  offs.push(sub(T.info(rid), (d) => { const x = cleanInfo(d, rid); if (x && x.ban[P.uid] && rid !== P.uid) { P.mjBan = P.mjBan || {}; P.mjBan[rid] = Math.min(x.ban[P.uid], Date.now() + 30 * 60e3); save(); /* kept 30 min at most: the owner's list bans again at the next visit */ U.toast(t('أنت محظور من هذا المجلس')); setTimeout(() => U.mjKicked(), 50); return; } if (x) { MJ.info = x; mergeSt(x.st); enforce(); botLocks(); if (x.set.wel && !MJ.welShown) { MJ.welShown = 1; line(null, '📌 ' + x.set.wel); } U.mjRender(); } }));
   MJ.mbs = {};
   offs.push(sub(ROOT + 'mb/' + rid + '/+', (d, tp) => { const u = tp.split('/').pop(); if (!okId(u)) return; if (!d) delete MJ.mbs[u]; else MJ.mbs[u] = { ...cleanM(d, u), j: +d.j || 0 }; }));
   offs.push(sub(T.cnt(rid), (d) => { if (!d) return; mergeSt(cleanSt(d)); if (!MJ.cnt) { for (const x of Array.isArray(d.top) ? d.top : []) if (okId(x.uid)) MJ.top[x.uid] = { name: String(x.name || '?').slice(0, 16), sex: x.sex, v: +x.v || 0 }; } MJ.cnt = d; U.mjRender(); }));
@@ -176,6 +177,7 @@ export function enter(rid) {
   }));
   offs.push(sub(T.x(rid), (d) => {
     if (!d || !dedup(d) || !d.from || !okId(d.from.uid) || d.from.uid === P.uid) return;
+    { const b = (RL[d.from.uid] = RL[d.from.uid] || { n: 0, t: 0 }); if (Date.now() - b.t > 5000) { b.t = Date.now(); b.n = 0; } if (++b.n > 15) return; } // flood guard: 15 messages / 5 s per person
     const f = cleanM(d.from, d.from.uid); if (P.blocked.includes(f.uid)) return;
     if (!isBot(f.uid)) botReact(d.k, f, d);
     const muted = P.muted.includes(f.uid);
@@ -189,7 +191,7 @@ export function enter(rid) {
     if (d.k === 'scr') scrIn(f, d);
     if (d.k === 'card' && !muted && LEG[String(d.id)]) { line(f, '', '', null, String(d.id)); U.sound('coin'); }
     if (d.k === 'game' && /^\d{4}$/.test(String(d.code))) line(f, '', '', { code: String(d.code), gid: String(d.gid || '').slice(0, 12), bot: isBot(f.uid) ? f.uid : '' });
-    if (MJH[d.k]) MJH[d.k](f, d);
+    if (MJH[d.k] && d.k !== 'leave') MJH[d.k](f, d); // 'leave' is a local hook only
     if (d.k === 'call' && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { line(null, t('📣 {a} يستدعي أعضاء المجلس', { a: f.name })); U.sound('join'); }
     if (d.k === 'join') line(null, t('انضم {p} إلى أعضاء المجلس 🎉', { p: f.name }));
     if (d.k === 'mbout' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { P.mjJoined = (P.mjJoined || []).filter((x) => x !== MJ.rid); save(); U.toast(t('أزالك {a} من أعضاء المجلس', { a: f.name })); }
@@ -201,7 +203,7 @@ export function enter(rid) {
     if (d.k === 'kick' && d.to === P.uid && (f.uid === MJ.rid || roleOf(f.uid) === 'admin')) { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك صاحب المجلس من الميكروفون')); }
     U.mjRender();
   }));
-  newPeer(); relayHear(VT(rid, '+'), P.uid, p2pLive); relayMute(MJ.spkOff);
+  newPeer(); relayHear(VT(rid, '+'), P.uid, (uid) => { const m = MJ.mem[uid]; return uid !== MJ.rid && (!m || !m.seat || m.mu) || P.blocked.includes(uid) || P.muted.includes(uid) || p2pLive(uid); }); // only seated, unmuted people are heard relayMute(MJ.spkOff);
   clearInterval(vtick); vtick = setInterval(voiceWatch, 6000);
   presence(); setTimeout(() => send('enter'), 400);
   line(null, t('أهلاً بك في المجلس.. اجلس على مقعد لتتحدث'));
@@ -283,7 +285,7 @@ function modIn(f, d) {
   if (k === 'down') { MJ.seat = 0; MJ.mic = false; micOff(); presence(); U.toast(t('أنزلك {a} من الميكروفون', { a: f.name })); }
   if (k === 'mute') { MJ.muted = true; if (MJ.mic) micOff(); MJ.mic = false; presence(); U.toast(t('أغلق {a} ميكروفونك', { a: f.name })); }
   if (k === 'unmute') { MJ.muted = false; presence(); U.toast(t('فتح لك {a} الميكروفون.. يمكنك التحدث', { a: f.name })); }
-  if (k === 'out') { P.mjBan = P.mjBan || {}; P.mjBan[MJ.rid] = Date.now() + banMs(d.dur); save(); U.toast(t('طردك {a} من المجلس', { a: f.name }) + (why ? ' · ' + t(why) : '')); setTimeout(() => U.mjKicked(), 50); }
+  if (k === 'out') { P.mjBan = P.mjBan || {}; P.mjBan[MJ.rid] = Date.now() + Math.min(banMs(d.dur), 30 * 60e3); save(); U.toast(t('طردك {a} من المجلس', { a: f.name }) + (why ? ' · ' + t(why) : '')); setTimeout(() => U.mjKicked(), 50); }
 }
 // the owner makes someone an admin (or takes it back); the list lives in the room card
 export function setAdmin(uid, on) {
@@ -603,7 +605,7 @@ export function seatsHtml() {
   for (let n = 1; n <= SEATS; n++) {
     const s0 = n === MJ.seat ? { ...card(), mic: MJ.mic, uid: P.uid } : seatOf(n), m = s0 && withPhoto(s0);
     const talk = m && m.uid !== P.uid && m.mic && ((m.pid && voices.has(m.pid)) || relayTalking(m.uid));
-    h += `<button class="mseat ${m ? 'full' : 'free'} ${!m && seatLocked(n) ? 'locked' : ''} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('مقعد فارغ {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0 ${n === 1 ? 'own0' : ''}">${n === 1 ? U.I.crown : seatLocked(n) ? SEAT_IC.lock : SEAT_IC.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 ? `<i class="own">${U.I.crown}</i>` : ''}${m && roleOf(m.uid) === 'admin' ? '<i class="adm">🛡</i>' : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
+    h += `<button class="mseat ${m ? 'full' : 'free'} ${!m && seatLocked(n) ? 'locked' : ''} ${m && m.uid === P.uid ? 'me' : ''} ${talk ? 'talk' : ''} ${m && m.vip ? 'vip' : ''} ${m && m.uid === MJ.rid ? 'host' : ''} ${m && !m.mic ? 'muted' : ''}" data-ms="${n}" aria-label="${m ? esc(m.name) : t('مقعد فارغ {n}', { n })}"><span class="ms-av"><i class="ms-ring"></i>${m ? U.avHtml(m, 52) : `<span class="mic0 ${n === 1 ? 'own0' : ''}">${n === 1 ? U.I.crown : seatLocked(n) ? SEAT_IC.lock : SEAT_IC.mic}</span>`}${m ? `<i class="mon ${m.mic ? '' : 'off'}">${m.mic ? U.I.mic : U.I.micOff}</i>` : ''}${n === 1 && m ? `<i class="own">${U.I.crown}</i>` : ''}${m && roleOf(m.uid) === 'admin' ? '<i class="adm">🛡</i>' : ''}</span><small>${m ? esc(m.name) : n === 1 ? t('صاحب المجلس') : n}</small></button>`;
   }
   return h;
 }
@@ -631,7 +633,7 @@ export function listHtml() {
 }
 export function chatHtml() {
   return MJ.chat.slice(-30).map((c) => c.cd && c.f ? `<p class="mcard"><b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b> ${t('يستعرض بطاقته')} ${miniCard(c.cd)}</p>` : c.game ? `<p class="mgame">${c.f ? `<b>${esc(c.f.name)}</b>` : ''} ${t('يريد أن يلعب {g}', { g: U.gameName(c.game.gid) })} <button class="btn-gold sm" ${c.game.bot ? `data-mjbotg="${esc(c.game.bot)}|${esc(c.game.gid)}"` : `data-mjjoin="${c.game.code}"`}>${c.game.mine ? t('بانتظارك') : t('العب معاه')}</button></p>`
-    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + (c.f.bubble || 'x')}">${canDel(c) ? `<i class="mdel" data-mdel="${esc(c.mid)}"><img class="ici" src="ui/ic/mod_del.webp" alt=""></i>` : ''}<b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${c.stk}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
+    : !c.f ? `<p class="sys">${esc(c.x)}</p>` : `<p class="${c.stk ? 'stkl' : 'bb-' + esc(String(c.f.bubble || 'x').replace(/[^a-z0-9]/gi, ''))}">${canDel(c) ? `<i class="mdel" data-mdel="${esc(c.mid)}"><img class="ici" src="ui/ic/mod_del.webp" alt=""></i>` : ''}<b data-mju="${esc(c.f.uid)}">${esc(c.f.name)}</b>${c.stk ? `<span class="bigstk">${esc(c.stk)}</span>` : esc(c.x)}</p>`).join('') + reqHtml();
 }
 // who the gift goes to: one person in the room, or everyone on the seats
 export function giftTargets() {
