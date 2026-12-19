@@ -2,7 +2,7 @@
 // the colour on the left and the see-through mask (white = solid) on the right. A small WebGL layer joins them,
 // (the clip's own edges fade softly), so the gift plays over the room with real transparency and its own sound. One at a time, in a queue.
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
-const FS = 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){vec3 c=texture2D(t,vec2(v.x*.5,v.y)).rgb;float e=smoothstep(0.,.07,v.x)*smoothstep(0.,.07,1.-v.x)*smoothstep(0.,.09,v.y)*smoothstep(0.,.12,1.-v.y);float a=texture2D(t,vec2(v.x*.5+.5,v.y)).r*o*e;gl_FragColor=vec4(c*a,a);}';
+const FS = 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){vec3 c=texture2D(t,vec2(v.x*.5,v.y)).rgb;float e=smoothstep(0.,.02,v.x)*smoothstep(0.,.02,1.-v.x)*smoothstep(0.,.02,v.y)*smoothstep(0.,.02,1.-v.y);float a=texture2D(t,vec2(v.x*.5+.5,v.y)).r*o*e;gl_FragColor=vec4(c*a,a);}';
 
 const q = []; let busy = false;
 const esc = (x) => String(x || '').replace(/[<>&"]/g, '');
