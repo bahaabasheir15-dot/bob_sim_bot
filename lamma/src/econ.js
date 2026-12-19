@@ -33,6 +33,9 @@ export const THEMES = [
 export const DICE = [
   { id: '', name: 'كلاسيك', p: 0 }, { id: 'gold', name: 'ذهبي', c: 800 }, { id: 'ruby', name: 'ياقوت', c: 1200 },
   { id: 'neon', name: 'نيون', g: 40 }, { id: 'night', name: 'ليل', g: 60 }, { id: 'vip', name: 'VIP', vip: true },
+  { id: 'lion', name: 'نرد الأسد', g: 250, fx: 1 }, { id: 'tiger', name: 'نرد النمر الثلجي', g: 280, fx: 1 }, { id: 'falcon', name: 'نرد الصقر', g: 220, fx: 1 },
+  { id: 'pegasus', name: 'نرد الحصان المجنّح', g: 260, fx: 1 }, { id: 'phoenix', name: 'نرد العنقاء', g: 300, fx: 1 }, { id: 'icedragon', name: 'نرد تنين الجليد', g: 320, fx: 1 },
+  { id: 'pharaoh', name: 'نرد الفرعون', g: 350, fx: 1 },
 ];
 // domino tiles: how the tiles look on your own table
 export const DOMS = [

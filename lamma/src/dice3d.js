@@ -12,12 +12,24 @@ const SKINS = {
   '': ['#fbf7ee', '#c3121e', 0, 0.1], classic: ['#fbf7ee', '#c3121e', 0, 0.1],
   gold: ['#f2c14e', '#5a2a00', 0, 0.9], ruby: ['#c3123a', '#ffffff', 0, 0.35],
   neon: ['#16103a', '#3dfff0', 1, 0.2], night: ['#1d1650', '#ffc83d', 1, 0.3], vip: ['#7a5cff', '#ffe07a', 1, 0.5],
+  lion: ['#e8b448', '#7a0d12', 0, 0.85, 'lion'], tiger: ['#dfe8f5', '#1a6dff', 1, 0.75, 'tiger'], falcon: ['#8a5a2b', '#ffd36b', 0, 0.8, 'falcon'],
+  icedragon: ['#9fd4ff', '#ffffff', 1, 0.35, 'icedragon'], phoenix: ['#d2471b', '#ffe27a', 1, 0.6, 'phoenix'],
+  pegasus: ['#f5f1ea', '#d4a017', 0, 0.45, 'pegasus'], pharaoh: ['#1b3d8f', '#f2c14e', 0, 0.7, 'pharaoh'],
 };
+// premium dice: an emblem on the faces and an animal that leaps out with a roar when the die lands
+const EMB = {}, FX = Object.fromEntries(Object.entries(SKINS).filter(([, v]) => v[4]).map(([k, v]) => [k, `ui/dice/${v[4]}.mp4`]));
+function emblem(id) { if (!EMB[id]) { const im = new Image(); im.src = `ui/dice/${id}_face.webp`; EMB[id] = im; } return EMB[id]; }
+export function preloadDice(skin) { const sk = SKINS[skin]; if (sk && sk[4]) emblem(sk[4]); }
 const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
 
 function faceTex(n, sk) {
   const [body, pip, glow] = sk, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   const gr = g.createRadialGradient(128, 110, 20, 128, 128, 190); gr.addColorStop(0, body); gr.addColorStop(1, shade(body, -0.25)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const em = sk[4] && emblem(sk[4]);
+  if (em && em.complete && em.naturalWidth) {
+    if (n === 1) { g.save(); g.shadowColor = 'rgba(80,30,0,.6)'; g.shadowBlur = 14; g.drawImage(em, 22, 22, 212, 212); g.restore(); const ri = g.createRadialGradient(128, 128, 96, 128, 128, 128); ri.addColorStop(0, 'rgba(0,0,0,0)'); ri.addColorStop(1, 'rgba(90,40,0,.45)'); g.fillStyle = ri; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+    g.globalAlpha = 0.22; g.drawImage(em, 28, 28, 200, 200); g.globalAlpha = 1;
+  }
   for (const [x, y] of PIPS[n]) {
     const px = 64 + x * 64, py = 64 + y * 64, r = n === 1 ? 30 : 22;
     if (glow) { g.shadowColor = pip; g.shadowBlur = 18; }
@@ -59,9 +71,9 @@ export function rollDice3D(host, value, skin, onLand) {
   const toCam = cam.position.clone().normalize().lerp(new THREE.Vector3(0, 1, 0), 0.35).normalize();
   const qf = new THREE.Quaternion().setFromUnitVectors(n, toCam);
   qf.premultiply(new THREE.Quaternion().setFromAxisAngle(toCam, (Math.random() - 0.5) * 0.6));
-  const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin = Math.PI * (5 + Math.random() * 2);
+  const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin = Math.PI * (9 + Math.random() * 3);
   const sx = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random()), sz = -1.2;
-  const T = 1150, t0 = performance.now(); let raf = 0, done = false, landed = false, vid = null;
+  const T = 2200, t0 = performance.now(); let raf = 0, done = false, landed = false, vid = null;
   const end = () => { if (done) return; done = true; if (!landed) { landed = true; if (onLand) onLand(); } cancelAnimationFrame(raf); busy = null; if (vid) vid.stop(); if (scene.environment) scene.environment.dispose(); r.dispose(); geo.dispose(); mats.forEach((m) => { m.map.dispose(); m.dispose(); }); wrap.remove(); };
   busy = end;
   const ease = (x) => 1 - Math.pow(1 - x, 3);
@@ -74,16 +86,29 @@ export function rollDice3D(host, value, skin, onLand) {
     die.quaternion.copy(qf).multiply(new THREE.Quaternion().setFromAxisAngle(axis, spin * (1 - e)));
     shadow.position.x = die.position.x; shadow.position.z = die.position.z; shadow.material.opacity = 1 - Math.min(0.7, h / 3.2);
     r.render(scene, cam);
-    if (t >= 1 && !landed) { landed = true; if (onLand) onLand(); lion(); }
+    if (t >= 1 && !landed) { landed = true; if (onLand) onLand(); if (FX[skin]) lion(); else { wrap.classList.add('land'); setTimeout(end, 500); } }
     raf = requestAnimationFrame(frame);
   };
   const lion = () => {
     const lc = document.createElement('canvas'); lc.className = 'd3lion'; lc.width = 512; lc.height = 288; wrap.appendChild(lc);
-    const vv = alphaVideo(lc, 'ui/dice/roar.mp4', () => setTimeout(end, 120));
+    const vv = alphaVideo(lc, FX[skin], () => setTimeout(end, 120));
     if (!vv) { setTimeout(end, 700); return; }
     vid = vv; if (P.sound === false) vv.video.muted = true;
     wrap.classList.add('roar');
   };
   raf = requestAnimationFrame(frame);
   setTimeout(end, 6000); // never stay longer than this
+}
+
+// a still picture of a die (top face = v) for the small dice pictures
+export function diceStill(skin, v, size = 320) {
+  const sk = SKINS[skin] || SKINS[''], cv = document.createElement('canvas');
+  const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(size, size, false); r.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(0, 4.2, 3.6); cam.lookAt(0, 0, 0);
+  initLuxuryScene(r, scene); r.shadowMap.enabled = false;
+  const die = new THREE.Mesh(new RoundedBoxGeometry(1.4, 1.4, 1.4, 6, 0.2), FACE_VAL.map((x) => new THREE.MeshStandardMaterial({ map: faceTex(x, sk), metalness: sk[3], roughness: 0.28 }))); scene.add(die);
+  const n = new THREE.Vector3(...FACE_N[FACE_VAL.indexOf(v)]); die.quaternion.setFromUnitVectors(n, new THREE.Vector3(0, 1, 0));
+  // turn it so two side faces show (three-quarter view)
+  die.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 4));
+  r.render(scene, cam); const url = cv.toDataURL('image/png'); r.dispose(); return url;
 }

@@ -2,13 +2,13 @@
 // reaching home gives another roll, three sixes lose the turn. 12 seconds a step, then the game plays for you.
 // 2 players (opposite corners) or 4 players (one colour each; empty seats are played by the computer).
 import { t } from '../i18n.js';
-import { rollDice3D } from '../dice3d.js';
+import { rollDice3D, preloadDice } from '../dice3d.js';
 // the owner's pawn pictures: assets/ui/pc/tok_<skin>_<colour>.webp (base of the pawn on the square's centre)
 const TK_COL = ['red', 'green', 'yellow', 'blue'];
 export const tokImg = (skin, c) => `<image href="ui/pc/tok_${skin || 'classic'}_${TK_COL[c]}.webp" x="-.72" y="-1.02" width="1.44" height="1.44"/>`;
 import { ring, setRing } from './util.js';
 
-const STEP = 12000, ROLL_SHOW = 900, END = 56;
+const STEP = 12000, ROLL_SHOW = 900, END = 56, RA = 2300; // RA: the 3D dice tumbles this long before the number shows
 export const COLORS = ['#ff5a6e', '#4ee07a', '#ffc83d', '#4dd8ff'];
 const CN = ['أحمر', 'أخضر', 'أصفر', 'أزرق'];
 // the 52 squares of the loop (x, y on a 15 x 15 board), colour c starts at 13 * c
@@ -36,17 +36,17 @@ function nextTurn(s, api, again) {
 function roll(s, api) {
   const d = 1 + api.rnd(6); s.d = d; s.rolls = (s.rolls || 0) + 1; s.ev = { id: (s.ev ? s.ev.id : 0) + 1, k: 'roll', c: s.turn, d };
   if (d === 6) s.six++;
-  if (s.six >= 3) { s.st = 'show'; s.dl = api.now() + ROLL_SHOW; s.ph++; s._after = 'next'; return; }
+  if (s.six >= 3) { s.st = 'show'; s.dl = api.now() + RA + ROLL_SHOW; s.ph++; s._after = 'next'; return; }
   const m = movable(s, s.turn);
   if (!m.length) {
     // everything still at home: up to 3 tries to throw a 6
     const allHome = s.tok[s.turn].every((p) => p < 0 || p === END), again = allHome && (s.tries || 0) < 2;
     s.tries = again ? (s.tries || 0) + 1 : 0;
-    s.st = 'show'; s.dl = api.now() + ROLL_SHOW; s.ph++; s._after = again ? 'again' : 'next'; return;
+    s.st = 'show'; s.dl = api.now() + RA + ROLL_SHOW; s.ph++; s._after = again ? 'again' : 'next'; return;
   }
   s.tries = 0;
-  s.st = 'move'; s.dl = api.now() + STEP; s.ph++; s._botAt = api.now() + 600 + api.rnd(600);
-  if (m.length === 1 || m.every((i) => s.tok[s.turn][i] === s.tok[s.turn][m[0]])) s._auto = api.now() + 450; else s._auto = 0;
+  s.st = 'move'; s.dl = api.now() + RA + STEP; s.ph++; s._botAt = api.now() + RA + 600 + api.rnd(600);
+  if (m.length === 1 || m.every((i) => s.tok[s.turn][i] === s.tok[s.turn][m[0]])) s._auto = api.now() + RA + 450; else s._auto = 0;
 }
 function move(s, api, i) {
   const c = s.turn, d = s.d; let p = s.tok[c][i]; if (!canMove(p, d)) return;
@@ -140,7 +140,7 @@ function make(id, four) {
       const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]');
       const slot = el.querySelector(`[data-lpl="${s.turn}"] [data-slot]`); if (slot && dw.parentNode !== slot) slot.appendChild(dw);
       el.querySelectorAll('[data-lpl]').forEach((x) => x.classList.toggle('on', +x.dataset.lpl === s.turn && s.st !== 'over')); dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
-      dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } if (dice.dataset.v !== '0') dice.dataset.v = s.d || 6; dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
+      dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; preloadDice(sk); dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } if (dice.dataset.v !== '0') dice.dataset.v = s.d || 6; dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
       if (dv.dataset.d !== String(s.d) + s.rolls) {
         const first = dv.dataset.d === undefined; dv.dataset.d = String(s.d) + s.rolls;
         const show = () => { dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); };
@@ -149,7 +149,7 @@ function make(id, four) {
       const who = s.own[s.turn], name = who === me ? t('أنت') : who === 'b' ? t('الحاسوب') : ctx.name ? ctx.name(who) : ctx.them();
       el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : `<i class="ldot" style="background:${COLORS[s.turn]}"></i>` + (s.st === 'roll' ? (mine ? (s.tries ? t('حاول مرة أخرى ({n}/3)', { n: s.tries + 1 }) : t('دورك! ارمِ النرد')) : t('دور {p}…', { p: name })) : s.st === 'move' ? (mine ? t('اختر قطعة لتحرّكها') : t('{p} يحرّك…', { p: name })) : t('لا توجد حركة'));
       if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'roll') ctx.sound('tap'); if (ev.k === 'cap') ctx.sound(s.own[ev.c] === me ? 'good' : 'bad'); if (ev.k === 'home') ctx.sound('good'); }
-      setRing(el, s, s.st === 'roll' || s.st === 'move' ? STEP : 0);
+      setRing(el, s, s.st === 'roll' ? STEP : s.st === 'move' ? STEP + RA : 0);
     },
   };
 }
