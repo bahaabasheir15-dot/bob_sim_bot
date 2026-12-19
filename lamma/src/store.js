@@ -1,5 +1,6 @@
 // The store hub: a shelf of categories (like a real shop), each with filters, try-before-you-buy previews,
 // the purchase history, pretty IDs and pinning a majlis to the top.
+import { rollDice3D } from './dice3d.js';
 import { P, save, me, isVip, owned, buy, wear, expiresIn, CATS, BGS, TOKENS, CARDS, HANGS, STICKERS, RIDES, FRAMES, DICE, BUBBLES, ENTRIES,
   ID_TIERS, idTier, idPrice, idList, buyId, myId, GIFTS, buyGift, bagCount, purchase, newReq, myPrice, sellInfo, sellItem } from './econ.js';
 import { giftTier } from './economy.js';
@@ -217,6 +218,7 @@ async function itemOpen(kind, id0) {
     : kind === 'card' ? `<div class="bigpv">${U.profileCard({ ...me(), card: id0 }, false)}</div>`
       : kind === 'hang' ? `<div class="bigpv bg">${scene(P.bg, true)}${hang(id0)}</div>`
         : kind === 'ride' ? `<div class="bigpv ridepv">${it.fx ? `<img class="ridepic" src="${arriveThumb(it.fx, 320, 200)}" alt="">${it.img ? `<img class="rdimg big" src="${it.img}" alt="">` : ''}` : scene(P.bg)}${it.fx ? '' : `<div class="ridein"><span>${U.avHtml(me(), 30)}<b>${esc(P.name)}</b></span></div>`}</div>`
+          : kind === 'dice' ? `<div class="bigpv dicepv" data-dpv><div class="dpvimg">${look(kind, it, true)}</div></div><button class="btn-ghost sm dpvbtn" data-dpvgo>▶ ${t('معاينة الحركة')}</button>`
           : kind === 'stk' ? `<div class="bigpv stkpv">${it.e.map((e, i) => `<i style="animation-delay:${i * 0.15}s">${e}</i>`).join('')}</div>`
             : `<div class="bigpv sm">${look(kind, it, true)}</div>`;
   const pr = myPrice(it), si = has ? sellInfo(kind, id0) : null;
@@ -231,6 +233,7 @@ async function itemOpen(kind, id0) {
     if (!(await U.confirm(t('تبيع {n} وتسترد {v}؟', { n: t(it.name), v: U.fmt(si.q.net) })))) return;
     const er = sellItem(kind, id0); if (er) { U.toast(t(er)); return; } U.sound('coin'); U.toast(t('تم البيع ✓')); U.closeModal(); U.render();
   };
+  if (kind === 'dice') { const host = q('[data-dpv]'), go = () => { host.classList.add('on'); U.sound('tap'); rollDice3D(host, 1 + Math.floor(Math.random() * 6), id0, () => {}); setTimeout(() => host.classList.remove('on'), it.fx ? 5200 : 2900); }; q('[data-dpvgo]').onclick = go; setTimeout(go, 350); }
   if (kind === 'ride' && it.fx) setTimeout(() => arriveFx(it.fx, `${P.name || ''} ${t('وصل')}`, it.img), 250);
   q('[data-mclose]').onclick = U.closeModal;
   const use = () => { wear(kind, id0); U.closeModal(); U.render(); U.toast(t('تم الارتداء ✓')); };
