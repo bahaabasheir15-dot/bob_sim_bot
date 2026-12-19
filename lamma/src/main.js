@@ -331,7 +331,9 @@ function render() {
   $$('#nav [data-go]').forEach((b) => { if (NAVB[b.dataset.go]) b.dataset.bk = NAVB[b.dataset.go]; });
 }
 
-const art = (id) => (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<').replace('data-ga="words"', LANG === 'ar' ? 'data-ga="words"' : 'data-ga="words_en"');
+// games with the owner's own picture show it in place of the drawn icon
+const GAME_PIC = { shayeb: 'shayeb/icon.webp' };
+const art = (id) => GAME_PIC[id] ? `<span class="ga3d gapic"><img src="${GAME_PIC[id]}" alt=""></span>` : (GAME_ART[id] || '').replace('>ح<', LANG === 'ar' ? '>ح<' : '>A<').replace('data-ga="words"', LANG === 'ar' ? 'data-ga="words"' : 'data-ga="words_en"');
 const pipsHtml = (d) => { const P5 = { 5: [0, 2, 4, 6, 8] }[d] || []; return '<i class="pp">' + Array.from({ length: 9 }, (_, k) => `<b class="${P5.includes(k) ? 'on' : ''}"></b>`).join('') + '</i>'; };
 function ago(ts) { const m = Math.round((Date.now() - ts) / 60000); return m < 60 ? t('منذ {n} دقيقة', { n: m }) : m < 1440 ? t('منذ {n} ساعة', { n: Math.round(m / 60) }) : t('منذ {n} يوم', { n: Math.round(m / 1440) }); }
 // home banners (auto slide)
