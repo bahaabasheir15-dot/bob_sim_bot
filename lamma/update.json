@@ -1,23 +1,23 @@
 {
-  "latest": 167,
+  "latest": 171,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "3 إطارات متحركة جديدة: التاج الملكي المرصّع، والتنين الزمردي، والجليد والياقوت",
-      "3 خلفيات فيديو للمجالس والغرف: قاعة القصر، وليلة الصحراء، وشرفة البحر",
-      "إطارات الأقسام في المتجر (13 تصميماً منها 5 متحركة)"
+      "نرد لودو ثلاثي الأبعاد يتدحرج ببطء فوق اللوحة ثم يقف على الرقم",
+      "7 نردات فاخرة بالجواهر في المتجر: الأسد، النمر الثلجي، الصقر، الحصان المجنّح، العنقاء، تنين الجليد، الفرعون",
+      "يخرج الحيوان من النرد الفاخر بزئيره بعد كل رمية"
     ],
     "en": [
-      "3 new animated frames: jewelled royal crown, emerald dragon, ice and sapphire",
-      "3 video backgrounds for majlis and rooms: palace hall, desert night, sea terrace",
-      "Section frames in the store (13 designs, 5 animated)"
+      "3D Ludo dice that tumbles slowly across the board, then lands on the number",
+      "7 premium gem dice in the store: lion, snow tiger, falcon, pegasus, phoenix, ice dragon, pharaoh",
+      "The animal leaps out of a premium die after every roll"
     ],
     "it": [
-      "3 nuove cornici animate: corona reale, drago smeraldo, ghiaccio e zaffiro",
-      "3 sfondi video per majlis e stanze: palazzo, deserto, mare",
-      "Cornici delle sezioni nel negozio (13 stili, 5 animati)"
+      "Dado 3D del Ludo che rotola lentamente sul tabellone",
+      "7 dadi premium con gemme: leone, tigre delle nevi, falco, pegaso, fenice, drago di ghiaccio, faraone",
+      "L animale esce dal dado premium dopo ogni lancio"
     ]
   }
 }
