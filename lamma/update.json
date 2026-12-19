@@ -1,26 +1,23 @@
 {
-  "latest": 153,
+  "latest": 157,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "لعبة الشايب لم تعد تختفي أو تومض عند دورك، وأوراقك والأوراق التي تسحب منها تقترب في دورك",
-      "الإطارات على مقاس الصورة",
-      "اسم مؤثر الدخول بخط ذهبي لامع في منتصف المؤثر",
-      "لا تظهر علامة الفيديو عند فتح اللعبة"
+      "شاشة دخول جديدة بالفيديو الكامل: الحلقة الذهبية والأسد يخرج منها",
+      "الشعار والعبارة في منتصف أعلى الشاشة، والنصائح في الأسفل",
+      "تدخل اللعبة بعد انتهاء الفيديو مباشرة"
     ],
     "en": [
-      "Shayeb no longer vanishes or flickers on your turn; your cards and the cards you draw from come closer on your turn",
-      "Frames fit the photo",
-      "Entrance name in bright gold lettering, centred in the effect",
-      "No video play icon when the game opens"
+      "New entry screen with the full video: the golden ring and the lion walking out",
+      "Logo and tagline centred at the top, tips at the bottom",
+      "The game opens right after the video ends"
     ],
     "it": [
-      "Shayeb non scompare piu nel tuo turno; le tue carte e quelle da pescare si avvicinano",
-      "Le cornici seguono la foto",
-      "Nome dell ingresso in oro brillante al centro",
-      "Nessuna icona video all avvio"
+      "Nuova schermata iniziale con il video completo: l anello dorato e il leone",
+      "Logo e frase al centro in alto, consigli in basso",
+      "Il gioco si apre appena finisce il video"
     ]
   }
 }
