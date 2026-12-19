@@ -1,26 +1,20 @@
 {
-  "latest": 132,
+  "latest": 134,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "لعبة الشايب أصبحت ثلاثية الأبعاد: طاولة ملكية وأوراق مجسّمة وسحب بالضغط على الورقة",
-      "زر 2D / 3D داخل اللعبة",
-      "تسجيل الدخول اليومي بصور جديدة احترافية، والاستلام بالضغط على الجائزة نفسها",
-      "صناديق المكافآت التراكمية بصور جديدة"
+      "التنين الناري أصبح هدية فيديو متحركة جديدة بخلفية شفافة وصوت",
+      "إصلاح إضاءة أوراق الشايب 3D: الأوراق أوضح بدون توهج"
     ],
     "en": [
-      "Old Man (Shayeb) is now 3D: royal table, solid cards, tap a card to draw",
-      "2D / 3D switch inside the game",
-      "Daily check-in with new professional pictures; tap the reward itself to claim",
-      "New pictures for the cumulative reward chests"
+      "The Fire Dragon is now a new animated video gift with a see-through background and sound",
+      "Shayeb 3D lighting fix: clearer cards without glare"
     ],
     "it": [
-      "Il Vecchio (Shayeb) ora è in 3D: tavolo reale, carte solide, tocca una carta per pescare",
-      "Interruttore 2D / 3D nel gioco",
-      "Check-in giornaliero con nuove immagini professionali; tocca il premio per riscattarlo",
-      "Nuove immagini per i forzieri dei premi cumulativi"
+      "Il Drago di fuoco ora è un nuovo regalo video animato con sfondo trasparente e suono",
+      "Shayeb 3D: luci corrette, carte più chiare senza riflessi"
     ]
   }
 }
