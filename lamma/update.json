@@ -1,20 +1,20 @@
 {
-  "latest": 173,
+  "latest": 175,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "معاينة حركة النرد الفاخر في المتجر قبل الشراء (زر ▶ معاينة الحركة)",
-      "صور النرد في المتجر أوضح"
+      "نرد أصغر يلف في مكانه ثم يقف على الرقم",
+      "الحيوان يخرج من النرد نفسه: وميض، ثم كرة نور، ثم يكبر الحيوان ويعود إلى داخل النرد"
     ],
     "en": [
-      "Preview the premium dice animation in the store before buying",
-      "Clearer dice pictures in the store"
+      "Smaller dice that spins in place, then lands on the number",
+      "The animal grows out of the die itself: flash, ball of light, animal, then back into the die"
     ],
     "it": [
-      "Anteprima dell animazione dei dadi premium nel negozio",
-      "Immagini dei dadi piu chiare"
+      "Dado piu piccolo che gira sul posto",
+      "L animale esce dal dado: lampo, sfera di luce, animale, poi rientra nel dado"
     ]
   }
 }
