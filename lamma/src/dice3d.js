@@ -9,14 +9,16 @@ import { initLuxuryScene } from './LuxuryDesignEngine.js';
 
 // body colour, edge/pip colour, pip glow, metal
 const SKINS = {
-  '': ['#fbf7ee', '#c3121e', 0, 0.1], classic: ['#fbf7ee', '#c3121e', 0, 0.1],
-  gold: ['#f2c14e', '#5a2a00', 0, 0.9], ruby: ['#c3123a', '#ffffff', 0, 0.35],
-  neon: ['#16103a', '#3dfff0', 1, 0.2], night: ['#1d1650', '#ffc83d', 1, 0.3], vip: ['#7a5cff', '#ffe07a', 1, 0.5],
+  '': ['#f6f1e4', '#151515', 0, 0.05], classic: ['#f6f1e4', '#151515', 0, 0.05],
+  gold: ['#f2c14e', '#7a3fe0', 1, 0.9], ruby: ['#8e0c1f', '#ffd36b', 0, 0.3],
+  neon: ['#0d0a24', '#3dfff0', 1, 0.2], night: ['#141a4a', '#ffd36b', 1, 0.25], vip: ['#121212', '#f2c14e', 0, 0.6],
   lion: ['#e8b448', '#7a0d12', 0, 0.85, 'lion'], tiger: ['#dfe8f5', '#1a6dff', 1, 0.75, 'tiger'], falcon: ['#8a5a2b', '#ffd36b', 0, 0.8, 'falcon'],
   icedragon: ['#9fd4ff', '#ffffff', 1, 0.35, 'icedragon'], phoenix: ['#d2471b', '#ffe27a', 1, 0.6, 'phoenix'],
   pegasus: ['#f5f1ea', '#d4a017', 0, 0.45, 'pegasus'], pharaoh: ['#1b3d8f', '#f2c14e', 0, 0.7, 'pharaoh'],
 };
 // premium dice: an emblem on the faces and an animal that leaps out with a roar when the die lands
+for (const k in SKINS) SKINS[k].id = k;
+const EXTRA = { vip: { edge: '#e8b448' }, night: { stars: 1 }, ruby: { edge: '#c9a04a' }, neon: { edge: '#b44dff' }, gold: { gem: 1 } };
 const EMB = {}, FX = Object.fromEntries(Object.entries(SKINS).filter(([, v]) => v[4]).map(([k, v]) => [k, `ui/dice/${v[4]}.mp4`]));
 function emblem(id) { if (!EMB[id]) { const im = new Image(); im.src = `ui/dice/${id}_face.webp`; EMB[id] = im; } return EMB[id]; }
 export function preloadDice(skin) { const sk = SKINS[skin]; if (sk && sk[4]) emblem(sk[4]); }
@@ -25,6 +27,9 @@ const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4:
 function faceTex(n, sk) {
   const [body, pip, glow] = sk, c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   const gr = g.createRadialGradient(128, 110, 20, 128, 128, 190); gr.addColorStop(0, body); gr.addColorStop(1, shade(body, -0.25)); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  const ex = EXTRA[sk.id] || {};
+  if (ex.stars) { let seed = n * 97; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280); g.fillStyle = 'rgba(255,240,200,.75)'; for (let k = 0; k < 26; k++) { g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 0.6 + rnd() * 1.6, 0, Math.PI * 2); g.fill(); } }
+  if (ex.edge) { g.strokeStyle = ex.edge; g.lineWidth = 10; g.shadowColor = ex.edge; g.shadowBlur = 8; g.strokeRect(16, 16, 224, 224); g.lineWidth = 2; g.strokeRect(30, 30, 196, 196); g.shadowBlur = 0; }
   const em = sk[4] && emblem(sk[4]);
   if (em && em.complete && em.naturalWidth) {
     if (n === 1) { g.save(); g.shadowColor = 'rgba(80,30,0,.6)'; g.shadowBlur = 14; g.drawImage(em, 22, 22, 212, 212); g.restore(); const ri = g.createRadialGradient(128, 128, 96, 128, 128, 128); ri.addColorStop(0, 'rgba(0,0,0,0)'); ri.addColorStop(1, 'rgba(90,40,0,.45)'); g.fillStyle = ri; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
@@ -71,13 +76,14 @@ export function rollDice3D(host, value, skin, onLand) {
   const toCam = cam.position.clone().normalize().lerp(new THREE.Vector3(0, 1, 0), 0.35).normalize();
   const qf = new THREE.Quaternion().setFromUnitVectors(n, toCam);
   qf.premultiply(new THREE.Quaternion().setFromAxisAngle(toCam, (Math.random() - 0.5) * 0.6));
-  const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin = Math.PI * (7 + Math.random() * 2);
+  const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin = Math.PI * (9 + Math.random() * 3);
+  const sx = (Math.random() < 0.5 ? -1 : 1) * (1.8 + Math.random() * 0.8), sz = -1.4; // comes rolling in from the side
   const DS = 0.62; die.scale.setScalar(DS); shadow.scale.setScalar(DS); shadow.position.y = -0.72 * DS; // smaller die
   // the die's size on screen, so the light and the animal are sized from it
   const dpx = (() => { const a = new THREE.Vector3(-0.75 * DS, 0, 0).project(cam), b2 = new THREE.Vector3(0.75 * DS, 0, 0).project(cam); return Math.abs(b2.x - a.x) * W / 2; })();
   wrap.style.setProperty('--ds', `${Math.max(30, dpx)}px`);
   // timeline (like the reference): spin in place ~1s -> land -> X flash -> the die turns into a ball of light -> the animal grows out of it, holds, shrinks back in -> the die shows the number
-  const T = 1000, t0 = performance.now(); let raf = 0, done = false, landed = false, vid = null, fade = 1;
+  const T = 1900, t0 = performance.now(); let raf = 0, done = false, landed = false, vid = null, fade = 1;
   const end = () => { if (done) return; done = true; if (!landed) { landed = true; if (onLand) onLand(); } cancelAnimationFrame(raf); busy = null; if (vid) vid.stop(); if (scene.environment) scene.environment.dispose(); r.dispose(); geo.dispose(); mats.forEach((m) => { m.map.dispose(); m.dispose(); }); wrap.remove(); };
   busy = end;
   const ease = (x) => 1 - Math.pow(1 - x, 3);
@@ -86,10 +92,11 @@ export function rollDice3D(host, value, skin, onLand) {
     if (done) return; if (!wrap.isConnected) { end(); return; }
     const t = Math.min(1, (now - t0) / T), e = ease(t);
     // drops in, spins in place, one small bounce
-    const h = t < 0.55 ? 1.3 * (1 - t / 0.55) ** 2 : t < 0.85 ? 0.28 * Math.sin(Math.PI * (t - 0.55) / 0.3) : 0;
-    die.position.set(0, h, 0);
+    // thrown in from the side: two bounces on the board, then it rolls to the centre and stops
+    const h = t < 0.4 ? 1.8 * (1 - t / 0.4) ** 2 : t < 0.68 ? 0.55 * Math.sin(Math.PI * (t - 0.4) / 0.28) : t < 0.86 ? 0.16 * Math.sin(Math.PI * (t - 0.68) / 0.18) : 0;
+    die.position.set(sx * (1 - e), h, sz * (1 - e));
     die.quaternion.copy(qf).multiply(new THREE.Quaternion().setFromAxisAngle(axis, spin * (1 - e)));
-    shadow.material.opacity = 1 - Math.min(0.7, h / 1.3);
+    shadow.position.x = die.position.x; shadow.position.z = die.position.z; shadow.material.opacity = 1 - Math.min(0.7, h / 1.8);
     cv.style.opacity = fade;
     r.render(scene, cam);
     if (t >= 1 && !landed) { landed = true; if (onLand) onLand(); show(); }
