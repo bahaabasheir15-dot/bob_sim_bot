@@ -36,6 +36,10 @@ export const DICE = [
   { id: 'lion', name: 'نرد الأسد', g: 250, fx: 1 }, { id: 'tiger', name: 'نرد النمر الثلجي', g: 280, fx: 1 }, { id: 'falcon', name: 'نرد الصقر', g: 220, fx: 1 },
   { id: 'pegasus', name: 'نرد الحصان المجنّح', g: 260, fx: 1 }, { id: 'phoenix', name: 'نرد العنقاء', g: 300, fx: 1 }, { id: 'icedragon', name: 'نرد تنين الجليد', g: 320, fx: 1 },
   { id: 'pharaoh', name: 'نرد الفرعون', g: 350, fx: 1 },
+  { id: 'eagle', name: 'نرد النسر', g: 260, fx: 1, pic: 1 }, { id: 'wolf', name: 'نرد الذئب', g: 260, fx: 1, pic: 1 }, { id: 'stallion', name: 'نرد الحصان العربي', g: 280, fx: 1, pic: 1 },
+  { id: 'cobra', name: 'نرد الكوبرا', g: 280, fx: 1, pic: 1 }, { id: 'bull', name: 'نرد الثور', g: 280, fx: 1, pic: 1 }, { id: 'panther', name: 'نرد الفهد الأسود', g: 300, fx: 1, pic: 1 },
+  { id: 'shark', name: 'نرد القرش', g: 300, fx: 1, pic: 1 }, { id: 'scorpion', name: 'نرد العقرب الفرعوني', g: 320, fx: 1, pic: 1 }, { id: 'elephant', name: 'نرد الفيل الملكي', g: 320, fx: 1, pic: 1 },
+  { id: 'firedragon', name: 'نرد تنين النار', g: 340, fx: 1, pic: 1 },
 ];
 // domino tiles: how the tiles look on your own table
 export const DOMS = [
@@ -247,7 +251,7 @@ function fresh() {
     vip: 0, vipTrial: false, daily: { last: '', streak: 0 }, ads: { d: '', n: 0 }, stats: {}, sound: true, made: Date.now() };
 }
 export const P = (() => { try { return Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { return fresh(); } })();
-for (const k of ['av', 'frame', 'theme', 'dice', 'dom', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'pnl', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
+for (const k of ['av', 'frame', 'theme', 'dice', 'dom', 'bubble', 'ent', 'deco', 'fx', 'bg', 'tok', 'card', 'pnl', 'lboard', 'hang', 'stk', 'ride']) if (!P.owned[k]) P.owned[k] = k === 'theme' ? ['gold'] : [''];
 if (!P.uid) P.uid = String(10000000 + Math.floor(Math.random() * 89999999));
 for (const k of ['friends', 'reqIn', 'reqOut', 'blocked', 'muted', 'glog', 'mh', 'ach', 'reports', 'reqs']) if (!Array.isArray(P[k])) P[k] = [];
 for (const [k, v] of [['bag', {}], ['priv', { stats: 1, gifts: 1, online: 1 }], ['notif', { msg: 1, fr: 1, ev: 1 }]]) if (!P[k] || typeof P[k] !== 'object' || Array.isArray(P[k])) P[k] = v;
@@ -400,7 +404,12 @@ export const RIDES = [
   { id: 'horse', name: 'غبار ذهبي', g: 90, fx: 'dust', pop: 1, lux: 1 , img: 'ui/rd/horse.webp' }, { id: 'camel', name: 'رمال الشفق', c: 4000, fx: 'dust2', n: 1 , img: 'ui/rd/camel.webp' }, { id: 'yacht', name: 'موجة نور', g: 160, fx: 'wave', lux: 1 , img: 'ui/rd/yacht.webp' },
   { id: 'regal', name: 'الموكب الملكي', g: 140, fx: 'streak2', n: 1, lux: 1, img: 'ui/rd/regal.webp' },
 ];
-export const CATS = { bg: BGS, tok: TOKENS, card: CARDS, pnl: PANELS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, dom: DOMS, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
+// Ludo board themes (pictures drawn on the exact 15x15 layout of the game board)
+export const LBOARDS = [
+  { id: '', name: 'كلاسيك', p: 0 }, { id: 'palace', name: 'طاولة القصر الملكي', g: 200 }, { id: 'desert', name: 'طاولة مملكة الصحراء', g: 180 },
+  { id: 'ocean', name: 'طاولة البحيرة الاستوائية', g: 180 }, { id: 'pharaoh', name: 'طاولة المعبد الفرعوني', g: 220 }, { id: 'galaxy', name: 'طاولة المجرة', g: 240 },
+];
+export const CATS = { lboard: LBOARDS, bg: BGS, tok: TOKENS, card: CARDS, pnl: PANELS, hang: HANGS, stk: STICKERS, ride: RIDES, frame: FRAMES, dice: DICE, dom: DOMS, bubble: BUBBLES, ent: ENTRIES, deco: DECOS, fx: EFFECTS };
 // stickers I can send = every pack I own
 export const myStickers = () => STICKERS.filter((x) => owned('stk', x.id)).flatMap((x) => x.e);
 // a frame and a decoration are both rings around the photo: wearing one takes the other off
@@ -526,7 +535,7 @@ export function achClaim(id) { const a = ACHS.find((x) => x.id === id); if (!a) 
 // a report about another player: kept here and sent to the moderators' queue when there is a server
 export function report(uid, name, why) { P.reports.unshift({ uid, name: String(name || '').slice(0, 24), why, t: Date.now() }); P.reports = P.reports.slice(0, 30); save(); }
 // every shop price is pulled into its category band (economy.js BANDS, counted in rounds of play)
-for (const [kind, arr] of [['av', AVATARS], ['frame', FRAMES], ['theme', THEMES], ['dice', DICE], ['dom', DOMS], ['bubble', BUBBLES], ['ent', ENTRIES], ['deco', DECOS], ['fx', EFFECTS], ['bg', BGS], ['tok', TOKENS], ['card', CARDS], ['pnl', PANELS], ['hang', HANGS], ['stk', STICKERS], ['ride', RIDES]]) {
+for (const [kind, arr] of [['av', AVATARS], ['frame', FRAMES], ['theme', THEMES], ['dice', DICE], ['dom', DOMS], ['bubble', BUBBLES], ['ent', ENTRIES], ['deco', DECOS], ['fx', EFFECTS], ['bg', BGS], ['tok', TOKENS], ['card', CARDS], ['pnl', PANELS], ['lboard', LBOARDS], ['hang', HANGS], ['stk', STICKERS], ['ride', RIDES]]) {
   for (let i = 0; i < arr.length; i++) { const it = arr[i]; if (!it.c && !it.g) continue; const b = bandPrice(kind, it); it.c = b.c; it.g = b.g; }
 }
 // a VIP's price for an item (shown in the shop and charged by buy)

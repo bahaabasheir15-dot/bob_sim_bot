@@ -15,10 +15,15 @@ const SKINS = {
   lion: ['#e8b448', '#7a0d12', 0, 0.85, 'lion'], tiger: ['#dfe8f5', '#1a6dff', 1, 0.75, 'tiger'], falcon: ['#8a5a2b', '#ffd36b', 0, 0.8, 'falcon'],
   icedragon: ['#9fd4ff', '#ffffff', 1, 0.35, 'icedragon'], phoenix: ['#d2471b', '#ffe27a', 1, 0.6, 'phoenix'],
   pegasus: ['#f5f1ea', '#d4a017', 0, 0.45, 'pegasus'], pharaoh: ['#1b3d8f', '#f2c14e', 0, 0.7, 'pharaoh'],
+  // full reveal videos (their own light ball, animal and vortex): the 6th value is 1
+  eagle: ['#d4a73a', '#151515', 0, 0.9, 'eagle', 1], panther: ['#1a1622', '#a46bff', 1, 0.5, 'panther', 1], wolf: ['#d5dde8', '#2f6dff', 1, 0.7, 'wolf', 1],
+  cobra: ['#2e6b40', '#30d27a', 1, 0.4, 'cobra', 1], stallion: ['#141414', '#e8b448', 0, 0.6, 'stallion', 1], firedragon: ['#2b2422', '#ff5a1f', 1, 0.3, 'firedragon', 1],
+  shark: ['#134a78', '#f6f6f6', 0, 0.4, 'shark', 1], scorpion: ['#c9a35c', '#1d4fb8', 0, 0.6, 'scorpion', 1], bull: ['#6e4a33', '#c0142c', 0, 0.7, 'bull', 1],
+  elephant: ['#ece6dc', '#b0654a', 0, 0.3, 'elephant', 1],
 };
 // premium dice: an emblem on the faces and an animal that leaps out with a roar when the die lands
 for (const k in SKINS) SKINS[k].id = k;
-const EXTRA = { vip: { edge: '#e8b448' }, night: { stars: 1 }, ruby: { edge: '#c9a04a' }, neon: { edge: '#b44dff' }, gold: { gem: 1 } };
+const EXTRA = { cobra: { edge: '#e8b448' }, stallion: { edge: '#e8b448' }, elephant: { edge: '#d8b25a' }, vip: { edge: '#e8b448' }, night: { stars: 1 }, ruby: { edge: '#c9a04a' }, neon: { edge: '#b44dff' }, gold: { gem: 1 } };
 const EMB = {}, FX = Object.fromEntries(Object.entries(SKINS).filter(([, v]) => v[4]).map(([k, v]) => [k, `ui/dice/${v[4]}.mp4`]));
 function emblem(id) { if (!EMB[id]) { const im = new Image(); im.src = `ui/dice/${id}_face.webp`; EMB[id] = im; } return EMB[id]; }
 export function preloadDice(skin) { const sk = SKINS[skin]; if (sk && sk[4]) emblem(sk[4]); }
@@ -106,6 +111,17 @@ export function rollDice3D(host, value, skin, onLand) {
   const show = () => {
     const fl = fx('d3flash'); A(fl, [{ transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.5) rotate(25deg)', opacity: 0 }], 420);
     if (!FX[skin]) { setTimeout(end, 700); return; }
+    if (sk[5]) { // the video carries its own light ball, animal and vortex: the die melts away while it plays, then comes back
+      const ft = performance.now(); let back = 0;
+      const fd = () => { if (done) return; const k = performance.now() - ft; fade = back ? Math.min(1, (performance.now() - back) / 350) : Math.max(0, 1 - k / 300); requestAnimationFrame(fd); }; fd();
+      const lc = document.createElement('canvas'); lc.className = 'd3lion full'; lc.width = 512; lc.height = 288; wrap.appendChild(lc);
+      const vv = alphaVideo(lc, FX[skin], () => { back = performance.now(); setTimeout(end, 600); });
+      if (!vv) { back = performance.now(); setTimeout(end, 500); return; }
+      vid = vv; if (P.sound === false) vv.video.muted = true;
+      A(lc, [{ opacity: 0 }, { opacity: 1 }], 150);
+      setTimeout(end, 8000);
+      return;
+    }
     const ball = fx('d3ball');
     A(ball, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.12 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0.75, offset: 0.85 }, { transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }], 3300, 150);
     // the die melts into the light, comes back at the end

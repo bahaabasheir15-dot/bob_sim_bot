@@ -3,6 +3,7 @@
 // 2 players (opposite corners) or 4 players (one colour each; empty seats are played by the computer).
 import { t } from '../i18n.js';
 import { rollDice3D, preloadDice } from '../dice3d.js';
+import { P } from '../econ.js';
 // the owner's pawn pictures: assets/ui/pc/tok_<skin>_<colour>.webp (base of the pawn on the square's centre)
 const TK_COL = ['red', 'green', 'yellow', 'blue'];
 export const tokImg = (skin, c) => `<image href="ui/pc/tok_${skin || 'classic'}_${TK_COL[c]}.webp" x="-.72" y="-1.02" width="1.44" height="1.44"/>`;
@@ -137,6 +138,8 @@ function make(id, four) {
       const g = el.querySelector('[data-tk]');
       if (!g._b) { g._b = 1; g.innerHTML = s.cols.map((c) => [0, 1, 2, 3].map((i) => `<g class="ltok" data-t="${c},${i}"><ellipse rx=".36" ry=".16" cy=".3" class="lsh"/><circle r=".46" cy=".05" class="lring"/>${tokImg(ctx.tok ? ctx.tok(s.own[c]) : '', c)}</g>`).join('')).join(''); }
       for (const [c, i, x, y] of out) { const tk = g.querySelector(`[data-t="${c},${i}"]`); tk.style.transform = `translate(${x}px,${y}px)`; tk.classList.toggle('can', s.turn === c && can.includes(i)); }
+      // the player's own board theme (a picture drawn on the same 15x15 layout); the plain squares are hidden under it
+      const bsv = el.querySelector('.lin svg'), lb = P.lboard || ''; if (bsv && bsv.dataset.lb !== lb) { bsv.dataset.lb = lb; bsv.classList.toggle('lbt', !!lb); bsv.style.backgroundImage = lb ? `url(ui/lb/${lb}.webp)` : ''; }
       const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]');
       const slot = el.querySelector(`[data-lpl="${s.turn}"] [data-slot]`); if (slot && dw.parentNode !== slot) slot.appendChild(dw);
       el.querySelectorAll('[data-lpl]').forEach((x) => x.classList.toggle('on', +x.dataset.lpl === s.turn && s.st !== 'over')); dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
