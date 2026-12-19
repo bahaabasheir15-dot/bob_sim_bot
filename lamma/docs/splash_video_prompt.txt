@@ -1,14 +1,22 @@
-SPLASH VIDEO (one continuous clip) - vertical 9:16, 1080x1920, 12 seconds, 30 fps, no sound needed
+SPLASH VIDEO v3 - for Gemini (Veo). Vertical 9:16, one continuous shot, 8-10 seconds, no cuts.
 
-Prompt:
-A luxurious cinematic opening on a deep black-to-royal-purple gradient background with soft drifting gold dust.
-0-2 s: tiny golden sparks spiral in the centre of the frame and join into a thin glowing circle.
-2-5 s: the circle grows into a thick ornate golden ring (polished gold, fine engraved patterns, warm rim light), slowly rotating, with a soft glow and light rays behind it. The ring stays in the middle of the frame.
-5-9 s: a majestic golden lion with a flowing glowing mane walks forward out of the centre of the ring toward the camera, calm and powerful, head held high, golden particles trailing from its mane.
-9-11 s: the lion stops in front of the ring, lifts its head and roars silently; a gentle shockwave of gold light pulses outward from the ring.
-11-12 s: everything settles, the ring keeps glowing softly behind the lion (hold this last frame, no fade to black).
-Keep the TOP QUARTER of the frame empty dark background (the app logo is placed there later).
-Style: premium 3D render, photoreal gold, cinematic lighting, smooth slow camera push-in, high detail, 4K quality.
+FORMAT: Vertical 9:16 portrait video, 1080x1920, cinematic, one single continuous shot with no cuts, no scene changes, locked-off camera with a very slow gentle push-in.
 
-Negative prompt / avoid:
-no text, no letters, no logo, no watermark, no subtitles, no people, no frame borders, no flicker, no camera shake, no cartoon look, no extra animals, no cut or scene change, the lion must not leave the frame.
+SCENE: A dark, luxurious void. Deep black at the top fading into royal purple at the bottom. Soft golden dust particles drift slowly. A polished black reflective floor at the bottom third of the frame, catching soft gold reflections. The top 25% of the frame stays plain dark background with nothing in it.
+
+SUBJECT 1 - THE RING: A large ornate golden ring (like a giant wedding band seen from the front), polished 24k gold with fine engraved floral patterns and a warm glowing rim. The ring stands perfectly upright on the floor like a doorway, centred horizontally, its bottom rim resting ON the floor. The ring is solid, rigid, always complete and never changes shape.
+
+SUBJECT 2 - THE LION: One majestic adult male lion, photorealistic, golden fur, thick flowing mane with tiny golden sparks in it, calm and powerful, walking at a slow regal pace.
+
+TIMELINE:
+0.0-2.0 s: Tiny golden sparks spiral in the centre and join together into the glowing golden ring standing on the floor.
+2.0-3.5 s: The ring glows brighter; behind it, inside the circle, a soft warm golden light appears like a portal. The lion is seen far behind, inside the light, walking toward the camera.
+3.5-6.5 s: The lion walks forward through the ring. As it reaches the bottom rim it clearly LIFTS each paw HIGH and STEPS OVER the bottom rim, front paws first, then back paws, like stepping over a low step. The lion's body passes through the OPEN CENTRE of the ring only. The ring stays fully visible and unbroken behind and around the lion.
+6.5-8.0 s: The lion is now fully in front of the ring, standing on the floor, centred in the frame. It stops, raises its head and roars proudly. A soft circular shockwave of golden light pulses outward from the ring behind it.
+8.0-10.0 s: Calm final pose: the lion stands still and proud in front of the glowing ring, golden particles slowly falling. Hold this frame steady until the end. No fade to black.
+
+LIGHTING AND LOOK: Premium cinematic 3D render, photorealistic gold and fur, warm golden key light from the front-top, soft rim light on the mane, gentle volumetric light rays from the ring, shallow depth of field, high detail, smooth 30 fps motion, rich contrast.
+
+COMPOSITION RULES: The ring and the lion stay inside the middle of the frame from left to right at all times. Nothing important in the top 25% of the frame. The lion's whole body, including all four paws and the tail, stays inside the frame.
+
+NEGATIVE (must NOT appear): no text, no letters, no numbers, no logo, no watermark, no subtitles, no people, no other animals, no second lion, no extra legs or deformed paws, no lion legs passing through the gold ring, no ring breaking, bending, melting or cut in half, no part of the ring hidden inside the lion's body, no flicker, no camera shake, no fast motion, no cartoon or anime style, no scene cut, no fade to black.
