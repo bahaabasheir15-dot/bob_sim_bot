@@ -32,3 +32,6 @@ Added 2026-12-14 (queue empty):
 
 Added 2026-12-18 (queue empty):
 23. REJECTED (2026-12-18, vs V462: target 1.5/2/2.5R -> P1 win 37.3 -> 38-45%, trade win 66.5 -> 66.5-66.9%, but net 14,016-14,658 vs 15,197 (2024-2026 lower in all); 3.5R: net 15,269 but win 66.6% / P1 36.4%, 2024 lower - P1 earns from the 3R runs) — P1 (tag TP) closer target: 3R -> 2R / 2.5R (P1 wins only ~37%); win % must rise and net must not fall.
+
+Added 2026-12-19 (queue empty):
+24. IN PROGRESS (2026-12-19 02:15 UTC, baseline v46.6 sim = V462 + HP + A2) — A2 target 0.5 -> 0.3 / 0.4 range inside the v46.6 setup: win % must rise and net must not fall (fixed lot and $2k/$5k).
