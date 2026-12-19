@@ -71,33 +71,49 @@ export function rollDice3D(host, value, skin, onLand) {
   const toCam = cam.position.clone().normalize().lerp(new THREE.Vector3(0, 1, 0), 0.35).normalize();
   const qf = new THREE.Quaternion().setFromUnitVectors(n, toCam);
   qf.premultiply(new THREE.Quaternion().setFromAxisAngle(toCam, (Math.random() - 0.5) * 0.6));
-  const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin = Math.PI * (9 + Math.random() * 3);
-  const sx = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random()), sz = -1.2;
-  const T = 2200, t0 = performance.now(); let raf = 0, done = false, landed = false, vid = null;
+  const axis = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(), spin = Math.PI * (7 + Math.random() * 2);
+  const DS = 0.62; die.scale.setScalar(DS); shadow.scale.setScalar(DS); shadow.position.y = -0.72 * DS; // smaller die
+  // the die's size on screen, so the light and the animal are sized from it
+  const dpx = (() => { const a = new THREE.Vector3(-0.75 * DS, 0, 0).project(cam), b2 = new THREE.Vector3(0.75 * DS, 0, 0).project(cam); return Math.abs(b2.x - a.x) * W / 2; })();
+  wrap.style.setProperty('--ds', `${Math.max(30, dpx)}px`);
+  // timeline (like the reference): spin in place ~1s -> land -> X flash -> the die turns into a ball of light -> the animal grows out of it, holds, shrinks back in -> the die shows the number
+  const T = 1000, t0 = performance.now(); let raf = 0, done = false, landed = false, vid = null, fade = 1;
   const end = () => { if (done) return; done = true; if (!landed) { landed = true; if (onLand) onLand(); } cancelAnimationFrame(raf); busy = null; if (vid) vid.stop(); if (scene.environment) scene.environment.dispose(); r.dispose(); geo.dispose(); mats.forEach((m) => { m.map.dispose(); m.dispose(); }); wrap.remove(); };
   busy = end;
   const ease = (x) => 1 - Math.pow(1 - x, 3);
+  const fx = (cls) => { const d = document.createElement('i'); d.className = cls; wrap.appendChild(d); return d; };
   const frame = (now) => {
     if (done) return; if (!wrap.isConnected) { end(); return; }
     const t = Math.min(1, (now - t0) / T), e = ease(t);
-    // two bounces on the way in
-    const h = t < 0.45 ? 3.2 * (1 - t / 0.45) ** 2 : t < 0.75 ? 0.9 * Math.sin(Math.PI * (t - 0.45) / 0.3) : t < 0.92 ? 0.25 * Math.sin(Math.PI * (t - 0.75) / 0.17) : 0;
-    die.position.set(sx * (1 - e), h, sz * (1 - e));
+    // drops in, spins in place, one small bounce
+    const h = t < 0.55 ? 1.3 * (1 - t / 0.55) ** 2 : t < 0.85 ? 0.28 * Math.sin(Math.PI * (t - 0.55) / 0.3) : 0;
+    die.position.set(0, h, 0);
     die.quaternion.copy(qf).multiply(new THREE.Quaternion().setFromAxisAngle(axis, spin * (1 - e)));
-    shadow.position.x = die.position.x; shadow.position.z = die.position.z; shadow.material.opacity = 1 - Math.min(0.7, h / 3.2);
+    shadow.material.opacity = 1 - Math.min(0.7, h / 1.3);
+    cv.style.opacity = fade;
     r.render(scene, cam);
-    if (t >= 1 && !landed) { landed = true; if (onLand) onLand(); if (FX[skin]) lion(); else { wrap.classList.add('land'); setTimeout(end, 500); } }
+    if (t >= 1 && !landed) { landed = true; if (onLand) onLand(); show(); }
     raf = requestAnimationFrame(frame);
   };
-  const lion = () => {
-    const lc = document.createElement('canvas'); lc.className = 'd3lion'; lc.width = 512; lc.height = 288; wrap.appendChild(lc);
-    const vv = alphaVideo(lc, FX[skin], () => setTimeout(end, 120));
-    if (!vv) { setTimeout(end, 700); return; }
-    vid = vv; if (P.sound === false) vv.video.muted = true;
-    wrap.classList.add('roar');
+  const A = (el, kf, ms, delay = 0, easing = 'ease-out') => el.animate(kf, { duration: ms, delay, easing, fill: 'both' });
+  const show = () => {
+    const fl = fx('d3flash'); A(fl, [{ transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.5) rotate(25deg)', opacity: 0 }], 420);
+    if (!FX[skin]) { setTimeout(end, 700); return; }
+    const ball = fx('d3ball');
+    A(ball, [{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.12 }, { transform: 'translate(-50%,-50%) scale(1.25)', opacity: 1, offset: 0.2 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 0.75, offset: 0.85 }, { transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }], 3300, 150);
+    // the die melts into the light, comes back at the end
+    const ft = performance.now(); const fd = () => { if (done) return; const k = performance.now() - ft; fade = k < 500 ? 1 - 0.85 * (k / 500) : k < 2900 ? 0.15 : Math.min(1, 0.15 + 0.85 * ((k - 2900) / 400)); if (k < 3400) requestAnimationFrame(fd); }; fd();
+    setTimeout(() => {
+      if (done) return;
+      const lc = document.createElement('canvas'); lc.className = 'd3lion'; lc.width = 512; lc.height = 288; wrap.appendChild(lc);
+      const vv = alphaVideo(lc, FX[skin], () => {}); if (!vv) return;
+      vid = vv; if (P.sound === false) vv.video.muted = true;
+      A(lc, [{ transform: 'translate(-50%,-50%) scale(.1)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.08)', opacity: 1, offset: 0.17 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.24 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.78 }, { transform: 'translate(-50%,-50%) scale(.1)', opacity: 0 }], 2600, 0, 'ease-in-out');
+    }, 420);
+    setTimeout(end, 4000);
   };
   raf = requestAnimationFrame(frame);
-  setTimeout(end, 6000); // never stay longer than this
+  setTimeout(end, 7000); // never stay longer than this
 }
 
 // a still picture of a die (top face = v) for the small dice pictures

@@ -8,7 +8,7 @@ const TK_COL = ['red', 'green', 'yellow', 'blue'];
 export const tokImg = (skin, c) => `<image href="ui/pc/tok_${skin || 'classic'}_${TK_COL[c]}.webp" x="-.72" y="-1.02" width="1.44" height="1.44"/>`;
 import { ring, setRing } from './util.js';
 
-const STEP = 12000, ROLL_SHOW = 900, END = 56, RA = 2300; // RA: the 3D dice tumbles this long before the number shows
+const STEP = 12000, ROLL_SHOW = 900, END = 56, RA = 1100; // RA: the 3D dice tumbles this long before the number shows
 export const COLORS = ['#ff5a6e', '#4ee07a', '#ffc83d', '#4dd8ff'];
 const CN = ['أحمر', 'أخضر', 'أصفر', 'أزرق'];
 // the 52 squares of the loop (x, y on a 15 x 15 board), colour c starts at 13 * c
