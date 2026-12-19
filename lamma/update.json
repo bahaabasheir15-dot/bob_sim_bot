@@ -1,23 +1,23 @@
 {
-  "latest": 136,
+  "latest": 140,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "التنين الناري أصبح هدية فيديو متحركة جديدة بخلفية شفافة وصوت",
-      "إصلاح إضاءة أوراق الشايب 3D: الأوراق أوضح بدون توهج",
-      "صورة جديدة للعبة الشايب في صفحة الألعاب"
+      "12 هدية فيديو متحركة جديدة بصوتها: الأسد، التنين الثلجي، طائرة الشبح، المقاتلة، الدفع الرباعي، الدب، العنقاء",
+      "هدايا جديدة: الصقر الملكي، الحصان المجنح، القصر الطائر، النمر الأبيض، عاصفة الورد",
+      "صورة جديدة للعبة الشايب"
     ],
     "en": [
-      "The Fire Dragon is now a new animated video gift with a see-through background and sound",
-      "Shayeb 3D lighting fix: clearer cards without glare",
-      "New picture for the Shayeb game in the games list"
+      "12 new animated video gifts with sound: lion, ice dragon, stealth jet, fighter jet, SUV, bear, phoenix",
+      "New gifts: royal falcon, winged horse, flying palace, white tiger, rose storm",
+      "New picture for the Shayeb game"
     ],
     "it": [
-      "Il Drago di fuoco ora è un nuovo regalo video animato con sfondo trasparente e suono",
-      "Shayeb 3D: luci corrette, carte più chiare senza riflessi",
-      "Nuova immagine per il gioco Shayeb nella lista dei giochi"
+      "12 nuovi regali video animati con suono: leone, drago di ghiaccio, jet stealth, caccia, SUV, orso, fenice",
+      "Nuovi regali: falco reale, cavallo alato, palazzo volante, tigre bianca, tempesta di rose",
+      "Nuova immagine per il gioco Shayeb"
     ]
   }
 }
