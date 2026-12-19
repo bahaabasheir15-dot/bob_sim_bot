@@ -1,5 +1,7 @@
 // Shared helpers for the games: Arabic text, the timer ring, small DOM helpers.
 export const norm = (s) => String(s || '').replace(/[ً-ْـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
+// bots play softly in a new player's first matches (main.js sets it), so the first win comes quickly
+export const BOT = { easy: 0 }; // 0..1: the chance a bot plays a random move
 export const LETTERS = 'ا ب ت ج ح خ د ر ز س ش ص ط ع ف ق ك ل م ن ه و ي'.split(' ');
 export const isArabic = (w) => /^[ء-ي ]+$/.test(w);
 export function h(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }

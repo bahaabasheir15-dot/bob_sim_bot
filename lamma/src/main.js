@@ -26,7 +26,7 @@ import { MM, findMatch, cancelMatch, playersOnline, searching } from './mm.js';
 import { isBot, botByUid, botCard, randomBot, SHOW_BOT_TAG } from './bots.js';
 import { wipeSocial, SOC, socialStart, publishMe, resolveId, findPlayer, warmPhotos, fetchCard, fetchBoard, askFriend, acceptFriend, declineFriend, removeFriend, invite, block, unblock, toggleMute, isFriend, isOnline, lastSeen, photoOf, nameOf, dmSend, dmThreads, dmUnread, dmRead } from './social.js';
 import { showRewarded, testAds, setTestAds } from './ads.js';
-import { esc } from './games/util.js';
+import { esc, BOT } from './games/util.js';
 import { t, LANG, LANGS, setLang, applyDir, hasLang } from './i18n.js';
 import { battleState, TIERS, tierOf, nextTier, tierBadge, leftText, CUPS, PLAYER_DIV } from './battle.js';
 import { BZ, bzInit, bzStart, bzHtml, bzPaint, bzClick, bzKey } from './mjbuzz.js';
@@ -158,7 +158,7 @@ netBar();
 
 function homePage() {
   const d = ciState();
-  return `<div class="daily ${d.claimed ? 'done' : ''}" data-daily>
+  return fsHtml() + `<div class="daily ${d.claimed ? 'done' : ''}" data-daily>
       <span class="dic">${I.gift}</span><div class="dtx"><b>${d.claimed ? t('سجّلت اليوم ✓') : t('تسجيل الدخول: اليوم {n}', { n: d.slot + 1 })}</b><small>${t('الأسبوع ({w}/4) · {n} يوم هذا الشهر', { w: d.week + 1, n: d.n })}</small></div>
       <div class="dots">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<i class="${i < d.slot + (d.claimed ? 1 : 0) ? 'got' : i === d.slot && !d.claimed ? 'now' : ''}">${i === 6 ? '💎' : i + 1}</i>`).join('')}</div>
       <button class="btn-gold sm">${d.claimed ? t('افتح') : t('استلام')}</button>
@@ -264,6 +264,7 @@ on(document, 'click', (e) => {
 });
 function setPage() {
   return `<div class="sets"><div class="langs"><span>${I.globe}${t('اللغة')}</span><div>${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-lang="${l.id}">${l.name}</button>`).join('')}</div></div><div class="sgroup"><h4>${t('الصوت')}</h4>
+    <button class="btn-ghost sm vtbtn" data-fsvt>🎙️ ${t('جرّب صوتك')}</button>
     <label class="sl"><span>${t('الصوت العام')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.masterVolume}" data-mvol></label>
     <label class="sw"><span>${t('المؤثرات الصوتية')}</span><input type="checkbox" data-snd ${P.sound ? 'checked' : ''}></label>
     <label class="sl ${P.sound ? '' : 'is-dis'}"><span>${t('صوت المؤثرات والهدايا')}</span><input type="range" min="0" max="1" step="0.05" value="${AudioManager.sfxVolume}" data-svol></label>
@@ -1014,7 +1015,7 @@ function gameSheet(gid) {
     if (roomShown() || searching()) { closeModal(); toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
     closeModal(); audio(); setStake(Math.min(P.stake || 0, P.coins));
     setSize(gsN); MM.n = gsN;
-    if (gsMode === 'mm') { findMatch(me(), gid, mmUi); mmUi('tick'); } else if (gsMode === 'bot') { botRoom(me(), gid); render(); } else { pendingGame = gid; hostRoom(me()); render(); }
+    if (gsMode === 'mm') { findMatch(me(), gid, mmUi); mmUi('tick'); } else if (gsMode === 'bot') { BOT.easy = easyOdds(); botRoom(me(), gid); render(); } else { pendingGame = gid; hostRoom(me()); render(); }
   });
 }
 // hidden owner switch: tap the version 7 times -> Google test ads on this phone
@@ -1062,6 +1063,10 @@ on(document, 'click', async (e) => {
   const oc = tg.closest('[data-oc]'); if (oc) { sound('tap'); ocOpen(oc.dataset.oc); return; }
   const unw = tg.closest('[data-unw]'); if (unw) { P[unw.dataset.unw] = ''; save(); render(); return; }
   if (tg.closest('[data-edit]')) { editProfile(false); return; }
+  if (tg.closest('[data-fsmj]')) { sound('tap'); welcomeMajlis(); return; }
+  if (tg.closest('[data-fsxo]')) { sound('tap'); quickWin(); return; }
+  if (tg.closest('[data-fsgo]')) { fsClaim(); return; }
+  if (tg.closest('[data-fsvt]')) { sound('tap'); voiceTest(); return; }
   const nbb = tg.closest('[data-nbt]'); if (nbb) { const r = newbieClaim(nbb.dataset.nbt); if (r) { sound('coin'); rewardFx(r.c, r.g, t('مهام البداية')); render(); } return; }
   if (tg.closest('[data-photo]')) { pickPhoto(() => {}); return; }
   const tab = tg.closest('[data-stab]'); if (tab) { setShop(tab.dataset.stab); sound('tap'); render(); return; }
@@ -1214,7 +1219,10 @@ function net() {
   el.className = 'net q' + n;
   $('small', el).textContent = RM.bot ? '' : alive ? Math.round(rtt) + 'ms' + (p2pOn() ? '' : ' · ' + t('ريلاي')) : '';
 }
+// the first hello in a majlis: a small, warm reward (once)
+function firstHi() { if (P.hi1) { fsStep('hi'); return; } P.hi1 = 1; P.coins += 50; save(); sound('coin'); toast(t('🎉 أول تحية لك في المجلس! +50 عملة')); fsStep('hi'); }
 async function result(gid) {
+  setTimeout(() => { fsStep('game'); BOT.easy = easyOdds(); }, 2500);
   const s = RM.gs; if (!s || s.gid !== gid || s.st !== 'over' || !s.over) { resultFor = ''; return; }
   const mi = meIdx(), w = s.over.w, team = Array.isArray(s.over.team) ? s.over.team : null, n = s.sc.length, gm = G();
   const shy = gm.id === 'shayeb' && Array.isArray(s.over.order), place = shy ? s.over.order.indexOf(mi) : -1;
@@ -1562,7 +1570,7 @@ on(document, 'click', (e) => {
   if (tg.closest('[data-mmmic]')) { mjMicToggle().then(miniSync); return; }
   if (tg.closest('[data-mmopen]')) { sound('tap'); mjOpen(MJ.rid); }
 });
-function mjOpen(rid) { audio(); const err = mjEnter(rid); if (err) { toast(t(err)); sound('error'); return; } mjLast = ''; render(); miniSync();
+function mjOpen(rid) { audio(); const err = mjEnter(rid); if (err) { toast(t(err)); sound('error'); return; } mjLast = ''; render(); miniSync(); setTimeout(() => fsStep('mj'), 1200);
   if (!P.tapHint) { P.tapHint = 1; save(); setTimeout(() => { if (MJ.open) toast(t('اضغط على أي مكان فارغ في الشاشة لترسل قلوباً ❤')); }, 1800); } }
 function mjExit(stay) { clearInterval(lvT); lvT = 0; mjLeave(); clearRoomFx(); ytHide(); scrOff(); mjLast = ''; $('#mj').classList.add('hidden'); if (!stay) page = 'mj'; render(); miniSync(); }
 function mjCreate() {
@@ -1649,7 +1657,7 @@ on(document, 'click', async (e) => {
   }
   if (tg.closest('[data-mjmic]')) { await mjMicToggle(); mjLast = ''; render(); return; }
   if (tg.closest('[data-mjspk]')) { mjSpk(); mjLast = ''; render(); return; }
-  const st = tg.closest('[data-mjs]'); if (st) { mjStk(st.dataset.mjs); $('[data-mjstks]', r).classList.remove('on'); render(); return; }
+  const st = tg.closest('[data-mjs]'); if (st) { mjStk(st.dataset.mjs); firstHi(); $('[data-mjstks]', r).classList.remove('on'); render(); return; }
   // gift sheet: pick a gift (tap it again to send), pick who (▾) and how many (▾), send
   const gg = tg.closest('[data-mjg]'); if (gg) { if (MJ.gsel === gg.dataset.mjg) mjSendGift(); else { MJ.gsel = gg.dataset.mjg; markGift(); sound('tap'); } return; }
   if (tg.closest('[data-gsend]')) { mjSendGift(); return; }
@@ -1790,7 +1798,7 @@ function mjInfo(tab) {
 // a sheet was closed while the room waited to be drawn again
 on(document, 'click', () => { if (!mjDirty || !MJ.open) return; setTimeout(() => { if (mjDirty && MJ.open && !$('#mj .on[data-mjgs],#mj .on[data-mjstks],#mj .on[data-mjgm],#mj .on[data-mjms]') && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('#mj [data-mjtx]'))) renderMj(); }, 80); });
 on(document, 'focusout', (e) => { if (mjDirty && e.target.matches && e.target.matches('[data-mjtx]')) setTimeout(() => { if (MJ.open) renderMj(); }, 60); });
-on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); { const bd = badText(i.value); if (bd) { toast(t(BAD_MSG[bd])); return; } } if (i.value.trim() && limited('chat', 5, 8000)) return; const er = mjSay(i.value); if (er) { toast(t(er)); return; } i.value = ''; render(); } });
+on(document, 'submit', (e) => { if (e.target.matches('[data-mjform]')) { e.preventDefault(); const i = $('[data-mjtx]', e.target); { const bd = badText(i.value); if (bd) { toast(t(BAD_MSG[bd])); return; } } if (i.value.trim() && limited('chat', 5, 8000)) return; const er = mjSay(i.value); if (er) { toast(t(er)); return; } firstHi(); i.value = ''; render(); } });
 async function mjMicToggle() { if (MJ.mic) { mjMicOff(); return; } const err = await mjMicOn(); if (err) toast(t(err)); }
 const myIdFor = () => (MJ.info && MJ.info.owner && MJ.info.owner.vid) || MJ.rid;
 setInterval(() => { if (MJ.open && !roomShown()) renderMj(); }, 2000);
@@ -1847,6 +1855,7 @@ function splash() {
   const tip = el.querySelector('.sptip');
   pick.slice(1).forEach((x, k) => setTimeout(() => { tip.classList.add('fade'); setTimeout(() => { tip.textContent = t(x); tip.classList.remove('fade'); }, 300); }, 3400 * (k + 1)));
   setTimeout(() => el.classList.add('out'), SPLASH_MS - 500); setTimeout(() => el.remove(), SPLASH_MS);
+  const t0 = Date.now(); el.addEventListener('click', () => { if (Date.now() - t0 < 1500) return; el.classList.add('out'); setTimeout(() => el.remove(), 450); }); // a tap skips the intro
 }
 const SPLASH_MS = 10300; // the owner's 10 s splash video (ring forms, the lion walks out and roars)
 
@@ -1891,8 +1900,71 @@ function welcome(mode = 'guest') {
   on($('[data-wgo]', c), 'click', async () => {
     if (!regSave(c)) return; P.guest = guest ? 1 : 0; setLang(LANG); save(); mirror(() => JSON.stringify(P)); closeModal(); gateBg(false); sound('coin'); render();
     if (!guest) await cloudLogin(false);
-    bdayCheck();
+    bdayCheck(); if (!P.fs) setTimeout(starterCard, 700);
   });
+}
+
+// ---- the first 5 minutes: a quick win and a place to belong before anything else
+// the starter card right after sign-up: the welcome gifts, the player's ID, and two big ways in
+const FS_REWARD = { c: 300, g: 10 };
+const fsOn = () => !!P.fs && !P.fs.got && Date.now() - (P.welc || 0) < 3 * 864e5;
+function fsStep(k) {
+  if (!fsOn() || P.fs[k]) return; P.fs[k] = 1; save();
+  const n = ['mj', 'game', 'hi'].filter((x) => P.fs[x]).length;
+  toast(n === 3 ? t('🎉 أكملت خطوات البداية.. استلم صندوقك من الرئيسية') : t('✓ خطوة {n} من 3', { n })); sound(n === 3 ? 'win' : 'coin');
+}
+function starterCard() {
+  P.fs = { at: Date.now() };
+  // a taste of luxury: the golden wings entrance for 24 hours (light, a looping picture), worn at once if no entrance is on
+  const tk = 'ent|vwings'; if (!owned('ent', 'vwings')) { P.owned.ent.push('vwings'); P.exp[tk] = Date.now() + 864e5; if (!P.ent) P.ent = 'vwings'; }
+  save();
+  const c = modal(`<div class="starter"><h2>${t('أهلاً {n} 👋', { n: esc(P.name || '') })}</h2><p class="stid">ID <b>${esc(myId())}</b></p>
+    <div class="stgifts"><span><span class="coin"></span>${fmt(ECO.WELCOME.coins)}<small>${t('تكفي عدة جولات')}</small></span><span><span class="gem"></span>${ECO.WELCOME.gems}<small>${t('جواهر')}</small></span>
+    <span>🖼️<small>${t('إطار المجرّة 3 أيام')}</small></span><span>🪽<small>${t('دخلة الأجنحة الذهبية 24 ساعة')}</small></span></div>
+    <p class="note">${t('ابدأ بخطوة واحدة.. والباقي سهل')}</p>
+    <button class="btn-gold" data-stxo>🎮 ${t('جولة سريعة: إكس أو')}</button><button class="btn-ghost" data-stmj>🎙️ ${t('ادخل مجلس الترحيب')}</button><button class="lnk" data-mclose>${t('لاحقاً')}</button></div>`, 'pmodal');
+  on($('[data-stxo]', c), 'click', () => { closeModal(); quickWin(); });
+  on($('[data-stmj]', c), 'click', () => { closeModal(); welcomeMajlis(); });
+}
+// how often a bot plays a random move: almost always in the very first match, often in the next two
+const easyOdds = () => { const n = totals().n; return n === 0 ? 0.92 : n < 3 ? 0.7 : 0; };
+// a short first match against a soft bot (no stake)
+function quickWin(gid = 'xo') {
+  if (roomShown() || searching()) { toast(t('أنت في مباراة الآن.. أنهِها أولاً')); return; }
+  audio(); setStake(0); setSize(2); MM.n = 2; BOT.easy = easyOdds(); botRoom(me(), gid); render();
+}
+// the busiest majlis right now (people talking), so the first room is never empty
+async function welcomeMajlis() {
+  toast(t('نبحث لك عن مجلس فيه ناس..'));
+  try { await loadList(1800); } catch (e) { /* offline */ }
+  const l = (MJ.list || []).filter((r) => r.rid && r.rid !== P.uid).sort((a, b) => (b.n || 0) - (a.n || 0));
+  if (!l.length) { page = 'mj'; render(); return; }
+  mjOpen(l[0].rid);
+}
+// "try your voice": 3 seconds recorded on this phone and played back at once (nothing is sent)
+async function voiceTest() {
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { toast(t('اسمح للعبة باستخدام الميكروفون من إعدادات الهاتف')); return; }
+  if (typeof MediaRecorder === 'undefined') { st.getTracks().forEach((x) => x.stop()); toast(t('هاتفك لا يدعم التجربة.. الميكروفون يعمل')); return; }
+  const c = modal(`<div class="vtest"><h2>🎙️ ${t('جرّب صوتك')}</h2><div class="vtbar"><i data-vtl></i></div><p data-vtx>${t('تكلّم الآن.. 3 ثوانٍ')}</p></div>`, 'pmodal');
+  const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser(); ac.createMediaStreamSource(st).connect(an); const buf = new Uint8Array(an.fftSize);
+  let live = true; const lv = $('[data-vtl]', c), loop = () => { if (!live) return; an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); if (lv) lv.style.width = Math.min(100, m * 1.6) + '%'; requestAnimationFrame(loop); }; loop();
+  const rec = new MediaRecorder(st), parts = []; rec.ondataavailable = (e) => parts.push(e.data);
+  rec.onstop = () => { live = false; st.getTracks().forEach((x) => x.stop()); ac.close().catch(() => {}); const a = new Audio(URL.createObjectURL(new Blob(parts))); const tx = $('[data-vtx]', c); if (tx) tx.textContent = t('هذا صوتك كما يسمعه الآخرون 👂'); a.play().catch(() => {}); a.onended = () => { if (tx) tx.textContent = t('ممتاز! إذا كان الصوت واضحاً فأنت جاهز للمجلس ✓'); }; P.vtDone = 1; save(); };
+  rec.start(); setTimeout(() => { try { rec.stop(); } catch (e) { /* stopped */ } }, 3000);
+}
+// the starter quest on the home page: majlis + one round + a hello -> a starter chest and tomorrow's reward
+function fsHtml() {
+  if (!fsOn()) return '';
+  const st = [['mj', '🎙️', 'ادخل مجلساً', 'data-fsmj'], ['game', '🎮', 'العب جولة', 'data-fsxo'], ['hi', '👋', 'اكتب تحية أو أرسل ملصقاً في المجلس', 'data-fsmj']];
+  const done = st.filter(([k]) => P.fs[k]).length;
+  return `<section class="fsq"><h3>🌟 ${t('خطوات البداية')}<small>${done}/3</small></h3>${st.map(([k, ic, n, a]) => `<button class="fsr${P.fs[k] ? ' ok' : ''}" ${P.fs[k] ? '' : a}><i>${P.fs[k] ? '✓' : ic}</i><b>${t(n)}</b></button>`).join('')}
+    ${done === 3 ? `<button class="btn-gold" data-fsgo>${t('افتح صندوق البداية')} · <span class="coin"></span>${FS_REWARD.c} <span class="gem"></span>${FS_REWARD.g}</button>` : `<div class="fsrw">🎁 ${t('الجائزة')}: <span class="coin"></span>${FS_REWARD.c} <span class="gem"></span>${FS_REWARD.g}</div>`}
+    ${P.vtDone ? '' : `<button class="lnk fsvt" data-fsvt>🎙️ ${t('جرّب صوتك قبل المجلس')}</button>`}</section>`;
+}
+function fsClaim() {
+  if (!fsOn() || !['mj', 'game', 'hi'].every((k) => P.fs[k])) return;
+  P.fs.got = 1; P.coins += FS_REWARD.c; P.gems += FS_REWARD.g; save(); sound('win'); confetti();
+  rewardFx(FS_REWARD.c, FS_REWARD.g, t('صندوق البداية')); setTimeout(() => toast(t('تعال بكرة: هدية اليوم الثاني من تسجيل الدخول في انتظارك 🎁')), 2600); render();
 }
 // ---- account: Gmail sign-in + the profile saved in the cloud
 const GICON = '<svg class="gico" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';

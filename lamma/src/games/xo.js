@@ -1,6 +1,6 @@
 // إكس أو: best of 5 (first to 3). 15 seconds a move, then a random move is played for you.
 // With 4 players it is 2 against 2: seats 0+2 and 1+3 share a mark and take turns 0,1,2,3.
-import { ring, setRing } from './util.js';
+import { ring, setRing , BOT } from './util.js';
 import { t } from '../i18n.js';
 
 const MOVE = 15000, PAUSE = 2600, TARGET = 3;
@@ -50,7 +50,9 @@ export default {
   bot(s, api, who = 1) {
     if (s.st !== 'play' || s.turn !== who) return null;
     if (!s._bt || s._bt.ph !== s.ph) s._bt = { ph: s.ph, at: api.now() + 700 + api.rnd(1400) };
-    return api.now() >= s._bt.at ? { k: 'm', i: best(s.b, who % 2) } : null;
+    if (api.now() < s._bt.at) return null;
+    if (BOT.easy && Math.random() < BOT.easy) { const free = s.b.map((v, i) => (v == null || v === '' || v === -1 ? i : -1)).filter((i) => i >= 0); if (free.length) return { k: 'm', i: free[api.rnd(free.length)] }; }
+    return { k: 'm', i: best(s.b, who % 2) };
   },
   view(el, s, ctx) {
     const me = ctx.me, my = me % 2, nm = (i) => (ctx.name ? ctx.name(i) : ctx.them()), n = s.n || 2;
