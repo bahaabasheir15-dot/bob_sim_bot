@@ -1,20 +1,17 @@
 {
-  "latest": 177,
+  "latest": 180,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "النرد يتدحرج من خارج اللوحة ثم يقف على الرقم",
-      "صور واقعية ثلاثية الأبعاد لكل النرد في المتجر واللعبة"
+      "لوحة اللودو متناسقة: كل بيت يملأ ركنه بالضبط"
     ],
     "en": [
-      "The dice rolls in from outside the board, then lands on the number",
-      "Realistic 3D pictures for all dice in the store and the game"
+      "Ludo board fixed: every home base fills its corner exactly"
     ],
     "it": [
-      "Il dado rotola da fuori del tabellone",
-      "Immagini 3D realistiche per tutti i dadi"
+      "Tabellone del Ludo corretto: ogni base riempie il suo angolo"
     ]
   }
 }
