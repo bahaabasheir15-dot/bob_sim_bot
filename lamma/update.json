@@ -1,23 +1,29 @@
 {
-  "latest": 157,
+  "latest": 161,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "شاشة دخول جديدة بالفيديو الكامل: الحلقة الذهبية والأسد يخرج منها",
-      "الشعار والعبارة في منتصف أعلى الشاشة، والنصائح في الأسفل",
-      "تدخل اللعبة بعد انتهاء الفيديو مباشرة"
+      "لودو بشكل جديد: اللاعبون في أركان ألوانهم والنرد بجانب صاحب الدور",
+      "إطار التاج في منتصف الصورة تماماً، وصورة قناع الفرعون في منتصف بطاقتها",
+      "إطارات ملكية حول أقسام الملف الشخصي",
+      "صفحتي بشكل التطبيقات الاجتماعية: الحالة، وصندوق النشر، والتعليقات",
+      "معاينة الهدية في المتجر لا تعيد فتح النافذة بعد انتهائها"
     ],
     "en": [
-      "New entry screen with the full video: the golden ring and the lion walking out",
-      "Logo and tagline centred at the top, tips at the bottom",
-      "The game opens right after the video ends"
+      "New Ludo look: players at their colour corners and the dice beside whoever plays",
+      "Crown frame centred on the photo, pharaoh picture centred in its card",
+      "Royal frames around the profile sections",
+      "My page in a social-app style: status, post box and comments",
+      "The store gift preview no longer reopens its window"
     ],
     "it": [
-      "Nuova schermata iniziale con il video completo: l anello dorato e il leone",
-      "Logo e frase al centro in alto, consigli in basso",
-      "Il gioco si apre appena finisce il video"
+      "Nuovo Ludo: giocatori ai loro angoli e dado accanto a chi gioca",
+      "Cornice della corona centrata sulla foto, faraone centrato",
+      "Cornici reali nelle sezioni del profilo",
+      "La mia pagina in stile social: stato, post e commenti",
+      "L anteprima del regalo non riapre piu la finestra"
     ]
   }
 }
