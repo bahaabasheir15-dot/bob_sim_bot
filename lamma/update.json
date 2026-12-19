@@ -1,26 +1,23 @@
 {
-  "latest": 164,
+  "latest": 167,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "جديد في المتجر: إطارات الأقسام، 13 تصميماً منها 5 متحركة، تزيّن أقسام ملفك الشخصي ويراها الجميع",
-      "لودو بشكل جديد: اللاعبون في أركان ألوانهم والنرد بجانب صاحب الدور",
-      "صفحتي بشكل التطبيقات الاجتماعية: الحالة، وصندوق النشر، والتعليقات",
-      "إطار التاج وقناع الفرعون في المنتصف تماماً"
+      "3 إطارات متحركة جديدة: التاج الملكي المرصّع، والتنين الزمردي، والجليد والياقوت",
+      "3 خلفيات فيديو للمجالس والغرف: قاعة القصر، وليلة الصحراء، وشرفة البحر",
+      "إطارات الأقسام في المتجر (13 تصميماً منها 5 متحركة)"
     ],
     "en": [
-      "New in the store: section frames, 13 designs (5 animated) for your profile sections",
-      "New Ludo look: players at their colour corners and the dice beside whoever plays",
-      "My page in a social-app style: status, post box and comments",
-      "Crown frame and pharaoh mask centred"
+      "3 new animated frames: jewelled royal crown, emerald dragon, ice and sapphire",
+      "3 video backgrounds for majlis and rooms: palace hall, desert night, sea terrace",
+      "Section frames in the store (13 designs, 5 animated)"
     ],
     "it": [
-      "Novita nel negozio: cornici delle sezioni, 13 stili (5 animati)",
-      "Nuovo Ludo: giocatori ai loro angoli e dado accanto a chi gioca",
-      "La mia pagina in stile social",
-      "Cornice della corona e faraone centrati"
+      "3 nuove cornici animate: corona reale, drago smeraldo, ghiaccio e zaffiro",
+      "3 sfondi video per majlis e stanze: palazzo, deserto, mare",
+      "Cornici delle sezioni nel negozio (13 stili, 5 animati)"
     ]
   }
 }
