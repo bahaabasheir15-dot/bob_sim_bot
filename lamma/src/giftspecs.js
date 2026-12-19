@@ -63,14 +63,14 @@ export const GIFT_SPECS = {
   },
   // the dark dragon: a real model ("Dark Evil Dragon with Ripped Leather Wings" by Pigcraft, CC BY 4.0, credit in settings).
   // It is born from an explosion of flame, faces you, flies close and breathes fire twice. No rings or ribbons around it.
+  // the fire dragon is now the owner's own video (cut out of its black background, plays with its own sound: vidgift.js)
   dragon: {
-    name: 'تنين الظلام',
+    name: 'التنين الناري',
     primary: 0x3a1410, secondary: 0xff9a3c, glow: 0xff5a1a, particle: 0xffd27a, wing: 0xff5a1f,
     duration: 6.5, scale: 1.05,
     fire: false, wings: true, horns: true, spikes: true, breath: true, blaze: true, face: true, approach: true, idle: true, clean: true,
     trail: 0xffa040, trails: 0, sparkle: 140, petals: 0, rings: 0, pulse: true,
-    sound: 'gifts/dragon-impact.mp3@0.1+boom@0.1+gifts/dragon-fire.mp3@1.95+gifts/dragon-roar.mp3@2.9+gifts/dragon-fire.mp3@4.3',
-    model: 'gifts/dragon.glb', thumb: 'gifts/dragon.png', modelSize: 3.1, modelRot: [0, -1.05, 0],
+    video: 'gifts/firedragon.mp4', thumb: 'gifts/firedragon.webp', modelSize: 3.1, modelRot: [0, -1.05, 0],
     mouthM: [0.47, 0.05, 0], headM: [0.36, 0.1, 0],
     rig: DRAGON_RIG,
     body: 'dragon', tier: 'mythic', price: { g: 149 }, charm: 2200,

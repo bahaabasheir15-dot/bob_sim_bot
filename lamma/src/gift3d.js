@@ -14,6 +14,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 // the project's visual reference: themes, materials, lighting and the asset registry
 import { GIFT_SPECS } from './giftspecs.js';
+import { playVideoGift } from './vidgift.js';
 import { AudioManager } from './audio.js';
 import { loadAsset, assetReady } from './assets.js';
 import { modelFx } from './modelfx.js'; // dragon rig (wings, tail, neck, legs) and ice skin for models without a skeleton
@@ -724,6 +725,7 @@ function imgNext() {
   setTimeout(() => { el.remove(); window.dispatchEvent(new CustomEvent('gift-show-end')); imgNext(); }, 3300);
 }
 export function playGift3D(id, senderName, extra) {
+  const vs = GIFT_SPECS[id]; if (vs && vs.video) return playVideoGift(id, vs.video, senderName, extra);
   if (IMG_GIFTS[id]) { imgQ.push({ id, from: senderName, ex: extra || {} }); if (!imgBusy) imgNext(); return true; }
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
   // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)

@@ -1402,6 +1402,9 @@ body{background:#120b30 url(ui/bg_app.webp) center/cover fixed}
 .ga3d[data-ga="domino"]>svg,.ga3d[data-ga="football"]>svg,.ga3d[data-ga="quiz"]>svg{opacity:0}
 .viphero{display:block;width:130px;height:130px;object-fit:contain;margin:0 auto 6px;filter:drop-shadow(0 6px 18px rgba(170,90,255,.45))}
 .vtbi{width:46px;height:46px;object-fit:contain;flex:none}
+.vgshow{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .35s}.vgshow.out{opacity:0}
+.vgshow canvas{max-width:100vw;max-height:100vh;width:auto;height:100vh}
+.vg-cap{position:absolute;bottom:14vh;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:2px}.vg-cap b{font-size:20px;color:#ffe39a;text-shadow:0 2px 8px #000}.vg-cap small{font-size:13px;color:#fff;text-shadow:0 1px 4px #000}
 .igshow{position:fixed;left:50%;top:50%;z-index:9000;display:flex;flex-direction:column;align-items:center;gap:4px;transform:translate(-50%,-50%);pointer-events:none;animation:igin .6s cubic-bezier(.2,1.5,.4,1) both;--tx:0px;--ty:200px}
 .igshow img{width:min(62vw,300px);height:auto;filter:drop-shadow(0 0 26px rgba(255,200,90,.55));animation:igfl 2s ease-in-out infinite alternate}
 .igshow b{font-size:20px;color:#ffe39a;text-shadow:0 2px 8px #000}.igshow small{font-size:13px;color:#fff;text-shadow:0 1px 4px #000}

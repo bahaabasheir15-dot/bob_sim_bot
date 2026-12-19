@@ -60,8 +60,9 @@ let cardGeo = null;
 registerAsset('shayeb_card', (theme) => {
   cardGeo = cardGeo || new RoundedBoxGeometry(CW, CH, CT, 2, 0.05);
   const edge = new THREE.MeshPhysicalMaterial({ color: 0xb9ab8c, roughness: 0.6, metalness: 0.1 });
-  const back = new THREE.MeshPhysicalMaterial({ map: tex('back'), color: 0xcfc8bb, roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.35 });
-  const front = new THREE.MeshPhysicalMaterial({ color: 0xd9d3c6, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4 });
+  const back = new THREE.MeshPhysicalMaterial({ map: tex('back'), color: 0xa89f90, roughness: 0.6, clearcoat: 0.15, clearcoatRoughness: 0.5, envMapIntensity: 0.4 });
+  // the face shows its picture as it is (no reflections or glow), so it stays readable under the table light on every phone
+  const front = new THREE.MeshBasicMaterial({ color: 0xd2ccc0, toneMapped: false });
   // RoundedBoxGeometry has one material group per side: +x -x +y -y +z(front) -z(back)
   const m = new THREE.Mesh(cardGeo, [edge, edge, edge, edge, front, back]);
   m.castShadow = true; m.userData.front = front; void theme; return m;
