@@ -20,7 +20,7 @@ export const ECO = {
   PRIV_RATE: 50, // private/friendly rooms pay 50% of the normal match coins (and stop at the daily cap)
   // shop price bands per category, in rounds (min..max): every price is pulled inside its band
   BANDS: { av: [1.5, 6], frame: [4, 15], theme: [3, 8], dice: [8, 12], dom: [15, 20], bubble: [4, 9], ent: [15, 30], deco: [12, 20], fx: [22, 30],
-    bg: [25, 30], tok: [12, 15], card: [16, 20], pnl: [10, 18], hang: [12, 18], stk: [8, 11], ride: [35, 40] },
+    bg: [25, 30], tok: [12, 15], card: [16, 20], pnl: [10, 30], hang: [12, 18], stk: [8, 11], ride: [35, 40] },
   // gift tiers by price in gems (coin gifts are always light)
   GIFT_TIERS: [{ id: 'light', n: 'هدايا خفيفة', max: 30 }, { id: 'prime', n: 'هدايا مميزة', max: 149 }, { id: 'show', n: 'هدايا الاستعراض', max: Infinity }],
   // entry tiers for matches played for coins. A tier opens when its smallest entry is at most SAFE% of your coins.

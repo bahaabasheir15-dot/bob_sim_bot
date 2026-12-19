@@ -364,6 +364,10 @@ export const PANELS = [
   { id: '', name: 'الملكي', p: 0 }, { id: 'emerald', name: 'الزمرد', c: 2400, n: 1 }, { id: 'sapphire', name: 'الياقوت الأزرق', c: 2600, pop: 1 },
   { id: 'ruby', name: 'الياقوت الأحمر', g: 40, n: 1 }, { id: 'rose', name: 'الذهب الوردي', g: 45 }, { id: 'desert', name: 'رمال الصحراء', c: 2200 },
   { id: 'diamond', name: 'الماس', g: 90, lux: 1, n: 1 }, { id: 'onyx', name: 'الأونيكس والذهب', g: 120, lux: 1 },
+  // animated: a light runs along the metal, the gems pulse and sparks twinkle at the corners
+  { id: 'aurum', name: 'الذهب المتلألئ (متحرك)', g: 150, lux: 1, n: 1, anim: 1 }, { id: 'flame', name: 'اللهب (متحرك)', g: 170, lux: 1, anim: 1 },
+  { id: 'frost', name: 'الجليد (متحرك)', g: 170, lux: 1, anim: 1 }, { id: 'neon', name: 'النيون (متحرك)', g: 190, lux: 1, n: 1, anim: 1 },
+  { id: 'galaxy', name: 'المجرة (متحرك)', g: 220, lux: 1, anim: 1 },
 ];
 // wall hangings: hang at the top of your room
 export const HANGS = [

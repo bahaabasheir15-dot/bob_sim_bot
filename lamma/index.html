@@ -2361,6 +2361,14 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 .fp-sec.pnlpv::before,.fp-sec.pnlpv::after{transform:scale(.7)}.fp-sec.pnlpv::before{top:-25px!important}.fp-sec.pnlpv::after{bottom:-25px!important}
 .fp-sec.pnlpv>h4{top:-8px!important;inset-inline-start:-10px!important}.fp-sec.pnlpv>h4 span{height:22px!important;line-height:22px!important;font-size:11px!important;padding:0 18px 0 10px!important}
 .fp-sec.pnlpv>i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.22);margin:24px 6px 0}.fp-sec.pnlpv>i+i{width:55%;margin-top:7px}
+/* animated section frames: the svg animates itself; the title ribbon gets a moving shine */
+.fp-sec.pn-aurum{border-image-source:url(ui/panel/aurum.svg)!important}.fp-sec.pn-aurum>h4 span{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/250% 100% no-repeat,linear-gradient(180deg,#fff3c4,#f0b93e 55%,#9a5a0e)!important;color:#2a1500!important;animation:pnRib 2.6s linear infinite}
+.fp-sec.pn-flame{border-image-source:url(ui/panel/flame.svg)!important}.fp-sec.pn-flame>h4 span{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/250% 100% no-repeat,linear-gradient(180deg,#ffb347,#e0401a 55%,#8a1a00)!important;color:#fff7de!important;animation:pnRib 2.6s linear infinite}
+.fp-sec.pn-frost{border-image-source:url(ui/panel/frost.svg)!important}.fp-sec.pn-frost>h4 span{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/250% 100% no-repeat,linear-gradient(180deg,#c8f0ff,#3a9ae0 55%,#1a4f8a)!important;color:#fff!important;animation:pnRib 2.6s linear infinite}
+.fp-sec.pn-neon{border-image-source:url(ui/panel/neon.svg)!important}.fp-sec.pn-neon>h4 span{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/250% 100% no-repeat,linear-gradient(180deg,#ff7ad8,#b23cff 55%,#5a14a0)!important;color:#fff!important;animation:pnRib 2.6s linear infinite}
+.fp-sec.pn-galaxy{border-image-source:url(ui/panel/galaxy.svg)!important}.fp-sec.pn-galaxy>h4 span{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/250% 100% no-repeat,linear-gradient(180deg,#b48cff,#5a1fa0 55%,#220a50)!important;color:#fff!important;animation:pnRib 2.6s linear infinite}
+@keyframes pnRib{from{background-position:150% 0,0 0}to{background-position:-50% 0,0 0}}
+.fp-sec.pn-neon{box-shadow:0 0 18px rgba(178,60,255,.45),0 10px 24px rgba(0,0,0,.45)!important}.fp-sec.pn-flame{box-shadow:0 0 18px rgba(255,110,30,.4),0 10px 24px rgba(0,0,0,.45)!important}
 </style>
 </head>
 <body>
