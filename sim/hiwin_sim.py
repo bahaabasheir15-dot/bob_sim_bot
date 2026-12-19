@@ -40,7 +40,7 @@ DEFAULTS = dict(
     recover_spike_guard=True, recover_hours_only=True,
     rec_runner=False, rr_sl_atr=0.0, rr_tp_atr=0.0, rr_hold_bars=0, rec_leg_cut_atr=0.0, rec_confirm=False, rec_confirm_body=0.0, rr_trail_atr=0.0, rr_trail_start=1.0, rr_trail_keep_tp=False,
     rec_max_legs=1, rec_sr='', rec_sr_tol=0.3, rec_sr_n=24, rec_sr_reject=False, rec_sr_round=10.0,
-    commission_per_lot_side=3.0, leverage=100.0, contract=100.0,
+    commission_per_lot_side=3.0, spread_mult=1.0, leverage=100.0, contract=100.0,
     use_ldn=False, ldn_start=3, ldn_end=9, ldn_close=21, ldn_tp=1.0, ldn_lot_mult=0.5, ldn_against_mult=1.0, ldn_risk_pct=0.0, ldn_be_at=0.0, ldn_sl_mult=1.0, ldn_last_entry=19, ldn_min_rng_atr=0.0, ldn_max_rng_atr=99.0, ldn_min_rng_d1=0.0, ldn_max_rng_d1=99.0, ldn_buffer_atr=0.0, ldn_stop_entry=False, ldn_stop_on_ask=False, ldn_fill_at_level=False, ldn_be_lock=0.05, ldn_sar=False, ldn_max_minlot_risk=0.0, ldn_max_rng_med=0.0, ldn_tight_at=0.0, ldn_tight_sl=1.0, ldn_med_n=20,
     dd_throttle_pct=0.0, dd_throttle_mult=0.5, month_stop_pct=0.0, withdraw_pct=0.0,
     use_trend=False, tr_n=55, tr_sl_atr=3.0, tr_trail_atr=4.0, tr_risk_pct=0.5, tr_max_minlot_risk=0.0, tr_safe_hours=False,
@@ -554,6 +554,9 @@ class Sim:
         self.eq_curve = []
         bo, bh, bl, bc = m1['bo'], m1['bh'], m1['bl'], m1['bc']
         ao, ah, al, ac = m1['ao'], m1['ah'], m1['al'], m1['ac']
+        if self.p['spread_mult'] != 1.0:     # track B 24: cost stress test (ask = bid + spread x mult)
+            k = self.p['spread_mult']
+            ao = bo + (ao - bo) * k; ah = bh + (ah - bh) * k; al = bl + (al - bl) * k; ac = bc + (ac - bc) * k
         T = m1['t']
         for j in range(len(T)):
             k = self.m5_of_m1[j]
