@@ -1,23 +1,20 @@
 {
-  "latest": 171,
+  "latest": 173,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "نرد لودو ثلاثي الأبعاد يتدحرج ببطء فوق اللوحة ثم يقف على الرقم",
-      "7 نردات فاخرة بالجواهر في المتجر: الأسد، النمر الثلجي، الصقر، الحصان المجنّح، العنقاء، تنين الجليد، الفرعون",
-      "يخرج الحيوان من النرد الفاخر بزئيره بعد كل رمية"
+      "معاينة حركة النرد الفاخر في المتجر قبل الشراء (زر ▶ معاينة الحركة)",
+      "صور النرد في المتجر أوضح"
     ],
     "en": [
-      "3D Ludo dice that tumbles slowly across the board, then lands on the number",
-      "7 premium gem dice in the store: lion, snow tiger, falcon, pegasus, phoenix, ice dragon, pharaoh",
-      "The animal leaps out of a premium die after every roll"
+      "Preview the premium dice animation in the store before buying",
+      "Clearer dice pictures in the store"
     ],
     "it": [
-      "Dado 3D del Ludo che rotola lentamente sul tabellone",
-      "7 dadi premium con gemme: leone, tigre delle nevi, falco, pegaso, fenice, drago di ghiaccio, faraone",
-      "L animale esce dal dado premium dopo ogni lancio"
+      "Anteprima dell animazione dei dadi premium nel negozio",
+      "Immagini dei dadi piu chiare"
     ]
   }
 }
