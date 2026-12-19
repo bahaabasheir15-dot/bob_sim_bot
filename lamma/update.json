@@ -1,17 +1,20 @@
 {
-  "latest": 180,
+  "latest": 182,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "لوحة اللودو متناسقة: كل بيت يملأ ركنه بالضبط"
+      "10 نردات فاخرة جديدة بحيوانات حقيقية تخرج من النرد",
+      "5 طاولات لودو جديدة في المتجر"
     ],
     "en": [
-      "Ludo board fixed: every home base fills its corner exactly"
+      "10 new premium animal dice with full reveal videos",
+      "5 new Ludo board themes in the store"
     ],
     "it": [
-      "Tabellone del Ludo corretto: ogni base riempie il suo angolo"
+      "10 nuovi dadi animali premium con video",
+      "5 nuovi tavoli Ludo nel negozio"
     ]
   }
 }
