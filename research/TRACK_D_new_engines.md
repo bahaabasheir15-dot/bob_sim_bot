@@ -121,3 +121,6 @@ Added 2026-12-18 midday (queue empty):
 
 Added 2026-12-18 evening (queue empty):
 47. REJECTED (2026-12-18, vs V462: center Fri 21:30 -> Mon 04:00 PF 1.07 with 2024 negative; Mon 02:00 exit looks good at fixed lot (717/1,604/4,687/8,462 = 15,470, engine PF 1.24 all years positive, DD 353, 5-6 of 6 neighbours) but accounts ~no effect: $2k 1,368,784 (+0.7%, 2023 identical = min-lot skips with the 1% stop), $5k 2,057,753 (+0.3%) with 2024 lower, DD 13.2 -> 13.7%, worst -5.3%. Wide-stop engine: fixed lot overweights it (same lesson as DP/T3)) — Week-turn long (WT, like MT at the month turn): buy Friday 21:30 server, sell Monday 04:00, stop 1%, risk 0.15% (weekend gap risk included); variants Friday 20:00 / Monday 08:00, only after an up week.
+
+Added 2026-12-19 (queue empty):
+48. IN PROGRESS (2026-12-19 08:30 UTC, baseline V462) — Quiet-day H1 band fade (QB): only while today's range so far is < 0.6 D1 ATR, an H1 close outside Bollinger(20,2) is faded toward the middle band; stop 0.5 band-width beyond the close, close at 18:00, risk 0.15%, min-lot cap 0.2%, hours 03-17.
