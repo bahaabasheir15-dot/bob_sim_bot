@@ -92,11 +92,11 @@ export function mountShayeb3D(box, onPick, onDead) {
   const canvas = document.createElement('canvas'); canvas.className = 'sh3c'; box.appendChild(canvas);
   // the phone can take the GL context back (too many WebGL layers, app in background): rebuild the table instead of a blank screen
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (alive) { dispose(); if (onDead) setTimeout(onDead, 50); } });
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: (devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   const L = initLuxuryScene(renderer, scene, TH);
-  L.keyLight.position.set(2, 9, 6); L.keyLight.intensity = 1.25; renderer.toneMappingExposure = 0.82; L.keyLight.shadow.mapSize.set(1024, 1024);
+  L.keyLight.position.set(2, 9, 6); L.keyLight.intensity = 1.25; renderer.toneMappingExposure = 0.82; L.keyLight.shadow.mapSize.set(512, 512);
   Object.assign(L.keyLight.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); L.rimLight.position.set(0, 3, -4);
   const fill = new THREE.HemisphereLight(0xffe9c4, 0x2a0f52, 0.35); scene.add(fill);
   // background: a dark royal room glow
@@ -114,11 +114,12 @@ export function mountShayeb3D(box, onPick, onDead) {
 
   const cards = new Map(); // card id -> mesh with userData { from, to, t0, dur, arc }
   const dummy = new THREE.Object3D(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let W = 1, H = 1, st = null, me = 0, pickable = [], shake = 0, lastEv = 0, first = true, alive = true, raf = 0, offSince = 0;
+  const useBloom = false; // the bloom pass cost most of the frame on phones; the gold already shines from the environment light
+  let lastDraw = 0, W = 1, H = 1, st = null, me = 0, pickable = [], shake = 0, lastEv = 0, first = true, alive = true, raf = 0, offSince = 0;
 
   function fit() {
     const r = box.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height);
-    const dpr = Math.min(devicePixelRatio || 1, 1.75);
+    const dpr = Math.min(devicePixelRatio || 1, 1.35); // sharp enough on a phone, much less work per frame
     renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); composer.setPixelRatio(dpr); composer.setSize(W, H);
     camera.aspect = W / H; const far = W / H < 0.75; camera.fov = far ? 50 : 40;
     camera.position.set(0, far ? 9.2 : 8, far ? 7.4 : 6.4); camera.lookAt(0, 0, 0.55); camera.updateProjectionMatrix();
@@ -215,8 +216,11 @@ export function mountShayeb3D(box, onPick, onDead) {
     }
     ring.material.opacity = ring.visible ? 0.4 + Math.sin(now * 2) * 0.06 : 0;
     let cx = 0, cy = 0; if (shake > 0) { shake = Math.max(0, shake - 1 / 60); cx = (Math.random() - 0.5) * shake * 0.4; cy = (Math.random() - 0.5) * shake * 0.4; }
+    // draw only while something moves; a still table is drawn a few times a second (the turn glow), not 60
+    const busy = shake > 0 || bursts.length || [...cards.values()].some((m) => m.userData.from || m.userData.next || m.userData.gone) || pickable.length;
+    if (!busy && now - lastDraw < 0.12) return; lastDraw = now;
     camera.position.x = cx; const y0 = camera.position.y; camera.position.y = y0 + cy;
-    composer.render(); camera.position.y = y0; camera.position.x = 0;
+    if (useBloom) composer.render(); else renderer.render(scene, camera); camera.position.y = y0; camera.position.x = 0;
   }
   raf = requestAnimationFrame(frame);
 

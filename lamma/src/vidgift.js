@@ -60,3 +60,16 @@ function next() {
 
 // play a video gift. src: the packed mp4 (colour | mask).
 export function playVideoGift(id, src, from, extra) { q.push({ id, src, from, ex: extra || {} }); if (!busy) next(); return true; }
+
+// play a packed video (colour | mask) into a canvas you place yourself (the splash lion). Returns { video, stop }.
+export function alphaVideo(cv, src, onEnd) {
+  const L = glLayer(cv); if (!L) return null;
+  const video = document.createElement('video'); video.src = src; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto';
+  let raf = 0, done = false;
+  const stop = () => { if (done) return; done = true; cancelAnimationFrame(raf); try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) { /* gone */ } L.free(); };
+  const frame = () => { if (done) return; if (video.readyState >= 2) { const d = video.duration || 10, t = video.currentTime; L.draw(video, Math.max(0, Math.min(1, t / 0.2) * Math.min(1, (d - t) / 0.5))); } raf = requestAnimationFrame(frame); };
+  video.addEventListener('ended', () => { stop(); if (onEnd) onEnd(); });
+  video.play().catch(() => { video.muted = true; video.play().catch(() => {}); }); // with its sound when the phone allows it
+  raf = requestAnimationFrame(frame);
+  return { video, stop };
+}
