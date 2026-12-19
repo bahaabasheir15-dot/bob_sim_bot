@@ -1,20 +1,23 @@
 {
-  "latest": 182,
+  "latest": 184,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "10 نردات فاخرة جديدة بحيوانات حقيقية تخرج من النرد",
-      "5 طاولات لودو جديدة في المتجر"
+      "كل الأشياء المتحركة والهدايا الفاخرة أصبحت من 500 جوهرة",
+      "حماية أقوى للحساب والمجلس والمباريات",
+      "اختبار ضغط لكل الصفحات والألعاب وترتيب القوائم والمجلس"
     ],
     "en": [
-      "10 new premium animal dice with full reveal videos",
-      "5 new Ludo board themes in the store"
+      "Animated items and premium gifts now start at 500 gems",
+      "Stronger protection for accounts, majlis and matches",
+      "Stress-tested every page and game; tidier menus and majlis"
     ],
     "it": [
-      "10 nuovi dadi animali premium con video",
-      "5 nuovi tavoli Ludo nel negozio"
+      "Oggetti animati e regali premium da 500 gemme",
+      "Protezione più forte per account, majlis e partite",
+      "Ogni pagina e gioco testati sotto stress; menu e majlis più ordinati"
     ]
   }
 }
