@@ -1,23 +1,23 @@
 {
-  "latest": 184,
+  "latest": 186,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "كل الأشياء المتحركة والهدايا الفاخرة أصبحت من 500 جوهرة",
-      "حماية أقوى للحساب والمجلس والمباريات",
-      "اختبار ضغط لكل الصفحات والألعاب وترتيب القوائم والمجلس"
+      "بداية جديدة للاعب الجديد: بطاقة ترحيب وجولة سريعة ومجلس فيه ناس",
+      "خطوات البداية الثلاث مع صندوق هدايا",
+      "زر جرّب صوتك، والضغط يتخطى المقدمة"
     ],
     "en": [
-      "Animated items and premium gifts now start at 500 gems",
-      "Stronger protection for accounts, majlis and matches",
-      "Stress-tested every page and game; tidier menus and majlis"
+      "A new start for new players: welcome card, quick match and a busy majlis",
+      "Three starter steps with a gift chest",
+      "Try-your-voice button; tap to skip the intro"
     ],
     "it": [
-      "Oggetti animati e regali premium da 500 gemme",
-      "Protezione più forte per account, majlis e partite",
-      "Ogni pagina e gioco testati sotto stress; menu e majlis più ordinati"
+      "Nuovo inizio: carta di benvenuto, partita veloce e un majlis pieno",
+      "Tre passi iniziali con un forziere",
+      "Prova la tua voce; tocca per saltare l’intro"
     ]
   }
 }
