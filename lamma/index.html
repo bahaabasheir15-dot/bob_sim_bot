@@ -2380,6 +2380,13 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 .mseat .av.fr-aice::after,.seats .av.fr-aice::after,.mm-p .av.fr-aice::after{background-image:url(ui/fr/aice_s.webp)}
 /* video room backgrounds: the still shows at once, the loop plays over it */
 .scene.svid{position:relative;overflow:hidden}.scene.svid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+
+.lboard{position:relative}
+.d3roll{position:absolute;inset:0;z-index:30;pointer-events:none}
+.d3roll>canvas{width:100%;height:100%;display:block}
+.d3roll .d3lion{position:absolute;left:50%;top:50%;width:115%;height:auto;aspect-ratio:512/288;transform:translate(-50%,-58%) scale(.2);opacity:0;transition:transform .45s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+.d3roll.roar .d3lion{transform:translate(-50%,-58%) scale(1);opacity:1}
+.d3roll.roar>canvas:first-child{filter:drop-shadow(0 0 18px #ffc83d)}
 </style>
 </head>
 <body>

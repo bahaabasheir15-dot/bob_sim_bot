@@ -2,6 +2,7 @@
 // reaching home gives another roll, three sixes lose the turn. 12 seconds a step, then the game plays for you.
 // 2 players (opposite corners) or 4 players (one colour each; empty seats are played by the computer).
 import { t } from '../i18n.js';
+import { rollDice3D } from '../dice3d.js';
 // the owner's pawn pictures: assets/ui/pc/tok_<skin>_<colour>.webp (base of the pawn on the square's centre)
 const TK_COL = ['red', 'green', 'yellow', 'blue'];
 export const tokImg = (skin, c) => `<image href="ui/pc/tok_${skin || 'classic'}_${TK_COL[c]}.webp" x="-.72" y="-1.02" width="1.44" height="1.44"/>`;
@@ -139,8 +140,12 @@ function make(id, four) {
       const dv = el.querySelector('[data-dv]'), dice = el.querySelector('[data-dice]'), dw = el.querySelector('[data-ldw]');
       const slot = el.querySelector(`[data-lpl="${s.turn}"] [data-slot]`); if (slot && dw.parentNode !== slot) slot.appendChild(dw);
       el.querySelectorAll('[data-lpl]').forEach((x) => x.classList.toggle('on', +x.dataset.lpl === s.turn && s.st !== 'over')); dw.classList.toggle('mine', mine); dw.classList.toggle('hide', s.st === 'over');
-      dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } dice.dataset.v = s.d || 6; dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
-      if (dv.dataset.d !== String(s.d) + s.rolls) { dv.dataset.d = String(s.d) + s.rolls; dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); }
+      dice.style.setProperty('--dc', COLORS[s.turn]); const sk = ctx.skin ? ctx.skin(s.own[s.turn]) : ''; if (dice.dataset.sk !== sk) { dice.dataset.sk = sk; dice.className = 'dice' + (sk ? ' sk-' + sk : ''); } if (dice.dataset.v !== '0') dice.dataset.v = s.d || 6; dice.classList.toggle('go', s.st === 'roll' && mine); dice.disabled = !(s.st === 'roll' && mine);
+      if (dv.dataset.d !== String(s.d) + s.rolls) {
+        const first = dv.dataset.d === undefined; dv.dataset.d = String(s.d) + s.rolls;
+        const show = () => { dv.innerHTML = s.d ? pips(s.d) : pips(6).replace('class="pp"', 'class="pp idle"'); if (s.d) ctx.pop(dice); };
+        if (s.d && !first) { dice.dataset.v = 0; dv.innerHTML = ''; rollDice3D(el.querySelector('.lboard'), s.d, sk, () => { dice.dataset.v = s.d; show(); }); } else show();
+      }
       const who = s.own[s.turn], name = who === me ? t('أنت') : who === 'b' ? t('الحاسوب') : ctx.name ? ctx.name(who) : ctx.them();
       el.querySelector('[data-sub]').innerHTML = s.st === 'over' ? '' : `<i class="ldot" style="background:${COLORS[s.turn]}"></i>` + (s.st === 'roll' ? (mine ? (s.tries ? t('حاول مرة أخرى ({n}/3)', { n: s.tries + 1 }) : t('دورك! ارمِ النرد')) : t('دور {p}…', { p: name })) : s.st === 'move' ? (mine ? t('اختر قطعة لتحرّكها') : t('{p} يحرّك…', { p: name })) : t('لا توجد حركة'));
       if (ctx.newEv(s)) { const ev = s.ev; if (ev.k === 'roll') ctx.sound('tap'); if (ev.k === 'cap') ctx.sound(s.own[ev.c] === me ? 'good' : 'bad'); if (ev.k === 'home') ctx.sound('good'); }
