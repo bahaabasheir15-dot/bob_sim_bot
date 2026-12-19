@@ -2320,6 +2320,34 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 .lrow .lpl:nth-child(1) .lbub{left:100%}.lrow .lpl:nth-child(2) .lbub{right:100%}
 .lpl .lbub.on{animation:lbub 3.2s ease forwards}
 @keyframes lbub{0%{transform:translateY(-50%) scale(0)}8%,85%{transform:translateY(-50%) scale(1)}100%{transform:translateY(-50%) scale(0)}}
+/* profile wall in a social-app style: status card, tap-to-write composer, clean post cards, comment bubbles */
+.wall{gap:8px!important}
+.wst{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#231545;border:1px solid rgba(255,255,255,.07);cursor:pointer}
+.wst .av{box-shadow:0 0 0 2px #25d366,0 0 0 4px #231545}
+.wst-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.wst-b small{color:#25d366;font-size:11px;font-weight:800}
+.wst-b p{margin:0;font-size:14px;line-height:1.45;color:#f1ecff;white-space:pre-wrap;word-break:break-word}.wst-b p.dim{opacity:.5}
+.wst-e{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);color:#ffd36b;font-size:15px}
+.wst.ed{cursor:default;align-items:flex-start}.wst.ed textarea{width:100%;box-sizing:border-box;border:0;border-radius:10px;background:rgba(0,0,0,.25);color:#fff;padding:8px 10px;font:inherit;font-size:14px;resize:none}
+.wst-r{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.wpill{border:0;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:800;background:rgba(255,255,255,.08);color:#fff}.wpill.gold{background:linear-gradient(180deg,#ffe08a,#f0b93e);color:#2a1500}
+.wcomp{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:#231545;border:1px solid rgba(255,255,255,.07)}
+.wcomp-in{flex:1;text-align:start;border:0;border-radius:999px;padding:10px 14px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.6);font-size:14px}
+.wcomp-ph{border:0;width:38px;height:38px;border-radius:50%;background:rgba(37,211,102,.15);font-size:18px}
+.wnew{background:#231545!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:14px!important}
+.wnew-h{display:flex;align-items:center;gap:8px}.wnew-h b{font-size:14px}
+.wnew textarea{border:0!important;background:transparent!important;font-size:16px!important;padding:6px 2px!important;resize:none!important}
+.wrow{align-items:center}.wrow span{flex:1}
+.wpost{background:#231545!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:14px!important;padding:10px 12px 4px!important}
+.wpost header b{font-size:14px}.wdel{width:30px;height:30px;border-radius:50%;font-size:18px!important;opacity:.8;color:#fff}
+.wcnt{display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,.6);padding:4px 2px}
+.whrt{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#ff6b8a,#e0245e);color:#fff;font-size:10px;vertical-align:-3px}
+.wpost footer{gap:0!important;padding-top:2px!important}
+.wpost footer button{background:none!important;border-radius:8px!important;font-weight:700;color:rgba(255,255,255,.75)!important;padding:9px 4px!important}
+.wpost footer button.on{color:#ff6b8a!important}
+.wc{flex-direction:column;align-items:flex-start!important;background:none!important;padding:0!important;gap:2px!important}
+.wc-b{background:rgba(255,255,255,.08);border-radius:16px;padding:6px 12px;max-width:100%}.wc-b b{display:block;font-size:12px;color:#ffd36b}.wc-b span{font-size:14px;word-break:break-word}
+.wc small{font-size:11px;opacity:.5;padding:0 12px}
+.wcf input{border-radius:999px!important;background:rgba(255,255,255,.08)!important;border:0!important}
 </style>
 </head>
 <body>

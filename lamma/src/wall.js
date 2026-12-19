@@ -92,23 +92,30 @@ let open = {}; // post id -> comments shown
 function postHtml(x) {
   const own = VIEW.uid === P.uid, likes = VIEW.likes[x.id] || new Set(), cm = [...(VIEW.cm[x.id] || new Map()).entries()].sort((a, b) => a[1].t - b[1].t);
   const who = own ? me() : VIEW.who || { name: VIEW.name || '' };
-  return `<article class="wpost" data-wp="${x.id}"><header>${U.avHtml(who, 36)}<span><b>${esc(who.name || '')}</b><small>${U.ago(x.t)}</small></span>${own ? `<button class="wdel" data-wdel="${x.id}" aria-label="${t('احذف المنشور')}">🗑</button>` : ''}</header>
+  return `<article class="wpost" data-wp="${x.id}"><header>${U.avHtml(who, 36)}<span><b>${esc(who.name || '')}</b><small>${U.ago(x.t)}</small></span>${own ? `<button class="wdel" data-wdel="${x.id}" aria-label="${t('احذف المنشور')}">⋯</button>` : ''}</header>
     ${x.x ? `<p class="wtx" dir="auto">${esc(x.x)}</p>` : ''}${x.img ? (VIEW.img[x.id] ? `<img class="wimg" src="${VIEW.img[x.id]}" alt="">` : '<div class="wimg ld"></div>') : ''}
-    <footer><button class="wlk${likes.has(P.uid) ? ' on' : ''}" data-wlike="${x.id}">${likes.has(P.uid) ? '❤️' : '🤍'} <b>${likes.size || ''}</b> ${t('أعجبني')}</button><button class="wcm" data-wcm="${x.id}">💬 <b>${cm.length || ''}</b> ${t('تعليق')}</button></footer>
-    ${open[x.id] ? `<div class="wcms">${cm.map(([cid, c]) => `<div class="wc"><b data-wu="${esc(c.u)}">${esc(c.n)}</b><span dir="auto">${esc(c.x)}</span><small>${U.ago(c.t)}</small>${own || c.u === P.uid ? `<button data-wcdel="${x.id}:${esc(cid)}" aria-label="${t('احذف')}">✕</button>` : ''}</div>`).join('') || `<p class="note">${t('لا توجد تعليقات بعد')}</p>`}
+    ${likes.size || cm.length ? `<div class="wcnt"><span>${likes.size ? `<i class="whrt">❤</i> ${likes.size}` : ''}</span><span>${cm.length ? t('{n} تعليق', { n: cm.length }) : ''}</span></div>` : ''}
+    <footer><button class="wlk${likes.has(P.uid) ? ' on' : ''}" data-wlike="${x.id}">${likes.has(P.uid) ? '❤' : '♡'} ${t('أعجبني')}</button><button class="wcm" data-wcm="${x.id}">💬 ${t('تعليق')}</button></footer>
+    ${open[x.id] ? `<div class="wcms">${cm.map(([cid, c]) => `<div class="wc"><div class="wc-b"><b data-wu="${esc(c.u)}">${esc(c.n)}</b><span dir="auto">${esc(c.x)}</span></div><small>${U.ago(c.t)}</small>${own || c.u === P.uid ? `<button data-wcdel="${x.id}:${esc(cid)}" aria-label="${t('احذف')}">✕</button>` : ''}</div>`).join('') || `<p class="note">${t('لا توجد تعليقات بعد')}</p>`}
       <form class="wcf" data-wcf="${x.id}"><input maxlength="300" placeholder="${t('اكتب تعليقاً…')}" data-wci><button class="btn-gold sm">${t('أرسل')}</button></form></div>` : ''}</article>`;
 }
 function pageHtml() {
   if (!VIEW) return ''; const own = VIEW.uid === P.uid;
-  const head = own
-    ? `<div class="wbio"><b>${t('نبذة عني')}</b><textarea maxlength="160" rows="2" placeholder="${t('اكتب نبذة قصيرة عنك…')}" data-wbio>${esc(VIEW.bio)}</textarea><button class="btn-ghost sm" data-wbios>${t('احفظ النبذة')}</button></div>
-      <form class="wnew" data-wnew><textarea maxlength="500" rows="3" placeholder="${t('بماذا تفكر؟')}" data-wtx></textarea>${NEWIMG ? `<div class="wprev"><img src="${NEWIMG}" alt=""><button type="button" data-wimgx>✕</button></div>` : ''}
-        <div class="wrow"><button type="button" class="btn-ghost sm" data-wimg>📷 ${t('صورة')}</button><button class="btn-gold sm">${t('انشر')}</button></div><small class="note">${t('الكلام المسيء أو غير اللائق أو السياسي لا يُنشر')}</small></form>`
-    : VIEW.bio ? `<div class="wbio ro"><b>${t('نبذة')}</b><p dir="auto">${esc(VIEW.bio)}</p></div>` : '';
+  // a WhatsApp-style status card, then a Facebook-style composer that opens when tapped
+  const meAv = U.avHtml(own ? P : VIEW.who || {}, 42);
+  const status = own && BIOED
+    ? `<div class="wst ed">${meAv}<div class="wst-b"><small>${t('الحالة')}</small><textarea maxlength="160" rows="2" placeholder="${t('اكتب نبذة قصيرة عنك…')}" data-wbio>${esc(VIEW.bio)}</textarea>
+        <div class="wst-r"><button class="wpill" data-wbiox>${t('إلغاء')}</button><button class="wpill gold" data-wbios>${t('احفظ')}</button></div></div></div>`
+    : (VIEW.bio || own) ? `<div class="wst"${own ? ' data-wbioe' : ''}>${meAv}<div class="wst-b"><small>${t('الحالة')}</small><p dir="auto"${VIEW.bio ? '' : ' class="dim"'}>${esc(VIEW.bio) || t('اكتب نبذة قصيرة عنك…')}</p></div>${own ? '<i class="wst-e">✎</i>' : ''}</div>` : '';
+  const comp = !own ? '' : COMPOSE || NEWIMG
+    ? `<form class="wnew" data-wnew><div class="wnew-h">${U.avHtml(P, 36)}<b>${esc(P.name || '')}</b></div><textarea maxlength="500" rows="3" placeholder="${t('بماذا تفكر؟')}" data-wtx></textarea>${NEWIMG ? `<div class="wprev"><img src="${NEWIMG}" alt=""><button type="button" data-wimgx>✕</button></div>` : ''}
+        <div class="wrow"><button type="button" class="wpill" data-wimg>🖼 ${t('صورة')}</button><span></span><button type="button" class="wpill" data-wnewx>${t('إلغاء')}</button><button class="wpill gold">${t('انشر')}</button></div><small class="note">${t('الكلام المسيء أو غير اللائق أو السياسي لا يُنشر')}</small></form>`
+    : `<div class="wcomp">${U.avHtml(P, 36)}<button class="wcomp-in" data-wnewo>${t('بماذا تفكر؟')}</button><button class="wcomp-ph" data-wimg aria-label="${t('صورة')}">🖼</button></div>`;
+  const head = status + comp;
   const list = !VIEW.got ? '<div class="spin"></div>' : VIEW.posts.length ? VIEW.posts.map(postHtml).join('') : `<p class="note wempty">${own ? t('لم تنشر شيئاً بعد.. اكتب أول منشور') : t('لم ينشر شيئاً بعد')}</p>`;
   return head + `<div class="wlist">${list}</div>`;
 }
-let HOST = null, NEWIMG = '';
+let HOST = null, NEWIMG = '', BIOED = false, COMPOSE = false;
 function draw() {
   if (!HOST || !HOST.isConnected) { HOST = null; return; }
   const ae = document.activeElement; if (ae && HOST.contains(ae) && ae.matches('input,textarea')) { redraw = setTimeout(draw, 800); return; } // not while typing
@@ -127,14 +134,18 @@ export function wallMount(host, uid, who) {
     if ((b = g('[data-wcm]'))) { open[b.dataset.wcm] = !open[b.dataset.wcm]; draw(); return; }
     if ((b = g('[data-wcdel]'))) { const [pid, cid] = b.dataset.wcdel.split(':'); delComment(pid, cid); return; }
     if ((b = g('[data-wdel]'))) { if (await U.confirm(t('احذف هذا المنشور؟'))) { delPost(b.dataset.wdel); VIEW = null; watch(P.uid); draw(); } return; }
-    if (g('[data-wbios]')) { const err = setBio(host.querySelector('[data-wbio]').value); U.toast(err ? t(err) : t('تم الحفظ ✓')); if (!err) { VIEW.bio = mine().bio; } return; }
+    if (g('[data-wbios]')) { const err = setBio(host.querySelector('[data-wbio]').value); U.toast(err ? t(err) : t('تم الحفظ ✓')); if (!err) { VIEW.bio = mine().bio; BIOED = false; host.innerHTML = pageHtml(); } return; }
+    if (g('[data-wbiox]')) { BIOED = false; host.innerHTML = pageHtml(); return; }
+    if (g('[data-wbioe]')) { BIOED = true; host.innerHTML = pageHtml(); const ta = host.querySelector('[data-wbio]'); if (ta) ta.focus(); return; }
+    if (g('[data-wnewo]')) { COMPOSE = true; host.innerHTML = pageHtml(); const ta = host.querySelector('[data-wtx]'); if (ta) ta.focus(); return; }
+    if (g('[data-wnewx]')) { COMPOSE = false; NEWIMG = ''; host.innerHTML = pageHtml(); return; }
     if (g('[data-wimg]')) { pickImg((d) => { NEWIMG = d; const tx = host.querySelector('[data-wtx]'), v = tx ? tx.value : ''; host.innerHTML = pageHtml(); const n = host.querySelector('[data-wtx]'); if (n) n.value = v; }); return; }
     if (g('[data-wimgx]')) { NEWIMG = ''; const v = host.querySelector('[data-wtx]').value; host.innerHTML = pageHtml(); host.querySelector('[data-wtx]').value = v; return; }
     if ((b = g('[data-wu]')) && U.openProfile) { U.openProfile(b.dataset.wu); }
   });
   host.addEventListener('submit', (e) => {
     const f = e.target; e.preventDefault();
-    if (f.matches('[data-wnew]')) { const err = addPost(f.querySelector('[data-wtx]').value, NEWIMG); if (err) { U.toast(t(err)); return; } NEWIMG = ''; U.sound('chime'); U.toast(t('تم النشر ✓')); VIEW = null; watch(P.uid); host.innerHTML = pageHtml(); return; }
+    if (f.matches('[data-wnew]')) { const err = addPost(f.querySelector('[data-wtx]').value, NEWIMG); if (err) { U.toast(t(err)); return; } NEWIMG = ''; COMPOSE = false; U.sound('chime'); U.toast(t('تم النشر ✓')); VIEW = null; watch(P.uid); host.innerHTML = pageHtml(); return; }
     if (f.matches('[data-wcf]')) { const i = f.querySelector('[data-wci]'), err = comment(f.dataset.wcf, i.value); if (err) { U.toast(t(err)); return; } i.value = ''; i.blur(); draw(); }
   });
 }
