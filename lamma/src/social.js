@@ -19,7 +19,7 @@ let clients = [], timer = 0;
 const subs = new Map(); // topic -> Set of callbacks
 const fire = (k, ...a) => { if (SOC.ui && SOC.ui[k]) SOC.ui[k](...a); };
 const okUid = (u) => /^\d{6,10}$/.test(String(u || ''));
-export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.priv && !P.priv.gifts ? 0 : P.charm, ps: P.priv && !P.priv.stats ? 1 : 0, pg: P.priv && !P.priv.gifts ? 1 : 0, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '', rp: P.rp || 0 }; };
+export const summary = () => { const m = me(), tt = totals(); return { uid: P.uid, name: m.name, sex: P.sex, age: m.age, lv: level(), xp: P.xp, w: tt.w, n: tt.n, charm: P.priv && !P.priv.gifts ? 0 : P.charm, ps: P.priv && !P.priv.stats ? 1 : 0, pg: P.priv && !P.priv.gifts ? 1 : 0, deco: P.deco, frame: P.frame, vip: m.vip, vid: P.vid || '', card: P.card || '', pnl: P.pnl || '', rp: P.rp || 0 }; };
 
 function onMsg(topic, buf) {
   const txt = buf.toString(); let d = null;
@@ -211,7 +211,7 @@ function fetchCard0(uid, ms) {
   return new Promise((res) => {
     if (isBot(uid)) { const b = botByUid(uid); res(b ? { ...botCard(b), xp: b.xp, w: b.w, n: Math.round(b.w * 1.8), charm: b.charm, gv: Math.round(b.charm * 0.6), flag: b.flag || '', vt: b.vip ? 1 + (b.lv % 3) : 0, rp: botRp(b), rpx: botRp(b) + (b.lv % 7) * 40 } : null); return; }
     if (!okUid(uid)) { res(null); return; }
-    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 60000 ? d.photo : '', t: +d.t || 0 }); });
+    let done = false; const off = sub(T.card(uid), (d) => { if (done || !d || !d.name) return; done = true; off(); res({ ...clean({ ...d, uid }), vid: String(d.vid || '').replace(/\D/g, '').slice(0, 10), card: String(d.card || '').slice(0, 12), pnl: String(d.pnl || '').replace(/[^a-z]/g, '').slice(0, 12), fx: String(d.fx || '').slice(0, 12), charm: +d.charm || 0, w: +d.w || 0, n: +d.n || 0, bday: !!d.bday, flag: /^(\p{RI}{2}|🌍)$/u.test(String(d.flag || '')) ? String(d.flag) : '', vt: Math.max(0, Math.min(3, +d.vt || 0)), bio: String(d.bio || '').slice(0, 160), tg: Array.isArray(d.tg) ? d.tg.slice(0, 4).filter((x) => Array.isArray(x)).map((x) => [String(x[0]).slice(0, 24), +x[1] || 0]) : [], ac: Array.isArray(d.ac) ? d.ac.slice(0, 12).map((x) => String(x).slice(0, 8)) : [], gv: +d.gv || 0, rp: +d.rp || 0, rpx: +d.rpx || 0, photo: typeof d.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.photo) && d.photo.length < 60000 ? d.photo : '', t: +d.t || 0 }); });
     setTimeout(() => { if (!done) { done = true; off(); res(null); } }, ms);
   });
 }

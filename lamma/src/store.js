@@ -23,16 +23,16 @@ export const SH = { q: '', type: 'all', sort: 'new', cat: '', filt: 'all', bgTie
 
 const SHELF = [
   ['cards', '🃏', 'باكجات البطاقات'], ['gift', '🎁', 'الهدايا'], ['dice', '🎲', 'النرد'], ['tok', '♟️', 'قطع اللودو'], ['dom', '🁫', 'قطع الدومينو'], ['bubble', '💬', 'فقاعات الدردشة'],
-  ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['hang', '🏮', 'المعلقات'],
+  ['stk', '😺', 'ملصقات'], ['card', '🪪', 'بطاقة البروفايل'], ['pnl', '🔲', 'إطارات الأقسام'], ['hang', '🏮', 'المعلقات'],
   ['bg', '🎨', 'ثيم الغرفة'], ['id', '🆔', 'الـ ID المميز'], ['pin', '📌', 'تثبيت في الأعلى'],
   ['ride', '🏎️', 'مركبة ملكية'], ['ent', '✨', 'مؤثرات الدخول'], ['frame', '🖼️', 'الإطارات'],
   ['deco', '💫', 'زينة وخلفيات'], ['hist', '🧾', 'السجل'],
 ];
 // each shelf: a gold 3D icon (from the line icons / game pictures) over its own soft light (a still of a live background)
-const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], dom: ['a', 'domino'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], hang: ['i', 'song'], bg: ['i', 'globe'],
+const HUB_IC = { cards: ['c', 'golden_lion'], gift: ['i', 'gift'], dice: ['a', 'ludo'], tok: ['a', 'ludo4'], dom: ['a', 'domino'], bubble: ['i', 'chat'], stk: ['i', 'smile'], card: ['i', 'user'], pnl: ['i', 'crown'], hang: ['i', 'song'], bg: ['i', 'globe'],
   id: ['i', 'key'], pin: ['i', 'crown'], ride: ['i', 'wheel'], ent: ['i', 'door'], frame: ['i', 'cam'], deco: ['i', 'users'], hist: ['i', 'task'] };
 const HUB_SH = ['royal', 'nebula', 'aurora', 'silk', 'ocean', 'gold', 'bokeh', 'crystal', 'sunset', 'royal', 'nebula', 'silk', 'aurora', 'gold', 'ocean'];
-const HUB_IMG = new Set(['deco', 'hist', 'dice', 'gift', 'cards', 'tok', 'bubble', 'stk', 'hang', 'bg', 'card', 'id', 'pin', 'frame', 'ent', 'ride']);
+const HUB_IMG = new Set(['deco', 'hist', 'dice', 'gift', 'cards', 'tok', 'bubble', 'stk', 'hang', 'bg', 'card', 'pnl', 'id', 'pin', 'frame', 'ent', 'ride']);
 function hubIcon(k, e) { if (HUB_IMG.has(k)) return `<img class="hubimg" src="ui/hub/${k}.webp" alt="">`; const x = HUB_IC[k]; if (!x) return e; if (x[0] === 'c') return `<img class="hubcard" src="cards/${x[1]}.webp" alt="">`; if (x[0] === 'a' && U.art) return U.art(x[1]) || e; return (U.I && U.I[x[1]]) || e; }
 const FILTERS = [['all', 'الكل'], ['gems', 'الماس'], ['ev', 'الأحداث'], ['lux', 'الفاخر'], ['rec', 'الموصى به']];
 const priceTag = (it, kind) => {
@@ -47,6 +47,7 @@ export function look(kind, it, big) {
   const id0 = it.id;
   if (kind === 'bg') return `<span class="pv-bg">${scene(id0)}${it.r ? '<i class="crownb">👑</i>' : ''}</span>`;
   if (kind === 'card') return `<span class="pv-card">${cover(id0) || '<span class="cv-plain"></span>'}<span class="pv-av">${U.avHtml({ ...me(), deco: '', vip: false }, big ? 46 : 30)}</span></span>`;
+  if (kind === 'pnl') return `<span class="pv-pnl"><span class="fp-sec pnlpv${id0 ? ' pn-' + id0 : ''}"><h4><span>${t('اللعبة')}</span></h4><i></i><i></i></span></span>`;
   if (kind === 'hang') return `<span class="pv-hang">${hang(id0) || `<small>${t('بدون')}</small>`}</span>`;
   if (kind === 'tok') return `<svg class="pv-tok" viewBox="-1.5 -.85 3 1.25">${[0, 1, 2].map((c, i) => `<g transform="translate(${i - 1} 0)">${tokImg(id0, c)}</g>`).join('')}</svg>`;
   if (kind === 'stk') return `<span class="pv-stk">${it.e.slice(0, 4).map((e, i) => `<i style="animation-delay:${i * 0.2}s">${e}</i>`).join('')}</span>`;
@@ -69,7 +70,7 @@ function shelf(kind) {
   list = list.filter(pass);
   const filt = kind === 'bg' ? `<div class="seg2"><button data-bgt="b" class="${SH.bgTier === 'b' ? 'on' : ''}">${t('الثيم الأساسي')}</button><button data-bgt="r" class="${SH.bgTier === 'r' ? 'on' : ''}">👑 ${t('ثيم رويال')}</button></div>` : '';
   const chips = `<div class="chips">${FILTERS.map(([k, n]) => `<button data-sfl="${k}" class="${SH.filt === k ? 'on' : ''}">${t(n)}</button>`).join('')}</div>`;
-  const wide = kind === 'bg' ? 'tall' : kind === 'card' || kind === 'ent' || kind === 'hang' ? 'wide' : '';
+  const wide = kind === 'bg' ? 'tall' : kind === 'card' || kind === 'ent' || kind === 'hang' || kind === 'pnl' ? 'wide' : '';
   return filt + chips + (list.length ? `<div class="shelf ${wide}">${list.map((it) => `<button class="sitem ${P[kind] === it.id && owned(kind, it.id) ? 'sel' : ''} ${it.n ? 'isnew' : ''}" data-sit="${kind}|${it.id}">
       <b class="sit-nm">${t(it.name)}</b><span class="sit-pv">${look(kind, it)}</span>${priceTag(it, kind)}${it.n ? '<i class="newb">NEW</i>' : ''}</button>`).join('')}</div>` : `<p class="note">${t('لا يوجد شيء هنا الآن')}</p>`)
     + (kind === 'bg' ? `<p class="note">${t('الثيم يصبح خلفية غرفتك ومجلسك.. ويراه كل من يدخل')}</p>` : kind === 'stk' ? `<p class="note">${t('تُرسل الملصقات كبيرة ومتحركة في الدردشة')}</p>` : kind === 'ride' ? `<p class="note">${t('عند دخولك أي غرفة أو مجلس تدخل بمركبتك')}</p>` : '');

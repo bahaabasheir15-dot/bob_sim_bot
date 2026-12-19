@@ -435,7 +435,7 @@ const PTITLES = [[(p) => (p.charm || 0) >= 50000, 'نجم الجماهير'], [(
 const titleOf = (p) => (PTITLES.find(([f]) => f(p)) || [0, ''])[1];
 function myProf() {
   const tt = totals();
-  return { ...me(), uid: P.uid, vid: P.vid || '', xp: P.xp, rp: P.rp || 0, rpx: Math.max(+P.rpx || 0, +P.rp || 0), w: tt.w, n: tt.n, charm: P.charm, gv: P.given || 0, vt: vipTier(), card: P.card,
+  return { ...me(), uid: P.uid, vid: P.vid || '', xp: P.xp, rp: P.rp || 0, rpx: Math.max(+P.rpx || 0, +P.rp || 0), w: tt.w, n: tt.n, charm: P.charm, gv: P.given || 0, vt: vipTier(), card: P.card, pnl: P.pnl || '',
     tg: Object.entries(P.gifts || {}).sort((a, b) => b[1] - a[1]).slice(0, 4), ac: P.ach || [], bio: (P.wall && P.wall.bio) || '', flag: P.flag || '', ps: 0 };
 }
 function profBadges(p) {
@@ -452,9 +452,11 @@ function profHero(p, mine) {
     ${tl ? `<div class="fp-ttl"><span>${t(tl)}</span></div>` : ''}
     ${p.bio ? `<p class="fp-bio">${esc(p.bio)}</p>` : mine ? `<p class="fp-bio dim" data-fpgo="wall">${t('اكتب نبذة قصيرة عنك…')}</p>` : ''}</div>`;
 }
-const fpSec = (h, body, vt) => `<section class="fp-sec${vt ? ' vipc vt' + vt : ''}"><h4><span>${t(h)}</span></h4>${body}</section>`;
+let FPN = ''; // the section frame of the profile being drawn
+const fpSec = (h, body, vt) => `<section class="fp-sec${vt ? ' vipc vt' + vt : ''}${FPN ? ' pn-' + FPN : ''}"><h4><span>${t(h)}</span></h4>${body}</section>`;
 const fpRow = (k, v, go) => `<div class="fp-row"${go ? ` data-fpgo="${go}"` : ''}><b>${t(k)}</b><span>${v}</span>${go ? '<i class="fp-ch">››</i>' : ''}</div>`;
 function profBody(p, mine) {
+  FPN = String(p.pnl || '').replace(/[^a-z]/g, '');
   const lv = p.lv || 1, a = 120 * (lv - 1) ** 2, b = 120 * lv ** 2, xp0 = +p.xp || 0, xp = xp0 >= a && xp0 < b ? xp0 : 0, pct = xp ? (xp - a) / (b - a) : 0.5;
   const hid = !mine && p.ps, r = rankOf(p.rp || 0), rx = rankOf(Math.max(p.rpx || 0, p.rp || 0));
   const vtN = p.vt ? `${vipIc(p.vt, 30)} <em class="fp-v">VIP ${t((VIP_TIERS.find((v) => v.id === p.vt) || VIP_TIERS[0]).n)}</em>` : `<em class="fp-v dim">${t('لا يوجد')}</em>`;
@@ -463,7 +465,7 @@ function profBody(p, mine) {
   const tg = (p.tg || []).map(([id, n]) => [GIFTS.find((g) => g.id === id), n]).filter(([g]) => g);
   const gH = `<span class="fp-icons">${[0, 1, 2, 3].map((i) => (tg[i] ? `<span class="fp-g">${giftImg(tg[i][0], 34)}<em>${fmt(tg[i][1])}</em></span>` : `<i class="fp-empty"><img src="ui/ic/gift.webp" alt=""></i>`)).join('')}</span>`;
   return `<div class="fp-body">
-    <section class="fp-sec fp-lvs${p.vt ? ' vipc vt' + p.vt : ''}"><b>${t('المستوى')}</b><i class="fp-bar"><i style="width:${Math.round(pct * 100)}%"></i>${xp ? `<em>${fmt(xp - a)}/${fmt(b - a)}</em>` : ''}</i>${lvShield(lv)}</section>
+    <section class="fp-sec fp-lvs${p.vt ? ' vipc vt' + p.vt : ''}${FPN ? ' pn-' + FPN : ''}"><b>${t('المستوى')}</b><i class="fp-bar"><i style="width:${Math.round(pct * 100)}%"></i>${xp ? `<em>${fmt(xp - a)}/${fmt(b - a)}</em>` : ''}</i>${lvShield(lv)}</section>
     ${fpSec('اللعبة', fpRow('المجموع', hid ? '—' : `<em class="fp-num">${fmt(p.n || 0)}</em>`) + fpRow('احتمال الفوز', hid ? '—' : `<em class="fp-num">${p.n ? ((100 * (p.w || 0)) / p.n).toFixed(1) : '0'}%</em>`)
       + fpRow('بطولة الدوري', `<span class="fp-rk"><span>${emblem(r, 38)}<small>${t('الحالي')}</small></span><span>${emblem(rx, 38)}<small>${t('الأعلى')}</small></span></span>`), p.vt)}
     ${fpSec('الإنجازات', fpRow('مستوى VIP', vtN, mine ? 'vip' : '') + fpRow('الشارات', achH, mine ? 'ach' : '') + fpRow('الهدايا', hid && p.pg ? '—' : gH, mine ? 'gifts' : '')
