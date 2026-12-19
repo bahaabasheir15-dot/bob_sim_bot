@@ -14,7 +14,11 @@ const bgStyle = (sh, w, h) => { const s = still(sh, w, h); return s ? `backgroun
 const IMG_SCENE = { '': 'ui/bg_dome.webp', marble: 'ui/bg_marble.webp', starry: 'ui/bg_frame.webp' };
 for (const k of ['sunset', 'peaks', 'camp', 'falls', 'galaxy', 'sakura', 'mooncat', 'lagoon', 'neon', 'palace', 'desert', 'royal']) IMG_SCENE[k] = `ui/bgr/${k}.webp`;
 const IMG_COVER = Object.fromEntries(['classic', 'blue', 'match', 'lemon', 'luck', 'waves', 'dragonx', 'dragon', 'vip'].map((k) => [k, `ui/cv/${k}.webp`]));
+const VID_SCENE = { vpalace: 'palace', vdesert: 'desert', vocean: 'ocean' };
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 export function scene(k, isLive) {
+  const v = VID_SCENE[k || ''];
+  if (v) return `<span class="scene simg svid" style="background-image:url(ui/bgv/${v}.webp)">${isLive ? `<video src="ui/bgv/${v}.mp4" poster="${BLANK}" muted loop playsinline autoplay preload="auto"></video>` : ''}</span>`;
   if (IMG_SCENE[k || '']) return `<span class="scene simg" style="background-image:url(${IMG_SCENE[k || '']})"></span>`;
   const sh = SCENE_SH[k] !== undefined ? SCENE_SH[k] : '';
   return `<span class="scene" data-sh="${sh}"${isLive ? ' data-live' : ''} style="${bgStyle(sh, 180, 300)}"></span>`;
@@ -28,7 +32,8 @@ export function cover(k) {
 // live backgrounds start by themselves when they appear on screen
 if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
   let q = 0;
-  const wake = () => { q = 0; document.querySelectorAll('.scene[data-live]:not([data-on])').forEach((el) => { el.setAttribute('data-on', ''); live(el, el.dataset.sh); }); };
+  const wake = () => { q = 0; document.querySelectorAll('.scene[data-live]:not([data-on])').forEach((el) => { el.setAttribute('data-on', ''); live(el, el.dataset.sh); });
+    document.querySelectorAll('.svid video:not([data-on])').forEach((v) => { v.setAttribute('data-on', ''); v.muted = true; const p = v.play(); if (p && p.catch) p.catch(() => {}); }); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(wake); }).observe(document.documentElement, { childList: true, subtree: true });
 }
 

@@ -18,6 +18,8 @@ export const FRAMES = [
   // animated frames from the owner's videos (ui/fr/v*.webp, transparent, looping)
   { id: 'vcrown', name: 'إطار التاج الذهبي', g: 140, lux: 1, n: 1 }, { id: 'vflame', name: 'إطار اللهب الأرجواني', g: 120, lux: 1, n: 1 },
   { id: 'vangel', name: 'إطار الأجنحة الملائكية', g: 160, lux: 1, n: 1 },
+  { id: 'acrown', name: 'التاج الملكي المرصّع', g: 150, lux: 1, n: 1 }, { id: 'adragon', name: 'التنين الزمردي', g: 170, lux: 1, n: 1 },
+  { id: 'aice', name: 'الجليد والياقوت', g: 160, lux: 1, n: 1 },
 ];
 export const THEMES = [
   { id: 'gold', name: 'ذهبي', p: 0, c3: ['#ffe48a', '#ffc83d', '#e8a419', '#3b2500'] },
@@ -347,6 +349,9 @@ export const BGS = [
   { id: 'mooncat', name: 'مطر الليل', g: 45, n: 1 }, { id: 'lagoon', name: 'كريستال أزرق', c: 2800 },
   { id: 'neon', name: 'حرير ملكي', g: 90, r: 1, lux: 1 }, { id: 'palace', name: 'تبر الذهب', g: 120, r: 1, lux: 1, pop: 1 }, { id: 'desert', name: 'أشعة العرش', g: 100, r: 1, lux: 1 },
   { id: 'royal', name: 'عرش لمّة', vip: true, r: 1, lux: 1 },
+  // video backgrounds (a slow seamless loop; the shop card shows a still)
+  { id: 'vpalace', name: 'قاعة القصر (فيديو)', g: 140, r: 1, lux: 1, n: 1 }, { id: 'vdesert', name: 'ليلة الصحراء (فيديو)', g: 120, lux: 1, n: 1 },
+  { id: 'vocean', name: 'شرفة البحر (فيديو)', g: 120, lux: 1, n: 1 },
 ];
 // Ludo pieces
 export const TOKENS = [

@@ -2369,6 +2369,17 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 .fp-sec.pn-galaxy{border-image-source:url(ui/panel/galaxy.svg)!important}.fp-sec.pn-galaxy>h4 span{background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%) 0 0/250% 100% no-repeat,linear-gradient(180deg,#b48cff,#5a1fa0 55%,#220a50)!important;color:#fff!important;animation:pnRib 2.6s linear infinite}
 @keyframes pnRib{from{background-position:150% 0,0 0}to{background-position:-50% 0,0 0}}
 .fp-sec.pn-neon{box-shadow:0 0 18px rgba(178,60,255,.45),0 10px 24px rgba(0,0,0,.45)!important}.fp-sec.pn-flame{box-shadow:0 0 18px rgba(255,110,30,.4),0 10px 24px rgba(0,0,0,.45)!important}
+/* animated frames made on the owner's laptop (ui/fr/a*.webp; seats use the still _s picture) */
+.av.fr-acrown::before,.av.fr-adragon::before,.av.fr-aice::before{border:0!important;box-shadow:none!important;background:none!important;animation:none!important;-webkit-mask:none!important;mask:none!important}
+.av.fr-acrown::after,.av.fr-adragon::after,.av.fr-aice::after{content:'';position:absolute;pointer-events:none;background-position:center;background-size:contain;background-repeat:no-repeat;z-index:2}
+.av.fr-acrown::after{inset:-33%;background-image:url(ui/fr/acrown.webp)}
+.av.fr-adragon::after{inset:-27.4% -28.7% -30% -28.7%;background-image:url(ui/fr/adragon.webp)}
+.av.fr-aice::after{inset:-25.2%;background-image:url(ui/fr/aice.webp)}
+.mseat .av.fr-acrown::after,.seats .av.fr-acrown::after,.mm-p .av.fr-acrown::after{background-image:url(ui/fr/acrown_s.webp)}
+.mseat .av.fr-adragon::after,.seats .av.fr-adragon::after,.mm-p .av.fr-adragon::after{background-image:url(ui/fr/adragon_s.webp)}
+.mseat .av.fr-aice::after,.seats .av.fr-aice::after,.mm-p .av.fr-aice::after{background-image:url(ui/fr/aice_s.webp)}
+/* video room backgrounds: the still shows at once, the loop plays over it */
+.scene.svid{position:relative;overflow:hidden}.scene.svid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 </style>
 </head>
 <body>
