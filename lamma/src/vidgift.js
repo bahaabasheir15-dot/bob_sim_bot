@@ -1,8 +1,8 @@
 // Video gifts: the owner's own videos cut out of their background. The file is an mp4 with two halves side by side:
 // the colour on the left and the see-through mask (white = solid) on the right. A small WebGL layer joins them,
-// so the gift plays over the room with real transparency and its own sound. One at a time, in a queue.
+// (the clip's own edges fade softly), so the gift plays over the room with real transparency and its own sound. One at a time, in a queue.
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
-const FS = 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){vec3 c=texture2D(t,vec2(v.x*.5,v.y)).rgb;float a=texture2D(t,vec2(v.x*.5+.5,v.y)).r*o;gl_FragColor=vec4(c*a,a);}';
+const FS = 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){vec3 c=texture2D(t,vec2(v.x*.5,v.y)).rgb;float e=smoothstep(0.,.07,v.x)*smoothstep(0.,.07,1.-v.x)*smoothstep(0.,.09,v.y)*smoothstep(0.,.12,1.-v.y);float a=texture2D(t,vec2(v.x*.5+.5,v.y)).r*o*e;gl_FragColor=vec4(c*a,a);}';
 
 const q = []; let busy = false;
 const esc = (x) => String(x || '').replace(/[<>&"]/g, '');
@@ -41,11 +41,16 @@ function next() {
     raf = requestAnimationFrame(frame);
   };
   video.addEventListener('loadedmetadata', () => {
-    const w = video.videoWidth / 2, h = video.videoHeight, k = Math.min(innerWidth / w, innerHeight / h) * (devicePixelRatio > 1.5 ? 1.5 : devicePixelRatio || 1);
-    cv.width = Math.round(w * Math.min(1, k)); cv.height = Math.round(h * Math.min(1, k)); cv.style.aspectRatio = `${w} / ${h}`;
+    // the gift fills the screen: a tall clip by height, a wide clip a little wider than the screen (zoom), sides fall off
+    const w = video.videoWidth / 2, h = video.videoHeight, ar = w / h, z = j.ex.zoom || 1;
+    let cw, ch;
+    if (ar >= 1) { cw = Math.min(innerWidth * z, innerHeight * 0.8 * ar); ch = cw / ar; } else { ch = Math.min(innerHeight * 0.92, innerWidth / ar); cw = ch * ar; }
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    cv.width = Math.round(Math.min(w, cw * dpr)); cv.height = Math.round(Math.min(h, ch * dpr));
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
   });
   video.addEventListener('ended', end); video.addEventListener('error', end);
-  setTimeout(end, 15000); // never hang the queue
+  setTimeout(end, 20000); // never hang the queue
   L = glLayer(cv); if (!L) { end(); return; }
   window.dispatchEvent(new CustomEvent('gift-show-start', { detail: { config: { id: j.id }, senderName: j.from, ...j.ex } }));
   const go = () => video.play().catch(() => { video.muted = true; video.play().catch(end); }); // sound when the phone allows it

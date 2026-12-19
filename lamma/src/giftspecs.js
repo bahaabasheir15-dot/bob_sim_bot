@@ -133,3 +133,24 @@ export const GIFT_SPECS = {
     body: 'none', tier: 'mythic', price: { g: 80 }, charm: 1100,
   },
 };
+
+// ---------------------------------------------------------------- video gifts (the owner's own Gemini videos, vidgift.js)
+// Each file in gifts/v is a 10 s clip cut out of its black background (colour | mask side by side) with its own sound.
+// zoom: how much wider than the screen a landscape clip is drawn (the sides fall off screen, the gift itself stays big).
+const VIDEO_OF = {
+  lion: ['lion', 1.55], phoenix: ['icedragon', 1.2], f117: ['stealth', 1.35], f16: ['fighter', 1.35],
+  suv: ['suv', 1.3], bear: ['bear', 1.6], firebird: ['phoenix', 1.15],
+};
+for (const [id, [f, zoom]] of Object.entries(VIDEO_OF)) {
+  const sp = GIFT_SPECS[id]; if (!sp) continue;
+  Object.assign(sp, { video: `gifts/v/${f}.mp4`, thumb: `gifts/v/${f}.webp`, vzoom: zoom }); delete sp.model; delete sp.sound;
+}
+// new video gifts
+const vgift = (name, f, price, charm, zoom, glow) => ({ name, video: `gifts/v/${f}.mp4`, thumb: `gifts/v/${f}.webp`, vzoom: zoom, glow, primary: glow, secondary: 0xffffff, particle: 0xffffff, body: 'none', tier: 'mythic', duration: 10, price, charm });
+Object.assign(GIFT_SPECS, {
+  falcon: vgift('الصقر الملكي', 'falcon', { g: 60 }, 820, 1.2, 0xffc860),
+  pegasus: vgift('الحصان العربي المجنح', 'pegasus', { g: 90 }, 1250, 1.2, 0xffd890),
+  vpalace: vgift('القصر الذهبي الطائر', 'palace', { g: 120 }, 1700, 1.4, 0xffc040),
+  tiger: vgift('النمر الأبيض', 'tiger', { g: 70 }, 960, 1.5, 0x7fd8ff),
+  rosestorm: vgift('عاصفة الورد', 'rosestorm', { c: 300 }, 30, 1.2, 0xff5a7a),
+});

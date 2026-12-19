@@ -1823,7 +1823,11 @@ export const EN = {
 "اضغط على اليوم التالي وشاهد إعلاناً لتعويض يوم فاتك": "Tap the next day and watch an ad to make up a missed day",
 "اضغط على جائزة اليوم المضيئة لاستلامها": "Tap today's glowing reward to claim it",
 "عُد غداً لاستلام هذه الجائزة": "Come back tomorrow to claim this reward",
-"سحبت الشايب! 👴😂": "You drew the Old Man! 👴😂"
+"سحبت الشايب! 👴😂": "You drew the Old Man! 👴😂",
+"الصقر الملكي": "Royal Falcon",
+"الحصان العربي المجنح": "Winged Arabian Horse",
+"القصر الذهبي الطائر": "Flying Golden Palace",
+"عاصفة الورد": "Rose Storm"
 };
 export const IT = {
 "رايق": "Rilassata",
@@ -3649,5 +3653,9 @@ export const IT = {
 "اضغط على اليوم التالي وشاهد إعلاناً لتعويض يوم فاتك": "Tocca il giorno successivo e guarda un annuncio per recuperare un giorno perso",
 "اضغط على جائزة اليوم المضيئة لاستلامها": "Tocca il premio di oggi illuminato per riscattarlo",
 "عُد غداً لاستلام هذه الجائزة": "Torna domani per riscattare questo premio",
-"سحبت الشايب! 👴😂": "Hai pescato il Vecchio! 👴😂"
+"سحبت الشايب! 👴😂": "Hai pescato il Vecchio! 👴😂",
+"الصقر الملكي": "Falco reale",
+"الحصان العربي المجنح": "Cavallo arabo alato",
+"القصر الذهبي الطائر": "Palazzo d'oro volante",
+"عاصفة الورد": "Tempesta di rose"
 };

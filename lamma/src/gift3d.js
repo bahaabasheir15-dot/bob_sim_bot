@@ -725,7 +725,7 @@ function imgNext() {
   setTimeout(() => { el.remove(); window.dispatchEvent(new CustomEvent('gift-show-end')); imgNext(); }, 3300);
 }
 export function playGift3D(id, senderName, extra) {
-  const vs = GIFT_SPECS[id]; if (vs && vs.video) return playVideoGift(id, vs.video, senderName, extra);
+  const vs = GIFT_SPECS[id]; if (vs && vs.video) return playVideoGift(id, vs.video, senderName, { ...(extra || {}), zoom: vs.vzoom || 1 });
   if (IMG_GIFTS[id]) { imgQ.push({ id, from: senderName, ex: extra || {} }); if (!imgBusy) imgNext(); return true; }
   try { setup(); } catch (e) { console.warn('gift3d', e && e.message); return false; }
   // a gift with a real 3D model: load it first (at most 4 s; if it fails the built body plays)
