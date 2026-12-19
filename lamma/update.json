@@ -1,23 +1,26 @@
 {
-  "latest": 151,
+  "latest": 153,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
-      "شاشة دخول جديدة: شعار اللعبة في الأعلى والأسد يخرج من الحلقة الذهبية",
-      "إطارات خفيفة وموحّدة الحجم في المجالس، والإطارات المتحركة الكاملة في الملف الشخصي",
-      "لعبة الشايب أخف وأنعم على الهاتف"
+      "لعبة الشايب لم تعد تختفي أو تومض عند دورك، وأوراقك والأوراق التي تسحب منها تقترب في دورك",
+      "الإطارات على مقاس الصورة",
+      "اسم مؤثر الدخول بخط ذهبي لامع في منتصف المؤثر",
+      "لا تظهر علامة الفيديو عند فتح اللعبة"
     ],
     "en": [
-      "New entry screen: the game logo on top and the lion walking out of the golden ring",
-      "Light, same-size frames in majlis seats; the full animated frames on the profile",
-      "Shayeb runs lighter and smoother on the phone"
+      "Shayeb no longer vanishes or flickers on your turn; your cards and the cards you draw from come closer on your turn",
+      "Frames fit the photo",
+      "Entrance name in bright gold lettering, centred in the effect",
+      "No video play icon when the game opens"
     ],
     "it": [
-      "Nuova schermata iniziale: il logo in alto e il leone che esce dall anello dorato",
-      "Cornici leggere e della stessa misura nei posti del majlis; quelle animate complete nel profilo",
-      "Shayeb più leggero e fluido sul telefono"
+      "Shayeb non scompare piu nel tuo turno; le tue carte e quelle da pescare si avvicinano",
+      "Le cornici seguono la foto",
+      "Nome dell ingresso in oro brillante al centro",
+      "Nessuna icona video all avvio"
     ]
   }
 }
