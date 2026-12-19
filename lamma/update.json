@@ -1,23 +1,32 @@
 {
-  "latest": 147,
+  "latest": 149,
   "min": 0,
   "url": "https://github.com/bahaabasheir15-dot/bob_sim_bot/releases/download/lamma-latest/Lamma.apk",
   "size": 60,
   "notes": {
     "ar": [
+      "هدية جديدة: قناع الفرعون الذهبي، والتنين الناري بقى أنضف",
+      "3 إطارات متحركة جديدة: التاج الذهبي، اللهب الأرجواني، الأجنحة الملائكية",
+      "4 دخوليات متحركة جديدة: الأجنحة الذهبية، البرق الملكي، الجواهر، التنين الذهبي",
+      "شاشة بداية وشاشة دخول جديدة متحركة",
       "لعبة الشايب: الطاولة لا تختفي بعد الآن، والإضاءة ثابتة",
-      "لعب أهدأ: الورقة المسحوبة تظهر في المنتصف، والأزواج تبقى ظاهرة، واللاعبون الآليون يفكرون قبل السحب",
-      "هدايا الفيديو بأجسام كاملة وبدون مربع"
+      "لعب أهدأ: الورقة المسحوبة تظهر في المنتصف، والأزواج تبقى ظاهرة، واللاعبون الآليون يفكرون قبل السحب"
     ],
     "en": [
+      "New gift: golden pharaoh mask, and a cleaner fire dragon",
+      "3 new animated frames: golden crown, purple flame, angel wings",
+      "4 new animated entrances: golden wings, royal lightning, jewels, golden dragon",
+      "New animated splash and sign-in screens",
       "Shayeb: the table no longer disappears and the lighting is steady",
-      "Calmer play: the drawn card shows in the middle, pairs stay visible, bots think before drawing",
-      "Video gifts with full bodies and no box"
+      "Calmer play: the drawn card shows in the middle, pairs stay visible, bots think before drawing"
     ],
     "it": [
+      "Nuovo regalo: maschera d'oro del faraone, e un drago di fuoco più pulito",
+      "3 nuove cornici animate: corona d'oro, fiamma viola, ali d'angelo",
+      "4 nuovi ingressi animati: ali d'oro, fulmine reale, gioielli, drago d'oro",
+      "Nuove schermate animate di avvio e di accesso",
       "Shayeb: il tavolo non scompare più e la luce è stabile",
-      "Gioco più calmo: la carta pescata appare al centro, le coppie restano visibili, i bot pensano prima di pescare",
-      "Regali video con corpi completi e senza riquadro"
+      "Gioco più calmo: la carta pescata appare al centro, le coppie restano visibili, i bot pensano prima di pescare"
     ]
   }
 }
