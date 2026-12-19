@@ -85,7 +85,14 @@ const SIDES = { 4: ['me', 'r', 'top', 'l'], 3: ['me', 'r', 'l'], 2: ['me', 'top'
 const SEAT = { me: new THREE.Vector3(0, 0, 2.9), r: new THREE.Vector3(2.75, 0, -0.1), top: new THREE.Vector3(0, 0, -2.75), l: new THREE.Vector3(-2.75, 0, -0.1) };
 const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 
-export function webglOk() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
+// checked ONCE: every check opens a new GL context, and a phone keeps only a few; checking on every move used up the
+// contexts and the phone took the table's own context back (the table vanished and was dealt again)
+let glOk = null;
+export function webglOk() {
+  if (glOk !== null) return glOk;
+  try { const c = document.createElement('canvas'); const g = c.getContext('webgl2') || c.getContext('webgl'); glOk = !!g; const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { glOk = false; }
+  return glOk;
+}
 
 // mount(box, onPick) -> { update(state, me, names), dispose() }
 export function mountShayeb3D(box, onPick, onDead) {
@@ -129,13 +136,14 @@ export function mountShayeb3D(box, onPick, onDead) {
   // where a card should be: face-up in my hand, a back in the others' fans, a spread fan in front of me to pick from
   function place(c, side, k, n, mode) {
     const q = new THREE.Quaternion(), p = new THREE.Vector3();
-    if (mode === 'mine') {
-      const sp = Math.min(0.62, 5.2 / Math.max(1, n)), x = (k - (n - 1) / 2) * sp;
-      p.set(x, 1.25 + Math.abs(x) * -0.05, 3.25 - Math.abs(x) * 0.04);
+    if (mode === 'mine' || mode === 'mineTurn') { // on my turn my hand rises toward me
+      const up = mode === 'mineTurn', sp = Math.min(up ? 0.66 : 0.62, 5.2 / Math.max(1, n)), x = (k - (n - 1) / 2) * sp;
+      p.set(x, (up ? 1.75 : 1.25) + Math.abs(x) * -0.05, (up ? 3.55 : 3.25) - Math.abs(x) * 0.04);
       dummy.position.copy(p); dummy.lookAt(camera.position); dummy.rotateZ(-x * 0.06); q.copy(dummy.quaternion);
     } else if (mode === 'pick') {
-      const sp = Math.min(0.95, 6 / Math.max(1, n)), x = (k - (n - 1) / 2) * sp;
-      p.set(x, 1.0 + Math.sin((k / Math.max(1, n - 1)) * Math.PI) * 0.12, 1.3);
+      // the cards I draw from come up close and big in front of me, so it is clear it is my turn
+      const sp = Math.min(1.0, 6.2 / Math.max(1, n)), x = (k - (n - 1) / 2) * sp;
+      p.set(x, 2.55 + Math.sin((k / Math.max(1, n - 1)) * Math.PI) * 0.14, 2.05);
       dummy.position.copy(p); dummy.lookAt(camera.position); dummy.rotateY(Math.PI); dummy.rotateZ(x * 0.05); q.copy(dummy.quaternion);
     } else {
       const s = SEAT[side], perp = new THREE.Vector3(-s.z, 0, s.x).normalize(), sp = Math.min(0.32, 3 / Math.max(1, n));
@@ -165,7 +173,7 @@ export function mountShayeb3D(box, onPick, onDead) {
     const myTurn = s.st === 'play' && s.turn === me, from = myTurn ? s.from : -1;
     const seen = new Set(); pickable = [];
     for (let i = 0; i < n; i++) {
-      const h = s.h[i] || [], mode = i === me ? 'mine' : i === from ? 'pick' : 'seat';
+      const h = s.h[i] || [], mode = i === me ? (myTurn ? 'mineTurn' : 'mine') : i === from ? 'pick' : 'seat';
       h.forEach((c, k) => {
         seen.add(c); const m = cardMesh(c), tg = place(c, side(i), k, h.length, mode);
         const moved = m.userData.owner != null && m.userData.owner !== i; m.userData.owner = i; m.userData.idx = k;
@@ -173,7 +181,7 @@ export function mountShayeb3D(box, onPick, onDead) {
         else if (moved && i === me) { // I drew it: lift it to the middle face-up so I see what I got, then into my hand
           dummy.position.set(0, 2.2, 2.2); dummy.lookAt(camera.position); const show = { p: dummy.position.clone(), q: dummy.quaternion.clone() }; dummy.position.set(0, 0, 0);
           moveTo(m, show, 0, 0.9, 0.8); m.userData.next = { tg, at: performance.now() / 1000 + 2.0 };
-        } else moveTo(m, tg, first ? (i * 13 + k) * 0.06 : 0, moved ? 1.1 : 0.6, moved ? 1.0 : 0);
+        } else moveTo(m, tg, first ? (i * 13 + k) * 0.06 : 0, moved ? 1.1 : mode === 'pick' ? 0.7 : 0.6, moved ? 1.0 : 0);
         if (mode === 'pick') pickable.push(m);
       });
     }

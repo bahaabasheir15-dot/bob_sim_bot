@@ -4,6 +4,7 @@
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 const FS = 'precision mediump float;varying vec2 v;uniform sampler2D t;uniform float o;void main(){vec3 c=texture2D(t,vec2(v.x*.5,v.y)).rgb;float e=smoothstep(0.,.02,v.x)*smoothstep(0.,.02,1.-v.x)*smoothstep(0.,.02,v.y)*smoothstep(0.,.02,1.-v.y);float a=texture2D(t,vec2(v.x*.5+.5,v.y)).r*o*e;gl_FragColor=vec4(c*a,a);}';
 
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; // no grey play icon
 const q = []; let busy = false;
 const esc = (x) => String(x || '').replace(/[<>&"]/g, '');
 
@@ -26,7 +27,7 @@ function next() {
   box.innerHTML = `<canvas></canvas><div class="vg-cap"><b>${esc(j.ex.gift)}</b><small>${esc(j.from)}${j.ex.to ? ' ← ' + esc(j.ex.to) : ''}</small></div>`;
   document.body.appendChild(box);
   const cv = box.querySelector('canvas'), video = document.createElement('video');
-  video.src = j.src; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto'; video.crossOrigin = 'anonymous';
+  video.poster = BLANK; video.src = j.src; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto'; video.crossOrigin = 'anonymous';
   let L = null, raf = 0, done = false;
   const end = () => {
     if (done) return; done = true; cancelAnimationFrame(raf); box.classList.add('out');
@@ -64,7 +65,7 @@ export function playVideoGift(id, src, from, extra) { q.push({ id, src, from, ex
 // play a packed video (colour | mask) into a canvas you place yourself (the splash lion). Returns { video, stop }.
 export function alphaVideo(cv, src, onEnd) {
   const L = glLayer(cv); if (!L) return null;
-  const video = document.createElement('video'); video.src = src; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto';
+  const video = document.createElement('video'); video.poster = BLANK; video.src = src; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto';
   let raf = 0, done = false;
   const stop = () => { if (done) return; done = true; cancelAnimationFrame(raf); try { video.pause(); video.removeAttribute('src'); video.load(); } catch (e) { /* gone */ } L.free(); };
   const frame = () => { if (done) return; if (video.readyState >= 2) { const d = video.duration || 10, t = video.currentTime; L.draw(video, Math.max(0, Math.min(1, t / 0.2) * Math.min(1, (d - t) / 0.5))); } raf = requestAnimationFrame(frame); };

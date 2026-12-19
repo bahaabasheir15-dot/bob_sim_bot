@@ -1837,7 +1837,7 @@ function splash() {
   const pick = tips.slice().sort(() => Math.random() - 0.5).slice(0, 3);
   const el = document.createElement('div'); el.className = 'splash brand hasvid';
   // the owner's splash video: a golden ring forms in the middle, the name appears inside it
-  el.innerHTML = `<video class="spvid" src="ui/splash.mp4" autoplay muted playsinline preload="auto"></video><img class="splogo2" src="ui/br/logo.webp" alt="Lamma"><canvas class="splion"></canvas><div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
+  el.innerHTML = `<video poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" class="spvid" src="ui/splash.mp4" autoplay muted playsinline preload="auto"></video><img class="splogo2" src="ui/br/logo.webp" alt="Lamma"><canvas class="splion"></canvas><div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
   document.body.appendChild(el);
   const sv = el.querySelector('.spvid'); sv.muted = true; sv.play().catch(() => {}); sv.onerror = () => el.classList.remove('hasvid');
   const tip = el.querySelector('.sptip');
@@ -1858,12 +1858,13 @@ const SPLASH_LION = 2000, SPLASH_MS = 12500; // ring 2 s + the lion's 10 s
 // the first page: sign in (an account saved on Google), create a new account (saved on Google), or play as a guest
 // (saved on this phone only; an app update keeps it; it can be linked to Google later from the settings)
 // a calm looping video behind the sign-in pages (the owner's purple silk and gold lights)
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function gateBg(on) {
   let v = document.querySelector('video.gatebg');
   document.body.classList.toggle('gating', !!on);
   if (!on) { if (v) v.remove(); return; }
   if (v) return;
-  v = document.createElement('video'); v.className = 'gatebg'; v.src = 'ui/login_bg.mp4';
+  v = document.createElement('video'); v.className = 'gatebg'; v.src = 'ui/login_bg.mp4'; v.poster = BLANK;
   v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
   document.body.appendChild(v); v.play().catch(() => {});
 }

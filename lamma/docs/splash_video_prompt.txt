@@ -1,0 +1,14 @@
+SPLASH VIDEO (one continuous clip) - vertical 9:16, 1080x1920, 12 seconds, 30 fps, no sound needed
+
+Prompt:
+A luxurious cinematic opening on a deep black-to-royal-purple gradient background with soft drifting gold dust.
+0-2 s: tiny golden sparks spiral in the centre of the frame and join into a thin glowing circle.
+2-5 s: the circle grows into a thick ornate golden ring (polished gold, fine engraved patterns, warm rim light), slowly rotating, with a soft glow and light rays behind it. The ring stays in the middle of the frame.
+5-9 s: a majestic golden lion with a flowing glowing mane walks forward out of the centre of the ring toward the camera, calm and powerful, head held high, golden particles trailing from its mane.
+9-11 s: the lion stops in front of the ring, lifts its head and roars silently; a gentle shockwave of gold light pulses outward from the ring.
+11-12 s: everything settles, the ring keeps glowing softly behind the lion (hold this last frame, no fade to black).
+Keep the TOP QUARTER of the frame empty dark background (the app logo is placed there later).
+Style: premium 3D render, photoreal gold, cinematic lighting, smooth slow camera push-in, high detail, 4K quality.
+
+Negative prompt / avoid:
+no text, no letters, no logo, no watermark, no subtitles, no people, no frame borders, no flicker, no camera shake, no cartoon look, no extra animals, no cut or scene change, the lion must not leave the frame.
