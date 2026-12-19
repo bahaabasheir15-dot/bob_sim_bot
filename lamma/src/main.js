@@ -1834,9 +1834,11 @@ function splash() {
   const tips = ['نصيحة: إذا انقطع الاتصال، عُد إلى الغرفة بنفس الرمز وأكمل', 'نصيحة: سجّل الدخول كل يوم لتحصل على صندوق الكنز', 'نصيحة: أنشئ مجلسك وادعُ أصدقاءك بالـ ID', 'نصيحة: الهدايا تزيد جاذبية صديقك',
     'نصيحة: العب على عملات واربح ضعف رهانك', 'نصيحة: أكمل المهام اليومية لتفتح الصناديق', 'نصيحة: غيّر شكل قطع الدومينو والنرد من المتجر', 'نصيحة: أدر عجلة الحظ مجاناً كل يوم'];
   const pick = tips.slice().sort(() => Math.random() - 0.5).slice(0, 3);
-  const el = document.createElement('div'); el.className = 'splash brand';
-  el.innerHTML = `<div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
+  const el = document.createElement('div'); el.className = 'splash brand hasvid';
+  // the owner's splash video: a golden ring forms in the middle, the name appears inside it
+  el.innerHTML = `<video class="spvid" src="ui/splash.mp4" autoplay muted playsinline preload="auto"></video><div class="spvlogo">Lamma</div><div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
   document.body.appendChild(el);
+  const sv = el.querySelector('.spvid'); sv.muted = true; sv.play().catch(() => {}); sv.onerror = () => el.classList.remove('hasvid');
   const tip = el.querySelector('.sptip');
   pick.slice(1).forEach((x, k) => setTimeout(() => { tip.classList.add('fade'); setTimeout(() => { tip.textContent = t(x); tip.classList.remove('fade'); }, 300); }, 1700 * (k + 1)));
   setTimeout(() => el.classList.add('out'), SPLASH_MS - 500); setTimeout(() => el.remove(), SPLASH_MS);
@@ -1846,8 +1848,19 @@ const SPLASH_MS = 5200;
 // ------------------------------------------------ first run
 // the first page: sign in (an account saved on Google), create a new account (saved on Google), or play as a guest
 // (saved on this phone only; an app update keeps it; it can be linked to Google later from the settings)
+// a calm looping video behind the sign-in pages (the owner's purple silk and gold lights)
+function gateBg(on) {
+  let v = document.querySelector('video.gatebg');
+  document.body.classList.toggle('gating', !!on);
+  if (!on) { if (v) v.remove(); return; }
+  if (v) return;
+  v = document.createElement('video'); v.className = 'gatebg'; v.src = 'ui/login_bg.mp4';
+  v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  document.body.appendChild(v); v.play().catch(() => {});
+}
 const langRow = () => `<div class="wlang">${LANGS.map((l) => `<button class="${LANG === l.id ? 'on' : ''}" data-wl="${l.id}">${l.name}</button>`).join('')}</div>`;
 function gate() {
+  gateBg(true);
   const c = modal(`<div class="welcome gate"><img class="wicon" src="icon.png" alt=""><div class="logo">Lamma Club</div>${langRow()}
     <p>${t('ألعاب ممتعة تلعبها مع أصدقائك')}</p>
     <button class="gbtn" data-gin>${GICON}${t('تسجيل الدخول')}<small data-lacct>${t('لديك حساب محفوظ على جوجل')}</small></button>
@@ -1856,7 +1869,7 @@ function gate() {
     <small>${t('هدية البداية: {c} عملة و{g} جوهرة', { c: ECO.WELCOME.coins, g: ECO.WELCOME.gems })}</small></div>`, 'sticky');
   on($('.wlang', c), 'click', (e) => { const b = e.target.closest('[data-wl]'); if (!b) return; setLang(b.dataset.wl); render(); gate(); });
   lastAcct().then((a) => { const el = $('[data-lacct]', c); if (a && el) el.textContent = t('تابع بحساب {e}', { e: a }); });
-  on($('[data-gin]', c), 'click', async () => { sound('tap'); closeModal(); await cloudLogin(true); if (!P.name) { if (cloud.user) welcome('new'); else gate(); } });
+  on($('[data-gin]', c), 'click', async () => { sound('tap'); closeModal(); await cloudLogin(true); if (P.name) gateBg(false); if (!P.name) { if (cloud.user) welcome('new'); else gate(); } });
   on($('[data-gnew]', c), 'click', () => { sound('tap'); welcome('new'); });
   on($('[data-gguest]', c), 'click', () => { sound('tap'); welcome('guest'); });
 }
@@ -1870,7 +1883,7 @@ function welcome(mode = 'guest') {
   on($('[data-wback]', c), 'click', () => { sound('tap'); gate(); });
   regWire(c);
   on($('[data-wgo]', c), 'click', async () => {
-    if (!regSave(c)) return; P.guest = guest ? 1 : 0; setLang(LANG); save(); mirror(() => JSON.stringify(P)); closeModal(); sound('coin'); render();
+    if (!regSave(c)) return; P.guest = guest ? 1 : 0; setLang(LANG); save(); mirror(() => JSON.stringify(P)); closeModal(); gateBg(false); sound('coin'); render();
     if (!guest) await cloudLogin(false);
     bdayCheck();
   });

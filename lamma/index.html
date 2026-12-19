@@ -2225,6 +2225,27 @@ em.vipd s{opacity:.55;font-size:.8em;margin-inline-end:3px}
 .sh3-pop img{width:46%;max-width:220px;filter:drop-shadow(0 8px 20px rgba(0,0,0,.6));animation:shwob .6s ease-in-out 3}
 .sh3-pop span{font-weight:900;color:#ffd36b;font-size:18px;text-shadow:0 2px 8px #000}
 @keyframes shpop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+
+/* animated frames from the owner's videos: transparent looping webp around the avatar (empty centre = the photo) */
+.av.fr-vcrown::before,.av.fr-vflame::before,.av.fr-vangel::before{border:0!important;box-shadow:none!important;background:none!important;animation:none!important;-webkit-mask:none!important;mask:none!important}
+.av.fr-vcrown::after,.av.fr-vflame::after,.av.fr-vangel::after{content:'';position:absolute;pointer-events:none;background-position:center;background-size:contain;background-repeat:no-repeat;z-index:2}
+.av.fr-vcrown::after{inset:-32%;background-image:url(ui/fr/vcrown.webp)}
+.av.fr-vflame::after{inset:-37%;background-image:url(ui/fr/vflame.webp)}
+.av.fr-vangel::after{inset:-125%;background-image:url(ui/fr/vangel.webp)}
+/* animated entrances from the owner's videos (sized by the shared [class*=" en-"] rule) */
+.rxe.en-vwings,.entry.en-vwings{background-image:url(ui/en/vwings.webp)!important}
+.rxe.en-vbolt,.entry.en-vbolt{background-image:url(ui/en/vbolt.webp)!important}
+.rxe.en-vjewels,.entry.en-vjewels{background-image:url(ui/en/vjewels.webp)!important}
+.rxe.en-vdragon,.entry.en-vdragon{background-image:url(ui/en/vdragon.webp)!important}
+/* splash video: the ring forms in the middle, the name fades in inside it, the text sits under the ring */
+.splash .spvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none;background:#120a22}
+.splash.brand.hasvid{background:#120a22!important;padding-top:75vh!important;gap:10px!important}.splash.hasvid .spring{display:none}
+.splash .spvlogo{display:none}
+.splash.hasvid .spvlogo{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:min(14vw,64px);font-weight:900;letter-spacing:1px;background:linear-gradient(#fff3b0,#ffc83d 55%,#e8a419);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 10px rgba(0,0,0,.7));animation:spvIn .9s ease-out 2.1s both}
+@keyframes spvIn{from{opacity:0;transform:translate(-50%,-50%) scale(.7)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+/* sign-in pages: the looping silk video behind a lighter veil */
+video.gatebg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:49;pointer-events:none;background:#120a22}
+body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 </style>
 </head>
 <body>

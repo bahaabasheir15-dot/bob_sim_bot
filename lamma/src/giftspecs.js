@@ -153,4 +153,5 @@ Object.assign(GIFT_SPECS, {
   vpalace: vgift('القصر الذهبي الطائر', 'palace', { g: 120 }, 1700, 1.4, 0xffc040),
   tiger: vgift('النمر الأبيض', 'tiger', { g: 70 }, 960, 1.5, 0x7fd8ff),
   rosestorm: vgift('عاصفة الورد', 'rosestorm', { c: 300 }, 30, 1.2, 0xff5a7a),
+  pharaoh: vgift('قناع الفرعون الذهبي', 'pharaoh', { g: 1000 }, 13000, 1.3, 0xffc860),
 });

@@ -15,6 +15,9 @@ export const FRAMES = [
   { id: 'fire', name: 'نار', c: 1500 }, { id: 'rainbow', name: 'قوس قزح', g: 60 }, { id: 'galaxy', name: 'مجرّة', g: 90 }, { id: 'diamond', name: 'ماسي', vip: true },
   { id: 'crownr', name: 'هالة التاج', g: 120, lux: 1 }, { id: 'wings', name: 'أجنحة الكريستال', g: 150, lux: 1, n: 1 },
   { id: 'month', name: 'إطار الشهر (30 يوم)', ev: 1 }, { id: 'chest', name: 'إطار الصندوق', ev: 1 },
+  // animated frames from the owner's videos (ui/fr/v*.webp, transparent, looping)
+  { id: 'vcrown', name: 'إطار التاج الذهبي', g: 140, lux: 1, n: 1 }, { id: 'vflame', name: 'إطار اللهب الأرجواني', g: 120, lux: 1, n: 1 },
+  { id: 'vangel', name: 'إطار الأجنحة الملائكية', g: 160, lux: 1, n: 1 },
 ];
 export const THEMES = [
   { id: 'gold', name: 'ذهبي', p: 0, c3: ['#ffe48a', '#ffc83d', '#e8a419', '#3b2500'] },
@@ -45,6 +48,9 @@ export const ENTRIES = [
   { id: 'butterfly', name: 'الفراشة', c: 2500, n: 1 }, { id: 'crystal', name: 'الكريستال الأزرق', g: 60, n: 1 }, { id: 'light', name: 'تيار النور', g: 70, pop: 1 },
   { id: 'green', name: 'الخضرة', c: 2200 }, { id: 'rose', name: 'عهد الورد', g: 65, pop: 1 }, { id: 'fireworks', name: 'ألعاب نارية', g: 90, n: 1 },
   { id: 'pearl', name: 'لؤلؤة', c: 3000 }, { id: 'ghost', name: 'شبح لطيف', c: 2600, n: 1 },
+  // animated entrances from the owner's videos (ui/en/v*.webp, transparent, looping)
+  { id: 'vwings', name: 'الأجنحة الذهبية', g: 90, n: 1 }, { id: 'vbolt', name: 'البرق الملكي', g: 80, n: 1 },
+  { id: 'vjewels', name: 'الجواهر', g: 100, n: 1 }, { id: 'vdragon', name: 'التنين الذهبي', g: 120, n: 1 },
 ];
 // gifts sent in a room: they cost the sender and add "charm" to the one who gets them
 export const GIFTS = [
