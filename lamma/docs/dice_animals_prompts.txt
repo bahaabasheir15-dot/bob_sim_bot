@@ -1,0 +1,27 @@
+PREMIUM DICE ANIMALS - video prompts for the laptop tools (LTX / Wan / ComfyUI)
+
+What the game needs for each animal (the cloud session does the rest: cuts 2.7 s, makes the dice, adds it to the store):
+- ONE short video, 4-5 seconds, 16:9 (1280x720 or 960x540), 24-30 fps.
+- PURE BLACK background (#000), nothing else in the frame: no floor, no text, no logo, no frame.
+- The animal is centred, seen from the front, it comes toward the camera and does its big moment in the middle of the clip (roar, wings open, rear up). Golden or coloured sparks/particles around it are welcome.
+- Photorealistic, cinematic light, majestic (هيبة). Not cartoon.
+- If you can: also make the matching ALPHA mask video (white animal + sparks, black background, same length) with BiRefNet per frame, and pack them side by side into one 1920x540 mp4 (left = colour, right = mask) like lamma/assets/gifts/v/lion.mp4. If not, the black-background video alone is fine.
+- Put the files in lamma/assets/ui/dice/src/<id>.mp4 (packed) or <id>_black.mp4 (only colour), commit and push to ccr-44fb23d4-hm5y6z. Do not wire anything.
+- Before pushing, look at each video: if the animal has extra legs, a broken face or cut-off parts, make it again.
+
+Base prompt (put the animal text in {ANIMAL}):
+Cinematic photorealistic shot of {ANIMAL}, centred, facing the camera on a pure black background, it moves toward the camera and performs a powerful majestic moment in the middle of the shot, glowing particles swirling around it, dramatic rim light, ultra detailed fur and texture, 4K, no text, no ground, no background elements.
+
+Animals (id - text):
+1) eagle    - a giant golden eagle spreading its huge wings wide and screeching, golden feathers and sparks
+2) panther  - a black panther with glowing golden eyes leaping forward and roaring, purple sparks
+3) wolf     - a silver wolf howling with its head raised, cold blue mist and snow particles
+4) cobra    - a giant golden king cobra rising up and opening its hood, hissing, emerald sparks
+5) stallion - a black Arabian stallion rearing up on its hind legs, mane flying, golden dust
+6) firedragon - a black dragon with red glowing scales spreading its wings and breathing fire toward the camera
+7) shark    - a great white shark bursting toward the camera with open jaws, blue water bubbles around it (still black background)
+8) scorpion - a giant golden Egyptian scorpion raising its claws and tail, sand and gold sparks
+9) bull     - a huge black bull with golden horns charging and snorting, fire sparks from its hooves
+10) elephant - a royal elephant with golden ornaments raising its trunk and trumpeting, golden light
+
+Report: a contact sheet with one frame of each video, the generation time, and a score out of 10.

@@ -1,0 +1,31 @@
+rules_version = '2';
+// Nile Heist online accounts.
+// names/{key}   : one doc per taken player name (key = normalised name) -> { uid }. Makes names unique.
+// players/{uid} : public card: name, avatar, stats. Everyone can read it (ranking list).
+// saves/{uid}   : the full game save. Only its owner can read or write it.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /names/{key} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid']) && key.size() >= 3 && key.size() <= 16;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+    match /players/{uid} {
+      allow read: if true;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'nameLower', 'avatar', 'earned', 'heists', 'base', 'best', 't'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 16
+        && request.resource.data.avatar is map && request.resource.data.avatar.size() <= 10
+        && existsAfter(/databases/$(db)/documents/names/$(request.resource.data.nameLower))
+        && getAfter(/databases/$(db)/documents/names/$(request.resource.data.nameLower)).data.uid == uid;
+      allow delete: if false;
+    }
+    match /saves/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['data', 't']) && request.resource.data.data is string
+        && request.resource.data.data.size() < 200000;
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "949019113017",
+    "project_id": "mfi-beboo",
+    "storage_bucket": "mfi-beboo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:949019113017:android:1cfa47609c625ec950ffe8",
+        "android_client_info": {
+          "package_name": "com.lamma.games"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "949019113017-05bbbjq33qaddae3tulmmlf8c72gijrr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lamma.games",
+            "certificate_hash": "79e26a31103265577705ca744ca74908fac722af"
+          }
+        },
+        {
+          "client_id": "949019113017-c3j9flcs3lua6q542tfqh0sruem3oqq9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.lamma.games",
+            "certificate_hash": "14e87c3b6e9145477ddb06d4624fd92dea55d245"
+          }
+        },
+        {
+          "client_id": "949019113017-gu5et5epjl964da1g2f6dca5qbbekenv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvpC-EBdziHrv8EqSQaAuQB_CwlRXpBKo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "949019113017-gu5et5epjl964da1g2f6dca5qbbekenv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

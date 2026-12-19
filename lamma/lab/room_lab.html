@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Room lab</title>
+<link rel="stylesheet" href="room_lab.css">
+</head>
+<body>
+<div id="app">
+  <!-- room background: our own shader-like gradient (no copied art) -->
+  <div class="bg"><i class="neb n1"></i><i class="neb n2"></i><i class="stars"></i></div>
+
+  <!-- top bar: room + everyone in the room with their photos -->
+  <header class="top">
+    <div class="room-chip"><div class="rc-av" id="roomAv"></div><div><b id="roomName">سهرة لمّة</b><small>ID 70307137</small></div></div>
+    <div class="people" id="people"></div>
+    <button class="count" id="count" title="الموجودين"><svg viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zM8 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.7 0-6 1.3-6 3.5V19h12v-2.5C14 14.3 10.7 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 1.9 2 3.4V19h5v-2.5c0-2.2-3.3-3.5-6-3.5z"/></svg><span>0</span></button>
+  </header>
+
+  <!-- now playing -->
+  <div class="np" id="np" hidden><i class="disc"></i><div class="np-t"><b id="npTitle"></b><span class="eq"><i></i><i></i><i></i><i></i></span></div><button id="npStop">■</button></div>
+
+  <!-- seats -->
+  <main class="seats" id="seats"></main>
+
+  <!-- side lanes: gift cards (left), entry banners (middle) -->
+  <div class="gift-lane" id="giftLane"></div>
+  <div class="entry-lane" id="entryLane"></div>
+
+  <!-- bottom bar -->
+  <footer class="bar">
+    <button id="btnGift" class="b gift">🎁</button>
+    <button id="btnMusic" class="b"><svg viewBox="0 0 24 24"><path d="M12 3v10.6A4 4 0 1 0 14 17V7h4V3z"/></svg></button>
+    <div class="say">قول حاجة…</div>
+    <button id="btnJoin" class="b small">+دخول</button>
+  </footer>
+
+  <!-- music sheet -->
+  <div class="sheet" id="sheet" hidden>
+    <div class="sh-card">
+      <h3>موسيقى الغرفة</h3>
+      <label class="row"><input id="ytUrl" placeholder="حط لينك يوتيوب هنا" dir="ltr"><button id="ytGo">شغّل</button></label>
+      <div class="or">أو</div>
+      <label class="file">ارفع أغنية من الموبايل<input id="file" type="file" accept="audio/*"></label>
+      <div id="ytBox" class="yt"></div>
+      <button class="close" id="shClose">تمام</button>
+    </div>
+  </div>
+</div>
+<audio id="audio" loop></audio>
+<script src="room_lab.js"></script>
+</body></html>

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gift lab</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#120826}
+/* the real game room behind (a screenshot) - the gift must sit OVER it, not hide it */
+#room{position:fixed;inset:0;background:url(room.png) center/cover no-repeat}
+#g{position:fixed;inset:0;width:100%;height:100%}
+</style></head>
+<body><div id="room"></div><script>const b=new URLSearchParams(location.search).get("bg");if(b)document.getElementById("room").style.backgroundImage="url("+b+")"</script><canvas id="g"></canvas><script src="lab.js"></script></body></html>

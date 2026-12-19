@@ -1,0 +1,38 @@
+DICE SKINS + LUDO BOARD THEMES - prompts for the laptop tools (ComfyUI / local models)
+
+=== A) DICE (6 skins) ===
+Format (same as the dice already in the game, ui/pc/dice_<skin>_<n>.webp):
+- 6 pictures per skin, one per number 1..6. 160x160 webp with a TRANSPARENT background (cut with BiRefNet).
+- Three-quarter view from above: the TOP face shows the number, two side faces are visible. Same angle, size and light in all 6.
+- The pip count on the top face MUST be exact (1..6, standard layout). Check every picture and redo any with a wrong count.
+- Best method: make the die once (number 6 on top), then make the other 5 with img2img / ControlNet from it, changing only the top face, so all 6 look like one die. If Blender is installed, a textured cube rendered 6 times is the most reliable.
+- Name the files dice_<skin>_1.webp .. dice_<skin>_6.webp.
+
+Base prompt (put the skin text in {SKIN}):
+A single luxury game die, rounded cube, {SKIN}, three-quarter top view, the top face shows {N} pips in the standard dice layout, two side faces visible with their pips, soft studio light, sharp reflections, photorealistic 3D product render, centred, plain black background, no text, no shadow on the floor.
+
+Skins:
+1) jade      - carved green jade with thin gold edges, pips are inset gold circles
+2) sapphire  - clear blue sapphire crystal with inner light, pips are small white diamonds
+3) rosegold  - polished rose gold metal, pips are inset pink gemstones
+4) lava      - black obsidian with glowing orange lava cracks, pips glow orange
+5) pharaoh   - Egyptian gold with blue lapis inlay lines, pips are lapis lazuli stones
+6) marble    - white marble with gold veins, pips are inset black onyx
+
+=== B) LUDO BOARD THEMES (6) ===
+How the game uses it: the picture is the background of the whole board. The game draws the track squares (white, slightly see-through) and the four coloured home corners on top of it. So the picture needs to be a beautiful SCENE, not a board: no squares, no grid, no paths, no tokens.
+Format: square 1024x1024, top-down or straight-on illustration, rich detail in the four corners, the middle cross area calm and not too bright (the track covers it). webp, under 300 KB. Name: board_<theme>.webp.
+
+Base prompt (put the theme in {THEME}):
+A square decorative game board background, {THEME}, seen from above, richly detailed corners, calmer centre, warm cinematic light, high detail, photorealistic fantasy illustration, no text, no letters, no grid, no squares, no game pieces, no border frame.
+
+Themes:
+1) palace  - royal Arabian palace floor, purple velvet and gold mosaic, golden ornaments in the corners
+2) desert  - golden desert dunes at sunset with a small oasis and palm trees in the corners
+3) ocean   - tropical turquoise sea from above with coral reefs and white sand in the corners
+4) galaxy  - deep space nebula in purple and blue with stars and small planets in the corners
+5) ramadan - night sky with a crescent moon and glowing Ramadan lanterns hanging in the corners
+6) pharaoh - ancient Egyptian temple floor, sandstone with golden hieroglyph carvings and pyramids in the corners
+
+=== When done ===
+Put the dice in lamma/assets/ui/pc/ and the boards in lamma/assets/ui/lb/ (new folder). Make one contact sheet of all results, write the time and a score out of 10 for each, then commit and push to ccr-44fb23d4-hm5y6z. Do not wire them into the game; the cloud session will add them to the store.

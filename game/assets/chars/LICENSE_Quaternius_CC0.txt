@@ -1,0 +1,2 @@
+Universal Base Characters and Universal Animation Library by Quaternius (quaternius.com)
+License: CC0 1.0 Universal (public domain). Packed into chars.json by scripts/build_chars.mjs.

@@ -1,0 +1,16 @@
+{
+  "appId": "com.lamma.games",
+  "appName": "Lamma Club",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#160f33"
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
+}

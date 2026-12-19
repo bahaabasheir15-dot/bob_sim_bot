@@ -1,0 +1,11 @@
+Model Information:
+* title:	Military soldier character
+* source:	https://sketchfab.com/3d-models/military-soldier-character-4b227207635e4587b0466553d8e8d7bc
+* author:	Bad boy for life (https://sketchfab.com/AnnonymousCreator)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Military soldier character" (https://sketchfab.com/3d-models/military-soldier-character-4b227207635e4587b0466553d8e8d7bc) by Bad boy for life (https://sketchfab.com/AnnonymousCreator) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

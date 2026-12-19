@@ -1,0 +1,23 @@
+{
+  "name": "lamma",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "./build.sh"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^7.0.0",
+    "@capacitor-firebase/authentication": "^7.5.0",
+    "@capacitor/android": "^7.2.0",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/cli": "^7.2.0",
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/preferences": "^7.0.4",
+    "@fontsource/cairo": "^5.1.0",
+    "esbuild": "^0.24.0",
+    "firebase": "^11.10.0",
+    "mqtt": "^5.17.0",
+    "peerjs": "^1.5.4",
+    "three": "^0.170.0"
+  }
+}
