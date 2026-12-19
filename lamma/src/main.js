@@ -13,7 +13,6 @@ import { ECON, P, save, level, lvlProgress, isVip, vipDays, me, reward, dailySta
 import { scene, cover, hang } from './art.js';
 import { giftFx as vfx, arriveFx, burst, giftImg } from './fx.js';
 import { playGift3D, stopGiftSounds } from './gift3d.js';
-import { alphaVideo } from './vidgift.js';
 import { AudioManager } from './audio.js';
 import { skel, empty, errorBox } from './states.js';
 import { App as CapApp } from '@capacitor/app';
@@ -1837,22 +1836,14 @@ function splash() {
   const pick = tips.slice().sort(() => Math.random() - 0.5).slice(0, 3);
   const el = document.createElement('div'); el.className = 'splash brand hasvid';
   // the owner's splash video: a golden ring forms in the middle, the name appears inside it
-  el.innerHTML = `<video poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" class="spvid" src="ui/splash.mp4" autoplay muted playsinline preload="auto"></video><img class="splogo2" src="ui/br/logo.webp" alt="Lamma"><canvas class="splion"></canvas><div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
+  el.innerHTML = `<video poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" class="spvid" src="ui/splash.mp4" autoplay muted playsinline preload="auto"></video><img class="splogo2" src="ui/br/logo.webp" alt="Lamma"><div class="sptag">${t('العب.. تحدّث.. احتفل مع أصحابك')}</div><div class="spring"><i></i></div><div class="spload">${t('جاري التحميل…')}</div><small class="sptip">${t(pick[0])}</small>`;
   document.body.appendChild(el);
   const sv = el.querySelector('.spvid'); sv.muted = true; sv.play().catch(() => {}); sv.onerror = () => el.classList.remove('hasvid');
   const tip = el.querySelector('.sptip');
-  pick.slice(1).forEach((x, k) => setTimeout(() => { tip.classList.add('fade'); setTimeout(() => { tip.textContent = t(x); tip.classList.remove('fade'); }, 300); }, 4000 * (k + 1)));
-  // once the golden ring has formed, the lion gift walks out of it and plays to its end (about 10 s), then the game opens
-  let lion = null;
-  setTimeout(() => {
-    const cv = el.querySelector('.splion'); if (!cv || !el.isConnected) return;
-    const cw = Math.min(innerWidth * 1.3, 900), ch = cw * 540 / 960, dpr = Math.min(devicePixelRatio || 1, 1.5);
-    cv.width = Math.round(Math.min(960, cw * dpr)); cv.height = Math.round(Math.min(540, ch * dpr)); cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
-    lion = alphaVideo(cv, 'gifts/v/lion.mp4'); if (lion) requestAnimationFrame(() => cv.classList.add('go'));
-  }, SPLASH_LION);
-  setTimeout(() => el.classList.add('out'), SPLASH_MS - 500); setTimeout(() => { if (lion) lion.stop(); el.remove(); }, SPLASH_MS);
+  pick.slice(1).forEach((x, k) => setTimeout(() => { tip.classList.add('fade'); setTimeout(() => { tip.textContent = t(x); tip.classList.remove('fade'); }, 300); }, 3400 * (k + 1)));
+  setTimeout(() => el.classList.add('out'), SPLASH_MS - 500); setTimeout(() => el.remove(), SPLASH_MS);
 }
-const SPLASH_LION = 2000, SPLASH_MS = 12500; // ring 2 s + the lion's 10 s
+const SPLASH_MS = 10300; // the owner's 10 s splash video (ring forms, the lion walks out and roars)
 
 // ------------------------------------------------ first run
 // the first page: sign in (an account saved on Google), create a new account (saved on Google), or play as a guest

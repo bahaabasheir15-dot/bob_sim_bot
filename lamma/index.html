@@ -2275,6 +2275,12 @@ body.gating .modal{background:rgba(8,4,24,.35);backdrop-filter:none}
 .rxe-tx span,.entry span{color:#fff3d6!important;letter-spacing:.6px;font-size:11px;text-shadow:0 1px 2px #000,0 0 6px rgba(255,190,80,.35)}
 /* gift and shop names stay centred in their cards */
 .sit-nm{display:block;width:100%;text-align:center}
+/* splash with the owner's full video: logo and tagline centred at the top, loading and tips centred at the bottom */
+.splash.brand.hasvid{padding-top:0!important;justify-content:flex-end!important;padding-bottom:calc(84px + var(--safe-b,0px))!important}
+.splash.hasvid .sptag{position:absolute;width:auto;max-width:none;white-space:normal;transform:none;margin:0;box-sizing:border-box;top:calc(5vh + min(37.7vw,193px) + 4px + var(--safe-t,0px));left:0;right:0;text-align:center;padding:0 16px;opacity:0;font-size:clamp(15px,4.2vw,20px);animation:spTag 1s ease-out .9s forwards}
+@keyframes spTag{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.splash.hasvid .spload{justify-content:center;width:100%}
+.splash.hasvid .sptip{left:16px!important;right:16px!important;text-align:center!important}
 </style>
 </head>
 <body>
